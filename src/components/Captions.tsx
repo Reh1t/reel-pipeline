@@ -6,9 +6,10 @@ import {
   CAPTION_TOP,
   CONTENT_WIDTH,
   hexToRgba,
+  type ResolvedPalette,
   SAFE_SIDE,
-  THEME,
 } from "../theme";
+import type { CaptionStyle } from "../types";
 import { fitWrappedText } from "../utils/fitTextBlock";
 
 type WordTiming = {
@@ -26,15 +27,16 @@ type CaptionPage = {
 function buildCaptionPages(
   text: string,
   speechFrames: number,
-  maxWordsPerPage = 12,
+  maxWordsPerPage = 10,
 ): CaptionPage[] {
   const rawWords = text.trim().split(/\s+/).filter(Boolean);
   if (rawWords.length === 0) {
     return [];
   }
 
-  // Weight word duration by character length (+ base pause weight) for natural pacing
-  const weights = rawWords.map((w) => Math.max(2, w.replace(/[^a-zA-Z0-9]/g, "").length) + 2);
+  const weights = rawWords.map(
+    (w) => Math.max(2, w.replace(/[^a-zA-Z0-9]/g, "").length) + 2,
+  );
   const totalWeight = weights.reduce((a, b) => a + b, 0);
 
   const timedWords: WordTiming[] = [];
@@ -51,7 +53,6 @@ function buildCaptionPages(
     cursor = endFrame;
   }
 
-  // Keep short/medium sentences on a single page so the whole caption reads cleanly
   if (timedWords.length <= maxWordsPerPage) {
     return [
       {
@@ -62,7 +63,6 @@ function buildCaptionPages(
     ];
   }
 
-  // Split longer narration into balanced pages that stay comfortably inside safe height
   const pageCount = Math.ceil(timedWords.length / maxWordsPerPage);
   const perPage = Math.ceil(timedWords.length / pageCount);
   const pages: CaptionPage[] = [];
@@ -82,21 +82,26 @@ function buildCaptionPages(
 export const Captions: React.FC<{
   readonly text: string;
   readonly audioDurationSeconds?: number;
-  readonly accent: string;
-}> = ({ text, audioDurationSeconds, accent }) => {
+  readonly palette: ResolvedPalette;
+  readonly captionStyle?: CaptionStyle;
+}> = ({ text, audioDurationSeconds, palette, captionStyle = "pill" }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
   const speechFrames = useMemo(() => {
     if (audioDurationSeconds && audioDurationSeconds > 0) {
-      return Math.max(10, Math.min(durationInFrames, Math.round(audioDurationSeconds * fps)));
+      return Math.max(
+        10,
+        Math.min(durationInFrames, Math.round(audioDurationSeconds * fps)),
+      );
     }
     return Math.max(10, durationInFrames - Math.round(0.3 * fps));
   }, [audioDurationSeconds, durationInFrames, fps]);
 
+  const maxWords = captionStyle === "minimal" ? 8 : 10;
   const pages = useMemo(
-    () => buildCaptionPages(text, speechFrames, 10),
-    [text, speechFrames],
+    () => buildCaptionPages(text, speechFrames, maxWords),
+    [text, speechFrames, maxWords],
   );
 
   const activePage =
@@ -117,22 +122,25 @@ export const Captions: React.FC<{
         fontWeight: "700",
         maxWidth: CONTENT_WIDTH - 160,
         maxHeight: CAPTION_MAX_HEIGHT - 64,
-        maxFontSize: 42,
+        maxFontSize: captionStyle === "minimal" ? 46 : 42,
         minFontSize: 22,
         lineHeightRatio: 1.38,
       }),
-    [pageText],
+    [pageText, captionStyle],
   );
 
   if (!activePage) {
     return null;
   }
 
-  const entranceOpacity = interpolate(frame, [0, 6], [0, 1], {
+  const entranceOpacity = interpolate(frame, [0, 5], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.16, 1, 0.3, 1),
   });
+
+  const isMinimal = captionStyle === "minimal";
+  const isKinetic = captionStyle === "kinetic";
 
   return (
     <div
@@ -146,6 +154,7 @@ export const Captions: React.FC<{
         alignItems: "center",
         justifyContent: "center",
         pointerEvents: "none",
+        zIndex: 10,
       }}
     >
       <div
@@ -153,19 +162,24 @@ export const Captions: React.FC<{
           opacity: entranceOpacity,
           maxWidth: CONTENT_WIDTH,
           maxHeight: CAPTION_MAX_HEIGHT,
-          padding: "22px 32px",
+          padding: isMinimal ? "12px 24px" : "22px 32px",
           borderRadius: 24,
-          backgroundColor: "rgba(10, 14, 24, 0.86)",
-          border: `1.5px solid ${hexToRgba(accent, 0.28)}`,
-          boxShadow: "0 18px 48px rgba(0, 0, 0, 0.5)",
+          backgroundColor: isMinimal ? "transparent" : palette.captionBg,
+          border: isMinimal ? "none" : `1.5px solid ${palette.captionBorder}`,
+          boxShadow: isMinimal ? "none" : "0 18px 48px rgba(0, 0, 0, 0.42)",
           fontFamily: INTER_FONT,
           fontSize: fitted.fontSize,
           lineHeight: `${fitted.lineHeight}px`,
-          fontWeight: 700,
+          fontWeight: isMinimal ? 800 : 700,
           textAlign: "center",
           overflowWrap: "anywhere",
           wordBreak: "break-word",
           overflow: "hidden",
+          textShadow: isMinimal
+            ? palette.isLight
+              ? "0 2px 12px rgba(255, 255, 255, 0.85)"
+              : "0 4px 18px rgba(0, 0, 0, 0.9)"
+            : undefined,
         }}
       >
         {activePage.words.map((item, idx) => {
@@ -173,22 +187,47 @@ export const Captions: React.FC<{
             frame >= item.startFrame && frame <= item.endFrame;
           const isSpoken = frame > item.endFrame;
 
+          const activeColor =
+            palette.mode === "accent"
+              ? "#FDE047"
+              : palette.accent;
+          const baseTextColor = isMinimal
+            ? palette.textPrimary
+            : palette.captionText;
+          const pendingColor = isMinimal
+            ? palette.isLight
+              ? "rgba(15, 23, 42, 0.42)"
+              : "rgba(248, 250, 252, 0.52)"
+            : palette.captionMutedText;
+
+          const wordScale =
+            isKinetic && isCurrent
+              ? interpolate(
+                  frame,
+                  [item.startFrame, Math.min(item.endFrame, item.startFrame + 4)],
+                  [1.14, 1.04],
+                  { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+                )
+              : 1;
+
           return (
             <span
               key={`${idx}-${item.word}`}
               style={{
                 color: isCurrent
-                  ? accent
+                  ? activeColor
                   : isSpoken
-                    ? THEME.textPrimary
-                    : "rgba(248, 250, 252, 0.72)",
-                backgroundColor: isCurrent
-                  ? hexToRgba(accent, 0.16)
-                  : "transparent",
+                    ? baseTextColor
+                    : pendingColor,
+                backgroundColor:
+                  isCurrent && !isMinimal
+                    ? hexToRgba(activeColor, 0.18)
+                    : "transparent",
                 borderRadius: 8,
-                padding: isCurrent ? "2px 6px" : "2px 2px",
+                padding: isCurrent && !isMinimal ? "2px 6px" : "2px 2px",
                 marginRight: idx < activePage.words.length - 1 ? 8 : 0,
                 display: "inline-block",
+                scale: `${wordScale}`,
               }}
             >
               {item.word}

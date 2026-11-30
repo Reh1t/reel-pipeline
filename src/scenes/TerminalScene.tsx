@@ -1,7 +1,20 @@
+import { Audio } from "@remotion/media";
 import React, { useMemo } from "react";
-import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { INTER_FONT, MONO_FONT } from "../fonts";
-import { CONTENT_WIDTH, hexToRgba, STAGE_HEIGHT, THEME } from "../theme";
+import {
+  CONTENT_WIDTH,
+  hexToRgba,
+  type ResolvedPalette,
+  STAGE_HEIGHT,
+} from "../theme";
 import type { TerminalSceneData } from "../types";
 import { fitMonospaceLinesFontSize } from "../utils/fitTextBlock";
 
@@ -15,22 +28,44 @@ function normalizeOutput(output: TerminalSceneData["output"]): string[] {
 
 export const TerminalScene: React.FC<{
   readonly scene: TerminalSceneData;
-  readonly accent: string;
-}> = ({ scene, accent }) => {
+  readonly palette: ResolvedPalette;
+  readonly sfxEnabled?: boolean;
+}> = ({ scene, palette, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  const commands = useMemo(() => {
-    if (scene.commands && scene.commands.length > 0) return scene.commands;
-    if (scene.lines && scene.lines.length > 0) return scene.lines;
-    if (scene.command) return [scene.command];
-    return ["echo 'ready'"];
-  }, [scene.commands, scene.lines, scene.command]);
-
-  const outputLines = useMemo(
-    () => normalizeOutput(scene.output),
-    [scene.output],
-  );
+  const { commands, outputLines } = useMemo(() => {
+    const explicitOutput = normalizeOutput(scene.output);
+    if (scene.commands && scene.commands.length > 0) {
+      return { commands: scene.commands, outputLines: explicitOutput };
+    }
+    if (scene.command) {
+      return { commands: [scene.command], outputLines: explicitOutput };
+    }
+    if (scene.lines && scene.lines.length > 0) {
+      const hasPromptPrefix = scene.lines.some((l) =>
+        l.trimStart().startsWith("$ "),
+      );
+      if (hasPromptPrefix && explicitOutput.length === 0) {
+        const cmds: string[] = [];
+        const outs: string[] = [];
+        for (const line of scene.lines) {
+          const trimmedStart = line.trimStart();
+          if (trimmedStart.startsWith("$ ")) {
+            cmds.push(trimmedStart.slice(2));
+          } else {
+            outs.push(line);
+          }
+        }
+        return {
+          commands: cmds.length > 0 ? cmds : ["echo 'ready'"],
+          outputLines: outs,
+        };
+      }
+      return { commands: scene.lines, outputLines: explicitOutput };
+    }
+    return { commands: ["echo 'ready'"], outputLines: explicitOutput };
+  }, [scene.commands, scene.command, scene.lines, scene.output]);
 
   const prefixedCommands = useMemo(
     () => commands.map((cmd) => `$ ${cmd}`),
@@ -61,12 +96,11 @@ export const TerminalScene: React.FC<{
     [allLines, cardInnerWidth, cardBodyMaxHeight],
   );
 
-  // Typing budget: finish typing commands by ~50% of active audio (min 18 frames, max 60 frames)
   const speechFrames = Math.max(24, durationInFrames - Math.round(0.3 * fps));
   const hasOutput = outputLines.length > 0;
   const typingEndFrame = hasOutput
-    ? Math.max(18, Math.min(Math.round(speechFrames * 0.52), 65))
-    : Math.max(18, Math.min(Math.round(speechFrames * 0.72), 80));
+    ? Math.max(16, Math.min(Math.round(speechFrames * 0.45), 52))
+    : Math.max(18, Math.min(Math.round(speechFrames * 0.68), 72));
 
   const totalCommandChars = useMemo(
     () => commands.reduce((acc, c) => acc + c.length, 0),
@@ -81,7 +115,7 @@ export const TerminalScene: React.FC<{
   );
 
   const typingFinished = frame >= typingEndFrame;
-  const cursorVisible = Math.floor(frame / 8) % 2 === 0;
+  const cursorVisible = Math.floor(frame / 7) % 2 === 0;
 
   const outputStartFrame = typingEndFrame + 3;
   const outputSpan = Math.max(
@@ -102,19 +136,27 @@ export const TerminalScene: React.FC<{
       )
     : 0;
 
-  const cardOpacity = interpolate(frame, [0, 8], [0, 1], {
+  const cardOpacity = interpolate(frame, [0, 7], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.16, 1, 0.3, 1),
   });
 
-  const cardTranslateY = interpolate(frame, [0, 12], [28, 0], {
+  const cardTranslateY = interpolate(frame, [0, 10], [28, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.16, 1, 0.3, 1),
   });
 
-  // Compute partially typed command lines
+  // Periodic soft mechanical keystrokes during typing + pop when output starts
+  const keyTickFrames = useMemo(() => {
+    const ticks: number[] = [];
+    for (let f = 4; f < typingEndFrame; f += 5) {
+      ticks.push(f);
+    }
+    return ticks;
+  }, [typingEndFrame]);
+
   let remainingChars = typedCharsBudget;
   let activeCmdIndex = commands.length - 1;
   const renderedCommands = commands.map((cmd, idx) => {
@@ -134,6 +176,12 @@ export const TerminalScene: React.FC<{
     };
   });
 
+  // Always render terminal card in crisp dark terminal colors for authentic look
+  const termBg = palette.isLight ? "#0F172A" : palette.card;
+  const termHeader = palette.isLight ? "#1E293B" : palette.cardElevated;
+  const termText = "#F8FAFC";
+  const termOutputText = "#CBD5E1";
+
   return (
     <div
       style={{
@@ -145,16 +193,29 @@ export const TerminalScene: React.FC<{
         overflow: "hidden",
       }}
     >
+      {sfxEnabled
+        ? keyTickFrames.map((f) => (
+            <Sequence key={`key-${f}`} from={f} durationInFrames={4} layout="none">
+              <Audio src={staticFile("sfx/key.wav")} volume={0.14} />
+            </Sequence>
+          ))
+        : null}
+      {sfxEnabled && hasOutput ? (
+        <Sequence from={outputStartFrame} durationInFrames={8} layout="none">
+          <Audio src={staticFile("sfx/pop.wav")} volume={0.18} />
+        </Sequence>
+      ) : null}
+
       <div
         style={{
           opacity: cardOpacity,
           translate: `0px ${cardTranslateY}px`,
           width: "100%",
           maxHeight: STAGE_HEIGHT - 24,
-          backgroundColor: "#0B0F18",
-          border: `1.5px solid ${hexToRgba(accent, 0.32)}`,
+          backgroundColor: termBg,
+          border: `1.5px solid ${hexToRgba(palette.accent, 0.4)}`,
           borderRadius: 24,
-          boxShadow: `0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px ${hexToRgba(accent, 0.08)}`,
+          boxShadow: `0 24px 60px rgba(0, 0, 0, 0.48), 0 0 40px ${hexToRgba(palette.accent, 0.1)}`,
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -165,8 +226,8 @@ export const TerminalScene: React.FC<{
           style={{
             height: 60,
             padding: "0 24px",
-            backgroundColor: THEME.surfaceElevated,
-            borderBottom: `1px solid ${THEME.border}`,
+            backgroundColor: termHeader,
+            borderBottom: "1px solid rgba(255,255,255,0.1)",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -204,8 +265,8 @@ export const TerminalScene: React.FC<{
               fontFamily: INTER_FONT,
               fontSize: 20,
               fontWeight: 600,
-              color: THEME.textSecondary,
-              maxWidth: 520,
+              color: "#94A3B8",
+              maxWidth: 460,
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -213,7 +274,23 @@ export const TerminalScene: React.FC<{
           >
             {scene.title ?? "terminal"}
           </div>
-          <div style={{ width: 52 }} />
+          {scene.pasteBadge ? (
+            <div
+              style={{
+                padding: "4px 10px",
+                borderRadius: 8,
+                backgroundColor: hexToRgba(palette.accent, 0.2),
+                color: palette.accent,
+                fontFamily: MONO_FONT,
+                fontSize: 14,
+                fontWeight: 700,
+              }}
+            >
+              {scene.pasteBadge}
+            </div>
+          ) : (
+            <div style={{ width: 52 }} />
+          )}
         </div>
 
         {/* Terminal body */}
@@ -240,13 +317,13 @@ export const TerminalScene: React.FC<{
               <div
                 key={`cmd-${idx}`}
                 style={{
-                  color: THEME.textPrimary,
+                  color: termText,
                   whiteSpace: "pre-wrap",
                   overflowWrap: "anywhere",
                   wordBreak: "break-word",
                 }}
               >
-                <span style={{ color: accent, fontWeight: 700 }}>$ </span>
+                <span style={{ color: palette.accent, fontWeight: 700 }}>$ </span>
                 <span>{cmd.text}</span>
                 {showCursorHere ? (
                   <span
@@ -254,7 +331,7 @@ export const TerminalScene: React.FC<{
                       display: "inline-block",
                       width: Math.max(10, Math.round(fitted.fontSize * 0.55)),
                       height: Math.round(fitted.fontSize * 1.05),
-                      backgroundColor: cursorVisible ? accent : "transparent",
+                      backgroundColor: cursorVisible ? palette.accent : "transparent",
                       verticalAlign: "text-bottom",
                       marginLeft: 3,
                       borderRadius: 2,
@@ -265,29 +342,32 @@ export const TerminalScene: React.FC<{
             );
           })}
 
-          {outputLines.slice(0, visibleOutputCount).map((line, idx) => (
-            <div
-              key={`out-${idx}`}
-              style={{
-                color: THEME.textSecondary,
-                whiteSpace: "pre-wrap",
-                overflowWrap: "anywhere",
-                wordBreak: "break-word",
-              }}
-            >
-              {line || " "}
-            </div>
-          ))}
+          {outputLines.slice(0, visibleOutputCount).map((line, idx) => {
+            const hasCheck = line.includes("✔") || line.includes("✓");
+            return (
+              <div
+                key={`out-${idx}`}
+                style={{
+                  color: hasCheck ? "#86EFAC" : termOutputText,
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                  wordBreak: "break-word",
+                }}
+              >
+                {line || " "}
+              </div>
+            );
+          })}
 
           {typingFinished ? (
-            <div style={{ color: THEME.textPrimary, marginTop: 4 }}>
-              <span style={{ color: accent, fontWeight: 700 }}>$ </span>
+            <div style={{ color: termText, marginTop: 4 }}>
+              <span style={{ color: palette.accent, fontWeight: 700 }}>$ </span>
               <span
                 style={{
                   display: "inline-block",
                   width: Math.max(10, Math.round(fitted.fontSize * 0.55)),
                   height: Math.round(fitted.fontSize * 1.05),
-                  backgroundColor: cursorVisible ? accent : "transparent",
+                  backgroundColor: cursorVisible ? palette.accent : "transparent",
                   verticalAlign: "text-bottom",
                   borderRadius: 2,
                 }}

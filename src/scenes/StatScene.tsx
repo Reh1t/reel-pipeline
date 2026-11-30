@@ -1,9 +1,24 @@
+import { Audio } from "@remotion/media";
 import React, { useMemo } from "react";
-import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  Sequence,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { INTER_FONT } from "../fonts";
-import { CONTENT_WIDTH, hexToRgba, STAGE_HEIGHT, THEME } from "../theme";
+import {
+  CONTENT_WIDTH,
+  hexToRgba,
+  type ResolvedPalette,
+  STAGE_HEIGHT,
+} from "../theme";
 import type { StatSceneData } from "../types";
 import { fitSingleLineFontSize, fitWrappedText } from "../utils/fitTextBlock";
+import { RichText, stripRichMarkers } from "../components/RichText";
 
 function parseNumericTarget(raw: number | string): {
   target: number;
@@ -33,8 +48,9 @@ function parseNumericTarget(raw: number | string): {
 
 export const StatScene: React.FC<{
   readonly scene: StatSceneData;
-  readonly accent: string;
-}> = ({ scene, accent }) => {
+  readonly palette: ResolvedPalette;
+  readonly sfxEnabled?: boolean;
+}> = ({ scene, palette, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
@@ -47,10 +63,11 @@ export const StatScene: React.FC<{
   const unit = scene.unit ?? inlineSuffix;
   const label = (scene.label ?? "").trim();
   const sublabel = scene.sublabel?.trim();
+  const isRing = scene.variant === "ring";
 
   const countDuration = Math.max(
     18,
-    Math.min(Math.round((durationInFrames - Math.round(0.3 * fps)) * 0.65), 48),
+    Math.min(Math.round((durationInFrames - Math.round(0.3 * fps)) * 0.6), 44),
   );
 
   const progress = interpolate(frame, [2, countDuration], [0, 1], {
@@ -79,24 +96,24 @@ export const StatScene: React.FC<{
         text: fullTargetDisplay,
         fontFamily: INTER_FONT,
         fontWeight: "800",
-        maxWidth: CONTENT_WIDTH - 96,
-        maxFontSize: 148,
-        minFontSize: 44,
+        maxWidth: isRing ? CONTENT_WIDTH - 220 : CONTENT_WIDTH - 96,
+        maxFontSize: isRing ? 112 : 148,
+        minFontSize: 40,
         letterSpacing: "-0.03em",
       }),
-    [fullTargetDisplay],
+    [fullTargetDisplay, isRing],
   );
 
   const labelFitted = useMemo(
     () =>
       fitWrappedText({
-        text: label || "Metric",
+        text: stripRichMarkers(label || "Metric"),
         fontFamily: INTER_FONT,
         fontWeight: "700",
         maxWidth: CONTENT_WIDTH - 96,
-        maxHeight: 240,
-        maxFontSize: 48,
-        minFontSize: 26,
+        maxHeight: 220,
+        maxFontSize: 46,
+        minFontSize: 24,
         lineHeightRatio: 1.22,
       }),
     [label],
@@ -106,7 +123,7 @@ export const StatScene: React.FC<{
     () =>
       sublabel
         ? fitWrappedText({
-            text: sublabel,
+            text: stripRichMarkers(sublabel),
             fontFamily: INTER_FONT,
             fontWeight: "500",
             maxWidth: CONTENT_WIDTH - 112,
@@ -122,13 +139,25 @@ export const StatScene: React.FC<{
   const cardSpring = spring({
     frame,
     fps,
-    config: { damping: 16, stiffness: 120 },
+    config: { damping: 14, stiffness: 150 },
   });
-  const cardScale = 0.9 + cardSpring * 0.1;
-  const cardOpacity = interpolate(frame, [0, 8], [0, 1], {
+  const settlePunch =
+    frame >= countDuration
+      ? 1 +
+        Math.sin(
+          Math.min(1, (frame - countDuration) / 10) * Math.PI,
+        ) *
+          0.035
+      : 1;
+  const cardScale = (0.9 + cardSpring * 0.1) * settlePunch;
+  const cardOpacity = interpolate(frame, [0, 7], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
+
+  const ringRadius = 112;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - progress);
 
   return (
     <div
@@ -141,17 +170,23 @@ export const StatScene: React.FC<{
         overflow: "hidden",
       }}
     >
+      {sfxEnabled ? (
+        <Sequence from={countDuration} durationInFrames={10} layout="none">
+          <Audio src={staticFile("sfx/pop.wav")} volume={0.2} />
+        </Sequence>
+      ) : null}
+
       <div
         style={{
           opacity: cardOpacity,
           scale: `${cardScale}`,
           width: "100%",
           maxHeight: STAGE_HEIGHT - 32,
-          padding: "56px 40px",
+          padding: isRing ? "40px 36px" : "56px 40px",
           borderRadius: 32,
-          backgroundColor: THEME.surface,
-          border: `1.5px solid ${hexToRgba(accent, 0.35)}`,
-          boxShadow: `0 28px 72px rgba(0, 0, 0, 0.55), 0 0 64px ${hexToRgba(accent, 0.1)}`,
+          backgroundColor: palette.card,
+          border: `1.5px solid ${hexToRgba(palette.accent, 0.35)}`,
+          boxShadow: `0 28px 72px rgba(0, 0, 0, 0.42), 0 0 64px ${hexToRgba(palette.accent, 0.1)}`,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -162,62 +197,130 @@ export const StatScene: React.FC<{
           overflow: "hidden",
         }}
       >
-        {/* Value + Unit */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "center",
-            flexWrap: "wrap",
-            gap: 12,
-            maxWidth: "100%",
-            fontVariantNumeric: "tabular-nums",
-            lineHeight: 1.05,
-          }}
-        >
-          <span
-            style={{
-              fontSize: valueFontSize,
-              fontWeight: 800,
-              letterSpacing: "-0.03em",
-              color: THEME.textPrimary,
-            }}
-          >
-            {prefix}
-            {formattedCurrent}
-          </span>
-          {unit ? (
-            <span
-              style={{
-                fontSize: Math.max(28, Math.round(valueFontSize * 0.52)),
-                fontWeight: 800,
-                color: accent,
-              }}
-            >
-              {unit}
-            </span>
-          ) : null}
-        </div>
-
-        {/* Animated progress meter */}
-        <div
-          style={{
-            width: "72%",
-            height: 8,
-            borderRadius: 999,
-            backgroundColor: "rgba(255, 255, 255, 0.08)",
-            overflow: "hidden",
-          }}
-        >
+        {isRing ? (
           <div
             style={{
-              width: `${Math.round(progress * 100)}%`,
-              height: "100%",
-              borderRadius: 999,
-              backgroundColor: accent,
+              position: "relative",
+              width: 260,
+              height: 260,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
             }}
-          />
-        </div>
+          >
+            <svg width={260} height={260} viewBox="0 0 260 260">
+              <circle
+                cx={130}
+                cy={130}
+                r={ringRadius}
+                fill="none"
+                stroke={palette.borderStrong}
+                strokeWidth={14}
+              />
+              <circle
+                cx={130}
+                cy={130}
+                r={ringRadius}
+                fill="none"
+                stroke={palette.accent}
+                strokeWidth={14}
+                strokeLinecap="round"
+                strokeDasharray={ringCircumference}
+                strokeDashoffset={ringOffset}
+                transform="rotate(-90 130 130)"
+              />
+            </svg>
+            <div
+              style={{
+                position: "absolute",
+                display: "flex",
+                alignItems: "baseline",
+                justifyContent: "center",
+                gap: 6,
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: Math.min(72, valueFontSize),
+                  fontWeight: 800,
+                  color: palette.textPrimary,
+                }}
+              >
+                {prefix}
+                {formattedCurrent}
+              </span>
+              {unit ? (
+                <span
+                  style={{
+                    fontSize: Math.max(24, Math.round(Math.min(72, valueFontSize) * 0.48)),
+                    fontWeight: 800,
+                    color: palette.accent,
+                  }}
+                >
+                  {unit}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "baseline",
+                justifyContent: "center",
+                flexWrap: "wrap",
+                gap: 12,
+                maxWidth: "100%",
+                fontVariantNumeric: "tabular-nums",
+                lineHeight: 1.05,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: valueFontSize,
+                  fontWeight: 800,
+                  letterSpacing: "-0.03em",
+                  color: palette.textPrimary,
+                }}
+              >
+                {prefix}
+                {formattedCurrent}
+              </span>
+              {unit ? (
+                <span
+                  style={{
+                    fontSize: Math.max(28, Math.round(valueFontSize * 0.52)),
+                    fontWeight: 800,
+                    color: palette.accent,
+                  }}
+                >
+                  {unit}
+                </span>
+              ) : null}
+            </div>
+
+            <div
+              style={{
+                width: "72%",
+                height: 8,
+                borderRadius: 999,
+                backgroundColor: palette.border,
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  width: `${Math.round(progress * 100)}%`,
+                  height: "100%",
+                  borderRadius: 999,
+                  backgroundColor: palette.accent,
+                }}
+              />
+            </div>
+          </>
+        )}
 
         {/* Label */}
         <div
@@ -225,14 +328,14 @@ export const StatScene: React.FC<{
             fontSize: labelFitted.fontSize,
             lineHeight: `${labelFitted.lineHeight}px`,
             fontWeight: 700,
-            color: THEME.textPrimary,
+            color: palette.textPrimary,
             textAlign: "center",
             maxWidth: "100%",
             overflowWrap: "anywhere",
             wordBreak: "break-word",
           }}
         >
-          {label}
+          <RichText text={label} accentColor={palette.accent} />
         </div>
 
         {sublabel && sublabelFitted ? (
@@ -241,14 +344,14 @@ export const StatScene: React.FC<{
               fontSize: sublabelFitted.fontSize,
               lineHeight: `${sublabelFitted.lineHeight}px`,
               fontWeight: 500,
-              color: THEME.textSecondary,
+              color: palette.textSecondary,
               textAlign: "center",
               maxWidth: "100%",
               overflowWrap: "anywhere",
               wordBreak: "break-word",
             }}
           >
-            {sublabel}
+            <RichText text={sublabel} accentColor={palette.accent} />
           </div>
         ) : null}
       </div>

@@ -1,33 +1,138 @@
 {
-  "title": "Local Reel Pipeline Demo",
-  "accent": "#38BDF8",
+  "title": "Local Reel Pipeline v2 Showcase",
+  "theme": "editorial",
+  "accent": "#F97316",
+  "captionStyle": "kinetic",
+  "sfx": true,
   "scenes": [
     {
       "type": "hook",
-      "badge": "100% LOCAL PIPELINE",
-      "text": "JSON script to vertical reel in one command",
-      "subtext": "Cloned voice, code visuals, and safe-zone captions",
-      "say": "Turn a single JSON script into a vertical reel with cloned local voice and code visuals."
+      "style": "selection",
+      "surface": "dark",
+      "backdrop": "shapes",
+      "transition": "zoom",
+      "camera": "push",
+      "badge": "ZERO EDITING SKILLS",
+      "text": "I can't *edit* video.",
+      "subtext": "So I taught my laptop to direct, cut, and animate for me",
+      "say": "I can't edit video. So I taught my laptop to direct and animate for me."
     },
     {
-      "type": "terminal",
-      "title": "pwsh - reel-pipeline",
-      "commands": [
-        ".\\make.ps1"
+      "type": "beats",
+      "surface": "paper",
+      "flipSurface": true,
+      "transition": "whip-up",
+      "camera": "punch",
+      "beats": [
+        { "text": "One *script*", "style": "pill" },
+        { "text": "My *cloned* voice", "style": "selection", "surface": "dark" },
+        { "text": "Fast *motion* cuts", "surface": "paper" },
+        { "text": "Zero *cloud* fees", "surface": "accent", "stamp": "LOCAL GPU" }
       ],
-      "output": [
-        "[1/2] Synthesized 3 scenes on RTX 3070 Ti",
-        "[2/2] Rendered 1080x1920 MP4 -> out/video.mp4"
-      ],
-      "say": "One command generates speech on your GPU and renders every frame with Remotion."
+      "say": "One script becomes my cloned voice, fast motion cuts, and zero cloud fees."
     },
     {
       "type": "stat",
-      "value": 100,
-      "unit": "% local",
-      "label": "Zero cloud APIs or per-minute rendering fees",
-      "sublabel": "Powered by Chatterbox TTS + Remotion on RTX 3070 Ti",
-      "say": "One hundred percent local rendering at zero dollars per video on your own GPU."
+      "variant": "ring",
+      "surface": "dark",
+      "transition": "whip-left",
+      "value": 8,
+      "unit": "GB",
+      "label": "Laptop VRAM. *No* cloud APIs.",
+      "sublabel": "Chatterbox TTS + Remotion running 100% locally",
+      "say": "My whole setup is one laptop with eight gigabytes of video memory and no cloud APIs."
+    },
+    {
+      "type": "repo",
+      "surface": "paper",
+      "backdrop": "code",
+      "transition": "whip-up",
+      "root": "reel-pipeline",
+      "files": [
+        "video.json",
+        "voice.py",
+        "sfx.py",
+        "make.ps1",
+        "src/scenes/",
+        "public/audio/"
+      ],
+      "highlight": "video.json",
+      "say": "Everything lives in one folder, and one JSON file controls every scene and beat."
+    },
+    {
+      "type": "timeline",
+      "surface": "dark",
+      "transition": "pop",
+      "title": "AUTO-SYNCED TIMELINE",
+      "preview": "Audio duration drives every cut",
+      "clips": [
+        { "label": "Hook", "badge": "selection" },
+        { "label": "4 Beats", "badge": "0.8s cuts", "accent": true },
+        { "label": "8GB Ring", "badge": "stat" },
+        { "label": "Terminal", "badge": "SFX" }
+      ],
+      "say": "Instead of guessing clip lengths, the pipeline measures each audio file and locks every cut."
+    },
+    {
+      "type": "diff",
+      "surface": "light",
+      "transition": "whip-left",
+      "file": "voice.py",
+      "removed": [
+        "scene[\"seconds\"] = 4.0  # guess"
+      ],
+      "added": [
+        "scene[\"seconds\"] = round(duration + 0.3, 3)"
+      ],
+      "say": "Timing stays exact down to the frame, with zero awkward pauses."
+    },
+    {
+      "type": "terminal",
+      "surface": "dark",
+      "transition": "whip-up",
+      "title": "pwsh - reel-pipeline",
+      "pasteBadge": "1 COMMAND",
+      "lines": [
+        "$ .\\make.ps1",
+        "voice   ✔ 9 scenes cloned on RTX 3070 Ti",
+        "sfx     ✔ local pops, clicks & whooshes",
+        "render  ✔ 1080x1920 · 30fps -> out/video.mp4"
+      ],
+      "say": "One command clones my voice, mixes sound effects, and renders the vertical video."
+    },
+    {
+      "type": "chat",
+      "surface": "paper",
+      "transition": "pop",
+      "title": "Comments",
+      "messages": [
+        {
+          "author": "alex_dev",
+          "text": "Can it actually do fast kinetic beats and light/dark flips?",
+          "likes": "1,420"
+        },
+        {
+          "author": "@reh1t",
+          "text": "Yes — pure React, Remotion, and local CUDA voice.",
+          "side": "right",
+          "highlight": true,
+          "stamp": "SHIPPED"
+        }
+      ],
+      "say": "Fast kinetic beats, light and dark flips, and all of it rendered locally on my laptop."
+    },
+    {
+      "type": "cta",
+      "surface": "dark",
+      "backdrop": "shapes",
+      "transition": "zoom",
+      "badge": "BUILT IN PUBLIC",
+      "text": "Follow *the* build",
+      "sub": "Applied AI Engineer",
+      "buttonText": "+ Follow",
+      "clickedText": "✓ Following",
+      "stamp": "$0 STACK",
+      "say": "I'm Rehan, an applied AI engineer building this in public. Follow for the next upgrade."
     }
   ]
 }

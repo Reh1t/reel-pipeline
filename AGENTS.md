@@ -1,6 +1,6 @@
 # AGENTS.md — Coding Agent Instructions for `reel-pipeline`
 
-This repository turns a `video.json` script into a vertical **1080x1920 @ 30fps** MP4 (`out/video.mp4`) using local CUDA voice generation (**Chatterbox TTS** in `.venv`) and **Remotion**.
+This repository turns a `video.json` script into a vertical **1080x1920 @ 30fps** MP4 (`out/video.mp4`) using local CUDA voice generation (**Chatterbox TTS** in `.venv`), procedural SFX (`sfx.py`), and **Remotion**.
 
 Any coding agent asked to create or update a video can do so by authoring `video.json` and running `.\make.ps1` — no code edits or paid APIs are needed.
 
@@ -8,16 +8,17 @@ Any coding agent asked to create or update a video can do so by authoring `video
 
 ## 3-Step "Make a New Video" Guide
 
-1. **Author `video.json`** in the repository root (`d:\Coding\Personal Projects\video\reel-pipeline\video.json`) following the schema and copy rules below. Update `branding.json` only if the user provides new `name`, `title`, or `handle` values.
-2. **Build the video** with one command:
+1. **Author `video.json`** in the repository root using the schema and pacing rules below (or check `examples/` for templates). Update `branding.json` only if the user specifies new `name`, `title`, or `handle` values.
+2. **Validate & build the video**:
    ```powershell
-   .\make.ps1
+   npm run validate
+   .\make.ps1        # or ./make.sh on Linux/macOS
    ```
-   - `make.ps1` invokes `.\.venv\Scripts\python.exe voice.py`, which loads `ChatterboxTTS` once on CUDA, generates `public/audio/scene-01.wav`, `scene-02.wav`, ..., sets each scene's `seconds = audioDuration + 0.3`, and writes `public/video.resolved.json`.
+   - `make.ps1` runs `.\.venv\Scripts\python.exe voice.py`, which ensures `public/sfx/*.wav`, generates `public/audio/scene-NN.wav`, sets each scene's `seconds = audioDuration + 0.3`, and writes `public/video.resolved.json`.
    - Then `make.ps1` runs `npx remotion render Reel out/video.mp4`.
 3. **Verify visually and structurally**:
    - Inspect `public/video.resolved.json` for expected scenes and durations.
-   - Render one still frame per scene (`npx remotion render Reel out/stills --frames=... --image-format=png`) and verify zero overflow or overlap.
+   - Render check frames with `npx remotion still Reel out/stills/scene-N.png --frame=<FRAME>` and verify zero overflow or overlap.
    - If you edited any `.ts`/`.tsx` files, run `npm run lint` (`eslint src && tsc`).
 
 ---
@@ -26,135 +27,57 @@ Any coding agent asked to create or update a video can do so by authoring `video
 
 - **Do NOT edit `public/video.resolved.json` or `public/audio/*` manually.** `voice.py` overwrites them from `video.json`.
 - **Do NOT set `seconds` or `audio` in `video.json`.** `voice.py` computes `seconds = audioDuration + 0.3` automatically.
-- **Keep `"say"` natural for TTS.** Spell out technical punctuation/abbreviations cleanly when helpful (e.g., `"voice dot py"` instead of `"voice.py"`, `"ninety-six percent"` or `"96%"`, `"p95"` -> `"P 95"` if ambiguous), and keep each scene concise (~1–2 short sentences, ~8–22 words) so captions and pacing stay snappy.
-- **No external images or paid APIs.** All visuals are code-rendered React/SVG components.
-- **Respect safe zones and card density.** Text auto-wraps and auto-shrinks via `src/utils/fitTextBlock.ts`, but keep items readable on mobile:
-  - `diff`: aim for 4–10 lines
-  - `repo`: aim for 4–10 items
-  - `flow`: aim for 3–5 steps
-  - `terminal`: aim for 1–3 commands and 2–6 output lines
-- **Voice prompt behavior:** If `my_voice.wav` exists in the repo root, `voice.py` clones that voice; if absent, it uses Chatterbox's default voice and logs a warning.
+- **Keep `"say"` concise and TTS-friendly (~8–24 words per scene).** Chatterbox has a 1,000-token cap per call; spell out code tokens when needed (`"voice dot py"`, `"P 95"`, `"dot P S one"`).
+- **Use fast pacing & contrast for engaging reels.** Prefer mixing scene types, flipping `"surface"` polarity (`"dark"` / `"paper"` / `"light"` / `"accent"`), using `"beats"` for rapid micro-cuts inside one sentence, and wrapping key words in `*italic*` (`Instrument Serif` italic + accent color).
+- **No external images or paid APIs.** All visuals and SFX are code-generated locally.
+- **Keep lists readable on mobile:** aim for 4–8 `diff` lines, 4–8 `repo` items, 3–5 `flow` steps, 3–5 `beats` per scene, and 1–3 `chat` messages.
 
 ---
 
 ## Complete `video.json` Schema (`src/types.ts`)
 
-Top-level JSON object:
+### Top-Level JSON Object
 
 ```ts
 type VideoScript = {
-  title?: string;   // Optional metadata title
-  accent?: string;  // Single hex accent color (default "#38BDF8")
-  scenes: Scene[];  // Ordered array of scenes (required, non-empty)
+  title?: string;
+  theme?: "midnight" | "editorial" | "neon" | "emerald" | "studio-light"; // default "midnight"
+  accent?: string;          // Custom hex override (e.g. "#F97316", "#38BDF8")
+  autoContrast?: boolean;   // Alternate dark/paper surface across scenes
+  backdrop?: "grid" | "dots" | "shapes" | "code" | "clean";
+  camera?: "none" | "push" | "pull" | "float" | "punch";             // default "push"
+  transition?: "none" | "pop" | "whip-up" | "whip-left" | "zoom";    // default "pop"
+  captionStyle?: "pill" | "minimal" | "kinetic";                     // default "pill"
+  sfx?: boolean;                                                     // default true
+  scenes: Scene[];
 };
 ```
 
-Every scene object MUST include:
-- `type`: `"hook" | "terminal" | "stat" | "diff" | "repo" | "flow" | "cta"`
-- `say`: `string` (non-empty spoken script; also shown as word-highlighted captions at ~70% screen height)
+Every scene MUST have `type` and non-empty `say`, and MAY override `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, and `sfx`.
 
-### Scene Type Schemas
+### All 10 Scene Types
 
-#### 1. `"hook"` — Big centered headline, spring-in animation
-```ts
-{
-  type: "hook";
-  say: string;         // Required
-  text?: string;       // Primary big headline (aliases: "headline", "title"; falls back to "say")
-  subtext?: string;    // Optional supporting line under the accent bar
-  badge?: string;      // Optional uppercase pill above the headline
-}
-```
-
-#### 2. `"terminal"` — Types command lines with blinking cursor, then prints output
-```ts
-{
-  type: "terminal";
-  say: string;               // Required
-  title?: string;            // Window bar title (default "terminal")
-  commands?: string[];       // Commands typed with "$ " prefix (aliases: "lines", "command")
-  output?: string[] | string;// Output printed line-by-line after typing finishes
-}
-```
-
-#### 3. `"stat"` — Animated numeric counter with unit and label
-```ts
-{
-  type: "stat";
-  say: string;             // Required
-  value: number | string;  // Required target number (e.g. 100, 4.5, "99.9%")
-  label: string;           // Required primary metric description
-  prefix?: string;         // Optional prefix before number (e.g. "$")
-  unit?: string;           // Optional unit beside number in accent color (e.g. "% local", "ms")
-  sublabel?: string;       // Optional detail text below label
-  decimals?: number;       // Optional fixed decimal count (auto-inferred if omitted)
-}
-```
-
-#### 4. `"diff"` — Code diff card with green/red line highlighting
-```ts
-{
-  type: "diff";
-  say: string;             // Required
-  filename?: string;       // Header filename (default "patch.diff")
-  lines: Array<
-    | string               // Prefix with "+" (add), "-" (remove), or " " (context)
-    | {
-        type?: "add" | "remove" | "context";
-        code: string;
-        lineNumber?: number;
-      }
-  >;
-}
-```
-
-#### 5. `"repo"` — File-tree card with folder/file icons and optional notes
-```ts
-{
-  type: "repo";
-  say: string;             // Required
-  repo?: string;           // Repo title in header (aliases: "name", "title"; default "repository")
-  branch?: string;         // Branch pill (default "main")
-  items: Array<            // Aliases: "files", "tree"
-    | string               // Path string; trailing "/" renders folder icon
-    | {
-        path: string;
-        kind?: "dir" | "file";
-        note?: string;
-        highlight?: boolean;
-      }
-  >;
-}
-```
-
-#### 6. `"flow"` — Step boxes connected with animated arrows
-```ts
-{
-  type: "flow";
-  say: string;             // Required
-  title?: string;          // Optional heading above boxes
-  direction?: "vertical" | "horizontal";
-  steps: Array<            // Aliases: "nodes", "boxes"
-    | string
-    | {
-        label: string;
-        detail?: string;
-        accent?: boolean;  // Defaults to true on final step
-      }
-  >;
-}
-```
-
-#### 7. `"cta"` — Closing card with handle and one-line call to action
-```ts
-{
-  type: "cta";
-  say: string;             // Required
-  handle?: string;         // Defaults to branding.json "handle"
-  line?: string;           // One-line call to action (aliases: "text", "tagline"; falls back to "say")
-  badge?: string;          // Optional uppercase badge above handle
-}
-```
+1. **`"hook"`**
+   `{ type: "hook", say, text?: string /* aliases: headline, title */, subtext?, badge?, style?: "default" | "selection" | "editorial" | "stamp", stamp? }`
+2. **`"beats"`** (rapid kinetic cuts within one voiceover)
+   `{ type: "beats", say, flipSurface?: boolean, beats: Array<string | { text, sub?, style?: "pop" | "selection" | "pill" | "stamp" | "code", surface?, stamp?, weight? }> }`
+3. **`"terminal"`**
+   `{ type: "terminal", say, title?, commands?: string[] /* or lines, command */, output?: string[] | string, pasteBadge? }`
+   *(If `lines` has `"$ cmd"` entries followed by non-`"$ "` output lines and `output` is omitted, commands and output are split automatically.)*
+4. **`"stat"`**
+   `{ type: "stat", say, value: number | string, label: string, prefix?, unit?, sublabel?, decimals?, variant?: "bar" | "ring" }`
+5. **`"diff"`**
+   `{ type: "diff", say, filename?: string /* alias: file */, lines?: Array<string | { type?: "add" | "remove" | "context", code, lineNumber? }>, removed?: string[], added?: string[] }`
+6. **`"repo"`**
+   `{ type: "repo", say, repo?: string /* aliases: root, name, title */, branch?, highlight?: string | string[], items?: Array<string | { path, kind?: "dir" | "file", note?, highlight? }> /* aliases: files, tree */ }`
+7. **`"flow"`**
+   `{ type: "flow", say, title?, steps?: Array<string | { label, detail?, accent? }> /* aliases: nodes, boxes */ }`
+8. **`"timeline"`**
+   `{ type: "timeline", say, title?, preview?, clips: Array<string | { label, badge?, accent? }> }`
+9. **`"chat"`**
+   `{ type: "chat", say, title?, messages: Array<{ author?, text, side?: "left" | "right", likes?, highlight?, stamp? }> }`
+10. **`"cta"`**
+    `{ type: "cta", say, handle?, line?: string /* aliases: text, tagline */, sub?: string /* alias: subtext */, badge?, buttonText?, clickedText?, stamp? }`
 
 ---
 
@@ -162,89 +85,94 @@ Every scene object MUST include:
 
 ```json
 {
-  "title": "Why Local TTS Matters",
-  "accent": "#38BDF8",
+  "title": "Local Reel Pipeline Showcase",
+  "theme": "editorial",
+  "accent": "#F97316",
+  "captionStyle": "kinetic",
+  "sfx": true,
   "scenes": [
     {
       "type": "hook",
-      "badge": "ZERO API COST",
-      "text": "Clone your voice locally in seconds",
-      "subtext": "No subscriptions, no rate limits, no audio leaving your GPU",
-      "say": "Stop paying per character for voiceovers when your laptop GPU can clone your voice locally."
+      "style": "selection",
+      "surface": "dark",
+      "transition": "zoom",
+      "badge": "ZERO EDITING",
+      "text": "I can't *edit* video.",
+      "subtext": "So I taught my laptop to direct for me",
+      "say": "I can't edit video. So I taught my laptop to direct for me."
     },
     {
-      "type": "repo",
-      "repo": "reel-pipeline",
-      "branch": "main",
-      "items": [
-        "video.json",
-        { "path": "voice.py", "note": "Chatterbox CUDA TTS", "highlight": true },
-        { "path": "src/", "kind": "dir" },
-        { "path": "src/Composition.tsx", "note": "1080x1920 @ 30fps" },
-        "make.ps1"
+      "type": "beats",
+      "surface": "paper",
+      "flipSurface": true,
+      "beats": [
+        { "text": "One *script*", "style": "pill" },
+        { "text": "My *cloned* voice", "style": "selection", "surface": "dark" },
+        { "text": "Zero *cloud* fees", "surface": "accent", "stamp": "LOCAL GPU" }
       ],
-      "say": "You only edit one JSON script, and Python plus Remotion handle the rest."
-    },
-    {
-      "type": "diff",
-      "filename": "voice.py",
-      "lines": [
-        "- audio = paid_cloud_tts(scene[\"say\"])",
-        "+ model = ChatterboxTTS.from_pretrained(device=\"cuda\")",
-        "+ wav = model.generate(scene[\"say\"])",
-        "  scene[\"seconds\"] = round(duration + 0.3, 3)"
-      ],
-      "say": "Replacing a paid API call with local Chatterbox inference keeps every byte on disk."
-    },
-    {
-      "type": "flow",
-      "title": "End-to-End Pipeline",
-      "steps": [
-        { "label": "video.json", "detail": "Script, scene types, and narration" },
-        { "label": "voice.py (CUDA)", "detail": "Generates WAVs and exact durations" },
-        { "label": "Remotion Render", "detail": "Outputs 1080x1920 MP4", "accent": true }
-      ],
-      "say": "Your script flows from local speech synthesis straight into a vertical Remotion render."
-    },
-    {
-      "type": "terminal",
-      "title": "pwsh - reel-pipeline",
-      "commands": [
-        ".\\make.ps1"
-      ],
-      "output": [
-        "Using CUDA device: NVIDIA GeForce RTX 3070 Ti Laptop GPU",
-        "Wrote public\\video.resolved.json",
-        "Done -> out\\video.mp4"
-      ],
-      "say": "Run make dot P S one once and wait for the finished MP4."
+      "say": "One script becomes my cloned voice and zero cloud fees."
     },
     {
       "type": "stat",
-      "value": 100,
-      "unit": "% local",
-      "label": "Zero cloud voice or rendering fees",
-      "sublabel": "Runs offline on your RTX 3070 Ti after setup",
-      "say": "One hundred percent local inference and rendering, with zero dollars per video."
+      "variant": "ring",
+      "surface": "dark",
+      "value": 8,
+      "unit": "GB",
+      "label": "Laptop GPU. *No* cloud.",
+      "say": "My setup is one laptop with eight gigabytes of video memory."
+    },
+    {
+      "type": "repo",
+      "surface": "paper",
+      "root": "reel-pipeline",
+      "files": ["video.json", "voice.py", "make.ps1", "src/"],
+      "highlight": "video.json",
+      "say": "One JSON file describes the entire video."
+    },
+    {
+      "type": "diff",
+      "surface": "light",
+      "file": "voice.py",
+      "removed": ["s[\"seconds\"] = 4.0  # guess"],
+      "added": ["s[\"seconds\"] = round(duration + 0.3, 3)"],
+      "say": "The code measures exact audio duration instead of guessing."
+    },
+    {
+      "type": "timeline",
+      "surface": "dark",
+      "title": "AUTO-SYNCED",
+      "preview": "Every cut locked to voice",
+      "clips": ["Hook", { "label": "Beats", "accent": true }, "Repo", "CTA"],
+      "say": "Every clip locks automatically to the voiceover timeline."
+    },
+    {
+      "type": "terminal",
+      "surface": "dark",
+      "lines": [
+        "$ .\\make.ps1",
+        "✔ voice  8 scenes",
+        "✔ saved  out/video.mp4"
+      ],
+      "say": "One command builds everything locally."
+    },
+    {
+      "type": "chat",
+      "surface": "paper",
+      "title": "Comments",
+      "messages": [
+        { "author": "dev", "text": "Does this run 100% locally?", "likes": 420 },
+        { "author": "@reh1t", "text": "Yes — pure code and local CUDA.", "side": "right", "highlight": true, "stamp": "SHIPPED" }
+      ],
+      "say": "All rendered offline on your own machine."
     },
     {
       "type": "cta",
-      "badge": "TRY IT LOCALLY",
-      "line": "Drop your script into video.json and run .\\make.ps1",
-      "say": "Follow for more local dev workflows, and try building your first reel today."
+      "surface": "dark",
+      "text": "Follow *the* build",
+      "sub": "Applied AI Engineer",
+      "stamp": "$0 STACK",
+      "say": "Follow for more local AI tooling."
     }
   ]
 }
 ```
-
----
-
-## Verification & Troubleshooting
-
-- **Composition & static checks:** `npm run lint` must exit `0`.
-- **Inspecting frames:** Compute cumulative frame offsets from `public/video.resolved.json` (`Math.round(seconds * 30)` per scene) and run:
-  ```powershell
-  npx remotion render Reel out/stills --frames=60,180,300 --image-format=png
-  ```
-- **Lower-resolution draft render:** If iterating quickly on a long script, run `npx remotion render Reel out/draft.mp4 --scale=0.67`.
-- **Remotion skill reference:** Installed Remotion agent skills live under `.agents/skills/` (`remotion-best-practices`, `remotion-markup`, `remotion-render`, etc.). Follow their guidance if modifying `src/`.
