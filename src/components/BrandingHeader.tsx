@@ -5,17 +5,17 @@ import {
   HEADER_HEIGHT,
   HEADER_TOP,
   hexToRgba,
+  type ResolvedPalette,
   SAFE_SIDE,
-  THEME,
 } from "../theme";
 import type { BrandingConfig } from "../types";
 
 export const BrandingHeader: React.FC<{
   readonly branding: BrandingConfig;
-  readonly accent: string;
+  readonly palette: ResolvedPalette;
   readonly sceneIndex: number;
   readonly totalScenes: number;
-}> = ({ branding, accent, sceneIndex, totalScenes }) => {
+}> = ({ branding, palette, sceneIndex, totalScenes }) => {
   const initial = (branding.name?.trim()[0] || "R").toUpperCase();
 
   return (
@@ -30,6 +30,7 @@ export const BrandingHeader: React.FC<{
         flexDirection: "column",
         justifyContent: "space-between",
         fontFamily: INTER_FONT,
+        zIndex: 10,
       }}
     >
       <div
@@ -56,9 +57,9 @@ export const BrandingHeader: React.FC<{
               width: 46,
               height: 46,
               borderRadius: 14,
-              backgroundColor: hexToRgba(accent, 0.14),
-              border: `1.5px solid ${hexToRgba(accent, 0.45)}`,
-              color: accent,
+              backgroundColor: hexToRgba(palette.accent, 0.15),
+              border: `1.5px solid ${hexToRgba(palette.accent, 0.45)}`,
+              color: palette.accent,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -80,7 +81,7 @@ export const BrandingHeader: React.FC<{
               style={{
                 fontSize: 23,
                 fontWeight: 700,
-                color: THEME.textPrimary,
+                color: palette.textPrimary,
                 lineHeight: 1.15,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
@@ -93,7 +94,7 @@ export const BrandingHeader: React.FC<{
               style={{
                 fontSize: 17,
                 fontWeight: 500,
-                color: THEME.textSecondary,
+                color: palette.textSecondary,
                 lineHeight: 1.2,
                 whiteSpace: "nowrap",
                 overflow: "hidden",
@@ -110,9 +111,9 @@ export const BrandingHeader: React.FC<{
           style={{
             padding: "8px 16px",
             borderRadius: 999,
-            backgroundColor: THEME.surface,
-            border: `1px solid ${THEME.borderStrong}`,
-            color: accent,
+            backgroundColor: palette.card,
+            border: `1px solid ${palette.borderStrong}`,
+            color: palette.accent,
             fontSize: 18,
             fontWeight: 600,
             flexShrink: 0,
@@ -146,10 +147,12 @@ export const BrandingHeader: React.FC<{
                 height: 5,
                 borderRadius: 999,
                 backgroundColor: isActive
-                  ? accent
+                  ? palette.accent
                   : isPast
-                    ? hexToRgba(accent, 0.45)
-                    : "rgba(255, 255, 255, 0.12)",
+                    ? hexToRgba(palette.accent, 0.45)
+                    : palette.isLight
+                      ? "rgba(15, 23, 42, 0.14)"
+                      : "rgba(255, 255, 255, 0.14)",
               }}
             />
           );

@@ -21,11 +21,13 @@ export const RemotionRoot: React.FC = () => {
           handle: brandingJson.handle,
         },
         script: {
+          theme: "midnight",
+          captionStyle: "pill",
           scenes: [
             {
               type: "hook",
-              text: "Run voice.py to generate your Reel",
-              say: "Run voice dot py to generate your Reel.",
+              text: "Run *make.ps1* to generate your Reel",
+              say: "Run make dot P S one to generate your Reel.",
               seconds: 3,
               audio: "",
             },

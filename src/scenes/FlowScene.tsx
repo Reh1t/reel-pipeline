@@ -1,7 +1,22 @@
+import { Audio } from "@remotion/media";
+import { evolvePath } from "@remotion/paths";
 import React, { useMemo } from "react";
-import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  Sequence,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { INTER_FONT } from "../fonts";
-import { CONTENT_WIDTH, hexToRgba, STAGE_HEIGHT, THEME } from "../theme";
+import {
+  CONTENT_WIDTH,
+  hexToRgba,
+  type ResolvedPalette,
+  STAGE_HEIGHT,
+} from "../theme";
 import type { FlowSceneData, FlowStepObject } from "../types";
 import { fitWrappedText } from "../utils/fitTextBlock";
 
@@ -17,26 +32,25 @@ const VerticalArrow: React.FC<{
   readonly accent: string;
   readonly height: number;
 }> = ({ progress, accent, height }) => {
-  const lineLen = Math.max(12, height - 10);
-  const dashOffset = lineLen * (1 - progress);
+  const lineEndY = Math.max(12, height - 10);
+  const linePath = `M 18 2 L 18 ${lineEndY}`;
+  const evolved = evolvePath(progress, linePath);
 
   return (
     <svg
       width={36}
       height={height}
       viewBox={`0 0 36 ${height}`}
-      style={{ flexShrink: 0, opacity: progress > 0.05 ? 1 : 0 }}
+      style={{ flexShrink: 0, opacity: progress > 0.03 ? 1 : 0 }}
     >
-      <line
-        x1={18}
-        y1={2}
-        x2={18}
-        y2={lineLen}
+      <path
+        d={linePath}
+        fill="none"
         stroke={accent}
         strokeWidth={3.5}
         strokeLinecap="round"
-        strokeDasharray={lineLen}
-        strokeDashoffset={dashOffset}
+        strokeDasharray={evolved.strokeDasharray}
+        strokeDashoffset={evolved.strokeDashoffset}
       />
       <path
         d={`M 9 ${height - 14} L 18 ${height - 3} L 27 ${height - 14}`}
@@ -53,10 +67,11 @@ const VerticalArrow: React.FC<{
 
 export const FlowScene: React.FC<{
   readonly scene: FlowSceneData;
-  readonly accent: string;
-}> = ({ scene, accent }) => {
+  readonly palette: ResolvedPalette;
+  readonly sfxEnabled?: boolean;
+}> = ({ scene, palette, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
+  const { fps, durationInFrames } = useVideoConfig();
 
   const steps = useMemo(() => normalizeFlowSteps(scene), [scene]);
   const title = scene.title?.trim();
@@ -128,6 +143,20 @@ export const FlowScene: React.FC<{
     [steps, maxBoxHeight, boxPaddingY, detailFontSize, labelFontSize],
   );
 
+  // Sequential step stagger tied to active narration duration
+  const speechFrames = Math.max(
+    24,
+    durationInFrames - Math.round(0.3 * fps),
+  );
+  const stepSpacing = Math.max(
+    6,
+    Math.min(14, Math.floor((speechFrames * 0.65) / count)),
+  );
+  const activeStepIdx = Math.min(
+    count - 1,
+    Math.max(0, Math.floor(frame / stepSpacing)),
+  );
+
   return (
     <div
       style={{
@@ -142,13 +171,28 @@ export const FlowScene: React.FC<{
         overflow: "hidden",
       }}
     >
+      {sfxEnabled
+        ? steps.map((_, idx) =>
+            idx > 0 ? (
+              <Sequence
+                key={`flow-sfx-${idx}`}
+                from={idx * stepSpacing}
+                durationInFrames={8}
+                layout="none"
+              >
+                <Audio src={staticFile("sfx/pop.wav")} volume={0.15} />
+              </Sequence>
+            ) : null,
+          )
+        : null}
+
       {title && titleFit ? (
         <div
           style={{
             fontSize: titleFit.fontSize,
             lineHeight: `${titleFit.lineHeight}px`,
             fontWeight: 800,
-            color: THEME.textPrimary,
+            color: palette.textPrimary,
             marginBottom: 12,
             textAlign: "center",
             maxWidth: CONTENT_WIDTH - 40,
@@ -161,11 +205,11 @@ export const FlowScene: React.FC<{
       ) : null}
 
       {steps.map((step, idx) => {
-        const boxStart = idx * 7;
+        const boxStart = idx * stepSpacing;
         const boxSpring = spring({
           frame: Math.max(0, frame - boxStart),
           fps,
-          config: { damping: 16, stiffness: 140 },
+          config: { damping: 14, stiffness: 170 },
         });
         const boxOpacity = interpolate(
           frame,
@@ -178,7 +222,7 @@ export const FlowScene: React.FC<{
         );
         const arrowProgress = interpolate(
           frame,
-          [boxStart + 4, boxStart + 11],
+          [boxStart + 3, boxStart + Math.max(8, stepSpacing)],
           [0, 1],
           {
             extrapolateLeft: "clamp",
@@ -187,7 +231,8 @@ export const FlowScene: React.FC<{
           },
         );
 
-        const isAccented = step.accent ?? idx === steps.length - 1;
+        const isCurrent = idx === activeStepIdx;
+        const isAccented = step.accent ?? (isCurrent || idx === steps.length - 1);
         const { labelFit, detailFit } = stepLayouts[idx];
 
         return (
@@ -202,12 +247,14 @@ export const FlowScene: React.FC<{
                 padding: `${boxPaddingY}px 28px`,
                 borderRadius: 20,
                 backgroundColor: isAccented
-                  ? hexToRgba(accent, 0.14)
-                  : THEME.surface,
+                  ? hexToRgba(palette.accent, isCurrent ? 0.2 : 0.13)
+                  : palette.card,
                 border: `1.5px solid ${
-                  isAccented ? hexToRgba(accent, 0.6) : THEME.borderStrong
+                  isAccented ? palette.accent : palette.borderStrong
                 }`,
-                boxShadow: "0 14px 34px rgba(0, 0, 0, 0.35)",
+                boxShadow: isCurrent
+                  ? `0 18px 42px ${hexToRgba(palette.accent, 0.2)}`
+                  : "0 14px 34px rgba(0, 0, 0, 0.28)",
                 display: "flex",
                 alignItems: "center",
                 gap: 18,
@@ -222,9 +269,9 @@ export const FlowScene: React.FC<{
                   height: Math.max(34, labelFit.fontSize + 12),
                   borderRadius: 12,
                   backgroundColor: isAccented
-                    ? accent
-                    : hexToRgba(accent, 0.16),
-                  color: isAccented ? "#06101B" : accent,
+                    ? palette.accent
+                    : hexToRgba(palette.accent, 0.16),
+                  color: isAccented ? palette.onAccent : palette.accent,
                   fontSize: Math.max(16, Math.round(labelFit.fontSize * 0.72)),
                   fontWeight: 800,
                   display: "flex",
@@ -250,7 +297,7 @@ export const FlowScene: React.FC<{
                     fontSize: labelFit.fontSize,
                     lineHeight: `${labelFit.lineHeight}px`,
                     fontWeight: 700,
-                    color: THEME.textPrimary,
+                    color: palette.textPrimary,
                     overflowWrap: "anywhere",
                     wordBreak: "break-word",
                   }}
@@ -263,7 +310,7 @@ export const FlowScene: React.FC<{
                       fontSize: detailFit.fontSize,
                       lineHeight: `${detailFit.lineHeight}px`,
                       fontWeight: 500,
-                      color: THEME.textSecondary,
+                      color: palette.textSecondary,
                       overflowWrap: "anywhere",
                       wordBreak: "break-word",
                     }}
@@ -277,7 +324,7 @@ export const FlowScene: React.FC<{
             {idx < steps.length - 1 ? (
               <VerticalArrow
                 progress={arrowProgress}
-                accent={accent}
+                accent={palette.accent}
                 height={arrowHeight}
               />
             ) : null}

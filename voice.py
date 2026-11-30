@@ -18,6 +18,8 @@ import soundfile as sf
 import torch
 from chatterbox.tts import ChatterboxTTS
 
+from sfx import ensure_sfx_pack
+
 BASE_DIR = Path(__file__).resolve().parent
 INPUT_JSON = BASE_DIR / "video.json"
 VOICE_PROMPT = BASE_DIR / "my_voice.wav"
@@ -74,6 +76,7 @@ def main() -> int:
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     for stale_file in AUDIO_DIR.glob("scene-*.wav"):
         stale_file.unlink()
+    ensure_sfx_pack()
 
     resolved_scenes: list[dict[str, Any]] = []
     for idx, scene in enumerate(raw_scenes, start=1):

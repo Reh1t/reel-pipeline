@@ -4,11 +4,34 @@ export type BrandingConfig = {
   handle: string;
 };
 
+export type ThemePresetName =
+  | "midnight"
+  | "editorial"
+  | "neon"
+  | "emerald"
+  | "studio-light";
+
+export type SceneSurface = "dark" | "light" | "paper" | "accent";
+export type CameraMotion = "none" | "push" | "pull" | "float" | "punch";
+export type SceneTransitionType =
+  | "none"
+  | "pop"
+  | "whip-up"
+  | "whip-left"
+  | "zoom";
+export type BackdropStyle = "grid" | "dots" | "shapes" | "code" | "clean";
+export type CaptionStyle = "pill" | "minimal" | "kinetic";
+
 export type SceneTimingFields = {
   say: string;
   seconds: number;
   audio: string;
   audioDuration?: number;
+  surface?: SceneSurface;
+  camera?: CameraMotion;
+  transition?: SceneTransitionType;
+  backdrop?: BackdropStyle;
+  sfx?: boolean;
 };
 
 export type HookSceneData = SceneTimingFields & {
@@ -18,6 +41,8 @@ export type HookSceneData = SceneTimingFields & {
   title?: string;
   subtext?: string;
   badge?: string;
+  style?: "default" | "selection" | "editorial" | "stamp";
+  stamp?: string;
 };
 
 export type TerminalSceneData = SceneTimingFields & {
@@ -27,6 +52,7 @@ export type TerminalSceneData = SceneTimingFields & {
   command?: string;
   lines?: string[];
   output?: string[] | string;
+  pasteBadge?: string;
 };
 
 export type StatSceneData = SceneTimingFields & {
@@ -37,6 +63,7 @@ export type StatSceneData = SceneTimingFields & {
   label: string;
   sublabel?: string;
   decimals?: number;
+  variant?: "bar" | "ring";
 };
 
 export type DiffLineObject = {
@@ -48,7 +75,10 @@ export type DiffLineObject = {
 export type DiffSceneData = SceneTimingFields & {
   type: "diff";
   filename?: string;
-  lines: Array<DiffLineObject | string>;
+  file?: string;
+  lines?: Array<DiffLineObject | string>;
+  removed?: string[];
+  added?: string[];
 };
 
 export type RepoItemObject = {
@@ -61,9 +91,11 @@ export type RepoItemObject = {
 export type RepoSceneData = SceneTimingFields & {
   type: "repo";
   repo?: string;
+  root?: string;
   name?: string;
   title?: string;
   branch?: string;
+  highlight?: string | string[];
   items?: Array<RepoItemObject | string>;
   files?: Array<RepoItemObject | string>;
   tree?: Array<RepoItemObject | string>;
@@ -90,7 +122,56 @@ export type CtaSceneData = SceneTimingFields & {
   line?: string;
   text?: string;
   tagline?: string;
+  sub?: string;
+  subtext?: string;
   badge?: string;
+  buttonText?: string;
+  clickedText?: string;
+  stamp?: string;
+};
+
+export type BeatItemObject = {
+  text: string;
+  sub?: string;
+  style?: "pop" | "selection" | "pill" | "stamp" | "code";
+  surface?: SceneSurface;
+  stamp?: string;
+  weight?: number;
+};
+
+export type BeatsSceneData = SceneTimingFields & {
+  type: "beats";
+  beats: Array<BeatItemObject | string>;
+  flipSurface?: boolean;
+};
+
+export type TimelineClipObject = {
+  label: string;
+  badge?: string;
+  accent?: boolean;
+};
+
+export type TimelineSceneData = SceneTimingFields & {
+  type: "timeline";
+  title?: string;
+  preview?: string;
+  clips: Array<TimelineClipObject | string>;
+};
+
+export type ChatMessageObject = {
+  author?: string;
+  text: string;
+  side?: "left" | "right";
+  likes?: string | number;
+  highlight?: boolean;
+  stamp?: string;
+};
+
+export type ChatSceneData = SceneTimingFields & {
+  type: "chat";
+  title?: string;
+  messages: ChatMessageObject[];
+  replyPlaceholder?: string;
 };
 
 export type ResolvedScene =
@@ -100,11 +181,21 @@ export type ResolvedScene =
   | DiffSceneData
   | RepoSceneData
   | FlowSceneData
-  | CtaSceneData;
+  | CtaSceneData
+  | BeatsSceneData
+  | TimelineSceneData
+  | ChatSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;
+  theme?: ThemePresetName;
   accent?: string;
+  autoContrast?: boolean;
+  backdrop?: BackdropStyle;
+  captionStyle?: CaptionStyle;
+  camera?: CameraMotion;
+  transition?: SceneTransitionType;
+  sfx?: boolean;
   scenes: ResolvedScene[];
 };
 

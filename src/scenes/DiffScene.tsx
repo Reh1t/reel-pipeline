@@ -1,7 +1,12 @@
 import React, { useMemo } from "react";
 import { Easing, interpolate, useCurrentFrame } from "remotion";
 import { INTER_FONT, MONO_FONT } from "../fonts";
-import { CONTENT_WIDTH, hexToRgba, STAGE_HEIGHT, THEME } from "../theme";
+import {
+  CONTENT_WIDTH,
+  hexToRgba,
+  type ResolvedPalette,
+  STAGE_HEIGHT,
+} from "../theme";
 import type { DiffSceneData } from "../types";
 import { fitMonospaceLinesFontSize } from "../utils/fitTextBlock";
 
@@ -11,40 +16,46 @@ type NormalizedDiffLine = {
   lineNumber?: number;
 };
 
-function normalizeDiffLines(
-  lines: DiffSceneData["lines"],
-): NormalizedDiffLine[] {
-  return lines.map((item) => {
-    if (typeof item === "string") {
-      if (item.startsWith("+")) {
-        return { kind: "add", code: item.slice(1) };
-      }
-      if (item.startsWith("-")) {
-        return { kind: "remove", code: item.slice(1) };
+function normalizeDiffLines(scene: DiffSceneData): NormalizedDiffLine[] {
+  if (scene.lines && scene.lines.length > 0) {
+    return scene.lines.map((item) => {
+      if (typeof item === "string") {
+        if (item.startsWith("+")) {
+          return { kind: "add", code: item.slice(1) };
+        }
+        if (item.startsWith("-")) {
+          return { kind: "remove", code: item.slice(1) };
+        }
+        return {
+          kind: "context",
+          code: item.startsWith(" ") ? item.slice(1) : item,
+        };
       }
       return {
-        kind: "context",
-        code: item.startsWith(" ") ? item.slice(1) : item,
+        kind: item.type ?? "context",
+        code: item.code,
+        lineNumber: item.lineNumber,
       };
-    }
-    return {
-      kind: item.type ?? "context",
-      code: item.code,
-      lineNumber: item.lineNumber,
-    };
-  });
+    });
+  }
+
+  const combined: NormalizedDiffLine[] = [];
+  for (const code of scene.removed ?? []) {
+    combined.push({ kind: "remove", code });
+  }
+  for (const code of scene.added ?? []) {
+    combined.push({ kind: "add", code });
+  }
+  return combined;
 }
 
 export const DiffScene: React.FC<{
   readonly scene: DiffSceneData;
-  readonly accent: string;
-}> = ({ scene, accent }) => {
+  readonly palette: ResolvedPalette;
+}> = ({ scene, palette }) => {
   const frame = useCurrentFrame();
 
-  const normalized = useMemo(
-    () => normalizeDiffLines(scene.lines ?? []),
-    [scene.lines],
-  );
+  const normalized = useMemo(() => normalizeDiffLines(scene), [scene]);
 
   const codeColumnWidth = CONTENT_WIDTH - 130;
   const maxBodyHeight = STAGE_HEIGHT - 140;
@@ -65,13 +76,13 @@ export const DiffScene: React.FC<{
     [normalized, codeColumnWidth, maxBodyHeight],
   );
 
-  const cardOpacity = interpolate(frame, [0, 8], [0, 1], {
+  const cardOpacity = interpolate(frame, [0, 7], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.16, 1, 0.3, 1),
   });
 
-  const cardTranslateY = interpolate(frame, [0, 12], [24, 0], {
+  const cardTranslateY = interpolate(frame, [0, 10], [24, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.bezier(0.16, 1, 0.3, 1),
@@ -97,10 +108,12 @@ export const DiffScene: React.FC<{
           translate: `0px ${cardTranslateY}px`,
           width: "100%",
           maxHeight: STAGE_HEIGHT - 24,
-          backgroundColor: "#0B0F18",
-          border: `1.5px solid ${hexToRgba(accent, 0.3)}`,
+          backgroundColor: palette.card,
+          border: `1.5px solid ${hexToRgba(palette.accent, 0.34)}`,
           borderRadius: 24,
-          boxShadow: "0 24px 60px rgba(0, 0, 0, 0.55)",
+          boxShadow: palette.isLight
+            ? "0 16px 34px rgba(15, 23, 42, 0.12)"
+            : "0 20px 44px rgba(0, 0, 0, 0.45)",
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -111,8 +124,8 @@ export const DiffScene: React.FC<{
           style={{
             height: 60,
             padding: "0 24px",
-            backgroundColor: THEME.surfaceElevated,
-            borderBottom: `1px solid ${THEME.border}`,
+            backgroundColor: palette.cardElevated,
+            borderBottom: `1px solid ${palette.border}`,
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -126,17 +139,25 @@ export const DiffScene: React.FC<{
               fontFamily: MONO_FONT,
               fontSize: 20,
               fontWeight: 600,
-              color: THEME.textPrimary,
+              color: palette.textPrimary,
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
             }}
           >
-            {scene.filename ?? "patch.diff"}
+            {scene.filename ?? scene.file ?? "patch.diff"}
           </div>
-          <div style={{ display: "flex", gap: 10, flexShrink: 0, fontSize: 18, fontWeight: 700 }}>
-            <span style={{ color: THEME.diffAddText }}>+{addCount}</span>
-            <span style={{ color: THEME.diffRemoveText }}>-{removeCount}</span>
+          <div
+            style={{
+              display: "flex",
+              gap: 10,
+              flexShrink: 0,
+              fontSize: 18,
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ color: palette.diffAddText }}>+{addCount}</span>
+            <span style={{ color: palette.diffRemoveText }}>-{removeCount}</span>
           </div>
         </div>
 
@@ -150,7 +171,7 @@ export const DiffScene: React.FC<{
           }}
         >
           {normalized.map((line, idx) => {
-            const lineStart = 3 + idx * 2;
+            const lineStart = 3 + idx * 3;
             const lineOpacity = interpolate(
               frame,
               [lineStart, lineStart + 6],
@@ -160,36 +181,49 @@ export const DiffScene: React.FC<{
                 extrapolateRight: "clamp",
               },
             );
+            const slideX = interpolate(
+              frame,
+              [lineStart, lineStart + 8],
+              [14, 0],
+              {
+                extrapolateLeft: "clamp",
+                extrapolateRight: "clamp",
+                easing: Easing.bezier(0.16, 1, 0.3, 1),
+              },
+            );
 
             const isAdd = line.kind === "add";
             const isRemove = line.kind === "remove";
             const bgColor = isAdd
-              ? THEME.diffAddBg
+              ? palette.diffAddBg
               : isRemove
-                ? THEME.diffRemoveBg
+                ? palette.diffRemoveBg
                 : "transparent";
             const borderColor = isAdd
-              ? THEME.diffAddBorder
+              ? palette.diffAddBorder
               : isRemove
-                ? THEME.diffRemoveBorder
+                ? palette.diffRemoveBorder
                 : "transparent";
             const glyph = isAdd ? "+" : isRemove ? "-" : " ";
             const glyphColor = isAdd
-              ? THEME.diffAddText
+              ? palette.diffAddText
               : isRemove
-                ? THEME.diffRemoveText
-                : THEME.textMuted;
-            const codeColor = isAdd
-              ? "#ECFDF5"
-              : isRemove
-                ? "#FEF2F2"
-                : THEME.textSecondary;
+                ? palette.diffRemoveText
+                : palette.textMuted;
+            const codeColor = palette.isLight
+              ? palette.textPrimary
+              : isAdd
+                ? "#ECFDF5"
+                : isRemove
+                  ? "#FEF2F2"
+                  : palette.textSecondary;
 
             return (
               <div
                 key={idx}
                 style={{
                   opacity: lineOpacity,
+                  translate: `${slideX}px 0px`,
                   display: "flex",
                   alignItems: "flex-start",
                   gap: 14,
@@ -205,7 +239,7 @@ export const DiffScene: React.FC<{
                   style={{
                     width: 28,
                     textAlign: "right",
-                    color: THEME.textMuted,
+                    color: palette.textMuted,
                     flexShrink: 0,
                     userSelect: "none",
                   }}
