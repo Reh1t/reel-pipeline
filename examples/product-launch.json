@@ -1,0 +1,47 @@
+{
+  "title": "Local AI Product Launch",
+  "theme": "emerald",
+  "captionStyle": "kinetic",
+  "sfx": true,
+  "scenes": [
+    {
+      "type": "hook",
+      "style": "editorial",
+      "surface": "dark",
+      "badge": "$0 LOCAL PIPELINE",
+      "text": "Zero cloud *APIs* required",
+      "subtext": "Turn plain JSON scripts into crisp vertical reels",
+      "say": "You do not need expensive cloud subscriptions to ship daily video demos."
+    },
+    {
+      "type": "beats",
+      "surface": "paper",
+      "flipSurface": true,
+      "beats": [
+        { "text": "Write *JSON*", "style": "pill" },
+        { "text": "Clone *local* voice", "surface": "dark", "style": "selection" },
+        { "text": "Render *1080p* MP4", "surface": "accent", "stamp": "LOCAL GPU" }
+      ],
+      "say": "Write one script, generate local voiceover, and render cleanly on your own hardware."
+    },
+    {
+      "type": "stat",
+      "variant": "bar",
+      "surface": "dark",
+      "value": 0,
+      "prefix": "$",
+      "label": "Monthly SaaS *render* cost",
+      "sublabel": "Remotion + Chatterbox TTS running offline",
+      "say": "Your recurring software cost stays at zero dollars."
+    },
+    {
+      "type": "cta",
+      "surface": "dark",
+      "badge": "MIT LICENSE",
+      "text": "Fork *the* repo today",
+      "sub": "Open source on GitHub",
+      "stamp": "SHIP IT",
+      "say": "Clone the repository and render your first reel in minutes."
+    }
+  ]
+}

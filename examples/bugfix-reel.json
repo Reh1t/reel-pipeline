@@ -1,0 +1,113 @@
+{
+  "title": "Caching Fix in 25 Seconds",
+  "theme": "editorial",
+  "accent": "#F97316",
+  "captionStyle": "kinetic",
+  "sfx": true,
+  "scenes": [
+    {
+      "type": "hook",
+      "style": "selection",
+      "surface": "dark",
+      "transition": "zoom",
+      "badge": "LATENCY FIX",
+      "text": "One missing header *doubled* our p95",
+      "subtext": "Here is the 2-line patch that cut it in half",
+      "say": "One missing cache header was doubling our P 95 latency."
+    },
+    {
+      "type": "beats",
+      "surface": "paper",
+      "flipSurface": true,
+      "beats": [
+        { "text": "Shared *cache*", "style": "pill" },
+        { "text": "Wrong *tenant* key", "surface": "dark", "style": "selection" },
+        { "text": "Constant *misses*", "surface": "accent", "stamp": "41% HIT" }
+      ],
+      "say": "Every tenant shared the same cache key, causing constant cache misses."
+    },
+    {
+      "type": "repo",
+      "surface": "dark",
+      "root": "api-gateway",
+      "files": [
+        "src/",
+        "src/middleware/",
+        "src/middleware/cache.ts",
+        "tests/cache.test.ts"
+      ],
+      "highlight": "cache.ts",
+      "say": "The bug lived right inside cache dot T S."
+    },
+    {
+      "type": "diff",
+      "surface": "light",
+      "file": "src/middleware/cache.ts",
+      "removed": ["return `${req.method}:${req.path}`;"],
+      "added": ["return `${req.method}:${req.path}:${tenantId}`;"],
+      "say": "Adding the tenant ID to the key stopped cross-tenant misses immediately."
+    },
+    {
+      "type": "flow",
+      "surface": "dark",
+      "title": "Request Path After Fix",
+      "steps": [
+        { "label": "Incoming Request", "detail": "Reads x-tenant-id" },
+        { "label": "Edge Cache Hit", "detail": "Isolated per tenant", "accent": true },
+        { "label": "Sub-10ms Reply", "detail": "Origin DB skipped" }
+      ],
+      "say": "Now each tenant hits its own edge entry before touching the database."
+    },
+    {
+      "type": "timeline",
+      "surface": "paper",
+      "title": "AUTO-SYNCED",
+      "preview": "Every scene locked to audio",
+      "clips": ["Hook", "3 Beats", "Diff", "Bench"],
+      "say": "The whole walkthrough renders on an automatically synced timeline."
+    },
+    {
+      "type": "terminal",
+      "surface": "dark",
+      "title": "benchmark",
+      "lines": [
+        "$ npx autocannon -d 10 http://localhost:3000/feed",
+        "p95: 148ms -> 62ms",
+        "cache hit rate: 96%"
+      ],
+      "say": "A quick load test confirmed hit rate jumped to ninety-six percent."
+    },
+    {
+      "type": "stat",
+      "variant": "ring",
+      "surface": "dark",
+      "value": 58,
+      "unit": "%",
+      "label": "Faster *p95* API response",
+      "say": "That is a fifty-eight percent drop in latency."
+    },
+    {
+      "type": "chat",
+      "surface": "paper",
+      "title": "Code Review",
+      "messages": [
+        {
+          "author": "sre_lead",
+          "text": "Confirmed in prod — DB CPU dropped 40%.",
+          "likes": 312,
+          "highlight": true,
+          "stamp": "MERGED"
+        }
+      ],
+      "say": "Production confirmed database CPU dropped forty percent."
+    },
+    {
+      "type": "cta",
+      "surface": "dark",
+      "badge": "OPEN SOURCE",
+      "text": "Star *for* more breakdowns",
+      "sub": "Full pipeline on GitHub",
+      "say": "Follow for more engineering teardowns."
+    }
+  ]
+}

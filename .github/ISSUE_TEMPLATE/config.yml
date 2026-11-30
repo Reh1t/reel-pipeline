@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Usage Guide & Schema Reference
+    url: https://github.com/Reh1t/reel-pipeline/blob/main/README.md
+    about: Check setup instructions, 10 scene schemas, and troubleshooting tips before opening an issue.

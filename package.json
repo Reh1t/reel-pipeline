@@ -1,18 +1,35 @@
 {
   "name": "reel-pipeline",
   "version": "1.0.0",
-  "description": "My Remotion video",
-  "repository": {},
-  "license": "UNLICENSED",
+  "description": "A $0, 100% local AI video generation pipeline powered by Chatterbox TTS and Remotion.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Reh1t/reel-pipeline.git"
+  },
+  "license": "MIT",
+  "keywords": [
+    "remotion",
+    "ai-video",
+    "chatterbox-tts",
+    "reels",
+    "shorts",
+    "video-generation",
+    "local-ai",
+    "text-to-speech"
+  ],
   "engines": {
     "node": "^20.19.0 || ^22.13.0 || >=24"
   },
-  "private": true,
+  "private": false,
   "dependencies": {
     "@remotion/cli": "4.0.547",
     "@remotion/google-fonts": "4.0.547",
     "@remotion/layout-utils": "4.0.547",
     "@remotion/media": "4.0.547",
+    "@remotion/noise": "4.0.547",
+    "@remotion/paths": "4.0.547",
+    "@remotion/shapes": "4.0.547",
+    "@remotion/transitions": "4.0.547",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "remotion": "4.0.547"
@@ -29,7 +46,8 @@
     "dev": "remotion studio",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "validate": "node scripts/validate-script.mjs"
   },
   "allowScripts": {
     "esbuild": false

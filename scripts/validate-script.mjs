@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+/**
+ * Validate reel-pipeline video.json scripts and branding.json against src/types.ts contracts.
+ * Usage:
+ *   node scripts/validate-script.mjs                 # validates video.json, branding.json, and examples/*.json
+ *   node scripts/validate-script.mjs custom.json     # validates specific script file(s)
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+
+const THEMES = new Set(["midnight", "editorial", "neon", "emerald", "studio-light"]);
+const SURFACES = new Set(["dark", "light", "paper", "accent"]);
+const CAMERAS = new Set(["none", "push", "pull", "float", "punch"]);
+const TRANSITIONS = new Set(["none", "pop", "whip-up", "whip-left", "zoom"]);
+const BACKDROPS = new Set(["grid", "dots", "shapes", "code", "clean"]);
+const CAPTIONS = new Set(["pill", "minimal", "kinetic"]);
+const SCENE_TYPES = new Set([
+  "hook",
+  "terminal",
+  "stat",
+  "diff",
+  "repo",
+  "flow",
+  "cta",
+  "beats",
+  "timeline",
+  "chat",
+]);
+
+function nonEmptyArray(value) {
+  return Array.isArray(value) && value.length > 0;
+}
+
+function validateScriptFile(filePath) {
+  const errors = [];
+  let data;
+
+  try {
+    data = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch (err) {
+    return [`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`];
+  }
+
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return ["Root value must be a JSON object with a 'scenes' array."];
+  }
+
+  if (data.theme !== undefined && !THEMES.has(data.theme)) {
+    errors.push(`Invalid theme '${data.theme}'. Expected one of: ${[...THEMES].join(", ")}`);
+  }
+  if (data.backdrop !== undefined && !BACKDROPS.has(data.backdrop)) {
+    errors.push(`Invalid backdrop '${data.backdrop}'.`);
+  }
+  if (data.captionStyle !== undefined && !CAPTIONS.has(data.captionStyle)) {
+    errors.push(`Invalid captionStyle '${data.captionStyle}'.`);
+  }
+  if (data.camera !== undefined && !CAMERAS.has(data.camera)) {
+    errors.push(`Invalid camera '${data.camera}'.`);
+  }
+  if (data.transition !== undefined && !TRANSITIONS.has(data.transition)) {
+    errors.push(`Invalid transition '${data.transition}'.`);
+  }
+  if (data.sfx !== undefined && typeof data.sfx !== "boolean") {
+    errors.push("Top-level 'sfx' must be a boolean.");
+  }
+  if (data.autoContrast !== undefined && typeof data.autoContrast !== "boolean") {
+    errors.push("Top-level 'autoContrast' must be a boolean.");
+  }
+
+  if (!nonEmptyArray(data.scenes)) {
+    errors.push("'scenes' must be a non-empty array.");
+    return errors;
+  }
+
+  data.scenes.forEach((scene, index) => {
+    const label = `scenes[${index}]`;
+    if (!scene || typeof scene !== "object" || Array.isArray(scene)) {
+      errors.push(`${label} must be an object.`);
+      return;
+    }
+
+    if (!SCENE_TYPES.has(scene.type)) {
+      errors.push(`${label}.type '${scene.type}' is unsupported.`);
+      return;
+    }
+    if (typeof scene.say !== "string" || scene.say.trim().length === 0) {
+      errors.push(`${label}.say must be a non-empty string.`);
+    }
+    if (scene.surface !== undefined && !SURFACES.has(scene.surface)) {
+      errors.push(`${label}.surface '${scene.surface}' is invalid.`);
+    }
+    if (scene.camera !== undefined && !CAMERAS.has(scene.camera)) {
+      errors.push(`${label}.camera '${scene.camera}' is invalid.`);
+    }
+    if (scene.transition !== undefined && !TRANSITIONS.has(scene.transition)) {
+      errors.push(`${label}.transition '${scene.transition}' is invalid.`);
+    }
+    if (scene.backdrop !== undefined && !BACKDROPS.has(scene.backdrop)) {
+      errors.push(`${label}.backdrop '${scene.backdrop}' is invalid.`);
+    }
+    if (scene.sfx !== undefined && typeof scene.sfx !== "boolean") {
+      errors.push(`${label}.sfx must be a boolean.`);
+    }
+
+    switch (scene.type) {
+      case "stat":
+        if (scene.value === undefined || (typeof scene.value !== "number" && typeof scene.value !== "string")) {
+          errors.push(`${label} (stat) requires 'value' (number or string).`);
+        }
+        if (typeof scene.label !== "string" || scene.label.trim().length === 0) {
+          errors.push(`${label} (stat) requires non-empty 'label'.`);
+        }
+        break;
+      case "diff":
+        if (!nonEmptyArray(scene.lines) && !nonEmptyArray(scene.removed) && !nonEmptyArray(scene.added)) {
+          errors.push(`${label} (diff) requires 'lines', 'removed', or 'added'.`);
+        }
+        break;
+      case "repo":
+        if (!nonEmptyArray(scene.items) && !nonEmptyArray(scene.files) && !nonEmptyArray(scene.tree)) {
+          errors.push(`${label} (repo) requires 'items', 'files', or 'tree'.`);
+        }
+        break;
+      case "flow":
+        if (!nonEmptyArray(scene.steps) && !nonEmptyArray(scene.nodes) && !nonEmptyArray(scene.boxes)) {
+          errors.push(`${label} (flow) requires 'steps', 'nodes', or 'boxes'.`);
+        }
+        break;
+      case "beats":
+        if (!nonEmptyArray(scene.beats)) {
+          errors.push(`${label} (beats) requires a non-empty 'beats' array.`);
+        }
+        break;
+      case "timeline":
+        if (!nonEmptyArray(scene.clips)) {
+          errors.push(`${label} (timeline) requires a non-empty 'clips' array.`);
+        }
+        break;
+      case "chat":
+        if (!nonEmptyArray(scene.messages)) {
+          errors.push(`${label} (chat) requires a non-empty 'messages' array.`);
+        }
+        break;
+      default:
+        break;
+    }
+  });
+
+  return errors;
+}
+
+function validateBrandingFile(filePath) {
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch (err) {
+    return [`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`];
+  }
+  const errors = [];
+  for (const key of ["name", "title", "handle"]) {
+    if (typeof data?.[key] !== "string" || data[key].trim().length === 0) {
+      errors.push(`Missing or empty '${key}' string.`);
+    }
+  }
+  return errors;
+}
+
+const repoRoot = process.cwd();
+const cliArgs = process.argv.slice(2);
+let hasFailures = false;
+
+if (cliArgs.length > 0) {
+  for (const rel of cliArgs) {
+    const abs = path.resolve(repoRoot, rel);
+    const errors = validateScriptFile(abs);
+    if (errors.length > 0) {
+      console.error(`FAIL ${rel}:\n  - ${errors.join("\n  - ")}`);
+      hasFailures = true;
+    } else {
+      console.log(`PASS ${rel}`);
+    }
+  }
+} else {
+  const scriptTargets = [];
+  if (fs.existsSync(path.join(repoRoot, "video.json"))) {
+    scriptTargets.push("video.json");
+  }
+  const examplesDir = path.join(repoRoot, "examples");
+  if (fs.existsSync(examplesDir)) {
+    for (const entry of fs.readdirSync(examplesDir)) {
+      if (entry.endsWith(".json")) {
+        scriptTargets.push(path.join("examples", entry));
+      }
+    }
+  }
+
+  for (const rel of scriptTargets) {
+    const errors = validateScriptFile(path.join(repoRoot, rel));
+    if (errors.length > 0) {
+      console.error(`FAIL ${rel}:\n  - ${errors.join("\n  - ")}`);
+      hasFailures = true;
+    } else {
+      console.log(`PASS ${rel}`);
+    }
+  }
+
+  for (const brandingFile of ["branding.json", "branding.example.json"]) {
+    const abs = path.join(repoRoot, brandingFile);
+    if (!fs.existsSync(abs)) continue;
+    const errors = validateBrandingFile(abs);
+    if (errors.length > 0) {
+      console.error(`FAIL ${brandingFile}:\n  - ${errors.join("\n  - ")}`);
+      hasFailures = true;
+    } else {
+      console.log(`PASS ${brandingFile}`);
+    }
+  }
+}
+
+if (hasFailures) {
+  process.exit(1);
+}
