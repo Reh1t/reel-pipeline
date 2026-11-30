@@ -1,0 +1,38 @@
+name: Bug Report
+description: Report a bug in scene rendering, voice synthesis, timing, or build scripts
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps / Minimal `video.json`
+      description: Paste the relevant scene snippet from `video.json` (please remove personal branding or voice paths).
+      render: json
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Output / Logs
+      description: Copy terminal errors from `voice.py`, `make.ps1`, `make.sh`, or `npx remotion render`.
+      render: shell
+    validations:
+      required: false
+
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: "e.g. Windows 11 / RTX 3070 Ti / Node 22 / Python 3.11 / FFmpeg 8.0"
+    validations:
+      required: true

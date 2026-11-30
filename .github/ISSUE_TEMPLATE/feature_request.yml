@@ -1,0 +1,34 @@
+name: Feature Request
+description: Propose a new scene type, theme preset, audio upgrade, or template feature
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Feature Area
+      options:
+        - New Scene Type (`src/scenes/`)
+        - Voice / Audio / SFX (`voice.py`, `sfx.py`)
+        - Theme / Captions / Camera Motion
+        - Future Template (Explainer / Visually 3D)
+        - Live Custom Editor
+        - Documentation / DX
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What would you like to add or change?
+      description: Describe the use case, visual look, or JSON schema you envision.
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Proposed `video.json` Snippet (optional)
+      render: json
+    validations:
+      required: false

@@ -1,10 +1,29 @@
-node_modules
-dist
-.DS_Store
-.env
-.venv
-__pycache__
+# Dependencies
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
 *.pyc
+*.pyo
 
-# Ignore the output video from Git but not videos you import into src/.
-out
+# Environment & secrets
+.env
+.env.*
+
+# Personal voice references & generated media (never commit raw voice samples!)
+my_voice.*
+voices/
+*.m4a
+*.mp3
+*.wav
+*.mp4
+public/audio/
+public/sfx/
+public/video.resolved.json
+
+# Rendered outputs & logs
+out/
+remotion.log
+.DS_Store
+Thumbs.db
