@@ -15,11 +15,11 @@
 
 Most AI video tools lock you into monthly SaaS credits, generic stock B-roll, or sloppy text overlays. `reel-pipeline` treats short-form engineering videos like **structured code**:
 
-- **Zero Cloud Fees:** Voice synthesis, procedural SFX (`whoosh`, `pop`, `click`, `key`, `stamp`, `chime`), typography fitting, and MP4 encoding all run locally on your machine.
-- **10 Purpose-Built Technical Scenes:** `hook`, `beats`, `terminal`, `stat`, `diff`, `repo`, `flow`, `timeline`, `chat`, and `cta` — all mobile safe-zone aligned (`1080x1920`, `30fps`).
-- **Audio-First Auto Timing:** Never guess scene durations — `voice.py` measures each generated `.wav` clip and locks Remotion frame durations directly to your speech.
-- **Dynamic Design System:** 5 built-in themes (`midnight`, `editorial`, `neon`, `emerald`, `studio-light`), 4 surface polarities (`dark`, `light`, `paper`, `accent`), auto-contrast flips, camera rigs, and 3 caption modes (`pill`, `minimal`, `kinetic`).
-- **Agent-Ready (`AGENTS.md`):** Point Claude Code, Cursor, or Antigravity at this repo and generate complete, valid `video.json` reels automatically.
+- **Zero Cloud Fees:** Voice synthesis, procedural SFX (`whoosh`, `pop`, `click`, `key`, `stamp`, `chime`), speech-ducked music bed (`minimal-pulse.wav`), typography fitting, and MP4 encoding all run locally.
+- **14 Purpose-Built Motion Scenes:** `hook` (`slam` / `selection`), `beats`, `split` (before/after wipe), `stat` (`bento` sparkline / `ring` / `bar`), `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `logo-draw`, and `cta` (`dm-funnel` / `liquid-glass`).
+- **Audio-First Auto Timing & Multi-Emotion Voice:** Never guess scene durations — `voice.py` preprocesses reference clips (`voices/<emotion>.*`), synthesizes cached audio, masters to `-16 LUFS`, and locks Remotion frame durations cleanly.
+- **Dynamic Design System:** 5 built-in themes (`midnight`, `editorial`, `neon`, `emerald`, `studio-light`), 4 surface polarities (`dark`, `light`, `paper`, `accent`), auto-contrast flips, `"fast" | "balanced" | "explainer"` pacing, `glass-tag` headers, and 4 caption modes (`pill`, `minimal`, `kinetic`, `block`).
+- **Creative + Code Agent Team (`.agents/skills/`, `AGENTS.md`):** Includes dedicated `reel-hook-strategist`, `reel-scriptwriter` (with `humanizer`), and `reel-director` skills alongside Remotion best practices.
 
 ---
 
@@ -90,24 +90,26 @@ Output lands in `out/video.mp4` (`1080x1920 @ 30fps`).
 reel-pipeline/
 ├── branding.json               # Active creator name, title, and handle
 ├── branding.example.json       # Clean starter template for contributors
+├── CREDITS.md                  # Upstream MIT skill & library attributions
 ├── video.json                  # Active reel script
-├── examples/                   # Plug-and-play sample scripts (bugfix-reel, product-launch)
+├── examples/                   # Plug-and-play sample scripts (fast-launch-v4, bugfix-reel, product-launch)
 ├── scripts/
 │   └── validate-script.mjs     # Fast schema check (`npm run validate`)
-├── voice.py                    # Local Chatterbox TTS + duration resolver -> public/video.resolved.json
-├── sfx.py                      # Offline procedural WAV SFX pack generator -> public/sfx/
-├── make.ps1 / make.sh          # One-command Windows & POSIX build runners
-├── docs/                       # Future roadmap specs (Explainer, Visually 3D, Custom Editor)
+├── voice.py                    # Local Chatterbox TTS, caching & timing -> public/video.resolved.json
+├── sfx.py                      # Offline procedural SFX & BGM generator -> public/sfx/, public/music/
+├── make.ps1 / make.sh          # One-command Windows & POSIX build runners (-Script, -Draft, -Scene, -NoVoice)
+├── docs/                       # Future roadmap specs (Explainer, Visually 3D, Custom Editor, Deferred Skills)
+├── .agents/skills/             # Remotion + viral-hooks/reels/short-form/humanizer/director agent skills
 ├── .github/                    # Issue/PR templates and CI lint/bundle workflow
 └── src/
     ├── Root.tsx                # Registers Composition "Reel" (1080x1920, 30fps)
-    ├── Composition.tsx         # Metadata, Sequences, Audio mixing, CameraRig, Captions
+    ├── Composition.tsx         # Metadata, Sequences, Audio ducking, CameraRig, Captions
     ├── theme.ts                # Theme presets, polarity surfaces, safe-zone constants
-    ├── types.ts                # TypeScript definitions for all 10 scene types
+    ├── types.ts                # TypeScript definitions for all 14 scene types
     ├── fonts.ts                # Inter + JetBrains Mono + Instrument Serif
     ├── utils/fitTextBlock.ts   # Text measurement & auto-shrink/wrap helpers
     ├── components/             # ReelBackdrop, CameraRig, RichText, MotionEffects, BrandingHeader, Captions
-    └── scenes/                 # Hook, Beats, Terminal, Stat, Diff, Repo, Flow, Timeline, Chat, Cta
+    └── scenes/                 # Hook, Beats, Split, Terminal, Stat, Diff, Repo, Flow, Timeline, Chat, CardShine, AudioCard, LogoDraw, Cta
 ```
 
 ---
@@ -132,35 +134,43 @@ reel-pipeline/
 | `theme` | `"midnight" \| "editorial" \| "neon" \| "emerald" \| "studio-light"` | `"midnight"` | Color & polarity preset |
 | `accent` | `string` | Theme default | Custom hex accent override (e.g. `"#38BDF8"`, `"#F97316"`) |
 | `autoContrast` | `boolean` | `false` | Alternates `dark` / `paper` polarity across scenes when `surface` isn't explicitly set |
+| `pacing` | `"fast" \| "balanced" \| "explainer"` | `"balanced"` | Controls tail padding & camera/entrance speed (`0.08s` on `"fast"`) |
+| `emotion` | `"hyped" \| "crisp" \| "story" \| "suspense" \| "urgent"` | `"crisp"` | Default emotion prompt & TTS parameters (overridable per scene) |
+| `music` | `string \| { track, volume?, duckVolume? }` | — | Optional local BGM file under `public/` with automatic speech ducking |
 | `backdrop` | `"grid" \| "dots" \| "shapes" \| "code" \| "clean"` | Scene-dependent | Global backdrop pattern |
-| `camera` | `"none" \| "push" \| "pull" \| "float" \| "punch"` | `"push"` | Subtle continuous stage camera motion |
+| `camera` | `"none" \| "push" \| "push-fast" \| "pull" \| "float" \| "punch"` | `"push"` | Subtle continuous stage camera motion |
 | `transition` | `"none" \| "pop" \| "whip-up" \| "whip-left" \| "zoom"` | `"pop"` | Scene entrance choreography |
-| `captionStyle` | `"pill" \| "minimal" \| "kinetic"` | `"pill"` | Caption presentation style |
+| `captionStyle` | `"pill" \| "minimal" \| "kinetic" \| "block"` | `"pill"` | Caption presentation style |
+| `headerStyle` | `"default" \| "glass-tag"` | `"default"` | Creator branding header style |
 | `sfx` | `boolean` | `true` | Enables local procedural UI/transition sound effects (`public/sfx/*.wav`) |
 | `scenes` | `Scene[]` | **Required** | Ordered array of scenes |
 
 ### Shared Per-Scene Fields
-- `type` (**required**): `"hook" | "beats" | "terminal" | "stat" | "diff" | "repo" | "flow" | "timeline" | "chat" | "cta"`
+- `type` (**required**): `"hook" | "beats" | "split" | "stat" | "terminal" | "diff" | "repo" | "flow" | "timeline" | "chat" | "card-shine" | "audio-card" | "logo-draw" | "cta"`
 - `say` (**required**): Spoken narration string (also displayed as captions).
-- Optional overrides: `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, `sfx` (`boolean`).
+- Optional overrides: `emotion`, `pauseAfterSec`, `stampAtProgress`, `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, `sfx` (`boolean`).
 - Inline markup supported in `hook`, `beats`, `stat` labels, and `cta` lines: `*word*` renders in italic `Instrument Serif` (accent color), `**word**` renders bold in accent color.
 
 Do **not** set `seconds` or `audio` manually in `video.json`; `voice.py` writes them into `public/video.resolved.json`.
 
 ### Scene Types
 
-1. **`hook`** — Big centered headline with spring-in (`text?` / `headline` / `title`, `subtext?`, `badge?`, `style?: "default" | "selection" | "editorial" | "stamp"`, `stamp?`)
+1. **`hook`** — Big headline (`style?: "default" | "selection" | "editorial" | "stamp" | "slam"`, `eyebrow?`, `text?`, `subtext?`, `badge?`, `stamp?`)
 2. **`beats`** — Fast micro-cuts inside one voiceover (`beats`, `flipSurface?`)
-3. **`terminal`** — Typing commands with cursor, then output (`title?`, `commands?` / `lines` / `command`, `output?`, `pasteBadge?`)
-4. **`stat`** — Animated counter with unit and label (`value`, `label`, `prefix?`, `unit?`, `sublabel?`, `decimals?`, `variant?: "bar" | "ring"`)
-5. **`diff`** — Code card with green/red line highlighting (`filename?` / `file`, `lines?` or `removed?` + `added?`)
-6. **`repo`** — File-tree card with animated cursor click (`repo?` / `root` / `name`, `branch?`, `highlight?`, `items` / `files` / `tree`)
-7. **`flow`** — Boxes connected with animated `@remotion/paths` arrows (`title?`, `steps` / `nodes` / `boxes`)
-8. **`timeline`** — Multi-track clip & waveform timeline (`title?`, `preview?`, `clips`)
-9. **`chat`** — Message/comment cards with cursor like-click & optional ink stamp (`title?`, `messages`)
-10. **`cta`** — Handle + tagline + animated `+ Follow` button click (`handle?`, `line?` / `text`, `sub?`, `badge?`, `buttonText?`, `clickedText?`, `stamp?`)
+3. **`split`** — Animated Before/After wipe slider (`title?`, `beforeLabel?`, `afterLabel?`, `before`, `after`)
+4. **`stat`** — Animated counter or 4-tile sparkline dashboard (`value`, `startValue?`, `label`, `prefix?`, `unit?`, `sublabel?`, `variant?: "bar" | "ring" | "bento"`, `stats?`, `sparkline?`)
+5. **`terminal`** — Typing commands with cursor & animated `%` bars (`title?`, `commands?` / `lines`, `output?`, `pasteBadge?`)
+6. **`diff`** — Code card with strike-through & green line glow (`filename?` / `file`, `lines?` or `removed?` + `added?`)
+7. **`repo`** — File-tree card with sequential cursor clicks (`repo?` / `root`, `branch?`, `highlight?`, `items` / `files` / `tree`)
+8. **`flow`** — Boxes connected with animated `@remotion/paths` arrows (`title?`, `steps` / `nodes` / `boxes`)
+9. **`timeline`** — Multi-track NLE timeline synced with live preview screen (`title?`, `preview?`, `clips`)
+10. **`chat`** — Message/comment cards with cursor like-click & stamp (`title?`, `messages`)
+11. **`card-shine`** — 3D tilted dark metallic badge card with specular light gleam (`eyebrow?`, `value`, `unit?`, `label?`, `handle?`, `badge?`, `caption?`)
+12. **`audio-card`** — Frosted glass live equalizer audio card (`title`, `subtitle?`, `durationLabel?`, `badge?`)
+13. **`logo-draw`** — SVG path stroke trace dissolving into gradient mark (`title`, `subtitle?`, `monogram?`, `svgPath?`)
+14. **`cta`** — Closing conversion card (`style?: "default" | "liquid-glass" | "dm-funnel"`, `handle?`, `line?`, `sub?`, `badge?`, `buttonText?`, `clickedText?`, `stamp?`, `comment?`, `dm?`)
 
-Full worked scripts live in [examples/bugfix-reel.json](./examples/bugfix-reel.json) and [examples/product-launch.json](./examples/product-launch.json).
+Full worked scripts live in [examples/fast-launch-v4.json](./examples/fast-launch-v4.json), [examples/bugfix-reel.json](./examples/bugfix-reel.json), and [examples/product-launch.json](./examples/product-launch.json).
 
 ---
 
@@ -171,6 +181,7 @@ Active architecture specs live in [docs/](./docs/):
 - **Template #2:** [2–3 Min Persistent Canvas Explainer Template](./docs/PERSISTENT_EXPLAINER_TEMPLATE_PLAN.md) (`1920x1080`).
 - **Template #3:** [Visually-Style 3D & Studio-Composited Template](./docs/VISUALLY_3D_TEMPLATE_PLAN.md).
 - **Local UI:** [Lightweight `@remotion/player` Live Custom Editor & AI Co-Pilot](./docs/CUSTOM_EDITOR_PLAN.md).
+- **Deferred Creative Skills:** [Future Creative & Design Skills Notes](./docs/FUTURE_CREATIVE_SKILLS_NOTES.md).
 
 ---
 
@@ -193,4 +204,4 @@ Active architecture specs live in [docs/](./docs/):
 Contributions, bug reports, and new scene PRs are very welcome! Read [CONTRIBUTING.md](./CONTRIBUTING.md) and our [Code of Conduct](./CODE_OF_CONDUCT.md) before getting started.
 
 - **Pipeline Code:** Released under the [MIT License](./LICENSE).
-- **Third-Party Components:** Powered by [Remotion](https://www.remotion.dev/docs/license) (free for individuals and companies with up to 3 people; review Remotion's license for larger organizations) and [Chatterbox TTS](https://github.com/resemble-ai/chatterbox).
+- **Third-Party Components:** Powered by [Remotion](https://www.remotion.dev/docs/license) (free for individuals and companies with up to 3 people; review Remotion's license for larger organizations), [Chatterbox TTS](https://github.com/resemble-ai/chatterbox), and open-source `MIT` skills listed in [CREDITS.md](./CREDITS.md).

@@ -44,40 +44,54 @@ type VideoScript = {
   theme?: "midnight" | "editorial" | "neon" | "emerald" | "studio-light"; // default "midnight"
   accent?: string;          // Custom hex override (e.g. "#F97316", "#38BDF8")
   autoContrast?: boolean;   // Alternate dark/paper surface across scenes
+  pacing?: "fast" | "balanced" | "explainer";                        // default "balanced"
+  emotion?: "hyped" | "crisp" | "story" | "suspense" | "urgent";     // default "crisp"
+  music?: string | { track: string; volume?: number; duckVolume?: number };
   backdrop?: "grid" | "dots" | "shapes" | "code" | "clean";
-  camera?: "none" | "push" | "pull" | "float" | "punch";             // default "push"
+  camera?: "none" | "push" | "push-fast" | "pull" | "float" | "punch"; // default "push"
   transition?: "none" | "pop" | "whip-up" | "whip-left" | "zoom";    // default "pop"
-  captionStyle?: "pill" | "minimal" | "kinetic";                     // default "pill"
+  captionStyle?: "pill" | "minimal" | "kinetic" | "block";           // default "pill"
+  headerStyle?: "default" | "glass-tag";                             // default "default"
   sfx?: boolean;                                                     // default true
   scenes: Scene[];
 };
 ```
 
-Every scene MUST have `type` and non-empty `say`, and MAY override `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, and `sfx`.
+Every scene MUST have `type` and non-empty `say`, and MAY override `emotion`, `pauseAfterSec`, `stampAtProgress`, `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, and `sfx`.
 
-### All 10 Scene Types
+### All 14 Scene Types
 
 1. **`"hook"`**
-   `{ type: "hook", say, text?: string /* aliases: headline, title */, subtext?, badge?, style?: "default" | "selection" | "editorial" | "stamp", stamp? }`
+   `{ type: "hook", say, text?: string /* aliases: headline, title */, subtext?, badge?, eyebrow?, style?: "default" | "selection" | "editorial" | "stamp" | "slam", stamp? }`
 2. **`"beats"`** (rapid kinetic cuts within one voiceover)
    `{ type: "beats", say, flipSurface?: boolean, beats: Array<string | { text, sub?, style?: "pop" | "selection" | "pill" | "stamp" | "code", surface?, stamp?, weight? }> }`
-3. **`"terminal"`**
-   `{ type: "terminal", say, title?, commands?: string[] /* or lines, command */, output?: string[] | string, pasteBadge? }`
-   *(If `lines` has `"$ cmd"` entries followed by non-`"$ "` output lines and `output` is omitted, commands and output are split automatically.)*
+3. **`"split"`** (animated before/after wipe slider)
+   `{ type: "split", say, title?, beforeLabel?, afterLabel?, before: { badge?, headline, sub?, lines?, chip? }, after: { badge?, headline, sub?, lines?, chip? } }`
 4. **`"stat"`**
-   `{ type: "stat", say, value: number | string, label: string, prefix?, unit?, sublabel?, decimals?, variant?: "bar" | "ring" }`
-5. **`"diff"`**
+   `{ type: "stat", say, value: number | string, startValue?, label: string, prefix?, unit?, sublabel?, decimals?, variant?: "bar" | "ring" | "bento", stats?, sparkline? }`
+5. **`"terminal"`**
+   `{ type: "terminal", say, title?, commands?: string[] /* or lines, command */, output?: string[] | string, pasteBadge? }`
+   *(Output lines with `NN%` render animated progress tickers automatically.)*
+6. **`"diff"`**
    `{ type: "diff", say, filename?: string /* alias: file */, lines?: Array<string | { type?: "add" | "remove" | "context", code, lineNumber? }>, removed?: string[], added?: string[] }`
-6. **`"repo"`**
+7. **`"repo"`**
    `{ type: "repo", say, repo?: string /* aliases: root, name, title */, branch?, highlight?: string | string[], items?: Array<string | { path, kind?: "dir" | "file", note?, highlight? }> /* aliases: files, tree */ }`
-7. **`"flow"`**
+8. **`"flow"`**
    `{ type: "flow", say, title?, steps?: Array<string | { label, detail?, accent? }> /* aliases: nodes, boxes */ }`
-8. **`"timeline"`**
+9. **`"timeline"`**
    `{ type: "timeline", say, title?, preview?, clips: Array<string | { label, badge?, accent? }> }`
-9. **`"chat"`**
-   `{ type: "chat", say, title?, messages: Array<{ author?, text, side?: "left" | "right", likes?, highlight?, stamp? }> }`
-10. **`"cta"`**
-    `{ type: "cta", say, handle?, line?: string /* aliases: text, tagline */, sub?: string /* alias: subtext */, badge?, buttonText?, clickedText?, stamp? }`
+10. **`"chat"`**
+    `{ type: "chat", say, title?, messages: Array<{ author?, text, side?: "left" | "right", likes?, highlight?, stamp? }> }`
+11. **`"card-shine"`** (3D tilted metallic badge card with light sweep)
+    `{ type: "card-shine", say, eyebrow?, value: number | string, unit?, label?, handle?, badge?, caption? }`
+12. **`"audio-card"`** (frosted glass live equalizer audio card)
+    `{ type: "audio-card", say, title, subtitle?, durationLabel?, badge? }`
+13. **`"logo-draw"`** (SVG monogram stroke trace + gradient fill)
+    `{ type: "logo-draw", say, title, subtitle?, monogram?, svgPath? }`
+14. **`"cta"`**
+    `{ type: "cta", say, style?: "default" | "liquid-glass" | "dm-funnel", handle?, line?: string /* aliases: text, tagline */, sub?: string /* alias: subtext */, badge?, buttonText?, clickedText?, stamp?, comment?, dm? }`
+
+> **Creative Workflow Note:** Before authoring a new `video.json`, activate the 3-role creative pipeline in `.agents/skills/`: `reel-hook-strategist` -> `reel-scriptwriter` (with `humanizer`) -> `reel-director`.
 
 ---
 
