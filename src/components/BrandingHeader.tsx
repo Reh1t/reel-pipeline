@@ -8,15 +8,23 @@ import {
   type ResolvedPalette,
   SAFE_SIDE,
 } from "../theme";
-import type { BrandingConfig } from "../types";
+import type { BrandingConfig, HeaderStyle } from "../types";
 
 export const BrandingHeader: React.FC<{
   readonly branding: BrandingConfig;
   readonly palette: ResolvedPalette;
   readonly sceneIndex: number;
   readonly totalScenes: number;
-}> = ({ branding, palette, sceneIndex, totalScenes }) => {
+  readonly headerStyle?: HeaderStyle;
+}> = ({
+  branding,
+  palette,
+  sceneIndex,
+  totalScenes,
+  headerStyle = "default",
+}) => {
   const initial = (branding.name?.trim()[0] || "R").toUpperCase();
+  const isGlass = headerStyle === "glass-tag";
 
   return (
     <div
@@ -49,14 +57,23 @@ export const BrandingHeader: React.FC<{
             alignItems: "center",
             gap: 14,
             minWidth: 0,
-            flex: 1,
+            flex: isGlass ? "0 1 auto" : 1,
+            padding: isGlass ? "6px 18px 6px 8px" : undefined,
+            borderRadius: isGlass ? 999 : undefined,
+            backgroundColor: isGlass
+              ? palette.isLight
+                ? "rgba(255, 255, 255, 0.72)"
+                : "rgba(15, 23, 42, 0.56)"
+              : undefined,
+            border: isGlass ? `1px solid ${palette.borderStrong}` : undefined,
+            backdropFilter: isGlass ? "blur(18px)" : undefined,
           }}
         >
           <div
             style={{
               width: 46,
               height: 46,
-              borderRadius: 14,
+              borderRadius: isGlass ? "50%" : 14,
               backgroundColor: hexToRgba(palette.accent, 0.15),
               border: `1.5px solid ${hexToRgba(palette.accent, 0.45)}`,
               color: palette.accent,

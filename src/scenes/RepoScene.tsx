@@ -7,6 +7,7 @@ import {
   Sequence,
   staticFile,
   useCurrentFrame,
+  useVideoConfig,
 } from "remotion";
 import { INTER_FONT, MONO_FONT } from "../fonts";
 import {
@@ -112,6 +113,7 @@ export const RepoScene: React.FC<{
   readonly sfxEnabled?: boolean;
 }> = ({ scene, palette, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
 
   const repoName = (
     scene.repo ??
@@ -175,30 +177,81 @@ export const RepoScene: React.FC<{
     return { fontSize: 13, rowPaddingY: 4, rowGap: 4 };
   }, [items]);
 
-  const highlightIdx = items.findIndex((i) => i.highlight);
-  const clickFrame = 16 + Math.max(0, highlightIdx) * 3;
-  const cursorX = interpolate(frame, [6, clickFrame], [760, 290], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.bezier(0.16, 1, 0.3, 1),
-  });
+  const highlightIndices = useMemo(
+    () =>
+      items
+        .map((item, idx) => (item.highlight ? idx : -1))
+        .filter((idx) => idx >= 0),
+    [items],
+  );
+  const highlightIdx = highlightIndices[0] ?? -1;
+
   const rowPitch = Math.round(fontSize * 1.32) + rowPaddingY * 2 + rowGap;
   const approxCardTop = Math.max(
     60,
     Math.round((STAGE_HEIGHT - (68 + 40 + items.length * rowPitch)) / 2),
   );
-  const cursorY = interpolate(
-    frame,
-    [6, clickFrame],
-    [
-      STAGE_HEIGHT - 120,
-      approxCardTop + 98 + Math.max(0, highlightIdx) * rowPitch,
-    ],
-    {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: Easing.bezier(0.16, 1, 0.3, 1),
-    },
+  const yForRow = (rowIdx: number) => approxCardTop + 98 + rowIdx * rowPitch;
+
+  const stopFrames = useMemo(() => {
+    if (highlightIndices.length === 0) return [];
+    if (highlightIndices.length === 1) {
+      return [Math.min(30, Math.max(16, Math.round(durationInFrames * 0.34)))];
+    }
+    const first = Math.max(14, Math.round(durationInFrames * 0.22));
+    const last = Math.max(first + 14, Math.round(durationInFrames * 0.78));
+    return highlightIndices.map((_, stopIdx) =>
+      Math.round(
+        first +
+          ((last - first) * stopIdx) / Math.max(1, highlightIndices.length - 1),
+      ),
+    );
+  }, [highlightIndices, durationInFrames]);
+
+  let cursorX = 760;
+  let cursorY = STAGE_HEIGHT - 120;
+  if (highlightIndices.length > 0 && stopFrames.length > 0) {
+    if (frame <= stopFrames[0]) {
+      cursorX = interpolate(frame, [6, stopFrames[0]], [760, 290], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+        easing: Easing.bezier(0.16, 1, 0.3, 1),
+      });
+      cursorY = interpolate(
+        frame,
+        [6, stopFrames[0]],
+        [STAGE_HEIGHT - 120, yForRow(highlightIndices[0])],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.bezier(0.16, 1, 0.3, 1),
+        },
+      );
+    } else {
+      cursorX = 290;
+      cursorY = yForRow(highlightIndices[highlightIndices.length - 1]);
+      for (let s = 1; s < stopFrames.length; s++) {
+        const moveStart = stopFrames[s - 1] + 6;
+        const moveEnd = stopFrames[s];
+        if (frame <= moveEnd) {
+          cursorY = interpolate(
+            frame,
+            [moveStart, moveEnd],
+            [yForRow(highlightIndices[s - 1]), yForRow(highlightIndices[s])],
+            {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+              easing: Easing.bezier(0.16, 1, 0.3, 1),
+            },
+          );
+          break;
+        }
+      }
+    }
+  }
+
+  const activeClickStop = stopFrames.find(
+    (sf) => frame >= sf && frame <= sf + 10,
   );
 
   const cardOpacity = interpolate(frame, [0, 7], [0, 1], {
@@ -223,11 +276,13 @@ export const RepoScene: React.FC<{
         overflow: "hidden",
       }}
     >
-      {sfxEnabled && highlightIdx >= 0 ? (
-        <Sequence from={clickFrame} durationInFrames={8} layout="none">
-          <Audio src={staticFile("sfx/click.wav")} volume={0.18} />
-        </Sequence>
-      ) : null}
+      {sfxEnabled && stopFrames.length > 0
+        ? stopFrames.map((sf, sIdx) => (
+            <Sequence key={sIdx} from={sf} durationInFrames={8} layout="none">
+              <Audio src={staticFile("sfx/click.wav")} volume={0.18} />
+            </Sequence>
+          ))
+        : null}
 
       <div
         style={{
@@ -324,7 +379,9 @@ export const RepoScene: React.FC<{
               easing: Easing.bezier(0.16, 1, 0.3, 1),
             });
 
-            const activeHighlight = item.highlight && frame >= clickFrame;
+            const hlPosition = highlightIndices.indexOf(idx);
+            const itemClickFrame = hlPosition >= 0 ? (stopFrames[hlPosition] ?? 16) : 16;
+            const activeHighlight = item.highlight && frame >= itemClickFrame;
 
             return (
               <div
@@ -421,8 +478,10 @@ export const RepoScene: React.FC<{
         <CursorPointer
           x={cursorX}
           y={cursorY}
-          clicking={frame >= clickFrame && frame <= clickFrame + 10}
-          clickProgress={(frame - clickFrame) / 10}
+          clicking={activeClickStop !== undefined}
+          clickProgress={
+            activeClickStop !== undefined ? (frame - activeClickStop) / 10 : 0
+          }
           accent={palette.accent}
           opacity={interpolate(frame, [6, 10], [0, 1], {
             extrapolateLeft: "clamp",

@@ -12,10 +12,13 @@ import process from "node:process";
 
 const THEMES = new Set(["midnight", "editorial", "neon", "emerald", "studio-light"]);
 const SURFACES = new Set(["dark", "light", "paper", "accent"]);
-const CAMERAS = new Set(["none", "push", "pull", "float", "punch"]);
+const CAMERAS = new Set(["none", "push", "push-fast", "pull", "float", "punch"]);
 const TRANSITIONS = new Set(["none", "pop", "whip-up", "whip-left", "zoom"]);
 const BACKDROPS = new Set(["grid", "dots", "shapes", "code", "clean"]);
-const CAPTIONS = new Set(["pill", "minimal", "kinetic"]);
+const CAPTIONS = new Set(["pill", "minimal", "kinetic", "block"]);
+const HEADER_STYLES = new Set(["default", "glass-tag"]);
+const PACING = new Set(["fast", "balanced", "explainer"]);
+const EMOTIONS = new Set(["hyped", "crisp", "story", "suspense", "urgent"]);
 const SCENE_TYPES = new Set([
   "hook",
   "terminal",
@@ -27,6 +30,10 @@ const SCENE_TYPES = new Set([
   "beats",
   "timeline",
   "chat",
+  "split",
+  "card-shine",
+  "audio-card",
+  "logo-draw",
 ]);
 
 function nonEmptyArray(value) {
@@ -56,11 +63,33 @@ function validateScriptFile(filePath) {
   if (data.captionStyle !== undefined && !CAPTIONS.has(data.captionStyle)) {
     errors.push(`Invalid captionStyle '${data.captionStyle}'.`);
   }
+  if (data.headerStyle !== undefined && !HEADER_STYLES.has(data.headerStyle)) {
+    errors.push(`Invalid headerStyle '${data.headerStyle}'.`);
+  }
   if (data.camera !== undefined && !CAMERAS.has(data.camera)) {
     errors.push(`Invalid camera '${data.camera}'.`);
   }
   if (data.transition !== undefined && !TRANSITIONS.has(data.transition)) {
     errors.push(`Invalid transition '${data.transition}'.`);
+  }
+  if (data.pacing !== undefined && !PACING.has(data.pacing)) {
+    errors.push(`Invalid pacing '${data.pacing}'. Expected one of: ${[...PACING].join(", ")}`);
+  }
+  if (data.emotion !== undefined && !EMOTIONS.has(data.emotion)) {
+    errors.push(`Invalid emotion '${data.emotion}'. Expected one of: ${[...EMOTIONS].join(", ")}`);
+  }
+  if (data.music !== undefined) {
+    if (typeof data.music === "string") {
+      if (data.music.trim().length === 0) {
+        errors.push("'music' string cannot be empty.");
+      }
+    } else if (data.music && typeof data.music === "object" && !Array.isArray(data.music)) {
+      if (typeof data.music.track !== "string" || data.music.track.trim().length === 0) {
+        errors.push("'music.track' must be a non-empty string.");
+      }
+    } else {
+      errors.push("'music' must be a string path or { track, volume?, duckVolume? }.");
+    }
   }
   if (data.sfx !== undefined && typeof data.sfx !== "boolean") {
     errors.push("Top-level 'sfx' must be a boolean.");
@@ -100,6 +129,23 @@ function validateScriptFile(filePath) {
     if (scene.backdrop !== undefined && !BACKDROPS.has(scene.backdrop)) {
       errors.push(`${label}.backdrop '${scene.backdrop}' is invalid.`);
     }
+    if (scene.emotion !== undefined && !EMOTIONS.has(scene.emotion)) {
+      errors.push(`${label}.emotion '${scene.emotion}' is invalid.`);
+    }
+    if (
+      scene.pauseAfterSec !== undefined &&
+      (typeof scene.pauseAfterSec !== "number" || scene.pauseAfterSec < 0)
+    ) {
+      errors.push(`${label}.pauseAfterSec must be a non-negative number.`);
+    }
+    if (
+      scene.stampAtProgress !== undefined &&
+      (typeof scene.stampAtProgress !== "number" ||
+        scene.stampAtProgress < 0 ||
+        scene.stampAtProgress > 1)
+    ) {
+      errors.push(`${label}.stampAtProgress must be between 0 and 1.`);
+    }
     if (scene.sfx !== undefined && typeof scene.sfx !== "boolean") {
       errors.push(`${label}.sfx must be a boolean.`);
     }
@@ -108,6 +154,9 @@ function validateScriptFile(filePath) {
       case "stat":
         if (scene.value === undefined || (typeof scene.value !== "number" && typeof scene.value !== "string")) {
           errors.push(`${label} (stat) requires 'value' (number or string).`);
+        }
+        if (scene.startValue !== undefined && typeof scene.startValue !== "number") {
+          errors.push(`${label} (stat) startValue must be a number.`);
         }
         if (typeof scene.label !== "string" || scene.label.trim().length === 0) {
           errors.push(`${label} (stat) requires non-empty 'label'.`);
@@ -141,6 +190,30 @@ function validateScriptFile(filePath) {
       case "chat":
         if (!nonEmptyArray(scene.messages)) {
           errors.push(`${label} (chat) requires a non-empty 'messages' array.`);
+        }
+        break;
+      case "split":
+        if (
+          typeof scene.before?.headline !== "string" ||
+          scene.before.headline.trim().length === 0 ||
+          typeof scene.after?.headline !== "string" ||
+          scene.after.headline.trim().length === 0
+        ) {
+          errors.push(`${label} (split) requires 'before.headline' and 'after.headline'.`);
+        }
+        break;
+      case "card-shine":
+        if (
+          scene.value === undefined ||
+          (typeof scene.value !== "number" && typeof scene.value !== "string")
+        ) {
+          errors.push(`${label} (card-shine) requires 'value' (number or string).`);
+        }
+        break;
+      case "audio-card":
+      case "logo-draw":
+        if (typeof scene.title !== "string" || scene.title.trim().length === 0) {
+          errors.push(`${label} (${scene.type}) requires non-empty 'title'.`);
         }
         break;
       default:

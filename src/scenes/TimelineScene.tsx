@@ -119,7 +119,7 @@ export const TimelineScene: React.FC<{
       {/* Top preview monitor */}
       <div
         style={{
-          width: "100%",
+          width: "92%",
           height: Math.round(STAGE_HEIGHT * 0.44),
           borderRadius: 26,
           backgroundColor: palette.card,
@@ -176,6 +176,7 @@ export const TimelineScene: React.FC<{
 
         <div
           style={{
+            position: "relative",
             flex: 1,
             display: "flex",
             flexDirection: "column",
@@ -183,6 +184,8 @@ export const TimelineScene: React.FC<{
             justifyContent: "center",
             padding: "20px 32px",
             gap: 12,
+            background: `radial-gradient(circle at ${(25 + playProgress * 50).toFixed(0)}% 45%, ${hexToRgba(palette.accent, 0.22)} 0%, transparent 72%)`,
+            overflow: "hidden",
           }}
         >
           {activeClip.badge ? (
@@ -209,10 +212,21 @@ export const TimelineScene: React.FC<{
               color: palette.textPrimary,
               textAlign: "center",
               overflowWrap: "anywhere",
+              scale: `${1 + 0.03 * Math.sin(playProgress * count * Math.PI)}`,
             }}
           >
             {previewHeadline}
           </div>
+          <div
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              height: 4,
+              width: `${Math.round(playProgress * 100)}%`,
+              backgroundColor: palette.accent,
+            }}
+          />
         </div>
       </div>
 
@@ -220,7 +234,7 @@ export const TimelineScene: React.FC<{
       <div
         style={{
           position: "relative",
-          width: "100%",
+          width: "92%",
           padding: "24px 20px",
           borderRadius: 24,
           backgroundColor: palette.card,

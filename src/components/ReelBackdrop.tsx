@@ -30,7 +30,7 @@ export const ReelBackdrop: React.FC<{
         overflow: "hidden",
       }}
     >
-      {/* Pattern layer */}
+      {/* Pattern layer with gentle continuous drift so frames stay alive */}
       {backdropStyle === "dots" ? (
         <div
           style={{
@@ -38,6 +38,7 @@ export const ReelBackdrop: React.FC<{
             inset: 0,
             backgroundImage: `radial-gradient(${palette.borderStrong} 1.5px, transparent 1.5px)`,
             backgroundSize: "36px 36px",
+            backgroundPosition: `${((frame * 0.35) % 36).toFixed(1)}px ${((frame * 0.25) % 36).toFixed(1)}px`,
             maskImage:
               "radial-gradient(ellipse 88% 78% at 50% 45%, black 30%, transparent 100%)",
             WebkitMaskImage:
@@ -51,6 +52,7 @@ export const ReelBackdrop: React.FC<{
             inset: 0,
             backgroundImage: `linear-gradient(to right, ${palette.gridLine} 1px, transparent 1px), linear-gradient(to bottom, ${palette.gridLine} 1px, transparent 1px)`,
             backgroundSize: "72px 72px",
+            backgroundPosition: `${((frame * 0.45) % 72).toFixed(1)}px ${((frame * 0.32) % 72).toFixed(1)}px`,
             maskImage:
               "radial-gradient(ellipse 88% 78% at 50% 45%, black 35%, transparent 100%)",
             WebkitMaskImage:
@@ -165,6 +167,7 @@ export const ReelBackdrop: React.FC<{
             height: 680,
             marginLeft: -480,
             borderRadius: "50%",
+            scale: `${1 + Math.sin(t * 1.4) * 0.045}`,
             background: `radial-gradient(circle, ${hexToRgba(palette.accent, palette.isLight ? 0.1 : 0.14)} 0%, ${hexToRgba(palette.accent, 0.025)} 45%, transparent 72%)`,
             filter: "blur(24px)",
           }}

@@ -1,3 +1,13 @@
+param(
+    [string]$Script = "video.json",
+    [string]$Out = "out/video.mp4",
+    [int]$Scene = 0,
+    [switch]$Force,
+    [switch]$Draft,
+    [switch]$NoAlign,
+    [switch]$NoVoice
+)
+
 $ErrorActionPreference = "Stop"
 
 $ProjectDir = $PSScriptRoot
@@ -11,29 +21,43 @@ try {
         throw "Python virtual environment not found at $VenvPython"
     }
 
-    $InputScript = Join-Path $ProjectDir "video.json"
-    if (-not (Test-Path $InputScript)) {
-        throw "Script file not found at $InputScript. Create video.json first."
+    $ScriptPath = if ([System.IO.Path]::IsPathRooted($Script)) { $Script } else { Join-Path $ProjectDir $Script }
+    if (-not (Test-Path $ScriptPath)) {
+        throw "Script file not found at $ScriptPath."
     }
 
-    Write-Host "==> [1/2] Generating voiceover and resolving scene timings..." -ForegroundColor Cyan
-    $VoiceTimer = [System.Diagnostics.Stopwatch]::StartNew()
-    & $VenvPython (Join-Path $ProjectDir "voice.py")
-    if ($LASTEXITCODE -ne 0) {
-        throw "voice.py failed with exit code $LASTEXITCODE"
-    }
-    $VoiceTimer.Stop()
-    Write-Host ("    Voice step finished in {0:N1}s" -f $VoiceTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
+    if (-not $NoVoice) {
+        Write-Host "==> [1/2] Generating voiceover, captions & SFX for $Script..." -ForegroundColor Cyan
+        $VoiceTimer = [System.Diagnostics.Stopwatch]::StartNew()
+        $VoiceArgs = @((Join-Path $ProjectDir "voice.py"), "--script", $ScriptPath)
+        if ($Scene -gt 0) { $VoiceArgs += @("--scene", "$Scene") }
+        if ($Force) { $VoiceArgs += "--force" }
+        if ($NoAlign) { $VoiceArgs += "--no-align" }
 
-    $OutDir = Join-Path $ProjectDir "out"
-    if (-not (Test-Path $OutDir)) {
+        & $VenvPython @VoiceArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "voice.py failed with exit code $LASTEXITCODE"
+        }
+        $VoiceTimer.Stop()
+        Write-Host ("    Voice step finished in {0:N1}s" -f $VoiceTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
+    }
+    else {
+        Write-Host "==> [1/2] Skipping voice synthesis (-NoVoice)." -ForegroundColor DarkGray
+    }
+
+    $OutPath = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $ProjectDir $Out }
+    $OutDir = Split-Path -Parent $OutPath
+    if ($OutDir -and -not (Test-Path $OutDir)) {
         New-Item -ItemType Directory -Path $OutDir | Out-Null
     }
 
-    $OutputPath = Join-Path $OutDir "video.mp4"
-    Write-Host "==> [2/2] Rendering Reel to out/video.mp4..." -ForegroundColor Cyan
+    Write-Host "==> [2/2] Rendering Reel to $Out..." -ForegroundColor Cyan
     $RenderTimer = [System.Diagnostics.Stopwatch]::StartNew()
-    & npx remotion render Reel out/video.mp4
+    $RenderArgs = @("remotion", "render", "Reel", $Out)
+    if ($Draft) {
+        $RenderArgs += "--scale=0.67"
+    }
+    & npx @RenderArgs
     if ($LASTEXITCODE -ne 0) {
         throw "npx remotion render failed with exit code $LASTEXITCODE"
     }
@@ -41,7 +65,7 @@ try {
     $TotalTimer.Stop()
 
     Write-Host ("    Render step finished in {0:N1}s" -f $RenderTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
-    Write-Host ("Done in {0:N1}s -> {1}" -f $TotalTimer.Elapsed.TotalSeconds, $OutputPath) -ForegroundColor Green
+    Write-Host ("Done in {0:N1}s -> {1}" -f $TotalTimer.Elapsed.TotalSeconds, $OutPath) -ForegroundColor Green
 }
 finally {
     Pop-Location

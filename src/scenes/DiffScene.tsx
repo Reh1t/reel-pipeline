@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { INTER_FONT, MONO_FONT } from "../fonts";
 import {
   CONTENT_WIDTH,
@@ -54,6 +54,7 @@ export const DiffScene: React.FC<{
   readonly palette: ResolvedPalette;
 }> = ({ scene, palette }) => {
   const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
 
   const normalized = useMemo(() => normalizeDiffLines(scene), [scene]);
 
@@ -194,8 +195,24 @@ export const DiffScene: React.FC<{
 
             const isAdd = line.kind === "add";
             const isRemove = line.kind === "remove";
+            const strikeFrame = Math.max(16, Math.round(durationInFrames * 0.34));
+            const addGlowFrame = Math.max(20, Math.round(durationInFrames * 0.45));
+            const strikeProgress = isRemove
+              ? interpolate(frame, [strikeFrame, strikeFrame + 8], [0, 1], {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                })
+              : 0;
+            const addHighlight = isAdd
+              ? interpolate(frame, [addGlowFrame, addGlowFrame + 10], [0, 1], {
+                  extrapolateLeft: "clamp",
+                  extrapolateRight: "clamp",
+                })
+              : 0;
             const bgColor = isAdd
-              ? palette.diffAddBg
+              ? addHighlight > 0.2
+                ? hexToRgba(palette.diffAddText, 0.14 + addHighlight * 0.08)
+                : palette.diffAddBg
               : isRemove
                 ? palette.diffRemoveBg
                 : "transparent";
@@ -222,14 +239,14 @@ export const DiffScene: React.FC<{
               <div
                 key={idx}
                 style={{
-                  opacity: lineOpacity,
+                  opacity: lineOpacity * (isRemove ? 1 - strikeProgress * 0.38 : 1),
                   translate: `${slideX}px 0px`,
                   display: "flex",
                   alignItems: "flex-start",
                   gap: 14,
                   padding: "7px 24px",
                   backgroundColor: bgColor,
-                  borderLeft: `5px solid ${borderColor}`,
+                  borderLeft: `${isAdd && addHighlight > 0.3 ? 7 : 5}px solid ${borderColor}`,
                   fontFamily: MONO_FONT,
                   fontSize: fitted.fontSize,
                   lineHeight: `${fitted.lineHeight}px`,
@@ -259,6 +276,8 @@ export const DiffScene: React.FC<{
                 <span
                   style={{
                     color: codeColor,
+                    textDecoration:
+                      isRemove && strikeProgress > 0.5 ? "line-through" : "none",
                     whiteSpace: "pre-wrap",
                     overflowWrap: "anywhere",
                     wordBreak: "break-word",

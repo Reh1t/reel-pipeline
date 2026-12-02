@@ -11,3 +11,7 @@ librosa==0.11.0
 numpy==1.26.4
 scipy==1.17.1
 soundfile==0.14.0
+
+# Forced word alignment uses built-in torchaudio WAV2VEC2_ASR_BASE_960H out of the box.
+# Optional CPU/CUDA Whisper fallback if offline without the wav2vec2 cache:
+# faster-whisper==1.2.1

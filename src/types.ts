@@ -12,7 +12,7 @@ export type ThemePresetName =
   | "studio-light";
 
 export type SceneSurface = "dark" | "light" | "paper" | "accent";
-export type CameraMotion = "none" | "push" | "pull" | "float" | "punch";
+export type CameraMotion = "none" | "push" | "push-fast" | "pull" | "float" | "punch";
 export type SceneTransitionType =
   | "none"
   | "pop"
@@ -20,13 +20,34 @@ export type SceneTransitionType =
   | "whip-left"
   | "zoom";
 export type BackdropStyle = "grid" | "dots" | "shapes" | "code" | "clean";
-export type CaptionStyle = "pill" | "minimal" | "kinetic";
+export type CaptionStyle = "pill" | "minimal" | "kinetic" | "block";
+export type HeaderStyle = "default" | "glass-tag";
+export type PacingPreset = "fast" | "balanced" | "explainer";
+export type VoiceEmotion = "hyped" | "crisp" | "story" | "suspense" | "urgent";
+
+export type WordTimingEntry = {
+  word: string;
+  start: number;
+  end: number;
+};
+
+export type MusicConfig =
+  | string
+  | {
+      track: string;
+      volume?: number;
+      duckVolume?: number;
+    };
 
 export type SceneTimingFields = {
   say: string;
   seconds: number;
   audio: string;
   audioDuration?: number;
+  wordTimings?: WordTimingEntry[];
+  emotion?: VoiceEmotion;
+  pauseAfterSec?: number;
+  stampAtProgress?: number;
   surface?: SceneSurface;
   camera?: CameraMotion;
   transition?: SceneTransitionType;
@@ -41,7 +62,8 @@ export type HookSceneData = SceneTimingFields & {
   title?: string;
   subtext?: string;
   badge?: string;
-  style?: "default" | "selection" | "editorial" | "stamp";
+  eyebrow?: string;
+  style?: "default" | "selection" | "editorial" | "stamp" | "slam";
   stamp?: string;
 };
 
@@ -55,15 +77,26 @@ export type TerminalSceneData = SceneTimingFields & {
   pasteBadge?: string;
 };
 
+export type BentoStatTile = {
+  label: string;
+  value: number | string;
+  prefix?: string;
+  unit?: string;
+  accent?: boolean;
+};
+
 export type StatSceneData = SceneTimingFields & {
   type: "stat";
   value: number | string;
+  startValue?: number;
   prefix?: string;
   unit?: string;
   label: string;
   sublabel?: string;
   decimals?: number;
-  variant?: "bar" | "ring";
+  variant?: "bar" | "ring" | "bento";
+  stats?: BentoStatTile[];
+  sparkline?: number[];
 };
 
 export type DiffLineObject = {
@@ -118,6 +151,7 @@ export type FlowSceneData = SceneTimingFields & {
 
 export type CtaSceneData = SceneTimingFields & {
   type: "cta";
+  style?: "default" | "liquid-glass" | "dm-funnel";
   handle?: string;
   line?: string;
   text?: string;
@@ -128,6 +162,17 @@ export type CtaSceneData = SceneTimingFields & {
   buttonText?: string;
   clickedText?: string;
   stamp?: string;
+  comment?: {
+    author?: string;
+    text: string;
+    time?: string;
+  };
+  dm?: {
+    sender?: string;
+    message: string;
+    linkTitle?: string;
+    linkSubtitle?: string;
+  };
 };
 
 export type BeatItemObject = {
@@ -174,6 +219,50 @@ export type ChatSceneData = SceneTimingFields & {
   replyPlaceholder?: string;
 };
 
+export type SplitSideContent = {
+  badge?: string;
+  headline: string;
+  sub?: string;
+  lines?: string[];
+  chip?: string;
+};
+
+export type SplitSceneData = SceneTimingFields & {
+  type: "split";
+  title?: string;
+  beforeLabel?: string;
+  afterLabel?: string;
+  before: SplitSideContent;
+  after: SplitSideContent;
+};
+
+export type CardShineSceneData = SceneTimingFields & {
+  type: "card-shine";
+  eyebrow?: string;
+  value: number | string;
+  unit?: string;
+  label?: string;
+  handle?: string;
+  badge?: string;
+  caption?: string;
+};
+
+export type AudioCardSceneData = SceneTimingFields & {
+  type: "audio-card";
+  title: string;
+  subtitle?: string;
+  durationLabel?: string;
+  badge?: string;
+};
+
+export type LogoDrawSceneData = SceneTimingFields & {
+  type: "logo-draw";
+  monogram?: string;
+  svgPath?: string;
+  title: string;
+  subtitle?: string;
+};
+
 export type ResolvedScene =
   | HookSceneData
   | TerminalSceneData
@@ -184,15 +273,23 @@ export type ResolvedScene =
   | CtaSceneData
   | BeatsSceneData
   | TimelineSceneData
-  | ChatSceneData;
+  | ChatSceneData
+  | SplitSceneData
+  | CardShineSceneData
+  | AudioCardSceneData
+  | LogoDrawSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;
   theme?: ThemePresetName;
   accent?: string;
   autoContrast?: boolean;
+  pacing?: PacingPreset;
+  emotion?: VoiceEmotion;
+  music?: MusicConfig;
   backdrop?: BackdropStyle;
   captionStyle?: CaptionStyle;
+  headerStyle?: HeaderStyle;
   camera?: CameraMotion;
   transition?: SceneTransitionType;
   sfx?: boolean;

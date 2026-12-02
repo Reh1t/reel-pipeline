@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a zero-cost, 100% local procedural WAV sound-effects pack in public/sfx/."""
+"""Generate a zero-cost, 100% local procedural SFX pack and loopable music bed."""
 
 from __future__ import annotations
 
@@ -10,10 +10,12 @@ import soundfile as sf
 SR = 24000
 BASE_DIR = Path(__file__).resolve().parent
 SFX_DIR = BASE_DIR / "public" / "sfx"
+MUSIC_DIR = BASE_DIR / "public" / "music"
 
 
-def _write_wav(path: Path, samples: np.ndarray) -> None:
-    clipped = np.clip(samples.astype(np.float32), -0.95, 0.95)
+def _write_wav(path: Path, samples: np.ndarray, peak: float = 0.95) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    clipped = np.clip(samples.astype(np.float32), -peak, peak)
     sf.write(str(path), clipped, SR, subtype="PCM_16")
 
 
@@ -83,6 +85,73 @@ def _make_chime() -> np.ndarray:
     return (n1 * 0.45 + n2 * 0.55) * attack * 0.6
 
 
+def _make_minimal_pulse_bed() -> np.ndarray:
+    """Generate a seamless 16-beat (112 BPM) warm minimalist background bed."""
+    rng = np.random.default_rng(2026)
+    bpm = 112.0
+    beat_sec = 60.0 / bpm
+    beats_per_bar = 4
+    bars = 4
+    total_beats = beats_per_bar * bars
+    dur = total_beats * beat_sec
+    n = int(round(SR * dur))
+    t = np.linspace(0.0, dur, n, endpoint=False)
+
+    # 4-bar minor progression (Am9 -> Fmaj7 -> Cadd9 -> G6) with integer loop cycles
+    chords = [
+        (110.0, 220.0, 261.63, 329.63, 493.88),
+        (87.31, 174.61, 220.0, 261.63, 329.63),
+        (130.81, 261.63, 329.63, 392.0, 587.33),
+        (98.0, 196.0, 246.94, 329.63, 440.0),
+    ]
+    bar_samples = int(round(n / bars))
+    pad = np.zeros(n, dtype=np.float64)
+    drums = np.zeros(n, dtype=np.float64)
+
+    for b_idx, freqs in enumerate(chords):
+        start = b_idx * bar_samples
+        end = n if b_idx == bars - 1 else (b_idx + 1) * bar_samples
+        seg_len = end - start
+        t_seg = np.linspace(0.0, seg_len / SR, seg_len, endpoint=False)
+        env = np.sin(np.pi * np.linspace(0.0, 1.0, seg_len, endpoint=False)) ** 0.35
+
+        bass = np.sin(2.0 * np.pi * freqs[0] * t_seg) * 0.35
+        chord_sum = np.zeros(seg_len, dtype=np.float64)
+        for harmonic_idx, f in enumerate(freqs[1:]):
+            # Snap cycles softly and avoid harsh high partials so voice stays crisp
+            chord_sum += np.sin(2.0 * np.pi * f * t_seg + harmonic_idx * 0.4) * 0.14
+        pad[start:end] += (bass + chord_sum) * env
+
+    # Soft muted pulse kick on beats + gentle closed hat on eighth off-beats
+    step_sec = beat_sec / 2.0
+    step_count = total_beats * 2
+    for step in range(step_count):
+        pos = int(round(step * step_sec * SR))
+        if step % 2 == 0:
+            k_len = min(int(SR * 0.16), n - pos)
+            tk = np.linspace(0.0, k_len / SR, k_len, endpoint=False)
+            k_freq = 54.0 + 68.0 * np.exp(-tk * 38.0)
+            k_phase = 2.0 * np.pi * np.cumsum(k_freq) / SR
+            drums[pos : pos + k_len] += np.sin(k_phase) * np.exp(-tk * 22.0) * 0.42
+        else:
+            h_len = min(int(SR * 0.045), n - pos)
+            th = np.linspace(0.0, h_len / SR, h_len, endpoint=False)
+            hat_noise = rng.normal(0.0, 1.0, h_len)
+            hat_hp = np.diff(hat_noise, prepend=hat_noise[0])
+            drums[pos : pos + h_len] += hat_hp * np.exp(-th * 95.0) * 0.09
+
+    # Gentle low-pass smoothing for warm bed + tiny seamless loop crossfade
+    mix = pad * 0.42 + drums * 0.55
+    win = np.ones(6) / 6.0
+    warm = np.convolve(mix, win, mode="same") * 0.48
+    fade = int(SR * 0.025)
+    if fade > 0 and n > fade * 4:
+        alpha = np.linspace(0.0, 1.0, fade)
+        warm[:fade] = warm[:fade] * alpha + warm[-fade:] * (1.0 - alpha)
+        warm[-fade:] = warm[-fade:] * np.linspace(1.0, 0.0, fade)
+    return warm.astype(np.float32)
+
+
 def ensure_sfx_pack(force: bool = False) -> list[Path]:
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     builders = {
@@ -102,6 +171,16 @@ def ensure_sfx_pack(force: bool = False) -> list[Path]:
     return written
 
 
+def ensure_music_pack(force: bool = False) -> list[Path]:
+    MUSIC_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = MUSIC_DIR / "minimal-pulse.wav"
+    if force or not out_path.exists():
+        _write_wav(out_path, _make_minimal_pulse_bed(), peak=0.75)
+        return [out_path]
+    return []
+
+
 if __name__ == "__main__":
     created = ensure_sfx_pack(force=True)
-    print(f"Generated {len(created)} SFX files in {SFX_DIR}")
+    music = ensure_music_pack(force=True)
+    print(f"Generated {len(created)} SFX files in {SFX_DIR} and {len(music)} music bed(s) in {MUSIC_DIR}")
