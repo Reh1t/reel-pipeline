@@ -34,6 +34,7 @@ const SCENE_TYPES = new Set([
   "card-shine",
   "audio-card",
   "logo-draw",
+  "clip",
 ]);
 
 function nonEmptyArray(value) {
@@ -214,6 +215,17 @@ function validateScriptFile(filePath) {
       case "logo-draw":
         if (typeof scene.title !== "string" || scene.title.trim().length === 0) {
           errors.push(`${label} (${scene.type}) requires non-empty 'title'.`);
+        }
+        break;
+      case "clip":
+        if (typeof scene.src !== "string" || scene.src.trim().length === 0) {
+          errors.push(`${label} (clip) requires non-empty 'src' video or image path.`);
+        }
+        if (
+          scene.layout !== undefined &&
+          !["phone", "window", "split-video", "card"].includes(scene.layout)
+        ) {
+          errors.push(`${label} (clip) invalid layout '${scene.layout}'.`);
         }
         break;
       default:

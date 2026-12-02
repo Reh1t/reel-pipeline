@@ -43,7 +43,8 @@ if [[ "$NO_VOICE" -eq 0 ]]; then
   [[ "$NO_ALIGN" -eq 1 ]] && VOICE_ARGS+=( "--no-align" )
   "$PYTHON_BIN" "${VOICE_ARGS[@]}"
 else
-  echo "==> [1/2] Skipping voice synthesis (--no-voice)."
+  echo "==> [1/2] Skipping voice synthesis (--no-voice), checking local clips..."
+  "$PYTHON_BIN" "${PROJECT_DIR}/clips.py" "--script" "$SCRIPT"
 fi
 
 mkdir -p "$(dirname "$OUT")"

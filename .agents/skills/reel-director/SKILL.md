@@ -24,6 +24,7 @@ Use alongside `video-director`, `remotion-best-practices`, `AGENTS.md`, and `scr
    - **Multi-Metric Credibility:** `stat` with `variant: "bento"` (hero number + animated SVG sparkline + 3 bento KPIs).
    - **CLI / Execution Proof:** `terminal` (live typing + `%` animated build bar ticker).
    - **Voice / Audio Feature Proof:** `audio-card` (frosted EQ player widget) or `timeline` (live preview screen synced above `V1/A1/SFX`).
+   - **Real Screen Recordings & Video Clips:** `clip` (`layout: "phone" | "window" | "split-video" | "card"`, supports `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`, `.png` staged automatically via `clips.py`).
    - **Social / Community Proof or Creator Card:** `chat` (comment/reply thread) or `card-shine` (tilted metallic specular badge).
    - **High-Converting Closer:** `cta` with `style: "dm-funnel"` (for `"Comment REPO"` links) or `style: "liquid-glass"` (frosted glass button over vibrant blur).
    - **Captions:** Use `"captionStyle": "block"` or `"kinetic"` for high-energy vertical reels.

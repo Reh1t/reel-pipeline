@@ -42,7 +42,11 @@ try {
         Write-Host ("    Voice step finished in {0:N1}s" -f $VoiceTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
     }
     else {
-        Write-Host "==> [1/2] Skipping voice synthesis (-NoVoice)." -ForegroundColor DarkGray
+        Write-Host "==> [1/2] Skipping voice synthesis (-NoVoice), checking local clips..." -ForegroundColor DarkGray
+        & $VenvPython (Join-Path $ProjectDir "clips.py") --script $ScriptPath
+        if ($LASTEXITCODE -ne 0) {
+            throw "clips.py failed with exit code $LASTEXITCODE"
+        }
     }
 
     $OutPath = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $ProjectDir $Out }

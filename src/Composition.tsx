@@ -15,6 +15,7 @@ import { AudioCardScene } from "./scenes/AudioCardScene";
 import { BeatsScene } from "./scenes/BeatsScene";
 import { CardShineScene } from "./scenes/CardShineScene";
 import { ChatScene } from "./scenes/ChatScene";
+import { ClipScene } from "./scenes/ClipScene";
 import { CtaScene } from "./scenes/CtaScene";
 import { DiffScene } from "./scenes/DiffScene";
 import { FlowScene } from "./scenes/FlowScene";
@@ -263,6 +264,10 @@ const SceneVisual: React.FC<{
           palette={palette}
           sfxEnabled={sfxEnabled}
         />
+      );
+    case "clip":
+      return (
+        <ClipScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
       );
   }
 };

@@ -16,7 +16,7 @@
 Most AI video tools lock you into monthly SaaS credits, generic stock B-roll, or sloppy text overlays. `reel-pipeline` treats short-form engineering videos like **structured code**:
 
 - **Zero Cloud Fees:** Voice synthesis, procedural SFX (`whoosh`, `pop`, `click`, `key`, `stamp`, `chime`), speech-ducked music bed (`minimal-pulse.wav`), typography fitting, and MP4 encoding all run locally.
-- **14 Purpose-Built Motion Scenes:** `hook` (`slam` / `selection`), `beats`, `split` (before/after wipe), `stat` (`bento` sparkline / `ring` / `bar`), `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `logo-draw`, and `cta` (`dm-funnel` / `liquid-glass`).
+- **15 Purpose-Built Motion Scenes:** `hook` (`slam` / `selection`), `beats`, `split` (before/after wipe), `clip` (embed local `.mp4`/`.mkv`/`.mov` screen recordings or side-by-side renders), `stat` (`bento` sparkline / `ring` / `bar`), `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `logo-draw`, and `cta` (`dm-funnel` / `liquid-glass`).
 - **Audio-First Auto Timing & Multi-Emotion Voice:** Never guess scene durations — `voice.py` preprocesses reference clips (`voices/<emotion>.*`), synthesizes cached audio, masters to `-16 LUFS`, and locks Remotion frame durations cleanly.
 - **Dynamic Design System:** 5 built-in themes (`midnight`, `editorial`, `neon`, `emerald`, `studio-light`), 4 surface polarities (`dark`, `light`, `paper`, `accent`), auto-contrast flips, `"fast" | "balanced" | "explainer"` pacing, `glass-tag` headers, and 4 caption modes (`pill`, `minimal`, `kinetic`, `block`).
 - **Creative + Code Agent Team (`.agents/skills/`, `AGENTS.md`):** Includes dedicated `reel-hook-strategist`, `reel-scriptwriter` (with `humanizer`), and `reel-director` skills alongside Remotion best practices.
@@ -96,6 +96,7 @@ reel-pipeline/
 ├── scripts/
 │   └── validate-script.mjs     # Fast schema check (`npm run validate`)
 ├── voice.py                    # Local Chatterbox TTS, caching & timing -> public/video.resolved.json
+├── clips.py                    # Auto-stages & transcodes local .mp4/.mkv/.mov/.webm clips -> public/clips/
 ├── sfx.py                      # Offline procedural SFX & BGM generator -> public/sfx/, public/music/
 ├── make.ps1 / make.sh          # One-command Windows & POSIX build runners (-Script, -Draft, -Scene, -NoVoice)
 ├── docs/                       # Future roadmap specs (Explainer, Visually 3D, Custom Editor, Deferred Skills)
@@ -105,11 +106,11 @@ reel-pipeline/
     ├── Root.tsx                # Registers Composition "Reel" (1080x1920, 30fps)
     ├── Composition.tsx         # Metadata, Sequences, Audio ducking, CameraRig, Captions
     ├── theme.ts                # Theme presets, polarity surfaces, safe-zone constants
-    ├── types.ts                # TypeScript definitions for all 14 scene types
+    ├── types.ts                # TypeScript definitions for all 15 scene types
     ├── fonts.ts                # Inter + JetBrains Mono + Instrument Serif
     ├── utils/fitTextBlock.ts   # Text measurement & auto-shrink/wrap helpers
     ├── components/             # ReelBackdrop, CameraRig, RichText, MotionEffects, BrandingHeader, Captions
-    └── scenes/                 # Hook, Beats, Split, Terminal, Stat, Diff, Repo, Flow, Timeline, Chat, CardShine, AudioCard, LogoDraw, Cta
+    └── scenes/                 # Hook, Beats, Split, Clip, Terminal, Stat, Diff, Repo, Flow, Timeline, Chat, CardShine, AudioCard, LogoDraw, Cta
 ```
 
 ---
@@ -146,7 +147,7 @@ reel-pipeline/
 | `scenes` | `Scene[]` | **Required** | Ordered array of scenes |
 
 ### Shared Per-Scene Fields
-- `type` (**required**): `"hook" | "beats" | "split" | "stat" | "terminal" | "diff" | "repo" | "flow" | "timeline" | "chat" | "card-shine" | "audio-card" | "logo-draw" | "cta"`
+- `type` (**required**): `"hook" | "beats" | "split" | "clip" | "stat" | "terminal" | "diff" | "repo" | "flow" | "timeline" | "chat" | "card-shine" | "audio-card" | "logo-draw" | "cta"`
 - `say` (**required**): Spoken narration string (also displayed as captions).
 - Optional overrides: `emotion`, `pauseAfterSec`, `stampAtProgress`, `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, `sfx` (`boolean`).
 - Inline markup supported in `hook`, `beats`, `stat` labels, and `cta` lines: `*word*` renders in italic `Instrument Serif` (accent color), `**word**` renders bold in accent color.
@@ -168,7 +169,8 @@ Do **not** set `seconds` or `audio` manually in `video.json`; `voice.py` writes 
 11. **`card-shine`** — 3D tilted dark metallic badge card with specular light gleam (`eyebrow?`, `value`, `unit?`, `label?`, `handle?`, `badge?`, `caption?`)
 12. **`audio-card`** — Frosted glass live equalizer audio card (`title`, `subtitle?`, `durationLabel?`, `badge?`)
 13. **`logo-draw`** — SVG path stroke trace dissolving into gradient mark (`title`, `subtitle?`, `monogram?`, `svgPath?`)
-14. **`cta`** — Closing conversion card (`style?: "default" | "liquid-glass" | "dm-funnel"`, `handle?`, `line?`, `sub?`, `badge?`, `buttonText?`, `clickedText?`, `stamp?`, `comment?`, `dm?`)
+14. **`clip`** — Embed any local video/screen recording (`.mp4`, `.mov`, `.mkv`, `.webm`, `.png`) inside `"phone"`, `"window"`, `"split-video"`, or `"card"` layouts (`src`, `compareSrc?`, `layout?`, `startAtSec?`, `endAtSec?`, `callout?`, `playbackRate?`)
+15. **`cta`** — Closing conversion card (`style?: "default" | "liquid-glass" | "dm-funnel"`, `handle?`, `line?`, `sub?`, `badge?`, `buttonText?`, `clickedText?`, `stamp?`, `comment?`, `dm?`)
 
 Full worked scripts live in [examples/fast-launch-v4.json](./examples/fast-launch-v4.json), [examples/bugfix-reel.json](./examples/bugfix-reel.json), and [examples/product-launch.json](./examples/product-launch.json).
 

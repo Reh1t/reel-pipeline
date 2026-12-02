@@ -59,7 +59,7 @@ type VideoScript = {
 
 Every scene MUST have `type` and non-empty `say`, and MAY override `emotion`, `pauseAfterSec`, `stampAtProgress`, `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, and `sfx`.
 
-### All 14 Scene Types
+### All 15 Scene Types
 
 1. **`"hook"`**
    `{ type: "hook", say, text?: string /* aliases: headline, title */, subtext?, badge?, eyebrow?, style?: "default" | "selection" | "editorial" | "stamp" | "slam", stamp? }`
@@ -88,7 +88,9 @@ Every scene MUST have `type` and non-empty `say`, and MAY override `emotion`, `p
     `{ type: "audio-card", say, title, subtitle?, durationLabel?, badge? }`
 13. **`"logo-draw"`** (SVG monogram stroke trace + gradient fill)
     `{ type: "logo-draw", say, title, subtitle?, monogram?, svgPath? }`
-14. **`"cta"`**
+14. **`"clip"`** (real `.mp4/.mov/.mkv/.webm/.png` footage or screen recordings staged via `clips.py`)
+    `{ type: "clip", say, src: string, compareSrc?, layout?: "phone" | "window" | "split-video" | "card", title?, label?, compareLabel?, badge?, compareBadge?, callout?, caption?, startAtSec?, endAtSec?, compareStartAtSec?, compareEndAtSec?, playbackRate?, muted?, volume?, loop?, fit?: "cover" | "contain" }`
+15. **`"cta"`**
     `{ type: "cta", say, style?: "default" | "liquid-glass" | "dm-funnel", handle?, line?: string /* aliases: text, tagline */, sub?: string /* alias: subtext */, badge?, buttonText?, clickedText?, stamp?, comment?, dm? }`
 
 > **Creative Workflow Note:** Before authoring a new `video.json`, activate the 3-role creative pipeline in `.agents/skills/`: `reel-hook-strategist` -> `reel-scriptwriter` (with `humanizer`) -> `reel-director`.

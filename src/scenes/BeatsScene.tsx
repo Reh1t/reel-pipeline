@@ -155,7 +155,7 @@ export const BeatsScene: React.FC<{
     fps,
     config: { damping: 12, stiffness: 220, mass: 0.65 },
   });
-  const beatOpacity = interpolate(localFrame, [0, 4], [0, 1], {
+  const beatOpacity = interpolate(localFrame, [0, 3], [0.88, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -203,23 +203,33 @@ export const BeatsScene: React.FC<{
   return (
     <div
       style={{
-        position: "relative",
         width: "100%",
         height: "100%",
         display: "flex",
-        flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        gap: 24,
-        padding: cardSurfaceActive ? "36px 28px" : "20px 16px",
-        borderRadius: cardSurfaceActive ? 32 : 0,
-        backgroundColor: cardSurfaceActive ? beatPalette.background : "transparent",
-        border: cardSurfaceActive ? `1.5px solid ${beatPalette.borderStrong}` : "none",
-        boxShadow: cardSurfaceActive ? "0 24px 64px rgba(0, 0, 0, 0.36)" : "none",
-        boxSizing: "border-box",
         overflow: "hidden",
       }}
     >
+      <div
+        style={{
+          position: "relative",
+          width: cardSurfaceActive ? "92%" : "100%",
+          height: cardSurfaceActive ? "86%" : "100%",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 24,
+          padding: cardSurfaceActive ? "36px 28px" : "20px 16px",
+          borderRadius: cardSurfaceActive ? 32 : 0,
+          backgroundColor: cardSurfaceActive ? beatPalette.background : "transparent",
+          border: cardSurfaceActive ? `1.5px solid ${beatPalette.borderStrong}` : "none",
+          boxShadow: cardSurfaceActive ? "0 24px 64px rgba(0, 0, 0, 0.36)" : "none",
+          boxSizing: "border-box",
+          overflow: "hidden",
+        }}
+      >
       {sfxEnabled
         ? beats.map((b, idx) =>
             idx > 0 ? (
@@ -344,6 +354,7 @@ export const BeatsScene: React.FC<{
           accent={beatPalette.accent}
         />
       ) : null}
+      </div>
     </div>
   );
 };
