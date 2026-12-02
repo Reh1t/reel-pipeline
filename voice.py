@@ -25,6 +25,7 @@ import torch
 import torchaudio
 from chatterbox.tts import ChatterboxTTS
 
+from clips import prepare_scenes_clips
 from sfx import ensure_music_pack, ensure_sfx_pack
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -763,6 +764,7 @@ def main(argv: list[str] | None = None) -> int:
 
     dirty_items = [item for item in plan if item["needs_tts"]]
     if args.dry_run:
+        prepare_scenes_clips([item["scene"] for item in plan], script_dir=input_path.parent, dry_run=True)
         print(f"Script: {input_path.name} ({len(plan)} scenes, pacing='{pacing}')")
         for item in plan:
             state = "SYNTH" if item["needs_tts"] else "CACHE"
@@ -898,6 +900,7 @@ def main(argv: list[str] | None = None) -> int:
             "wordTimings": item.get("wordTimings"),
         }
 
+    prepare_scenes_clips(resolved_scenes, script_dir=input_path.parent, dry_run=False)
     save_cache(cache)
 
     resolved_payload = dict(root_data)

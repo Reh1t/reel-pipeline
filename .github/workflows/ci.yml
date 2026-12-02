@@ -45,4 +45,4 @@ jobs:
           python-version: "3.11"
 
       - name: Compile-check Python scripts
-        run: python -m py_compile voice.py sfx.py
+        run: python -m py_compile voice.py sfx.py clips.py

@@ -1,0 +1,148 @@
+{
+  "title": "reel-pipeline v3.1 vs v4 Architecture Comparison",
+  "theme": "editorial",
+  "accent": "#F97316",
+  "pacing": "fast",
+  "captionStyle": "block",
+  "headerStyle": "glass-tag",
+  "sfx": true,
+  "music": {
+    "track": "music/minimal-pulse.wav",
+    "volume": 0.16,
+    "duckVolume": 0.045
+  },
+  "scenes": [
+    {
+      "type": "hook",
+      "style": "slam",
+      "surface": "paper",
+      "transition": "pop",
+      "camera": "punch",
+      "emotion": "hyped",
+      "eyebrow": "V3.1 VS V4 BENCHMARK",
+      "text": "V3.1 LOST\nVIEWERS.\nV4 FIXED IT.",
+      "subtext": "$0 cost · Optimized · 100% local",
+      "stamp": "V4 UPGRADE",
+      "stampAtProgress": 0.56,
+      "say": "Version three lost viewers in two seconds. Version four fixes that completely."
+    },
+    {
+      "type": "clip",
+      "layout": "phone",
+      "surface": "dark",
+      "transition": "whip-up",
+      "camera": "push-fast",
+      "emotion": "crisp",
+      "src": "out/history/video_v3.1.mp4",
+      "startAtSec": 0.5,
+      "playbackRate": 1.2,
+      "badge": "REAL V3.1 CLIP",
+      "title": "51 seconds. Slow fade-ins.",
+      "caption": "Earlier cuts waited too long before real motion started.",
+      "callout": "Early drop-off · Older flat pacing",
+      "say": "Look at the real version three clip. Slow fade-ins, flat boxes, fifty seconds long."
+    },
+    {
+      "type": "beats",
+      "surface": "paper",
+      "flipSurface": true,
+      "transition": "whip-left",
+      "emotion": "hyped",
+      "beats": [
+        { "text": "*Frame zero* hits", "style": "pop" },
+        { "text": "*15* motion scenes", "surface": "dark", "style": "selection" },
+        { "text": "Real *screen clips*", "surface": "paper", "style": "pill" },
+        { "text": "Zero *cloud fees*", "surface": "accent", "stamp": "$0 LOCAL" }
+      ],
+      "say": "So version four brings instant frame-zero hooks, real screen recordings, and fifteen motion scenes."
+    },
+    {
+      "type": "clip",
+      "layout": "split-video",
+      "surface": "dark",
+      "transition": "whip-up",
+      "camera": "push-fast",
+      "emotion": "story",
+      "title": "LIVE RENDER · V3.1 VS V4",
+      "src": "out/history/video_v3.1.mp4",
+      "startAtSec": 5.6,
+      "compareSrc": "out/v4_broll.mp4",
+      "compareStartAtSec": 0,
+      "playbackRate": 1.15,
+      "badge": "BEFORE · V3.1",
+      "label": "Static 51s Boxes",
+      "compareBadge": "AFTER · V4",
+      "compareLabel": "Fast Retention Motion",
+      "say": "Watch the upgrade side by side. Sharper cuts, sound design, and real video playback."
+    },
+    {
+      "type": "stat",
+      "variant": "bento",
+      "surface": "paper",
+      "transition": "pop",
+      "camera": "push-fast",
+      "emotion": "crisp",
+      "value": 0,
+      "startValue": 99,
+      "prefix": "$",
+      "label": "Monthly Tool *Cost*",
+      "sublabel": "Zero APIs · Heavily optimized",
+      "sparkline": [99, 76, 52, 30, 14, 4, 0],
+      "stats": [
+        { "label": "Privacy", "value": "100%", "unit": "Local", "accent": true },
+        { "label": "Scenes", "value": 15, "unit": "engines" },
+        { "label": "Pipeline", "value": "Fast", "unit": "MIT" }
+      ],
+      "say": "No cloud subscriptions, heavily optimized renders, and everything stays completely local on your device."
+    },
+    {
+      "type": "audio-card",
+      "surface": "dark",
+      "transition": "whip-left",
+      "emotion": "suspense",
+      "badge": "UPGRADED AUDIO",
+      "title": "Word-Locked SFX + Music",
+      "subtitle": "wav2vec2 Sync · Ducking · -16 LUFS",
+      "durationLabel": "0:28",
+      "say": "The audio engine also adds forced word alignment, custom sound effects, and smart music ducking."
+    },
+    {
+      "type": "terminal",
+      "surface": "paper",
+      "transition": "whip-up",
+      "emotion": "crisp",
+      "title": "pwsh - reel-pipeline v4",
+      "pasteBadge": "1 COMMAND",
+      "lines": [
+        "$ .\\make.ps1 -Script examples\\v3-vs-v4.json",
+        "✔ Staging video clips & wav2vec2",
+        "✔ Mastering audio & render 100%",
+        "✔ Exported out/video_v4.mp4"
+      ],
+      "say": "One command takes plain JSON and real screen recordings straight to final export."
+    },
+    {
+      "type": "cta",
+      "style": "dm-funnel",
+      "surface": "dark",
+      "transition": "zoom",
+      "emotion": "hyped",
+      "handle": "@reh1t_",
+      "badge": "PART 1 · BASELINE VOICE",
+      "comment": {
+        "author": "dev_builder",
+        "text": "V4 CODE",
+        "time": "1m"
+      },
+      "dm": {
+        "sender": "@reh1t_",
+        "message": "100% MIT Local 👇",
+        "linkTitle": "Reh1t/reel-pipeline (v4)",
+        "linkSubtitle": "$0 · Optimized · Part 2 voice pack next"
+      },
+      "text": "Save *this* before Part Two",
+      "sub": "Next: real multi-emotion voice pack test · @reh1t_",
+      "say": "Next up is testing this exact build with the multi-emotion voice pack. Follow so you see it."
+    }
+  ]
+}

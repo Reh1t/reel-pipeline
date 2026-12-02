@@ -19,6 +19,7 @@ voices/
 *.wav
 *.mp4
 public/audio/
+public/clips/
 public/sfx/
 public/video.resolved.json
 

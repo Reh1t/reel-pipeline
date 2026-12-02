@@ -263,6 +263,31 @@ export type LogoDrawSceneData = SceneTimingFields & {
   subtitle?: string;
 };
 
+export type ClipLayout = "phone" | "window" | "split-video" | "card";
+
+export type ClipSceneData = SceneTimingFields & {
+  type: "clip";
+  src: string;
+  compareSrc?: string;
+  layout?: ClipLayout;
+  title?: string;
+  label?: string;
+  compareLabel?: string;
+  badge?: string;
+  compareBadge?: string;
+  callout?: string;
+  caption?: string;
+  startAtSec?: number;
+  endAtSec?: number;
+  compareStartAtSec?: number;
+  compareEndAtSec?: number;
+  playbackRate?: number;
+  muted?: boolean;
+  volume?: number;
+  loop?: boolean;
+  fit?: "cover" | "contain";
+};
+
 export type ResolvedScene =
   | HookSceneData
   | TerminalSceneData
@@ -277,7 +302,8 @@ export type ResolvedScene =
   | SplitSceneData
   | CardShineSceneData
   | AudioCardSceneData
-  | LogoDrawSceneData;
+  | LogoDrawSceneData
+  | ClipSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;
