@@ -210,7 +210,7 @@ export const TerminalScene: React.FC<{
         style={{
           opacity: cardOpacity,
           translate: `0px ${cardTranslateY}px`,
-          width: "100%",
+          width: "92%",
           maxHeight: STAGE_HEIGHT - 24,
           backgroundColor: termBg,
           border: `1.5px solid ${hexToRgba(palette.accent, 0.4)}`,
@@ -344,17 +344,76 @@ export const TerminalScene: React.FC<{
 
           {outputLines.slice(0, visibleOutputCount).map((line, idx) => {
             const hasCheck = line.includes("✔") || line.includes("✓");
+            const pctMatch = line.match(/(\d{1,3})%/);
+            const targetPct = pctMatch
+              ? Math.min(100, Math.max(0, Number.parseInt(pctMatch[1], 10)))
+              : null;
+            const lineRevealFrame =
+              outputStartFrame +
+              Math.round((idx / Math.max(1, outputLines.length)) * outputSpan);
+            const pctProgress =
+              targetPct !== null
+                ? interpolate(
+                    frame,
+                    [lineRevealFrame, lineRevealFrame + 16],
+                    [0, 1],
+                    {
+                      extrapolateLeft: "clamp",
+                      extrapolateRight: "clamp",
+                      easing: Easing.out(Easing.cubic),
+                    },
+                  )
+                : 1;
+            const animatedPct =
+              targetPct !== null ? Math.round(targetPct * pctProgress) : null;
+            const renderedLine =
+              pctMatch && animatedPct !== null
+                ? line.replace(/\d{1,3}%/, `${animatedPct}%`)
+                : line;
+
             return (
               <div
                 key={`out-${idx}`}
                 style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 16,
                   color: hasCheck ? "#86EFAC" : termOutputText,
-                  whiteSpace: "pre-wrap",
-                  overflowWrap: "anywhere",
-                  wordBreak: "break-word",
                 }}
               >
-                {line || " "}
+                <span
+                  style={{
+                    whiteSpace: "pre-wrap",
+                    overflowWrap: "anywhere",
+                    wordBreak: "break-word",
+                    minWidth: 0,
+                    flex: 1,
+                  }}
+                >
+                  {renderedLine || " "}
+                </span>
+                {animatedPct !== null ? (
+                  <div
+                    style={{
+                      width: 110,
+                      height: 8,
+                      borderRadius: 999,
+                      backgroundColor: "rgba(255,255,255,0.12)",
+                      overflow: "hidden",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${animatedPct}%`,
+                        height: "100%",
+                        borderRadius: 999,
+                        backgroundColor: animatedPct >= 100 ? "#22C55E" : palette.accent,
+                      }}
+                    />
+                  </div>
+                ) : null}
               </div>
             );
           })}

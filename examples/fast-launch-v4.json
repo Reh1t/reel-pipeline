@@ -1,0 +1,144 @@
+{
+  "title": "reel-pipeline v4 Fast Launch Reel",
+  "theme": "editorial",
+  "accent": "#F97316",
+  "pacing": "fast",
+  "captionStyle": "block",
+  "headerStyle": "glass-tag",
+  "sfx": true,
+  "music": {
+    "track": "music/minimal-pulse.wav",
+    "volume": 0.16,
+    "duckVolume": 0.045
+  },
+  "scenes": [
+    {
+      "type": "hook",
+      "style": "slam",
+      "surface": "paper",
+      "transition": "pop",
+      "camera": "punch",
+      "emotion": "hyped",
+      "eyebrow": "OPEN SOURCE · MIT",
+      "text": "STOP.\nPAYING.\nTO EDIT.",
+      "subtext": "Turn one JSON file into a local vertical reel",
+      "stamp": "$0 STACK",
+      "stampAtProgress": 0.58,
+      "say": "Stop paying to edit your own videos."
+    },
+    {
+      "type": "split",
+      "surface": "dark",
+      "transition": "whip-up",
+      "camera": "push-fast",
+      "emotion": "hyped",
+      "title": "MANUAL EDITING VS LOCAL ENGINE",
+      "beforeLabel": "BEFORE",
+      "afterLabel": "AFTER",
+      "before": {
+        "badge": "$99/MO SAAS",
+        "headline": "Hours of manual timeline cuts",
+        "lines": [
+          "Cloud credit limits",
+          "Generic stock templates",
+          "Flat robotic audio"
+        ],
+        "chip": "Slow workflow"
+      },
+      "after": {
+        "badge": "$0 LOCAL GPU",
+        "headline": "One script. Ready MP4.",
+        "lines": [
+          "14 modular motion scenes",
+          "Audio-locked auto cuts",
+          "Runs 100% offline"
+        ],
+        "chip": "Rendered on 8GB VRAM"
+      },
+      "say": "My laptop writes captions, sound effects, and motion locally."
+    },
+    {
+      "type": "beats",
+      "surface": "paper",
+      "flipSurface": true,
+      "transition": "whip-left",
+      "emotion": "hyped",
+      "beats": [
+        { "text": "One *JSON*", "style": "pill" },
+        { "text": "Cloned *voice*", "surface": "dark", "style": "selection" },
+        { "text": "Word *captions*", "surface": "paper", "style": "pop" },
+        { "text": "*Zero* cloud fees", "surface": "accent", "stamp": "LOCAL GPU" }
+      ],
+      "say": "One script turns into voiceover, captions, and sound effects."
+    },
+    {
+      "type": "stat",
+      "variant": "bento",
+      "surface": "dark",
+      "transition": "whip-up",
+      "camera": "push-fast",
+      "emotion": "crisp",
+      "value": 0,
+      "startValue": 99,
+      "prefix": "$",
+      "label": "Monthly SaaS *cost*",
+      "sublabel": "Zero recurring render fees",
+      "sparkline": [99, 82, 68, 49, 32, 18, 8, 2, 0],
+      "stats": [
+        { "label": "GPU Target", "value": 8, "unit": "GB", "accent": true },
+        { "label": "Motion Scenes", "value": 14, "unit": "shots" },
+        { "label": "License", "value": "MIT", "unit": "OSS" }
+      ],
+      "say": "Look at the catch. Everything runs on eight gigabytes at zero dollars."
+    },
+    {
+      "type": "terminal",
+      "surface": "dark",
+      "transition": "whip-left",
+      "emotion": "crisp",
+      "title": "pwsh - reel-pipeline",
+      "pasteBadge": "1 COMMAND",
+      "lines": [
+        "$ .\\make.ps1",
+        "✔ Cloning emotions & word alignment",
+        "✔ Rendering 1080p 100%",
+        "✔ Saved out/video.mp4"
+      ],
+      "say": "One PowerShell command runs voice cloning, alignment, and MP4 export."
+    },
+    {
+      "type": "audio-card",
+      "surface": "dark",
+      "transition": "pop",
+      "emotion": "story",
+      "badge": "BUILT-IN AUDIO ENGINE",
+      "title": "Multi-Emotion Voice + BGM",
+      "subtitle": "Chatterbox CUDA · -16 LUFS · Auto-ducked",
+      "durationLabel": "0:24",
+      "say": "Multi-emotion voice takes and background music duck cleanly on their own."
+    },
+    {
+      "type": "cta",
+      "style": "dm-funnel",
+      "surface": "dark",
+      "transition": "zoom",
+      "emotion": "hyped",
+      "handle": "@reh1t_",
+      "badge": "SAVE · COMMENT REPO",
+      "comment": {
+        "author": "alex_dev",
+        "text": "REPO 🙌",
+        "time": "1m"
+      },
+      "dm": {
+        "sender": "@reh1t_",
+        "message": "Here is the code 👇",
+        "linkTitle": "Reh1t/reel-pipeline (MIT)",
+        "linkSubtitle": "14 motion scenes · 100% local"
+      },
+      "text": "Save *this* & grab the code",
+      "sub": "Comment \"REPO\" · Link in bio @reh1t_",
+      "say": "Save this reel, comment repo below, and grab the code in my bio."
+    }
+  ]
+}
