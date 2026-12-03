@@ -28,3 +28,6 @@ out/
 remotion.log
 .DS_Store
 Thumbs.db
+
+# Local brand kit & design assets
+brand-kit/
