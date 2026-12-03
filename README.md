@@ -99,7 +99,6 @@ reel-pipeline/
 ├── clips.py                    # Auto-stages & transcodes local .mp4/.mkv/.mov/.webm clips -> public/clips/
 ├── sfx.py                      # Offline procedural SFX & BGM generator -> public/sfx/, public/music/
 ├── make.ps1 / make.sh          # One-command Windows & POSIX build runners (-Script, -Draft, -Scene, -NoVoice)
-├── docs/                       # Future roadmap specs (Explainer, Visually 3D, Custom Editor, Deferred Skills)
 ├── .agents/skills/             # Remotion + viral-hooks/reels/short-form/humanizer/director agent skills
 ├── .github/                    # Issue/PR templates and CI lint/bundle workflow
 └── src/
@@ -178,13 +177,11 @@ Full worked scripts live in [examples/fast-launch-v4.json](./examples/fast-launc
 
 ## Roadmap (Build in Public)
 
-Active architecture specs & backlogs live in [docs/](./docs/):
-- **Phase 1 Core Engine (`Done`):** Multi-emotion `voice.py` router & FFmpeg `-16 LUFS` mastering, SHA-256 scene caching, `wav2vec2` forced word alignment, `15` scene primitives (including `clip`), and speech-ducked BGM.
-- **Phase 1 Backlog (Optional):** [Personal Emotion Voice Pack & Acting Backlog](./docs/VOICE_PACK_BACKLOG.md) (`voices/hyped|crisp|story|suspense`, plus non-cloned `kokoro`/`piper` adapter alternatives).
-- **Template #2:** [2–3 Min Persistent Canvas Explainer Template](./docs/PERSISTENT_EXPLAINER_TEMPLATE_PLAN.md) (`1920x1080`).
-- **Template #3:** [Visually-Style 3D & Studio-Composited Template](./docs/VISUALLY_3D_TEMPLATE_PLAN.md).
-- **Local UI:** [Lightweight `@remotion/player` Live Custom Editor & AI Co-Pilot](./docs/CUSTOM_EDITOR_PLAN.md).
-- **Deferred Creative Skills:** [Future Creative & Design Skills Notes](./docs/FUTURE_CREATIVE_SKILLS_NOTES.md).
+- **Core Engine (`Done`):** Multi-emotion `voice.py` router & FFmpeg `-16 LUFS` mastering, SHA-256 scene caching, `wav2vec2` forced word alignment, `15` scene primitives (including `clip`), and speech-ducked BGM.
+- **Cross-Platform TTS Fallback:** CPU / Apple Silicon support (`kokoro` / `piper`) alongside optional personal voice packs ([good first issue #2](https://github.com/Reh1t/reel-pipeline/issues/2)).
+- **Template #2 (`Planned`):** `1920x1080` 2–3 minute persistent canvas explainer template.
+- **Template #3 (`Planned`):** 3D & studio-composited motion template.
+- **Local UI (`Planned`):** Lightweight `@remotion/player` live visual editor & AI co-pilot.
 
 ---
 
