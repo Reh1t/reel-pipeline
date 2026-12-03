@@ -11,9 +11,22 @@ import path from "node:path";
 import process from "node:process";
 
 const THEMES = new Set(["midnight", "editorial", "neon", "emerald", "studio-light"]);
+const ASPECTS = new Set(["9:16", "16:9"]);
+const AESTHETICS = new Set(["default", "cloud-os", "editorial-swiss", "cobalt-glass"]);
+const TTS_BACKENDS = new Set(["auto", "chatterbox", "qwen3", "orpheus"]);
 const SURFACES = new Set(["dark", "light", "paper", "accent"]);
 const CAMERAS = new Set(["none", "push", "push-fast", "pull", "float", "punch"]);
-const TRANSITIONS = new Set(["none", "pop", "whip-up", "whip-left", "zoom"]);
+const TRANSITIONS = new Set([
+  "none",
+  "pop",
+  "whip-up",
+  "whip-left",
+  "zoom",
+  "white-flash",
+  "orb-zoom",
+  "macro-pull",
+  "blur-swipe",
+]);
 const BACKDROPS = new Set(["grid", "dots", "shapes", "code", "clean"]);
 const CAPTIONS = new Set(["pill", "minimal", "kinetic", "block"]);
 const HEADER_STYLES = new Set(["default", "glass-tag"]);
@@ -34,6 +47,14 @@ const SCENE_TYPES = new Set([
   "card-shine",
   "audio-card",
   "logo-draw",
+  "sky-opener",
+  "mascot-orb",
+  "spatial-desktop",
+  "notes-highlight",
+  "dot-orbit",
+  "customizer-split",
+  "sky-rail",
+  "interactive-grid",
   "clip",
 ]);
 
@@ -57,6 +78,24 @@ function validateScriptFile(filePath) {
 
   if (data.theme !== undefined && !THEMES.has(data.theme)) {
     errors.push(`Invalid theme '${data.theme}'. Expected one of: ${[...THEMES].join(", ")}`);
+  }
+  if (data.aspect !== undefined && !ASPECTS.has(data.aspect)) {
+    errors.push(`Invalid aspect '${data.aspect}'. Expected one of: ${[...ASPECTS].join(", ")}`);
+  }
+  if (data.aesthetic !== undefined && !AESTHETICS.has(data.aesthetic)) {
+    errors.push(`Invalid aesthetic '${data.aesthetic}'.`);
+  }
+  if (data.tts !== undefined && !TTS_BACKENDS.has(data.tts)) {
+    errors.push(`Invalid tts backend '${data.tts}'.`);
+  }
+  if (data.showHeader !== undefined && typeof data.showHeader !== "boolean") {
+    errors.push("Top-level 'showHeader' must be a boolean.");
+  }
+  if (data.showCaptions !== undefined && typeof data.showCaptions !== "boolean") {
+    errors.push("Top-level 'showCaptions' must be a boolean.");
+  }
+  if (data.fullBleed !== undefined && typeof data.fullBleed !== "boolean") {
+    errors.push("Top-level 'fullBleed' must be a boolean.");
   }
   if (data.backdrop !== undefined && !BACKDROPS.has(data.backdrop)) {
     errors.push(`Invalid backdrop '${data.backdrop}'.`);
@@ -213,8 +252,43 @@ function validateScriptFile(filePath) {
         break;
       case "audio-card":
       case "logo-draw":
+      case "sky-opener":
         if (typeof scene.title !== "string" || scene.title.trim().length === 0) {
           errors.push(`${label} (${scene.type}) requires non-empty 'title'.`);
+        }
+        break;
+      case "mascot-orb":
+        if (typeof scene.promptText !== "string" || scene.promptText.trim().length === 0) {
+          errors.push(`${label} (mascot-orb) requires non-empty 'promptText'.`);
+        }
+        break;
+      case "notes-highlight":
+        if (!nonEmptyArray(scene.lines) || typeof scene.highlightLine !== "string") {
+          errors.push(`${label} (notes-highlight) requires non-empty 'lines' and 'highlightLine'.`);
+        }
+        break;
+      case "dot-orbit":
+        if (typeof scene.openingText !== "string" || typeof scene.closingText !== "string") {
+          errors.push(`${label} (dot-orbit) requires 'openingText' and 'closingText'.`);
+        }
+        break;
+      case "customizer-split":
+        if (
+          typeof scene.headlineTop !== "string" ||
+          typeof scene.headlineMid !== "string" ||
+          typeof scene.headlineBottom !== "string"
+        ) {
+          errors.push(`${label} (customizer-split) requires 'headlineTop', 'headlineMid', and 'headlineBottom'.`);
+        }
+        break;
+      case "sky-rail":
+        if (!nonEmptyArray(scene.items)) {
+          errors.push(`${label} (sky-rail) requires non-empty 'items' array.`);
+        }
+        break;
+      case "interactive-grid":
+        if (!Array.isArray(scene.triplets) || scene.triplets.length !== 3) {
+          errors.push(`${label} (interactive-grid) requires a 3-item 'triplets' array.`);
         }
         break;
       case "clip":

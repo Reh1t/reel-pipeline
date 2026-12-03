@@ -3,31 +3,44 @@ import React from "react";
 import {
   AbsoluteFill,
   type CalculateMetadataFunction,
+  Easing,
+  interpolate,
   Sequence,
   staticFile,
+  useCurrentFrame,
 } from "remotion";
 import { BrandingHeader } from "./components/BrandingHeader";
 import { CameraRig } from "./components/CameraRig";
 import { Captions } from "./components/Captions";
 import { ReelBackdrop } from "./components/ReelBackdrop";
 import { waitForFonts } from "./fonts";
+import { SceneDurationContext } from "./sceneContext";
 import { AudioCardScene } from "./scenes/AudioCardScene";
 import { BeatsScene } from "./scenes/BeatsScene";
 import { CardShineScene } from "./scenes/CardShineScene";
 import { ChatScene } from "./scenes/ChatScene";
 import { ClipScene } from "./scenes/ClipScene";
 import { CtaScene } from "./scenes/CtaScene";
+import { CustomizerSplitScene } from "./scenes/CustomizerSplitScene";
 import { DiffScene } from "./scenes/DiffScene";
+import { DotOrbitScene } from "./scenes/DotOrbitScene";
 import { FlowScene } from "./scenes/FlowScene";
 import { HookScene } from "./scenes/HookScene";
+import { InteractiveGridScene } from "./scenes/InteractiveGridScene";
 import { LogoDrawScene } from "./scenes/LogoDrawScene";
+import { MascotOrbScene } from "./scenes/MascotOrbScene";
+import { NotesHighlightScene } from "./scenes/NotesHighlightScene";
 import { RepoScene } from "./scenes/RepoScene";
+import { SkyOpenerScene } from "./scenes/SkyOpenerScene";
+import { SkyRailScene } from "./scenes/SkyRailScene";
+import { SpatialDesktopScene } from "./scenes/SpatialDesktopScene";
 import { SplitScene } from "./scenes/SplitScene";
 import { StatScene } from "./scenes/StatScene";
 import { TerminalScene } from "./scenes/TerminalScene";
 import { TimelineScene } from "./scenes/TimelineScene";
 import {
   CONTENT_WIDTH,
+  getCanvasDimensions,
   REEL_FPS,
   type ResolvedPalette,
   resolvePalette,
@@ -117,19 +130,26 @@ export const calculateReelMetadata: CalculateMetadataFunction<ReelProps> = async
 
   let script: ResolvedVideoScript = props.script;
 
-  try {
-    const response = await fetch(staticFile("video.resolved.json"), {
-      signal: abortSignal,
-    });
-    if (response.ok) {
-      const parsed = (await response.json()) as ResolvedVideoScript;
-      if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
-        script = parsed;
+  const isPlaceholderScript =
+    script.scenes.length === 1 &&
+    script.scenes[0]?.type === "hook" &&
+    script.scenes[0].text === "Run *make.ps1* to generate your Reel";
+
+  if (isPlaceholderScript) {
+    try {
+      const response = await fetch(staticFile("video.resolved.json"), {
+        signal: abortSignal,
+      });
+      if (response.ok) {
+        const parsed = (await response.json()) as ResolvedVideoScript;
+        if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
+          script = parsed;
+        }
       }
-    }
-  } catch (err) {
-    if (abortSignal.aborted) {
-      throw err;
+    } catch (err) {
+      if (abortSignal.aborted) {
+        throw err;
+      }
     }
   }
 
@@ -137,9 +157,12 @@ export const calculateReelMetadata: CalculateMetadataFunction<ReelProps> = async
     (sum, scene) => sum + secondsToFrames(scene.seconds),
     0,
   );
+  const { width, height } = getCanvasDimensions(script.aspect);
 
   return {
     durationInFrames: Math.max(1, totalFrames),
+    width,
+    height,
     props: {
       ...props,
       script,
@@ -265,6 +288,70 @@ const SceneVisual: React.FC<{
           sfxEnabled={sfxEnabled}
         />
       );
+    case "sky-opener":
+      return (
+        <SkyOpenerScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "mascot-orb":
+      return (
+        <MascotOrbScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "spatial-desktop":
+      return (
+        <SpatialDesktopScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "notes-highlight":
+      return (
+        <NotesHighlightScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "dot-orbit":
+      return (
+        <DotOrbitScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "customizer-split":
+      return (
+        <CustomizerSplitScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "sky-rail":
+      return (
+        <SkyRailScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
+    case "interactive-grid":
+      return (
+        <InteractiveGridScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "clip":
       return (
         <ClipScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
@@ -272,10 +359,55 @@ const SceneVisual: React.FC<{
   }
 };
 
+const OrbPortalLayer: React.FC<{
+  readonly orbLeadFrames: number;
+  readonly children: React.ReactNode;
+}> = ({ orbLeadFrames, children }) => {
+  const frame = useCurrentFrame();
+  if (orbLeadFrames <= 0 || frame > orbLeadFrames + 3) {
+    return <AbsoluteFill>{children}</AbsoluteFill>;
+  }
+  const t = interpolate(frame, [0, orbLeadFrames + 2], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: Easing.inOut(Easing.cubic),
+  });
+  const radiusPct = 3 + t * 82;
+  const ringOpacity = interpolate(t, [0, 0.2, 0.85, 1], [0.25, 0.95, 0.78, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        clipPath: `circle(${radiusPct.toFixed(2)}% at 50% 50%)`,
+        WebkitClipPath: `circle(${radiusPct.toFixed(2)}% at 50% 50%)`,
+      }}
+    >
+      {children}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: `radial-gradient(circle at 50% 50%, rgba(125,211,252,0) ${Math.max(0, radiusPct - 8).toFixed(1)}%, rgba(147,197,253,0.48) ${radiusPct.toFixed(1)}%, rgba(255,255,255,0.85) ${(radiusPct + 1.5).toFixed(1)}%, transparent ${(radiusPct + 5).toFixed(1)}%)`,
+          opacity: ringOpacity,
+          pointerEvents: "none",
+          zIndex: 90,
+        }}
+      />
+    </div>
+  );
+};
+
 export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
   const scenes = script.scenes ?? [];
   const globalSfx = script.sfx ?? true;
   const captionStyle = script.captionStyle ?? "pill";
+  const showHeader = script.showHeader ?? true;
+  const showCaptions = script.showCaptions ?? true;
   const pacing: PacingPreset = script.pacing ?? "balanced";
   const musicSettings = resolveMusicSettings(script.music);
 
@@ -346,40 +478,72 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
         const camera = scene.camera ?? script.camera ?? defaultCamera;
         const transition = scene.transition ?? script.transition ?? "pop";
         const sfxEnabled = scene.sfx ?? globalSfx;
+        const isFullBleed =
+          scene.fullBleed ??
+          script.fullBleed ??
+          (script.aspect === "16:9" && !showHeader && !showCaptions);
+        const orbLeadFrames =
+          transition === "orb-zoom" && idx > 0 && startFrame >= 12 ? 12 : 0;
+        const seqFrom = startFrame - orbLeadFrames;
+        const seqDuration = sceneDuration + orbLeadFrames;
 
-        return (
-          <Sequence
-            key={`${idx}-${scene.type}`}
-            name={`Scene ${idx + 1} (${scene.type})`}
-            from={startFrame}
-            durationInFrames={sceneDuration}
-          >
+        const visualBody = (
+          <>
             <ReelBackdrop palette={palette} backdropStyle={backdropStyle} />
 
-            {scene.audio ? <Audio src={staticFile(scene.audio)} /> : null}
-            {sfxEnabled && idx > 0 && transition !== "none" ? (
-              <Sequence durationInFrames={8} layout="none">
+            {scene.audio ? (
+              <Sequence from={orbLeadFrames} layout="none">
+                <Audio src={staticFile(scene.audio)} />
+              </Sequence>
+            ) : null}
+            {sfxEnabled && idx > 0 && transition !== "none" && transition !== "orb-zoom" && transition !== "white-flash" && transition !== "macro-pull" && transition !== "blur-swipe" ? (
+              <Sequence from={orbLeadFrames} durationInFrames={8} layout="none">
                 <Audio src={staticFile("sfx/whoosh.wav")} volume={0.14} />
               </Sequence>
             ) : null}
+            {sfxEnabled && scene.sfxCues
+              ? scene.sfxCues.map((cue, cueIdx) => (
+                  <Sequence
+                    key={`cue-${cueIdx}-${cue.name}`}
+                    from={orbLeadFrames + Math.max(0, Math.round(cue.atSec * REEL_FPS))}
+                    durationInFrames={30}
+                    layout="none"
+                  >
+                    <Audio
+                      src={staticFile(`sfx/${cue.name}.wav`)}
+                      volume={cue.volume ?? 0.34}
+                    />
+                  </Sequence>
+                ))
+              : null}
 
-            <BrandingHeader
-              branding={branding}
-              palette={palette}
-              sceneIndex={idx}
-              totalScenes={scenes.length}
-              headerStyle={script.headerStyle}
-            />
+            {showHeader ? (
+              <BrandingHeader
+                branding={branding}
+                palette={palette}
+                sceneIndex={idx}
+                totalScenes={scenes.length}
+                headerStyle={script.headerStyle}
+              />
+            ) : null}
 
             <div
-              style={{
-                position: "absolute",
-                top: STAGE_TOP,
-                left: SAFE_SIDE,
-                width: CONTENT_WIDTH,
-                height: STAGE_HEIGHT,
-                overflow: "hidden",
-              }}
+              style={
+                isFullBleed
+                  ? {
+                      position: "absolute",
+                      inset: 0,
+                      overflow: "hidden",
+                    }
+                  : {
+                      position: "absolute",
+                      top: STAGE_TOP,
+                      left: SAFE_SIDE,
+                      width: CONTENT_WIDTH,
+                      height: STAGE_HEIGHT,
+                      overflow: "hidden",
+                    }
+              }
             >
               <CameraRig
                 camera={camera}
@@ -397,13 +561,34 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
               </CameraRig>
             </div>
 
-            <Captions
-              text={scene.say}
-              audioDurationSeconds={scene.audioDuration}
-              wordTimings={scene.wordTimings}
-              palette={palette}
-              captionStyle={captionStyle}
-            />
+            {showCaptions ? (
+              <Captions
+                text={scene.say}
+                audioDurationSeconds={scene.audioDuration}
+                wordTimings={scene.wordTimings}
+                palette={palette}
+                captionStyle={captionStyle}
+              />
+            ) : null}
+          </>
+        );
+
+        return (
+          <Sequence
+            key={`${idx}-${scene.type}`}
+            name={`Scene ${idx + 1} (${scene.type})`}
+            from={seqFrom}
+            durationInFrames={seqDuration}
+          >
+            <SceneDurationContext.Provider value={seqDuration}>
+              {orbLeadFrames > 0 ? (
+                <OrbPortalLayer orbLeadFrames={orbLeadFrames}>
+                  {visualBody}
+                </OrbPortalLayer>
+              ) : (
+                visualBody
+              )}
+            </SceneDurationContext.Provider>
           </Sequence>
         );
       })}

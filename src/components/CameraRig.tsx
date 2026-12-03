@@ -1,6 +1,7 @@
 import { noise2D } from "@remotion/noise";
 import React from "react";
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { useSceneDurationInFrames } from "../sceneContext";
 import type { CameraMotion, PacingPreset, SceneTransitionType } from "../types";
 
 export const CameraRig: React.FC<{
@@ -17,10 +18,10 @@ export const CameraRig: React.FC<{
   sceneSeed = 1,
 }) => {
   const frame = useCurrentFrame();
-  const { fps, durationInFrames } = useVideoConfig();
+  const { fps } = useVideoConfig();
+  const durationInFrames = useSceneDurationInFrames();
   const isFast = pacing === "fast";
 
-  // Snappy entrance transition (fast mode tightens spring & blur recovery)
   const enterSpring = spring({
     frame,
     fps,
@@ -55,12 +56,54 @@ export const CameraRig: React.FC<{
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
     });
+  } else if (enterTransition === "white-flash") {
+    enterScale = 1.04 - enterSpring * 0.04;
+    enterBlur = interpolate(frame, [0, 5], [7, 0], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+  } else if (enterTransition === "orb-zoom") {
+    // Incoming spatial shot rides smoothly inside the orb zoom portal from 1.14 -> 1.0
+    const orbProg = interpolate(frame, [0, 14], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.16, 1, 0.3, 1),
+    });
+    enterScale = 1.14 - orbProg * 0.14;
+  } else if (enterTransition === "macro-pull") {
+    // Tight macro pullback zoom (e.g., giant script copy settling inside Apple Notes frame)
+    const pullProg = interpolate(frame, [0, 18], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+    });
+    enterScale = 2.35 - pullProg * 1.35;
+    enterBlur = interpolate(frame, [0, 7], [4, 0], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+  } else if (enterTransition === "blur-swipe") {
+    const swipeProg = interpolate(frame, [0, 10], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.16, 1, 0.3, 1),
+    });
+    enterTranslateY = (1 - swipeProg) * -220;
+    enterBlur = interpolate(frame, [0, 8], [14, 0], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
   }
 
-  // Quick exit nudge for snappy cuts without overlapping audio
+  // Gentle exit nudge only on boxed social pops; world transitions ("none", "white-flash", "orb-zoom", etc.) cut cleanly
+  const hasExitNudge =
+    enterTransition === "pop" ||
+    enterTransition === "whip-up" ||
+    enterTransition === "whip-left" ||
+    enterTransition === "zoom";
   const exitFrames = isFast ? 3 : 4;
   const exitProgress =
-    durationInFrames > 14
+    hasExitNudge && durationInFrames > 14
       ? interpolate(
           frame,
           [durationInFrames - exitFrames, durationInFrames],
@@ -72,7 +115,7 @@ export const CameraRig: React.FC<{
           },
         )
       : 0;
-  const exitScale = enterTransition !== "none" ? 1 - exitProgress * 0.035 : 1;
+  const exitScale = hasExitNudge ? 1 - exitProgress * 0.035 : 1;
 
   // Continuous camera rig motion across the scene
   const t = frame / fps;
@@ -121,9 +164,19 @@ export const CameraRig: React.FC<{
   const finalX = enterTranslateX + camX;
   const finalY = enterTranslateY + camY;
 
+  const flashAlpha =
+    enterTransition === "white-flash"
+      ? interpolate(frame, [0, 7], [0.92, 0], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.out(Easing.quad),
+        })
+      : 0;
+
   return (
     <div
       style={{
+        position: "relative",
         width: "100%",
         height: "100%",
         scale: `${finalScale}`,
@@ -133,6 +186,19 @@ export const CameraRig: React.FC<{
       }}
     >
       {children}
+      {flashAlpha > 0.01 ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(circle at 50% 45%, rgba(255,255,255,0.98) 0%, rgba(240,248,255,0.94) 100%)",
+            opacity: flashAlpha,
+            pointerEvents: "none",
+            zIndex: 99,
+          }}
+        />
+      ) : null}
     </div>
   );
 };

@@ -7,6 +7,7 @@ import argparse
 import difflib
 import gc
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -17,13 +18,14 @@ from typing import Any
 
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
-os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "60")
+os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
+if importlib.util.find_spec("hf_transfer") is not None:
+    os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
 
 import numpy as np
 import soundfile as sf
 import torch
 import torchaudio
-from chatterbox.tts import ChatterboxTTS
 
 from clips import prepare_scenes_clips
 from sfx import ensure_music_pack, ensure_sfx_pack
@@ -51,6 +53,17 @@ EMOTION_PROFILES: dict[str, dict[str, float]] = {
     "urgent": {"exaggeration": 0.88, "cfg_weight": 0.35, "temperature": 0.80},
 }
 
+TTS_BACKENDS = ("auto", "chatterbox", "qwen3")
+DEFAULT_QWEN_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+DEFAULT_QWEN_SPEAKER = "Serena"
+EMOTION_INSTRUCTS: dict[str, str] = {
+    "crisp": "Warm, clear, confident young studio demo narrator, crisp friendly articulation.",
+    "hyped": "Upbeat, enthusiastic modern startup launch narrator, bright energetic smile.",
+    "story": "Warm, curious, conversational storytelling narrator, inviting lifted inflection.",
+    "suspense": "Calm focused explainer delivery followed by subtle intentional contrast.",
+    "urgent": "Fast, punchy, direct studio narrator with urgent energetic momentum.",
+}
+
 PACING_TAIL_SECONDS: dict[str, float] = {
     "fast": 0.08,
     "balanced": 0.30,
@@ -60,7 +73,7 @@ PACING_TAIL_SECONDS: dict[str, float] = {
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Synthesize multi-emotion Chatterbox TTS audio and timings."
+        description="Synthesize multi-emotion TTS audio (Chatterbox / Qwen3-TTS) and word timings."
     )
     parser.add_argument(
         "--script",
@@ -77,6 +90,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=int,
         default=None,
         help="1-based scene index to synthesize/refresh while keeping cached scenes intact.",
+    )
+    parser.add_argument(
+        "--tts",
+        choices=TTS_BACKENDS,
+        default="auto",
+        help="TTS backend ('auto', 'chatterbox', or 'qwen3'; 'auto' selects qwen3 when 'instruct' or script.tts is set).",
+    )
+    parser.add_argument(
+        "--speaker",
+        default=None,
+        help="Default speaker name for Qwen3-TTS CustomVoice (e.g. Serena, Vivian, Ryan, Aiden).",
+    )
+    parser.add_argument(
+        "--qwen-model",
+        default=DEFAULT_QWEN_MODEL,
+        help=f"HuggingFace model id for qwen3 backend (default: {DEFAULT_QWEN_MODEL}).",
     )
     parser.add_argument(
         "--force",
@@ -651,18 +680,34 @@ def save_cache(cache: dict[str, Any]) -> None:
         f.write("\n")
 
 
+def resolve_tts_backend(
+    cli_tts: str, root_data: dict[str, Any], raw_scenes: list[dict[str, Any]]
+) -> str:
+    """Resolve the active TTS engine ('chatterbox' or 'qwen3') cleanly."""
+    if cli_tts in ("chatterbox", "qwen3"):
+        return cli_tts
+    script_tts = str(root_data.get("tts", "auto")).strip().lower() or "auto"
+    if script_tts in ("chatterbox", "qwen3"):
+        return script_tts
+    if any(isinstance(s, dict) and str(s.get("instruct", "")).strip() for s in raw_scenes):
+        return "qwen3"
+    return "chatterbox"
+
+
 def compute_scene_cache_key(
     say_text: str,
+    tts_backend: str,
     emotion: str,
-    ref_hash: str,
-    params: dict[str, float],
+    voice_sig: str,
+    control_sig: Any,
     align_enabled: bool,
 ) -> str:
     payload = {
         "say": say_text,
+        "tts": tts_backend,
         "emotion": emotion,
-        "ref_hash": ref_hash,
-        "params": params,
+        "voice_sig": voice_sig,
+        "control": control_sig,
         "chunking": CHUNKING_VERSION,
         "mastering": MASTERING_VERSION,
         "align": ALIGN_VERSION if align_enabled else "none",
@@ -671,123 +716,13 @@ def compute_scene_cache_key(
     return hashlib.sha256(raw).hexdigest()
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
-    input_path = Path(args.script)
-    if not input_path.is_absolute():
-        input_path = BASE_DIR / input_path
-    resolved_path = Path(args.resolved_out)
-    if not resolved_path.is_absolute():
-        resolved_path = BASE_DIR / resolved_path
+def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: int) -> None:
+    from chatterbox.tts import ChatterboxTTS
 
-    root_data, raw_scenes = load_video_script(input_path)
-    if not raw_scenes:
-        raise ValueError(f"{input_path.name} contains no scenes.")
-
-    if args.scene is not None and not (1 <= args.scene <= len(raw_scenes)):
-        raise ValueError(f"--scene {args.scene} out of range (1..{len(raw_scenes)}).")
-
-    pacing = str(root_data.get("pacing", "balanced")).strip() or "balanced"
-    default_emotion = str(root_data.get("emotion", DEFAULT_EMOTION)).strip() or DEFAULT_EMOTION
-
-    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
-    ensure_sfx_pack()
-    ensure_music_pack()
-    cache = load_cache()
-
-    # Resolve prompt clips, emotion profiles, and cache status up front
-    prompt_cache: dict[str, tuple[Path | None, str, str]] = {}
-    plan: list[dict[str, Any]] = []
-
-    for idx, scene in enumerate(raw_scenes, start=1):
-        if not isinstance(scene, dict):
-            raise ValueError(f"Scene {idx} must be a JSON object.")
-
-        say_text = str(scene.get("say", "")).strip()
-        if not say_text:
-            raise ValueError(f"Scene {idx} is missing a non-empty 'say' field.")
-
-        emotion = str(scene.get("emotion", default_emotion)).strip() or DEFAULT_EMOTION
-        if emotion not in EMOTION_PROFILES:
-            print(f"WARNING: Unknown emotion '{emotion}' on scene {idx}; using '{DEFAULT_EMOTION}'.")
-            emotion = DEFAULT_EMOTION
-        params = EMOTION_PROFILES[emotion]
-
-        explicit_prompt = scene.get("voicePrompt") or root_data.get("voicePrompt")
-        prompt_lookup_key = f"{emotion}|{explicit_prompt or ''}"
-        if prompt_lookup_key not in prompt_cache:
-            raw_prompt, label = resolve_voice_prompt(emotion, explicit_prompt)
-            if raw_prompt is not None and not args.dry_run:
-                prepared_wav, ref_hash = prepare_reference_prompt(raw_prompt)
-                prompt_cache[prompt_lookup_key] = (prepared_wav, ref_hash, label)
-            elif raw_prompt is not None:
-                prompt_cache[prompt_lookup_key] = (raw_prompt, file_sha256(raw_prompt), label)
-            else:
-                prompt_cache[prompt_lookup_key] = (None, "builtin-default", label)
-
-        prepared_wav, ref_hash, prompt_label = prompt_cache[prompt_lookup_key]
-        filename = f"scene-{idx:02d}.wav"
-        out_wav = AUDIO_DIR / filename
-        cache_key = compute_scene_cache_key(
-            say_text, emotion, ref_hash, params, align_enabled=not args.no_align
-        )
-
-        cached_entry = cache.get(filename)
-        can_reuse = (
-            not args.force
-            and out_wav.is_file()
-            and isinstance(cached_entry, dict)
-            and cached_entry.get("hash") == cache_key
-        )
-        if args.scene is not None and idx != args.scene:
-            # Partial regen: skip unrelated scenes whenever an audio file already exists
-            needs_tts = not out_wav.is_file()
-        else:
-            needs_tts = not can_reuse
-
-        plan.append(
-            {
-                "idx": idx,
-                "scene": scene,
-                "say": say_text,
-                "emotion": emotion,
-                "params": params,
-                "prepared_wav": prepared_wav,
-                "prompt_label": prompt_label,
-                "filename": filename,
-                "out_wav": out_wav,
-                "cache_key": cache_key,
-                "cached_entry": cached_entry,
-                "needs_tts": needs_tts,
-            }
-        )
-
-    dirty_items = [item for item in plan if item["needs_tts"]]
-    if args.dry_run:
-        prepare_scenes_clips([item["scene"] for item in plan], script_dir=input_path.parent, dry_run=True)
-        print(f"Script: {input_path.name} ({len(plan)} scenes, pacing='{pacing}')")
-        for item in plan:
-            state = "SYNTH" if item["needs_tts"] else "CACHE"
-            print(
-                f"  [{item['idx']:02d}] {state:<5} emotion={item['emotion']:<8} "
-                f"ref={item['prompt_label']} | {item['say']!r}"
-            )
-        return 0
-
-    if dirty_items:
-        if not torch.cuda.is_available():
-            print(
-                "ERROR: torch.cuda.is_available() is False. "
-                "Install a CUDA-enabled PyTorch matching chatterbox-tts pins.",
-                file=sys.stderr,
-            )
-            return 1
-
-        print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
-        print(f"Loading ChatterboxTTS once for {len(dirty_items)} dirty scene(s)...")
-        tts_model = ChatterboxTTS.from_pretrained(device="cuda")
-        active_cond_state: tuple[str | None, float] | None = None
-
+    print(f"Loading ChatterboxTTS once for {len(dirty_items)} dirty scene(s)...")
+    tts_model = ChatterboxTTS.from_pretrained(device="cuda")
+    active_cond_state: tuple[str | None, float] | None = None
+    try:
         for item in dirty_items:
             idx = item["idx"]
             prepared_wav: Path | None = item["prepared_wav"]
@@ -811,8 +746,8 @@ def main(argv: list[str] | None = None) -> int:
 
             chunks = split_speech_chunks(item["say"])
             print(
-                f"[{idx}/{len(plan)}] Synthesizing {item['filename']} "
-                f"({item['emotion']}, {len(chunks)} chunk(s)): {item['say']!r}"
+                f"[{idx}/{total_count}] Synthesizing {item['filename']} "
+                f"(chatterbox:{item['emotion']}, {len(chunks)} chunk(s)): {item['say']!r}"
             )
 
             synth_arrays: list[np.ndarray] = []
@@ -833,11 +768,217 @@ def main(argv: list[str] | None = None) -> int:
             tmp_wav.unlink(missing_ok=True)
             item["duration"] = duration
             print(f"    Mastered {item['filename']} ({duration:.2f}s @ -16 LUFS)")
-
-        # Release Chatterbox VRAM cleanly before optional alignment (<= 8 GB VRAM safety)
+    finally:
+        # Release VRAM cleanly before optional forced alignment (<= 8 GB VRAM safety)
         del tts_model
         gc.collect()
         torch.cuda.empty_cache()
+
+
+def _synthesize_with_qwen3(
+    dirty_items: list[dict[str, Any]], total_count: int, model_id: str
+) -> None:
+    from qwen_tts import Qwen3TTSModel
+
+    print(f"Loading {model_id} once (bf16, cuda) for {len(dirty_items)} dirty scene(s)...")
+    tts_model = Qwen3TTSModel.from_pretrained(
+        model_id,
+        device_map="cuda:0",
+        dtype=torch.bfloat16,
+    )
+    try:
+        supported = {s.lower(): s for s in tts_model.get_supported_speakers()}
+        for item in dirty_items:
+            idx = item["idx"]
+            speaker_raw = str(item["speaker"]).strip()
+            speaker = supported.get(speaker_raw.lower())
+            if speaker is None:
+                valid = ", ".join(sorted(supported.values()))
+                raise ValueError(
+                    f"Unsupported Qwen3 speaker '{speaker_raw}' on scene {idx}. Choose from: {valid}"
+                )
+
+            instruct = item["instruct"]
+            chunks = split_speech_chunks(item["say"])
+            print(
+                f"[{idx}/{total_count}] Synthesizing {item['filename']} "
+                f"(qwen3:{speaker}, {len(chunks)} chunk(s)): {item['say']!r}"
+            )
+            print(f"    instruct={instruct!r}")
+
+            synth_arrays: list[np.ndarray] = []
+            sr_out = 24000
+            for chunk in chunks:
+                wavs, sr_out = tts_model.generate_custom_voice(
+                    text=chunk,
+                    speaker=speaker,
+                    language="English",
+                    instruct=instruct,
+                )
+                arr = wavs[0].astype(np.float32)
+                synth_arrays.append(np.clip(arr, -1.0, 1.0))
+
+            merged = concat_with_crossfade(synth_arrays, int(sr_out))
+            tmp_wav = AUDIO_DIR / f".tmp-{item['filename']}"
+            sf.write(str(tmp_wav), merged, int(sr_out), subtype="PCM_16")
+            duration = master_scene_wav(tmp_wav, item["out_wav"])
+            tmp_wav.unlink(missing_ok=True)
+            item["duration"] = duration
+            print(f"    Mastered {item['filename']} ({duration:.2f}s @ -16 LUFS)")
+    finally:
+        # Release Qwen3 VRAM cleanly before optional forced alignment (<= 8 GB VRAM safety)
+        del tts_model
+        gc.collect()
+        torch.cuda.empty_cache()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    input_path = Path(args.script)
+    if not input_path.is_absolute():
+        input_path = BASE_DIR / input_path
+    resolved_path = Path(args.resolved_out)
+    if not resolved_path.is_absolute():
+        resolved_path = BASE_DIR / resolved_path
+
+    root_data, raw_scenes = load_video_script(input_path)
+    if not raw_scenes:
+        raise ValueError(f"{input_path.name} contains no scenes.")
+
+    if args.scene is not None and not (1 <= args.scene <= len(raw_scenes)):
+        raise ValueError(f"--scene {args.scene} out of range (1..{len(raw_scenes)}).")
+
+    pacing = str(root_data.get("pacing", "balanced")).strip() or "balanced"
+    default_emotion = str(root_data.get("emotion", DEFAULT_EMOTION)).strip() or DEFAULT_EMOTION
+    tts_backend = resolve_tts_backend(args.tts, root_data, raw_scenes)
+    default_speaker = str(
+        args.speaker or root_data.get("voiceSpeaker") or DEFAULT_QWEN_SPEAKER
+    ).strip()
+
+    AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+    ensure_sfx_pack()
+    ensure_music_pack()
+    cache = load_cache()
+
+    prompt_cache: dict[str, tuple[Path | None, str, str]] = {}
+    plan: list[dict[str, Any]] = []
+
+    for idx, scene in enumerate(raw_scenes, start=1):
+        if not isinstance(scene, dict):
+            raise ValueError(f"Scene {idx} must be a JSON object.")
+
+        say_text = str(scene.get("say", "")).strip()
+        if not say_text:
+            raise ValueError(f"Scene {idx} is missing a non-empty 'say' field.")
+
+        emotion = str(scene.get("emotion", default_emotion)).strip() or DEFAULT_EMOTION
+        if emotion not in EMOTION_PROFILES:
+            print(f"WARNING: Unknown emotion '{emotion}' on scene {idx}; using '{DEFAULT_EMOTION}'.")
+            emotion = DEFAULT_EMOTION
+        params = EMOTION_PROFILES[emotion]
+
+        if tts_backend == "qwen3":
+            speaker = str(scene.get("speaker") or default_speaker).strip() or DEFAULT_QWEN_SPEAKER
+            instruct = (
+                str(scene.get("instruct", "")).strip()
+                or EMOTION_INSTRUCTS.get(emotion, EMOTION_INSTRUCTS[DEFAULT_EMOTION])
+            )
+            prepared_wav = None
+            prompt_label = f"{speaker} ({args.qwen_model.split('/')[-1]})"
+            cache_key = compute_scene_cache_key(
+                say_text,
+                tts_backend,
+                emotion,
+                f"{args.qwen_model}:{speaker}",
+                instruct,
+                align_enabled=not args.no_align,
+            )
+        else:
+            speaker = ""
+            instruct = ""
+            explicit_prompt = scene.get("voicePrompt") or root_data.get("voicePrompt")
+            prompt_lookup_key = f"{emotion}|{explicit_prompt or ''}"
+            if prompt_lookup_key not in prompt_cache:
+                raw_prompt, label = resolve_voice_prompt(emotion, explicit_prompt)
+                if raw_prompt is not None and not args.dry_run:
+                    prepared_wav, ref_hash = prepare_reference_prompt(raw_prompt)
+                    prompt_cache[prompt_lookup_key] = (prepared_wav, ref_hash, label)
+                elif raw_prompt is not None:
+                    prompt_cache[prompt_lookup_key] = (raw_prompt, file_sha256(raw_prompt), label)
+                else:
+                    prompt_cache[prompt_lookup_key] = (None, "builtin-default", label)
+
+            prepared_wav, ref_hash, prompt_label = prompt_cache[prompt_lookup_key]
+            cache_key = compute_scene_cache_key(
+                say_text,
+                tts_backend,
+                emotion,
+                ref_hash,
+                params,
+                align_enabled=not args.no_align,
+            )
+
+        filename = f"scene-{idx:02d}.wav"
+        out_wav = AUDIO_DIR / filename
+        cached_entry = cache.get(filename)
+        can_reuse = (
+            not args.force
+            and out_wav.is_file()
+            and isinstance(cached_entry, dict)
+            and cached_entry.get("hash") == cache_key
+        )
+        if args.scene is not None and idx != args.scene:
+            # Partial regen: skip unrelated scenes whenever an audio file already exists
+            needs_tts = not out_wav.is_file()
+        else:
+            needs_tts = not can_reuse
+
+        plan.append(
+            {
+                "idx": idx,
+                "scene": scene,
+                "say": say_text,
+                "emotion": emotion,
+                "speaker": speaker,
+                "instruct": instruct,
+                "params": params,
+                "prepared_wav": prepared_wav,
+                "prompt_label": prompt_label,
+                "filename": filename,
+                "out_wav": out_wav,
+                "cache_key": cache_key,
+                "cached_entry": cached_entry,
+                "needs_tts": needs_tts,
+            }
+        )
+
+    dirty_items = [item for item in plan if item["needs_tts"]]
+    if args.dry_run:
+        prepare_scenes_clips([item["scene"] for item in plan], script_dir=input_path.parent, dry_run=True)
+        print(f"Script: {input_path.name} ({len(plan)} scenes, pacing='{pacing}', tts='{tts_backend}')")
+        for item in plan:
+            state = "SYNTH" if item["needs_tts"] else "CACHE"
+            extra = f" | instruct={item['instruct']!r}" if tts_backend == "qwen3" else ""
+            print(
+                f"  [{item['idx']:02d}] {state:<5} emotion={item['emotion']:<8} "
+                f"ref={item['prompt_label']} | {item['say']!r}{extra}"
+            )
+        return 0
+
+    if dirty_items:
+        if not torch.cuda.is_available():
+            print(
+                "ERROR: torch.cuda.is_available() is False. "
+                "Install a CUDA-enabled PyTorch matching GPU pins.",
+                file=sys.stderr,
+            )
+            return 1
+
+        print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
+        if tts_backend == "qwen3":
+            _synthesize_with_qwen3(dirty_items, len(plan), args.qwen_model)
+        else:
+            _synthesize_with_chatterbox(dirty_items, len(plan))
     else:
         print(f"All {len(plan)} scenes matched SHA-256 audio cache; skipping TTS.")
 
