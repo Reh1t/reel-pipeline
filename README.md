@@ -178,8 +178,9 @@ Full worked scripts live in [examples/fast-launch-v4.json](./examples/fast-launc
 
 ## Roadmap (Build in Public)
 
-Active architecture specs live in [docs/](./docs/):
-- **Phase 1 (Next):** Multi-emotion local voice pack (`hyped`, `crisp`, `story`, `suspense`), FFmpeg audio mastering, and per-scene SHA-256 voice caching.
+Active architecture specs & backlogs live in [docs/](./docs/):
+- **Phase 1 Core Engine (`Done`):** Multi-emotion `voice.py` router & FFmpeg `-16 LUFS` mastering, SHA-256 scene caching, `wav2vec2` forced word alignment, `15` scene primitives (including `clip`), and speech-ducked BGM.
+- **Phase 1 Backlog (Optional):** [Personal Emotion Voice Pack & Acting Backlog](./docs/VOICE_PACK_BACKLOG.md) (`voices/hyped|crisp|story|suspense`, plus non-cloned `kokoro`/`piper` adapter alternatives).
 - **Template #2:** [2–3 Min Persistent Canvas Explainer Template](./docs/PERSISTENT_EXPLAINER_TEMPLATE_PLAN.md) (`1920x1080`).
 - **Template #3:** [Visually-Style 3D & Studio-Composited Template](./docs/VISUALLY_3D_TEMPLATE_PLAN.md).
 - **Local UI:** [Lightweight `@remotion/player` Live Custom Editor & AI Co-Pilot](./docs/CUSTOM_EDITOR_PLAN.md).
