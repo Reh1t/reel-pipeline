@@ -1,0 +1,177 @@
+{
+  "title": "HeyClicky — Built with NollaFrame (16:9 Launch Spec)",
+  "aspect": "16:9",
+  "aesthetic": "cloud-os",
+  "tts": "qwen3",
+  "voiceSpeaker": "Aiden",
+  "theme": "studio-light",
+  "accent": "#3B82F6",
+  "autoContrast": false,
+  "pacing": "balanced",
+  "emotion": "crisp",
+  "showHeader": false,
+  "showCaptions": false,
+  "fullBleed": true,
+  "backdrop": "clean",
+  "camera": "none",
+  "transition": "none",
+  "sfx": true,
+  "music": {
+    "track": "music/launch-120bpm.wav",
+    "volume": 0.24,
+    "duckVolume": 0.08
+  },
+  "scenes": [
+    {
+      "type": "sky-opener",
+      "mode": "opener",
+      "title": "Meet heyclicky",
+      "subtitle": "an ai buddy that lives on your Mac",
+      "cursorPill": "hey, Roshan Studio! (^~^)",
+      "showStickers": true,
+      "say": "Meet Hey Clicky, an AI buddy that lives on your Mac and helps you get things done.",
+      "emotion": "story",
+      "instruct": "Sunny, bright, engaging American studio demo narrator, brisk upbeat tempo with curious lift on Meet Hey Clicky.",
+      "pauseAfterSec": 0.28,
+      "transition": "none",
+      "camera": "none"
+    },
+    {
+      "type": "mascot-orb",
+      "promptText": "hey, how can i help you? (^~^)",
+      "orbProgressStart": 0.66,
+      "say": "Because Hey Clicky understands what you're looking at,",
+      "emotion": "crisp",
+      "instruct": "Sunny clear engaged American demo narrator, crisp pace with slight anticipation at the comma.",
+      "pauseAfterSec": 0.22,
+      "transition": "white-flash",
+      "camera": "none"
+    },
+    {
+      "type": "spatial-desktop",
+      "promptHeader": "hey, how can i help you? (^~^)",
+      "dawTitle": "FL Studio",
+      "dawStepTarget": "kick step five",
+      "dawUserChat": "heyclicky, help me make music on fl studio",
+      "dawReplyChat": "on it!",
+      "anatomyUserChat": "heyclicky, what's this muscle called?",
+      "anatomyReplyChat": "on it!",
+      "sheetsTitle": "HeyClicky - Top 10 Creator Prospects",
+      "sheetsUserChat": "heyclicky, find 10 tiktok creators for my business",
+      "sheetsReplyChat": "on it!",
+      "sheetsToast": "Your creator prospect Google Sheet is ready and open in Chrome",
+      "say": "you can ask questions about any app, any screen, or any workflow.",
+      "emotion": "crisp",
+      "instruct": "Crisp upbeat rhythmic triple cadence placing light emphasis on any app, any screen, or any workflow.",
+      "pauseAfterSec": 1.65,
+      "transition": "orb-zoom",
+      "camera": "none"
+    },
+    {
+      "type": "notes-highlight",
+      "windowTitle": "notes",
+      "lines": [
+        "Meet HeyClicky — an AI buddy that lives on your Mac and helps you get things done.",
+        "Because HeyClicky understands what you're looking at, you can ask questions about any app, any screen, or any workflow.",
+        "It sees the context and guides you exactly where you need to go.",
+        "But HeyClicky doesn't just answer questions.",
+        "Give it a goal, and your Clicky can help complete the work for you.",
+        "Create your own Clickys for the tasks you do repeatedly.",
+        "They remember their purpose, keep context, and work alongside you whenever you need them.",
+        "Your apps. Your workflow. Your AI buddy."
+      ],
+      "highlightLine": "But HeyClicky doesn't just answer questions.",
+      "say": "It sees the context and guides you exactly where you need to go. But Hey Clicky doesn't just answer questions.",
+      "emotion": "suspense",
+      "instruct": "Clear confident American demo pace, crisp clarity on context, then subtle pause before stressing doesn't with contrasting weight.",
+      "pauseAfterSec": 0.34,
+      "transition": "macro-pull",
+      "camera": "none"
+    },
+    {
+      "type": "dot-orbit",
+      "openingText": "Give it a goal",
+      "closingText": "and your Clicky can help complete the work for you.",
+      "dotCount": 16,
+      "say": "Give it a goal, and your Clicky can help complete the work for you.",
+      "emotion": "hyped",
+      "instruct": "Crisp inspiring forward momentum, light upward lift on goal and warm confident resolution on work for you.",
+      "pauseAfterSec": 0.36,
+      "transition": "white-flash",
+      "camera": "none"
+    },
+    {
+      "type": "customizer-split",
+      "leftTitle": "Character packs",
+      "packFrom": "Dreamy Cloud",
+      "packTo": "Puff Pals",
+      "headlineTop": "Create",
+      "headlineMid": "your",
+      "headlineBottom": "own Clickys",
+      "say": "Create your own Clickys for the tasks you do repeatedly.",
+      "emotion": "hyped",
+      "instruct": "Playful excited smile and bright upbeat studio tempo on Create your own Clickys.",
+      "pauseAfterSec": 0.36,
+      "transition": "blur-swipe",
+      "camera": "none"
+    },
+    {
+      "type": "sky-rail",
+      "items": [
+        {
+          "title": "Remember their purpose",
+          "subtitle": "Each Clicky remembers the job you created it to do.",
+          "color": "#F59E0B",
+          "icon": "target"
+        },
+        {
+          "title": "Keep Context",
+          "subtitle": "Remembers the details, so you can keep going.",
+          "color": "#EC4899",
+          "icon": "click"
+        },
+        {
+          "title": "Work alongside you",
+          "subtitle": "Your AI buddy is ready to help whenever you need it.",
+          "color": "#2563EB",
+          "icon": "puzzle"
+        }
+      ],
+      "say": "They remember their purpose, keep context, and work alongside you whenever you need them.",
+      "emotion": "crisp",
+      "instruct": "Steady, reassuring, warm rhythmic articulation clearly separating remember their purpose, keep context, and work alongside you.",
+      "pauseAfterSec": 0.42,
+      "transition": "blur-swipe",
+      "camera": "none"
+    },
+    {
+      "type": "interactive-grid",
+      "triplets": [
+        "your apps.",
+        "your workflow.",
+        "your buddy."
+      ],
+      "say": "Your apps. Your workflow. Your buddy.",
+      "emotion": "crisp",
+      "instruct": "Crisp, confident, settling three-beat cadence on Your apps, Your workflow, and warm final emphasis on Your buddy.",
+      "pauseAfterSec": 0.34,
+      "transition": "white-flash",
+      "camera": "none"
+    },
+    {
+      "type": "logo-draw",
+      "variant": "nollaframe",
+      "leadTitle": "Meet heyclicky",
+      "leadRatio": 0.42,
+      "eyebrow": "BUILT WITH",
+      "title": "NollaFrame",
+      "subtitle": "Zero-cost deterministic motion studio",
+      "say": "Meet Hey Clicky, animated with Nolla Frame.",
+      "emotion": "story",
+      "instruct": "Clean, proud, memorable American studio sign-off with slight deliberate pause before Nolla Frame.",
+      "pauseAfterSec": 2.35,
+      "transition": "white-flash",
+      "camera": "none"
+    }
+  ]
+}

@@ -1,8 +1,43 @@
-import type { SceneSurface, ThemePresetName } from "./types";
+import type { AspectRatioPreset, SceneSurface, ThemePresetName } from "./types";
 
 export const REEL_WIDTH = 1080;
 export const REEL_HEIGHT = 1920;
+export const WIDESCREEN_WIDTH = 1920;
+export const WIDESCREEN_HEIGHT = 1080;
 export const REEL_FPS = 30;
+
+export function getCanvasDimensions(aspect?: AspectRatioPreset): {
+  width: number;
+  height: number;
+} {
+  if (aspect === "16:9") {
+    return { width: WIDESCREEN_WIDTH, height: WIDESCREEN_HEIGHT };
+  }
+  return { width: REEL_WIDTH, height: REEL_HEIGHT };
+}
+
+export const CLOUD_OS_TOKENS = {
+  skyTop: "#38A3FF",
+  skyMid: "#57B9FF",
+  skyHorizon: "#8AD4FF",
+  studioCanvas: "#FAFAFC",
+  studioDot: "#D4DAE3",
+  studioGrid: "#E2E8F0",
+  notesPaper: "#FDFFF6",
+  notesHeader: "#EBECC9",
+  notesMark: "#FEF08A",
+  notesMuted: "#9CA3AF",
+  notesInk: "#111827",
+  clickyBlue: "#3B82F6",
+  clickySky: "#60A5FA",
+  replyPeach: "#FDBA74",
+  darkCanvas: "#08090C",
+  darkPanel: "#12141A",
+  nollaCobalt: "#2563EB",
+  nollaRoyal: "#1D4ED8",
+  nollaObsidian: "#0F172A",
+  nollaSoftTint: "#EFF4FF",
+} as const;
 
 // Safe zone boundaries for vertical social UI (top 12% = 230.4px, bottom 15% = 288px)
 export const SAFE_TOP = 240;

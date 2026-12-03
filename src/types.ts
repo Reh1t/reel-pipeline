@@ -4,6 +4,10 @@ export type BrandingConfig = {
   handle: string;
 };
 
+export type AspectRatioPreset = "9:16" | "16:9";
+export type AestheticPreset = "default" | "cloud-os" | "editorial-swiss" | "cobalt-glass";
+export type TtsBackendPreset = "auto" | "chatterbox" | "qwen3" | "orpheus";
+
 export type ThemePresetName =
   | "midnight"
   | "editorial"
@@ -18,12 +22,22 @@ export type SceneTransitionType =
   | "pop"
   | "whip-up"
   | "whip-left"
-  | "zoom";
+  | "zoom"
+  | "white-flash"
+  | "orb-zoom"
+  | "macro-pull"
+  | "blur-swipe";
 export type BackdropStyle = "grid" | "dots" | "shapes" | "code" | "clean";
 export type CaptionStyle = "pill" | "minimal" | "kinetic" | "block";
 export type HeaderStyle = "default" | "glass-tag";
 export type PacingPreset = "fast" | "balanced" | "explainer";
 export type VoiceEmotion = "hyped" | "crisp" | "story" | "suspense" | "urgent";
+
+export type SfxCue = {
+  name: string;
+  atSec: number;
+  volume?: number;
+};
 
 export type WordTimingEntry = {
   word: string;
@@ -46,6 +60,7 @@ export type SceneTimingFields = {
   audioDuration?: number;
   wordTimings?: WordTimingEntry[];
   emotion?: VoiceEmotion;
+  instruct?: string;
   pauseAfterSec?: number;
   stampAtProgress?: number;
   surface?: SceneSurface;
@@ -53,6 +68,8 @@ export type SceneTimingFields = {
   transition?: SceneTransitionType;
   backdrop?: BackdropStyle;
   sfx?: boolean;
+  sfxCues?: SfxCue[];
+  fullBleed?: boolean;
 };
 
 export type HookSceneData = SceneTimingFields & {
@@ -257,10 +274,89 @@ export type AudioCardSceneData = SceneTimingFields & {
 
 export type LogoDrawSceneData = SceneTimingFields & {
   type: "logo-draw";
+  variant?: "monogram" | "nollaframe";
+  leadTitle?: string;
+  eyebrow?: string;
+  leadRatio?: number;
   monogram?: string;
   svgPath?: string;
   title: string;
   subtitle?: string;
+};
+
+export type SkyOpenerSceneData = SceneTimingFields & {
+  type: "sky-opener";
+  mode?: "opener" | "lockup";
+  kicker?: string;
+  title: string;
+  subtitle?: string;
+  cursorPill?: string;
+  showStickers?: boolean;
+};
+
+export type MascotOrbSceneData = SceneTimingFields & {
+  type: "mascot-orb";
+  promptText: string;
+  orbProgressStart?: number;
+};
+
+export type SpatialDesktopFocus = "overview" | "daw" | "anatomy" | "sheets";
+
+export type SpatialDesktopSceneData = SceneTimingFields & {
+  type: "spatial-desktop";
+  promptHeader?: string;
+  dawTitle?: string;
+  dawStepTarget?: string;
+  dawUserChat?: string;
+  dawReplyChat?: string;
+  anatomyUserChat?: string;
+  anatomyReplyChat?: string;
+  sheetsTitle?: string;
+  sheetsUserChat?: string;
+  sheetsReplyChat?: string;
+  sheetsToast?: string;
+  initialFocus?: SpatialDesktopFocus;
+};
+
+export type NotesHighlightSceneData = SceneTimingFields & {
+  type: "notes-highlight";
+  windowTitle?: string;
+  lines: string[];
+  highlightLine: string;
+};
+
+export type DotOrbitSceneData = SceneTimingFields & {
+  type: "dot-orbit";
+  openingText: string;
+  closingText: string;
+  dotCount?: number;
+};
+
+export type CustomizerSplitSceneData = SceneTimingFields & {
+  type: "customizer-split";
+  leftTitle?: string;
+  packFrom?: string;
+  packTo?: string;
+  headlineTop: string;
+  headlineMid: string;
+  headlineBottom: string;
+};
+
+export type SkyRailMilestone = {
+  title: string;
+  subtitle: string;
+  color?: string;
+  icon?: "target" | "click" | "puzzle";
+};
+
+export type SkyRailSceneData = SceneTimingFields & {
+  type: "sky-rail";
+  items: SkyRailMilestone[];
+};
+
+export type InteractiveGridSceneData = SceneTimingFields & {
+  type: "interactive-grid";
+  triplets: [string, string, string];
 };
 
 export type ClipLayout = "phone" | "window" | "split-video" | "card";
@@ -303,10 +399,21 @@ export type ResolvedScene =
   | CardShineSceneData
   | AudioCardSceneData
   | LogoDrawSceneData
+  | SkyOpenerSceneData
+  | MascotOrbSceneData
+  | SpatialDesktopSceneData
+  | NotesHighlightSceneData
+  | DotOrbitSceneData
+  | CustomizerSplitSceneData
+  | SkyRailSceneData
+  | InteractiveGridSceneData
   | ClipSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;
+  aspect?: AspectRatioPreset;
+  aesthetic?: AestheticPreset;
+  tts?: TtsBackendPreset;
   theme?: ThemePresetName;
   accent?: string;
   autoContrast?: boolean;
@@ -316,6 +423,9 @@ export type ResolvedVideoScript = {
   backdrop?: BackdropStyle;
   captionStyle?: CaptionStyle;
   headerStyle?: HeaderStyle;
+  showHeader?: boolean;
+  showCaptions?: boolean;
+  fullBleed?: boolean;
   camera?: CameraMotion;
   transition?: SceneTransitionType;
   sfx?: boolean;
