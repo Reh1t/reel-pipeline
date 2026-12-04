@@ -496,22 +496,38 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                 <Audio src={staticFile(scene.audio)} />
               </Sequence>
             ) : null}
-            {sfxEnabled && idx > 0 && transition !== "none" && transition !== "orb-zoom" && transition !== "white-flash" && transition !== "macro-pull" && transition !== "blur-swipe" ? (
-              <Sequence from={orbLeadFrames} durationInFrames={8} layout="none">
-                <Audio src={staticFile("sfx/whoosh.wav")} volume={0.14} />
-              </Sequence>
+            {sfxEnabled && idx > 0 && transition !== "none" ? (
+              (() => {
+                const sfxAsset =
+                  transition === "white-flash"
+                    ? { file: "sfx/white-flash.wav", frames: 22, vol: 0.78, at: 0 }
+                    : transition === "macro-pull"
+                      ? { file: "sfx/macro-pull.wav", frames: 26, vol: 0.78, at: 0 }
+                      : transition === "blur-swipe"
+                        ? { file: "sfx/blur-swipe.wav", frames: 18, vol: 0.82, at: 0 }
+                        : transition === "orb-zoom"
+                          ? { file: "sfx/lens-swell.wav", frames: 28, vol: 0.8, at: 0 }
+                          : transition === "pop"
+                            ? { file: "sfx/pop.wav", frames: 14, vol: 0.7, at: orbLeadFrames }
+                            : { file: "sfx/whoosh.wav", frames: 16, vol: 0.76, at: orbLeadFrames };
+                return (
+                  <Sequence from={sfxAsset.at} durationInFrames={sfxAsset.frames} layout="none">
+                    <Audio src={staticFile(sfxAsset.file)} volume={sfxAsset.vol} />
+                  </Sequence>
+                );
+              })()
             ) : null}
             {sfxEnabled && scene.sfxCues
               ? scene.sfxCues.map((cue, cueIdx) => (
                   <Sequence
                     key={`cue-${cueIdx}-${cue.name}`}
                     from={orbLeadFrames + Math.max(0, Math.round(cue.atSec * REEL_FPS))}
-                    durationInFrames={30}
+                    durationInFrames={32}
                     layout="none"
                   >
                     <Audio
                       src={staticFile(`sfx/${cue.name}.wav`)}
-                      volume={cue.volume ?? 0.34}
+                      volume={cue.volume ?? 0.72}
                     />
                   </Sequence>
                 ))

@@ -217,33 +217,56 @@ def prepare_media_ref(
     return f"clips/{dest_name}"
 
 
+MEDIA_KEYS = (
+    "src",
+    "compareSrc",
+    "backgroundImage",
+    "backgroundVideo",
+    "wallpaperImage",
+    "mascotImage",
+    "previewImage",
+    "orbVideo",
+    "image",
+)
+
+
+def _walk_media_refs(node: Any, script_dir: Path | None, cache: dict[str, Any], dry_run: bool) -> bool:
+    changed = False
+    if isinstance(node, list):
+        for item in node:
+            if _walk_media_refs(item, script_dir, cache, dry_run):
+                changed = True
+        return changed
+    if not isinstance(node, dict):
+        return False
+
+    for key in MEDIA_KEYS:
+        val = node.get(key)
+        if not isinstance(val, str) or not val.strip():
+            continue
+        if dry_run:
+            if not is_remote_url(val):
+                find_local_media_path(val, script_dir=script_dir)
+            continue
+        resolved_ref = prepare_media_ref(val, script_dir=script_dir, cache=cache)
+        if resolved_ref != val:
+            node[key] = resolved_ref
+            changed = True
+
+    for val in node.values():
+        if isinstance(val, (dict, list)) and _walk_media_refs(val, script_dir, cache, dry_run):
+            changed = True
+    return changed
+
+
 def prepare_scenes_clips(
     scenes: list[dict[str, Any]],
     script_dir: Path | None = None,
     dry_run: bool = False,
 ) -> list[dict[str, Any]]:
-    """Resolve `src` and `compareSrc` across `clip` scenes in-place and return updated scenes."""
+    """Resolve media paths recursively across scenes (`clip`, desktop `windows`, backgrounds) cleanly."""
     cache = _load_cache()
-    changed = False
-    for scene in scenes:
-        if not isinstance(scene, dict) or scene.get("type") != "clip":
-            continue
-        for key in ("src", "compareSrc"):
-            val = scene.get(key)
-            if not isinstance(val, str) or not val.strip():
-                continue
-            if dry_run:
-                if not is_remote_url(val):
-                    find_local_media_path(val, script_dir=script_dir)
-                continue
-            resolved_ref = prepare_media_ref(val, script_dir=script_dir, cache=cache)
-            if resolved_ref != val:
-                scene[key] = resolved_ref
-                changed = True
-            else:
-                # Ensure even already-browser-safe public paths normalize cleanly
-                scene[key] = resolved_ref
-                changed = True
+    changed = _walk_media_refs(scenes, script_dir=script_dir, cache=cache, dry_run=dry_run)
     if not dry_run and changed:
         _save_cache(cache)
     return scenes

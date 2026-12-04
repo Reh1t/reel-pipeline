@@ -16,6 +16,7 @@ import {
   type NostalgiaStickerKind,
 } from "../components/CloudMascot";
 import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
+import { MediaBackdrop } from "../components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import { CLOUD_OS_TOKENS, type ResolvedPalette } from "../theme";
@@ -167,15 +168,34 @@ export const SkyOpenerScene: React.FC<{
     >
       {sfxEnabled ? (
         <>
-          <Sequence from={2} durationInFrames={28} layout="none">
-            <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.22} />
+          <Sequence from={2} durationInFrames={30} layout="none">
+            <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.68} />
           </Sequence>
           {showCursor ? (
-            <Sequence from={cursorStart + 4} durationInFrames={12} layout="none">
-              <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.28} />
+            <Sequence from={cursorStart + 4} durationInFrames={14} layout="none">
+              <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.76} />
             </Sequence>
           ) : null}
         </>
+      ) : null}
+
+      {/* Photoreal AI clouds video/image layer when generated, gracefully framing foreground typography */}
+      <MediaBackdrop
+        videoSrc={scene.backgroundVideo}
+        imageSrc={scene.backgroundImage}
+        scale={interpolate(progress, [0, 1], [1.06, 1.13])}
+        translateY={interpolate(progress, [0, 1], [0, -14])}
+      />
+      {scene.backgroundVideo || scene.backgroundImage ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(ellipse at 50% 48%, rgba(56,163,255,0.22) 0%, rgba(14,116,214,0.34) 72%, rgba(15,23,42,0.25) 100%)",
+            pointerEvents: "none",
+          }}
+        />
       ) : null}
 
       {/* Opening dawn warm bloom that lifts cleanly into daylight sky */}
@@ -190,7 +210,8 @@ export const SkyOpenerScene: React.FC<{
         }}
       />
 
-      {/* Volumetric drifting cloud banks */}
+      {/* Fallback parametric cloud banks (subtle framing accents if AI sky already loaded) */}
+      {!(scene.backgroundVideo || scene.backgroundImage) ? (
       <svg
         width={width}
         height={height}
@@ -227,10 +248,22 @@ export const SkyOpenerScene: React.FC<{
           <ellipse cx="1620" cy="1025" rx="410" ry="150" fill="#F4FAFF" />
         </g>
       </svg>
+      ) : null}
 
-      {/* Orbital nostalgic desktop stickers */}
+      {/* Orbital nostalgic desktop stickers (supports optional JSON `stickers` override) */}
       {showStickers
-        ? STICKER_COLLAGE.map((st) => {
+        ? (scene.stickers && scene.stickers.length > 0
+            ? scene.stickers.map((s, idx) => ({
+                kind: (s.kind || STICKER_COLLAGE[idx % STICKER_COLLAGE.length].kind) as NostalgiaStickerKind,
+                xPct: s.xPct ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].xPct,
+                yPct: s.yPct ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].yPct,
+                rotDeg: s.rotDeg ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].rotDeg,
+                delay: s.delay ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].delay,
+                driftX: STICKER_COLLAGE[idx % STICKER_COLLAGE.length].driftX,
+                driftY: STICKER_COLLAGE[idx % STICKER_COLLAGE.length].driftY,
+              }))
+            : STICKER_COLLAGE
+          ).map((st, idx) => {
             const pop = computePopScale(frame, fps, st.delay);
             const px = (st.xPct / 100) * width + st.driftX * cloudPart;
             const py = (st.yPct / 100) * height + st.driftY * cloudPart;
@@ -240,7 +273,7 @@ export const SkyOpenerScene: React.FC<{
             });
             return (
               <div
-                key={st.kind}
+                key={`${st.kind}-${idx}`}
                 style={{
                   position: "absolute",
                   left: px,

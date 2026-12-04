@@ -50,23 +50,23 @@ const NollaFrameOutro: React.FC<{
 
   const hasLeadLockup = Boolean(scene.leadTitle?.trim());
   const leadEndFrame = hasLeadLockup
-    ? Math.max(18, Math.round(durationInFrames * (scene.leadRatio ?? 0.42)))
+    ? Math.max(18, Math.round(durationInFrames * (scene.leadRatio ?? 0.34)))
     : 0;
 
-  // Obsidian gate wipe revealing NollaFrame end card cleanly
+  // Smooth studio-to-obsidian radial curtain reveal
   const wipeStart = Math.max(0, leadEndFrame - 6);
   const obsidianReveal = hasLeadLockup
-    ? interpolate(frame, [wipeStart, leadEndFrame + 6], [0, 1], {
+    ? interpolate(frame, [wipeStart, leadEndFrame + 10], [0, 1], {
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
-        easing: Easing.inOut(Easing.cubic),
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
       })
     : 1;
 
-  // Brand logo Phase B local timing
+  // Unhurried, purposeful ~2.2s brand animation followed by confident studio hold
   const brandFrame = Math.max(0, frame - leadEndFrame);
-  const brandTotal = Math.max(24, durationInFrames - leadEndFrame);
-  const strokeEnd = Math.min(24, Math.round(brandTotal * 0.42));
+  const brandTotal = Math.max(48, durationInFrames - leadEndFrame);
+  const strokeEnd = Math.min(54, Math.max(36, Math.round(brandTotal * 0.44)));
 
   const gateDraw = interpolate(brandFrame, [0, strokeEnd], [0, 1], {
     extrapolateLeft: "clamp",
@@ -74,25 +74,25 @@ const NollaFrameOutro: React.FC<{
     easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
 
-  // Color shifts cleanly from Flagship Cobalt (#2563EB) into crisp Studio White (#FFFFFF) on settle
-  const colorShift = interpolate(brandFrame, [strokeEnd - 4, strokeEnd + 10], [0, 1], {
+  // Color shifts cleanly from Flagship Cobalt (#2563EB) into crisp Studio White (#FFFFFF) as gate completes
+  const colorShift = interpolate(brandFrame, [strokeEnd - 10, strokeEnd + 14], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
   const activeStrokeColor = mixHex("#2563EB", "#FFFFFF", colorShift);
 
-  // Horizontal lockup expansion: centered gate slides smoothly left while `NollaFrame` glides in beside it
+  // Horizontal lockup expansion: gate glides smoothly left while `NollaFrame` slides cleanly into place
   const splitSpring = spring({
-    frame: Math.max(0, brandFrame - strokeEnd + 6),
+    frame: Math.max(0, brandFrame - Math.round(strokeEnd * 0.65)),
     fps,
-    config: { damping: 15, stiffness: 190 },
+    config: { damping: 16, stiffness: 120, mass: 0.9 },
   });
   const lockupReveal = interpolate(splitSpring, [0, 1], [0, 1]);
 
   const markSpring = spring({
     frame: Math.max(0, brandFrame - 1),
     fps,
-    config: { damping: 14, stiffness: 170 },
+    config: { damping: 15, stiffness: 130 },
   });
   const markScale = interpolate(markSpring, [0, 1], [0.84, 1]);
 
@@ -102,6 +102,11 @@ const NollaFrameOutro: React.FC<{
   const stageScale = Math.min(width / 1920, height / 1080);
   const isCompact = width < height;
   const caretOpacity = Math.floor(frame / 14) % 2 === 0 ? 1 : 0.25;
+  const creditText =
+    scene.eyebrow ||
+    (scene.leadTitle
+      ? `${scene.leadTitle}  ·  ${scene.creditPrefix || "ANIMATED BY"}`
+      : "ANIMATED BY NOLLAFRAME");
 
   return (
     <div
@@ -115,19 +120,29 @@ const NollaFrameOutro: React.FC<{
       {sfxEnabled ? (
         <>
           {hasLeadLockup ? (
-            <Sequence from={3} durationInFrames={16} layout="none">
-              <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.22} />
+            <Sequence from={2} durationInFrames={22} layout="none">
+              <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.68} />
             </Sequence>
           ) : null}
-          <Sequence from={Math.max(0, leadEndFrame + strokeEnd - 4)} durationInFrames={24} layout="none">
-            <Audio src={staticFile("sfx/nollaframe-lockup.wav")} volume={0.34} />
+          <Sequence
+            from={Math.max(0, leadEndFrame + Math.round(strokeEnd * 0.65))}
+            durationInFrames={36}
+            layout="none"
+          >
+            <Audio src={staticFile("sfx/nollaframe-lockup.wav")} volume={0.82} />
           </Sequence>
         </>
       ) : null}
 
-      {/* Phase A: Clean studio dot canvas with Jet-Black `ClickySmileMark` + `Meet heyclicky|` */}
-      {hasLeadLockup && frame < leadEndFrame + 8 ? (
-        <div style={{ position: "absolute", inset: 0 }}>
+      {/* Phase A: Combined `Meet heyclicky|` + Clear `Made by NollaFrame` Subheading */}
+      {hasLeadLockup && frame < leadEndFrame + 12 ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            transform: `scale(${interpolate(obsidianReveal, [0, 1], [1, 0.94])}) translateY(${interpolate(obsidianReveal, [0, 1], [0, -28])}px)`,
+          }}
+        >
           <DotGridCanvas>
             <div
               style={{
@@ -165,12 +180,43 @@ const NollaFrameOutro: React.FC<{
                   }}
                 />
               </div>
+
+              {/* Bold, crystal-clear co-credit subheading right under the big Meet heyclicky heading */}
+              <div
+                style={{
+                  marginTop: 10,
+                  opacity: interpolate(frame, [4, 14], [0, 1], {
+                    extrapolateLeft: "clamp",
+                    extrapolateRight: "clamp",
+                  }),
+                  transform: `translateY(${interpolate(frame, [4, 14], [12, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px)`,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: "10px 22px",
+                  borderRadius: 999,
+                  backgroundColor: "rgba(255,255,255,0.92)",
+                  border: "1.5px solid rgba(37,99,235,0.22)",
+                  boxShadow: "0 12px 30px rgba(37,99,235,0.10)",
+                  fontFamily: INTER_FONT,
+                  fontSize: Math.round(Math.min(width, height) * 0.026),
+                  fontWeight: 600,
+                  letterSpacing: "-0.02em",
+                  color: "#1E293B",
+                }}
+              >
+                <svg width="24" height="24" viewBox="0 0 120 120" fill="none">
+                  <path d={NOLLAFRAME_TOP_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
+                  <path d={NOLLAFRAME_BOTTOM_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>{scene.leadSubheading || `Made by ${scene.title || "NollaFrame"}`}</span>
+              </div>
             </div>
           </DotGridCanvas>
         </div>
       ) : null}
 
-      {/* Phase B: Obsidian `#0F172A` End Card with NollaFrame Kinetic Frame Gate & Horizontal Lockup */}
+      {/* Phase B: Unified Co-Branded Obsidian End Card (`Meet heyclicky · Animated by NollaFrame`) */}
       {obsidianReveal > 0 ? (
         <div
           style={{
@@ -184,7 +230,7 @@ const NollaFrameOutro: React.FC<{
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            gap: 26,
+            gap: 28,
           }}
         >
           {/* Ambient cobalt vignette glow matching Panel 06 */}
@@ -193,29 +239,37 @@ const NollaFrameOutro: React.FC<{
               position: "absolute",
               inset: 0,
               background:
-                "radial-gradient(circle at 50% 48%, rgba(37,99,235,0.22) 0%, rgba(15,23,42,0) 62%)",
+                "radial-gradient(circle at 50% 48%, rgba(37,99,235,0.28) 0%, rgba(15,23,42,0) 64%)",
               pointerEvents: "none",
             }}
           />
 
-          {scene.eyebrow ? (
-            <div
-              style={{
-                opacity: interpolate(brandFrame, [6, 18], [0, 0.8], {
-                  extrapolateLeft: "clamp",
-                  extrapolateRight: "clamp",
-                }),
-                fontFamily: MONO_FONT,
-                fontSize: isCompact ? 16 : 18,
-                fontWeight: 600,
-                letterSpacing: "0.24em",
-                color: "#94A3B8",
-                textTransform: "uppercase",
-              }}
-            >
-              {scene.eyebrow}
-            </div>
-          ) : null}
+          {/* Co-branded top glass pill tying the product straight into NollaFrame */}
+          <div
+            style={{
+              opacity: interpolate(brandFrame, [8, 26], [0, 1], {
+                extrapolateLeft: "clamp",
+                extrapolateRight: "clamp",
+              }),
+              transform: `translateY(${interpolate(brandFrame, [8, 26], [14, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}px)`,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 12,
+              padding: "9px 20px",
+              borderRadius: 999,
+              backgroundColor: "rgba(37,99,235,0.16)",
+              border: "1px solid rgba(96,165,250,0.34)",
+              fontFamily: MONO_FONT,
+              fontSize: isCompact ? 15 : 17,
+              fontWeight: 600,
+              letterSpacing: "0.18em",
+              color: "#CBD5E1",
+              textTransform: "uppercase",
+            }}
+          >
+            {hasLeadLockup ? <ClickySmileMark size={26} color="#60A5FA" strokeWidth={8} /> : null}
+            <span>{creditText}</span>
+          </div>
 
           {/* Horizontal Animated Brand Lockup */}
           <div
@@ -228,10 +282,10 @@ const NollaFrameOutro: React.FC<{
             }}
           >
             {/* Synchronized Two-Stroke Kinetic Frame Gate (`120x120` viewBox, strokeWidth 12) */}
-            <svg width="118" height="118" viewBox="0 0 120 120" fill="none">
+            <svg width="124" height="124" viewBox="0 0 120 120" fill="none">
               <defs>
                 <filter id="nolla-cobalt-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#2563EB" floodOpacity="0.45" />
+                  <feDropShadow dx="0" dy="0" stdDeviation="7" floodColor="#2563EB" floodOpacity="0.55" />
                 </filter>
               </defs>
               <g filter="url(#nolla-cobalt-bloom)">
@@ -259,13 +313,13 @@ const NollaFrameOutro: React.FC<{
             {/* Wordmark sliding cleanly out beside mark */}
             <div
               style={{
-                maxWidth: Math.round(520 * lockupReveal),
+                maxWidth: Math.round(540 * lockupReveal),
                 overflow: "hidden",
                 whiteSpace: "nowrap",
                 opacity: lockupReveal,
-                transform: `translateX(${(1 - lockupReveal) * -18}px)`,
+                transform: `translateX(${(1 - lockupReveal) * -22}px)`,
                 fontFamily: ROUNDED_FONT,
-                fontSize: isCompact ? 62 : 76,
+                fontSize: isCompact ? 64 : 80,
                 fontWeight: 700,
                 letterSpacing: "-0.025em",
                 color: "#FFFFFF",
@@ -279,15 +333,15 @@ const NollaFrameOutro: React.FC<{
           {scene.subtitle ? (
             <div
               style={{
-                opacity: interpolate(lockupReveal, [0.45, 1], [0, 0.85], {
+                opacity: interpolate(lockupReveal, [0.45, 1], [0, 0.88], {
                   extrapolateLeft: "clamp",
                   extrapolateRight: "clamp",
                 }),
                 fontFamily: INTER_FONT,
-                fontSize: isCompact ? 20 : 22,
+                fontSize: isCompact ? 20 : 23,
                 fontWeight: 400,
                 letterSpacing: "-0.015em",
-                color: "#CBD5E1",
+                color: "#94A3B8",
                 textAlign: "center",
               }}
             >

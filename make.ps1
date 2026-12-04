@@ -5,7 +5,8 @@ param(
     [switch]$Force,
     [switch]$Draft,
     [switch]$NoAlign,
-    [switch]$NoVoice
+    [switch]$NoVoice,
+    [switch]$SkipAssets
 )
 
 $ErrorActionPreference = "Stop"
@@ -26,8 +27,10 @@ try {
         throw "Script file not found at $ScriptPath."
     }
 
+    $ResolvedJson = Join-Path $ProjectDir "public\video.resolved.json"
+
     if (-not $NoVoice) {
-        Write-Host "==> [1/2] Generating voiceover, captions & SFX for $Script..." -ForegroundColor Cyan
+        Write-Host "==> [1/3] Generating voiceover, captions & SFX for $Script..." -ForegroundColor Cyan
         $VoiceTimer = [System.Diagnostics.Stopwatch]::StartNew()
         $VoiceArgs = @((Join-Path $ProjectDir "voice.py"), "--script", $ScriptPath)
         if ($Scene -gt 0) { $VoiceArgs += @("--scene", "$Scene") }
@@ -42,11 +45,27 @@ try {
         Write-Host ("    Voice step finished in {0:N1}s" -f $VoiceTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
     }
     else {
-        Write-Host "==> [1/2] Skipping voice synthesis (-NoVoice), checking local clips..." -ForegroundColor DarkGray
-        & $VenvPython (Join-Path $ProjectDir "clips.py") --script $ScriptPath
+        Write-Host "==> [1/3] Skipping voice synthesis (-NoVoice), checking local clips..." -ForegroundColor DarkGray
+        if (-not (Test-Path $ResolvedJson)) {
+            Copy-Item $ScriptPath $ResolvedJson -Force
+        }
+        & $VenvPython (Join-Path $ProjectDir "clips.py") --script $ScriptPath --resolved-out $ResolvedJson
         if ($LASTEXITCODE -ne 0) {
             throw "clips.py failed with exit code $LASTEXITCODE"
         }
+    }
+
+    if (-not $SkipAssets) {
+        Write-Host "==> [2/3] Generating & caching local AI visual assets (FLUX.2 / LTX-Video)..." -ForegroundColor Cyan
+        $AssetTimer = [System.Diagnostics.Stopwatch]::StartNew()
+        $AssetArgs = @((Join-Path $ProjectDir "assets.py"), "--script", $ScriptPath, "--resolved-out", $ResolvedJson)
+        if ($Force) { $AssetArgs += "--force" }
+        & $VenvPython @AssetArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "assets.py failed with exit code $LASTEXITCODE"
+        }
+        $AssetTimer.Stop()
+        Write-Host ("    AI asset step finished in {0:N1}s" -f $AssetTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
     }
 
     $OutPath = if ([System.IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $ProjectDir $Out }
@@ -55,7 +74,7 @@ try {
         New-Item -ItemType Directory -Path $OutDir | Out-Null
     }
 
-    Write-Host "==> [2/2] Rendering Reel to $Out..." -ForegroundColor Cyan
+    Write-Host "==> [3/3] Rendering Reel to $Out..." -ForegroundColor Cyan
     $RenderTimer = [System.Diagnostics.Stopwatch]::StartNew()
     $RenderArgs = @("remotion", "render", "Reel", $Out)
     if ($Draft) {

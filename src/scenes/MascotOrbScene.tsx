@@ -2,6 +2,7 @@ import { Audio } from "@remotion/media";
 import React from "react";
 import {
   Easing,
+  Img,
   interpolate,
   Sequence,
   spring,
@@ -9,8 +10,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { CloudMascotBody } from "../components/CloudMascot";
+import { CloudMascotBody, type CloudVariantId } from "../components/CloudMascot";
 import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
+import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
 import { INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
@@ -67,15 +69,24 @@ export const MascotOrbScene: React.FC<{
     ? interpolate(orbProgress, [0, 0.12, 0.9, 1], [0, 0.96, 1, 1])
     : 0;
 
+  const hasBgMedia = Boolean(scene.backgroundVideo || scene.backgroundImage);
+  const hasOrbMedia = Boolean(scene.orbVideo);
+
   return (
     <DotGridCanvas>
+      <MediaBackdrop
+        videoSrc={scene.backgroundVideo}
+        imageSrc={scene.backgroundImage}
+        opacity={hasBgMedia ? 0.42 : 0}
+        scale={interpolate(progress, [0, 1], [1.03, 1.1])}
+      />
       {sfxEnabled ? (
         <>
-          <Sequence from={3} durationInFrames={12} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.32} />
+          <Sequence from={3} durationInFrames={14} layout="none">
+            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.72} />
           </Sequence>
-          <Sequence from={Math.max(0, orbStartFrame - 3)} durationInFrames={22} layout="none">
-            <Audio src={staticFile("sfx/lens-swell.wav")} volume={0.34} />
+          <Sequence from={Math.max(0, orbStartFrame - 3)} durationInFrames={26} layout="none">
+            <Audio src={staticFile("sfx/lens-swell.wav")} volume={0.82} />
           </Sequence>
         </>
       ) : null}
@@ -99,7 +110,27 @@ export const MascotOrbScene: React.FC<{
             transform: `translateY(${mascotY}px) scale(${interpolate(mascotSpring, [0, 1], [0.85, 1])})`,
           }}
         >
-          <CloudMascotBody width={315} variant="sky" frame={frame} showPaws pawOffsetY={12} />
+          {scene.mascotImage ? (
+            <Img
+              src={resolvePublicOrUrl(scene.mascotImage)}
+              style={{
+                width: 280,
+                height: 210,
+                objectFit: "cover",
+                borderRadius: 999,
+                boxShadow: "0 20px 44px rgba(37,99,235,0.28)",
+                border: "2px solid rgba(255,255,255,0.85)",
+              }}
+            />
+          ) : (
+            <CloudMascotBody
+              width={315}
+              variant={(scene.mascotVariant as CloudVariantId) || "sky"}
+              frame={frame}
+              showPaws
+              pawOffsetY={12}
+            />
+          )}
         </div>
 
         <div
@@ -162,7 +193,10 @@ export const MascotOrbScene: React.FC<{
             zIndex: 55,
           }}
         >
-          {/* Inner caustic arc ribbons hinting at desktop reveal inside the glass lens */}
+          {/* Inner caustic arc ribbons + optional photoreal LTX glass video refraction */}
+          {hasOrbMedia ? (
+            <MediaBackdrop videoSrc={scene.orbVideo} opacity={0.78} scale={1.1} />
+          ) : null}
           <div
             style={{
               position: "absolute",

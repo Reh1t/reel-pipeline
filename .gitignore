@@ -20,6 +20,7 @@ voices/
 *.mp4
 public/audio/
 public/clips/
+public/generated/
 public/sfx/
 public/video.resolved.json
 

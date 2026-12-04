@@ -53,11 +53,11 @@ export const NotesHighlightScene: React.FC<{
     <DotGridCanvas>
       {sfxEnabled ? (
         <>
-          <Sequence from={3} durationInFrames={14} layout="none">
-            <Audio src={staticFile("sfx/whoosh.wav")} volume={0.18} />
+          <Sequence from={3} durationInFrames={16} layout="none">
+            <Audio src={staticFile("sfx/whoosh.wav")} volume={0.62} />
           </Sequence>
-          <Sequence from={Math.max(0, sweepStart - 2)} durationInFrames={16} layout="none">
-            <Audio src={staticFile("sfx/marker-zip.wav")} volume={0.34} />
+          <Sequence from={Math.max(0, sweepStart - 2)} durationInFrames={22} layout="none">
+            <Audio src={staticFile("sfx/marker-zip.wav")} volume={0.78} />
           </Sequence>
         </>
       ) : null}

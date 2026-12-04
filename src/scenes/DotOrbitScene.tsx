@@ -97,11 +97,11 @@ export const DotOrbitScene: React.FC<{
     <DotGridCanvas>
       {sfxEnabled ? (
         <>
-          <Sequence from={Math.max(0, morphStart)} durationInFrames={10} layout="none">
-            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.28} />
+          <Sequence from={Math.max(0, morphStart)} durationInFrames={12} layout="none">
+            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.74} />
           </Sequence>
-          <Sequence from={Math.max(0, Math.round((morphStart + morphEnd) * 0.5))} durationInFrames={10} layout="none">
-            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.22} />
+          <Sequence from={Math.max(0, Math.round((morphStart + morphEnd) * 0.5))} durationInFrames={12} layout="none">
+            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.68} />
           </Sequence>
         </>
       ) : null}

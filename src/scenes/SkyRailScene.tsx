@@ -9,6 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
+import { MediaBackdrop } from "../components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import { CLOUD_OS_TOKENS, type ResolvedPalette } from "../theme";
@@ -97,6 +98,7 @@ export const SkyRailScene: React.FC<{
   });
   const activeItem = items[activeIdx];
   const stageScale = Math.min(width / 1920, height / 1080);
+  const hasBgMedia = Boolean(scene.backgroundVideo || scene.backgroundImage);
 
   return (
     <div
@@ -109,15 +111,34 @@ export const SkyRailScene: React.FC<{
         fontFamily: INTER_FONT,
       }}
     >
+      <MediaBackdrop
+        videoSrc={scene.backgroundVideo}
+        imageSrc={scene.backgroundImage}
+        scale={1.08}
+        translateX={driftX * 0.35}
+      />
+      {hasBgMedia ? (
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            background:
+              "radial-gradient(ellipse at 50% 50%, rgba(14,116,214,0.22) 0%, rgba(14,116,214,0.44) 100%)",
+            pointerEvents: "none",
+          }}
+        />
+      ) : null}
+
       {sfxEnabled
         ? items.map((_, i) => (
-            <Sequence key={i} from={i * sliceFrames} durationInFrames={18} layout="none">
-              <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.22} />
+            <Sequence key={i} from={i * sliceFrames} durationInFrames={20} layout="none">
+              <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.62} />
             </Sequence>
           ))
         : null}
 
-      {/* Soft sunlit fluffy atmospheric cloud banks drifting horizontally */}
+      {/* Fallback atmospheric cloud banks when no photoreal cloud video/still is set */}
+      {!hasBgMedia ? (
       <svg
         width="100%"
         height="100%"
@@ -143,6 +164,7 @@ export const SkyRailScene: React.FC<{
           <circle cx="1700" cy="940" r="185" fill="#FFFFFF" />
         </g>
       </svg>
+      ) : null}
 
       {/* Center vertical `1.5px` scrubber hairline spanning top to bottom */}
       <div

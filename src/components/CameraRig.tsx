@@ -4,6 +4,73 @@ import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "re
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { CameraMotion, PacingPreset, SceneTransitionType } from "../types";
 
+type TransitionTransform = {
+  scale: number;
+  x: number;
+  y: number;
+};
+
+function computeTransitionTransform(
+  frame: number,
+  fps: number,
+  enterTransition: SceneTransitionType,
+  isFast: boolean,
+): TransitionTransform {
+  const f = Math.max(0, frame);
+  const enterSpring = spring({
+    frame: f,
+    fps,
+    config: isFast
+      ? { damping: 14, stiffness: 270, mass: 0.62 }
+      : { damping: 14, stiffness: 210, mass: 0.7 },
+  });
+
+  if (enterTransition === "pop") {
+    return {
+      scale: (isFast ? 0.91 : 0.93) + enterSpring * (isFast ? 0.09 : 0.07),
+      x: 0,
+      y: 0,
+    };
+  }
+  if (enterTransition === "whip-up") {
+    return { scale: 1, x: 0, y: (1 - enterSpring) * (isFast ? 110 : 94) };
+  }
+  if (enterTransition === "whip-left") {
+    return { scale: 1, x: (1 - enterSpring) * (isFast ? 160 : 136), y: 0 };
+  }
+  if (enterTransition === "zoom") {
+    return { scale: (isFast ? 1.22 : 1.18) - enterSpring * (isFast ? 0.22 : 0.18), x: 0, y: 0 };
+  }
+  if (enterTransition === "white-flash") {
+    return { scale: 1.05 - enterSpring * 0.05, x: 0, y: 0 };
+  }
+  if (enterTransition === "orb-zoom") {
+    const orbProg = interpolate(f, [0, 14], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.16, 1, 0.3, 1),
+    });
+    return { scale: 1.16 - orbProg * 0.16, x: 0, y: 0 };
+  }
+  if (enterTransition === "macro-pull") {
+    const pullProg = interpolate(f, [0, 18], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+    });
+    return { scale: 2.35 - pullProg * 1.35, x: 0, y: 0 };
+  }
+  if (enterTransition === "blur-swipe") {
+    const swipeProg = interpolate(f, [0, 10], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.16, 1, 0.3, 1),
+    });
+    return { scale: 1.03 - swipeProg * 0.03, x: 0, y: (1 - swipeProg) * -260 };
+  }
+  return { scale: 1, x: 0, y: 0 };
+}
+
 export const CameraRig: React.FC<{
   readonly children: React.ReactNode;
   readonly camera?: CameraMotion;
@@ -22,80 +89,33 @@ export const CameraRig: React.FC<{
   const durationInFrames = useSceneDurationInFrames();
   const isFast = pacing === "fast";
 
-  const enterSpring = spring({
-    frame,
-    fps,
-    config: isFast
-      ? { damping: 14, stiffness: 270, mass: 0.62 }
-      : { damping: 14, stiffness: 210, mass: 0.7 },
-  });
+  const curr = computeTransitionTransform(frame, fps, enterTransition, isFast);
+  const prev = computeTransitionTransform(Math.max(0, frame - 1), fps, enterTransition, isFast);
 
-  const blurFrames = isFast ? 4 : 5;
-  let enterScale = 1;
-  let enterTranslateX = 0;
-  let enterTranslateY = 0;
-  let enterBlur = 0;
+  // True 1D directional shutter blur driven by per-frame velocity (zero blur once settled)
+  const vx = frame > 0 ? Math.abs(curr.x - prev.x) : enterTransition === "whip-left" ? 28 : 0;
+  const vy =
+    frame > 0
+      ? Math.abs(curr.y - prev.y)
+      : enterTransition === "blur-swipe"
+        ? 44
+        : enterTransition === "whip-up"
+          ? 24
+          : 0;
+  const vs =
+    frame > 0
+      ? Math.abs(curr.scale - prev.scale) * 280
+      : enterTransition === "macro-pull" || enterTransition === "zoom"
+        ? 22
+        : enterTransition === "white-flash"
+          ? 12
+          : 0;
 
-  if (enterTransition === "pop") {
-    enterScale = (isFast ? 0.91 : 0.93) + enterSpring * (isFast ? 0.09 : 0.07);
-  } else if (enterTransition === "whip-up") {
-    enterTranslateY = (1 - enterSpring) * (isFast ? 96 : 84);
-    enterBlur = interpolate(frame, [0, blurFrames], [5, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  } else if (enterTransition === "whip-left") {
-    enterTranslateX = (1 - enterSpring) * (isFast ? 140 : 120);
-    enterBlur = interpolate(frame, [0, blurFrames], [5, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  } else if (enterTransition === "zoom") {
-    enterScale = (isFast ? 1.2 : 1.16) - enterSpring * (isFast ? 0.2 : 0.16);
-    enterBlur = interpolate(frame, [0, blurFrames + 1], [6, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  } else if (enterTransition === "white-flash") {
-    enterScale = 1.04 - enterSpring * 0.04;
-    enterBlur = interpolate(frame, [0, 5], [7, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  } else if (enterTransition === "orb-zoom") {
-    // Incoming spatial shot rides smoothly inside the orb zoom portal from 1.14 -> 1.0
-    const orbProg = interpolate(frame, [0, 14], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: Easing.bezier(0.16, 1, 0.3, 1),
-    });
-    enterScale = 1.14 - orbProg * 0.14;
-  } else if (enterTransition === "macro-pull") {
-    // Tight macro pullback zoom (e.g., giant script copy settling inside Apple Notes frame)
-    const pullProg = interpolate(frame, [0, 18], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-    });
-    enterScale = 2.35 - pullProg * 1.35;
-    enterBlur = interpolate(frame, [0, 7], [4, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  } else if (enterTransition === "blur-swipe") {
-    const swipeProg = interpolate(frame, [0, 10], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: Easing.bezier(0.16, 1, 0.3, 1),
-    });
-    enterTranslateY = (1 - swipeProg) * -220;
-    enterBlur = interpolate(frame, [0, 8], [14, 0], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
-  }
+  const blurX = Math.min(18, vx * 0.28 + vs * 0.32);
+  const blurY = Math.min(20, vy * 0.32 + vs * 0.32);
+  const useDirectionalBlur = blurX > 0.45 || blurY > 0.45;
+  const filterId = `cam-shutter-${sceneSeed}-${enterTransition}`;
 
-  // Gentle exit nudge only on boxed social pops; world transitions ("none", "white-flash", "orb-zoom", etc.) cut cleanly
   const hasExitNudge =
     enterTransition === "pop" ||
     enterTransition === "whip-up" ||
@@ -160,9 +180,9 @@ export const CameraRig: React.FC<{
     camScale = 0.96 + punchSpring * 0.05 + ongoingCreep;
   }
 
-  const finalScale = enterScale * exitScale * camScale;
-  const finalX = enterTranslateX + camX;
-  const finalY = enterTranslateY + camY;
+  const finalScale = curr.scale * exitScale * camScale;
+  const finalX = curr.x + camX;
+  const finalY = curr.y + camY;
 
   const flashAlpha =
     enterTransition === "white-flash"
@@ -182,10 +202,21 @@ export const CameraRig: React.FC<{
         scale: `${finalScale}`,
         translate: `${finalX}px ${finalY}px`,
         rotate: `${camRotate}deg`,
-        filter: enterBlur > 0.2 ? `blur(${enterBlur.toFixed(1)}px)` : undefined,
+        filter: useDirectionalBlur ? `url(#${filterId})` : undefined,
       }}
     >
+      {useDirectionalBlur ? (
+        <svg width="0" height="0" style={{ position: "absolute", pointerEvents: "none" }}>
+          <defs>
+            <filter id={filterId} x="-15%" y="-15%" width="130%" height="130%">
+              <feGaussianBlur stdDeviation={`${blurX.toFixed(2)} ${blurY.toFixed(2)}`} />
+            </filter>
+          </defs>
+        </svg>
+      ) : null}
+
       {children}
+
       {flashAlpha > 0.01 ? (
         <div
           style={{

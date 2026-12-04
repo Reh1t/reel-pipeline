@@ -40,7 +40,7 @@ CACHE_JSON = AUDIO_DIR / ".cache.json"
 
 AUDIO_EXTS = (".wav", ".m4a", ".ogg", ".opus", ".mp3", ".flac", ".aac")
 FALLBACK_VOICE_ORDER = ("crisp", "story", "hyped", "suspense", "urgent")
-MASTERING_VERSION = "lufs-16-v2"
+MASTERING_VERSION = "studio-48k-pro-v4"
 CHUNKING_VERSION = "chunk-v1"
 ALIGN_VERSION = "w2v2-align-v1"
 
@@ -53,9 +53,17 @@ EMOTION_PROFILES: dict[str, dict[str, float]] = {
     "urgent": {"exaggeration": 0.88, "cfg_weight": 0.35, "temperature": 0.80},
 }
 
-TTS_BACKENDS = ("auto", "chatterbox", "qwen3")
+TTS_BACKENDS = ("auto", "kokoro", "chatterbox", "qwen3")
+DEFAULT_KOKORO_VOICE = "af_heart"
+EMOTION_KOKORO_SPEED: dict[str, float] = {
+    "crisp": 1.08,
+    "hyped": 1.13,
+    "story": 1.05,
+    "suspense": 1.01,
+    "urgent": 1.16,
+}
 DEFAULT_QWEN_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
-DEFAULT_QWEN_SPEAKER = "Serena"
+DEFAULT_QWEN_SPEAKER = "Aiden"
 EMOTION_INSTRUCTS: dict[str, str] = {
     "crisp": "Warm, clear, confident young studio demo narrator, crisp friendly articulation.",
     "hyped": "Upbeat, enthusiastic modern startup launch narrator, bright energetic smile.",
@@ -95,12 +103,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--tts",
         choices=TTS_BACKENDS,
         default="auto",
-        help="TTS backend ('auto', 'chatterbox', or 'qwen3'; 'auto' selects qwen3 when 'instruct' or script.tts is set).",
+        help="TTS backend ('auto', 'kokoro', 'chatterbox', or 'qwen3').",
     )
     parser.add_argument(
         "--speaker",
         default=None,
-        help="Default speaker name for Qwen3-TTS CustomVoice (e.g. Serena, Vivian, Ryan, Aiden).",
+        help="Default voice/speaker id (e.g. 'af_heart'/'af_bella' for kokoro, or 'Aiden'/'Serena' for qwen3).",
     )
     parser.add_argument(
         "--qwen-model",
@@ -321,13 +329,20 @@ def concat_with_crossfade(chunks: list[np.ndarray], sr: int, gap_sec: float = 0.
 
 
 def master_scene_wav(raw_wav: Path, final_wav: Path) -> float:
-    """Trim dead outer air while keeping internal pauses intact, then normalize to -16 LUFS."""
+    """Trim dead outer air, apply warm close-mic broadcast compression & EQ, and normalize to -16 LUFS."""
     af_chain = (
         "silenceremove=start_periods=1:start_silence=0.02:start_threshold=-48dB,"
         "areverse,"
         "silenceremove=start_periods=1:start_silence=0.04:start_threshold=-48dB,"
         "areverse,"
-        "loudnorm=I=-16:TP=-1.5:LRA=11"
+        "highpass=f=80,"
+        "acompressor=threshold=-20dB:ratio=2.8:attack=10:release=140:makeup=2.4,"
+        "equalizer=f=175:t=q:w=1.2:g=1.4,"
+        "equalizer=f=310:t=q:w=1.4:g=-2.2,"
+        "equalizer=f=4400:t=q:w=1.3:g=1.8,"
+        "equalizer=f=6600:t=q:w=2.0:g=-1.2,"
+        "equalizer=f=11000:t=q:w=1.5:g=1.6,"
+        "loudnorm=I=-16:TP=-1.2:LRA=8"
     )
     proc = subprocess.run(
         [
@@ -341,7 +356,7 @@ def master_scene_wav(raw_wav: Path, final_wav: Path) -> float:
             "-af",
             af_chain,
             "-ar",
-            "24000",
+            "48000",
             "-ac",
             "1",
             "-c:a",
@@ -683,12 +698,15 @@ def save_cache(cache: dict[str, Any]) -> None:
 def resolve_tts_backend(
     cli_tts: str, root_data: dict[str, Any], raw_scenes: list[dict[str, Any]]
 ) -> str:
-    """Resolve the active TTS engine ('chatterbox' or 'qwen3') cleanly."""
-    if cli_tts in ("chatterbox", "qwen3"):
+    """Resolve the active TTS engine ('kokoro', 'chatterbox', or 'qwen3') cleanly."""
+    if cli_tts in ("kokoro", "chatterbox", "qwen3"):
         return cli_tts
     script_tts = str(root_data.get("tts", "auto")).strip().lower() or "auto"
-    if script_tts in ("chatterbox", "qwen3"):
+    if script_tts in ("kokoro", "chatterbox", "qwen3"):
         return script_tts
+    speaker_hint = str(root_data.get("voiceSpeaker", "")).strip().lower()
+    if speaker_hint.startswith(("af_", "am_", "bf_", "bm_")):
+        return "kokoro"
     if any(isinstance(s, dict) and str(s.get("instruct", "")).strip() for s in raw_scenes):
         return "qwen3"
     return "chatterbox"
@@ -832,6 +850,46 @@ def _synthesize_with_qwen3(
         torch.cuda.empty_cache()
 
 
+def _synthesize_with_kokoro(dirty_items: list[dict[str, Any]], total_count: int) -> None:
+    from kokoro import KPipeline
+
+    print(f"Loading Kokoro-82M once for {len(dirty_items)} dirty scene(s)...")
+    pipe = KPipeline(lang_code="a")
+    try:
+        for item in dirty_items:
+            idx = item["idx"]
+            voice = str(item["speaker"]).strip() or DEFAULT_KOKORO_VOICE
+            speed = float(item["speed"])
+            chunks = split_speech_chunks(item["say"])
+            print(
+                f"[{idx}/{total_count}] Synthesizing {item['filename']} "
+                f"(kokoro:{voice}, speed={speed:.2f}, {len(chunks)} chunk(s)): {item['say']!r}"
+            )
+
+            synth_arrays: list[np.ndarray] = []
+            for chunk in chunks:
+                pieces = [audio for _, _, audio in pipe(chunk, voice=voice, speed=speed)]
+                if pieces:
+                    arr = np.concatenate(pieces).astype(np.float32)
+                    synth_arrays.append(np.clip(arr, -1.0, 1.0))
+
+            if not synth_arrays:
+                raise RuntimeError(f"Kokoro produced empty audio on scene {idx}.")
+
+            merged = concat_with_crossfade(synth_arrays, 24000)
+            tmp_wav = AUDIO_DIR / f".tmp-{item['filename']}"
+            sf.write(str(tmp_wav), merged, 24000, subtype="PCM_16")
+            duration = master_scene_wav(tmp_wav, item["out_wav"])
+            tmp_wav.unlink(missing_ok=True)
+            item["duration"] = duration
+            print(f"    Mastered {item['filename']} ({duration:.2f}s @ 48 kHz, -16 LUFS)")
+    finally:
+        del pipe
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     input_path = Path(args.script)
@@ -851,8 +909,9 @@ def main(argv: list[str] | None = None) -> int:
     pacing = str(root_data.get("pacing", "balanced")).strip() or "balanced"
     default_emotion = str(root_data.get("emotion", DEFAULT_EMOTION)).strip() or DEFAULT_EMOTION
     tts_backend = resolve_tts_backend(args.tts, root_data, raw_scenes)
+    fallback_spk = DEFAULT_KOKORO_VOICE if tts_backend == "kokoro" else DEFAULT_QWEN_SPEAKER
     default_speaker = str(
-        args.speaker or root_data.get("voiceSpeaker") or DEFAULT_QWEN_SPEAKER
+        args.speaker or root_data.get("voiceSpeaker") or fallback_spk
     ).strip()
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
@@ -877,7 +936,31 @@ def main(argv: list[str] | None = None) -> int:
             emotion = DEFAULT_EMOTION
         params = EMOTION_PROFILES[emotion]
 
-        if tts_backend == "qwen3":
+        speed = float(
+            scene.get("voiceSpeed")
+            or root_data.get("voiceSpeed")
+            or EMOTION_KOKORO_SPEED.get(emotion, 1.08)
+        )
+
+        if tts_backend == "kokoro":
+            raw_spk = str(scene.get("speaker") or default_speaker).strip()
+            speaker = (
+                raw_spk
+                if raw_spk.lower().startswith(("af_", "am_", "bf_", "bm_", "ef_", "em_", "ff_", "hf_", "hm_", "if_", "im_", "jf_", "jm_", "pf_", "pm_", "zf_", "zm_"))
+                else DEFAULT_KOKORO_VOICE
+            )
+            instruct = ""
+            prepared_wav = None
+            prompt_label = f"{speaker} (Kokoro-82M)"
+            cache_key = compute_scene_cache_key(
+                say_text,
+                tts_backend,
+                emotion,
+                f"kokoro-v1:{speaker}",
+                {"speed": round(speed, 3)},
+                align_enabled=not args.no_align,
+            )
+        elif tts_backend == "qwen3":
             speaker = str(scene.get("speaker") or default_speaker).strip() or DEFAULT_QWEN_SPEAKER
             instruct = (
                 str(scene.get("instruct", "")).strip()
@@ -940,6 +1023,7 @@ def main(argv: list[str] | None = None) -> int:
                 "say": say_text,
                 "emotion": emotion,
                 "speaker": speaker,
+                "speed": speed,
                 "instruct": instruct,
                 "params": params,
                 "prepared_wav": prepared_wav,
@@ -958,7 +1042,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Script: {input_path.name} ({len(plan)} scenes, pacing='{pacing}', tts='{tts_backend}')")
         for item in plan:
             state = "SYNTH" if item["needs_tts"] else "CACHE"
-            extra = f" | instruct={item['instruct']!r}" if tts_backend == "qwen3" else ""
+            extra = (
+                f" | instruct={item['instruct']!r}"
+                if tts_backend == "qwen3"
+                else (f" | speed={item['speed']:.2f}" if tts_backend == "kokoro" else "")
+            )
             print(
                 f"  [{item['idx']:02d}] {state:<5} emotion={item['emotion']:<8} "
                 f"ref={item['prompt_label']} | {item['say']!r}{extra}"
@@ -966,7 +1054,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if dirty_items:
-        if not torch.cuda.is_available():
+        if tts_backend in ("chatterbox", "qwen3") and not torch.cuda.is_available():
             print(
                 "ERROR: torch.cuda.is_available() is False. "
                 "Install a CUDA-enabled PyTorch matching GPU pins.",
@@ -974,8 +1062,11 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 1
 
-        print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
-        if tts_backend == "qwen3":
+        if torch.cuda.is_available():
+            print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
+        if tts_backend == "kokoro":
+            _synthesize_with_kokoro(dirty_items, len(plan))
+        elif tts_backend == "qwen3":
             _synthesize_with_qwen3(dirty_items, len(plan), args.qwen_model)
         else:
             _synthesize_with_chatterbox(dirty_items, len(plan))

@@ -2,6 +2,7 @@ import { Audio } from "@remotion/media";
 import React from "react";
 import {
   Easing,
+  Img,
   interpolate,
   Sequence,
   spring,
@@ -17,6 +18,7 @@ import {
   type PuffPalId,
 } from "../components/CloudMascot";
 import { DotGridCanvas, MacOSMenuBar, PointerCursor } from "../components/MacOSChrome";
+import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
@@ -105,14 +107,14 @@ export const CustomizerSplitScene: React.FC<{
     <DotGridCanvas>
       {sfxEnabled ? (
         <>
-          <Sequence from={6} durationInFrames={10} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.26} />
+          <Sequence from={6} durationInFrames={14} layout="none">
+            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.68} />
           </Sequence>
-          <Sequence from={Math.max(0, switchFrame)} durationInFrames={10} layout="none">
-            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.32} />
+          <Sequence from={Math.max(0, switchFrame)} durationInFrames={14} layout="none">
+            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.76} />
           </Sequence>
-          <Sequence from={Math.round(durationInFrames * 0.4)} durationInFrames={10} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.28} />
+          <Sequence from={Math.round(durationInFrames * 0.4)} durationInFrames={14} layout="none">
+            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.7} />
           </Sequence>
         </>
       ) : null}
@@ -141,6 +143,7 @@ export const CustomizerSplitScene: React.FC<{
             boxShadow: "0 28px 70px rgba(15,23,42,0.16)",
           }}
         >
+          <MediaBackdrop imageSrc={scene.wallpaperImage} scale={1.04} />
           <MacOSMenuBar lightText timeText="Mon Jun 10 9:41 AM" />
 
           {/* Obsidian HeyClicky Preferences Window */}
@@ -181,7 +184,7 @@ export const CustomizerSplitScene: React.FC<{
                   textTransform: "uppercase",
                 }}
               >
-                Live Clicky
+                {scene.previewTitle || "Live Preview"}
               </div>
               <div
                 style={{
@@ -196,7 +199,18 @@ export const CustomizerSplitScene: React.FC<{
                   justifyContent: "center",
                 }}
               >
-                {isPuffPals ? (
+                {scene.previewImage ? (
+                  <Img
+                    src={resolvePublicOrUrl(scene.previewImage)}
+                    style={{
+                      width: 134,
+                      height: 134,
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                      transform: `scale(${isPuffPals ? interpolate(packSlide, [0, 1], [0.82, 1.04]) : 1})`,
+                    }}
+                  />
+                ) : isPuffPals ? (
                   <div style={{ transform: `scale(${interpolate(packSlide, [0, 1], [0.75, 1])})` }}>
                     <PuffPalHead pal="blue" size={102} />
                   </div>
@@ -208,7 +222,7 @@ export const CustomizerSplitScene: React.FC<{
                 {isPuffPals ? "Blue" : "Dreamy Sky"}
               </div>
               <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-                {["Appearance", "Context Rules", "Shortcuts", "Voice"].map((nav, i) => (
+                {(scene.navItems?.length ? scene.navItems : ["Appearance", "Context Rules", "Shortcuts", "Voice"]).map((nav, i) => (
                   <div
                     key={nav}
                     style={{

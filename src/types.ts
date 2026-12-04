@@ -6,7 +6,7 @@ export type BrandingConfig = {
 
 export type AspectRatioPreset = "9:16" | "16:9";
 export type AestheticPreset = "default" | "cloud-os" | "editorial-swiss" | "cobalt-glass";
-export type TtsBackendPreset = "auto" | "chatterbox" | "qwen3" | "orpheus";
+export type TtsBackendPreset = "auto" | "kokoro" | "chatterbox" | "qwen3" | "orpheus";
 
 export type ThemePresetName =
   | "midnight"
@@ -275,13 +275,62 @@ export type AudioCardSceneData = SceneTimingFields & {
 export type LogoDrawSceneData = SceneTimingFields & {
   type: "logo-draw";
   variant?: "monogram" | "nollaframe";
+  brand?: string;
   leadTitle?: string;
+  leadSubheading?: string;
   eyebrow?: string;
+  creditPrefix?: string;
+  tagline?: string;
   leadRatio?: number;
   monogram?: string;
   svgPath?: string;
   title: string;
   subtitle?: string;
+};
+
+export type AiImageSpec =
+  | string
+  | {
+      prompt: string;
+      negative?: string;
+      width?: number;
+      height?: number;
+      steps?: number;
+      cfg?: number;
+      seed?: number;
+      outName?: string;
+    };
+
+export type AiVideoSpec =
+  | string
+  | {
+      prompt: string;
+      negative?: string;
+      imagePrompt?: string;
+      sourceImage?: string;
+      width?: number;
+      height?: number;
+      outWidth?: number;
+      outHeight?: number;
+      frames?: number;
+      genFps?: number;
+      outFps?: number;
+      steps?: number;
+      cfg?: number;
+      strength?: number;
+      seed?: number;
+      loopMode?: "blend" | "pingpong" | "forward";
+      slowMo?: number;
+      outName?: string;
+    };
+
+export type SkyStickerPlacement = {
+  kind?: string;
+  label?: string;
+  xPct?: number;
+  yPct?: number;
+  rotDeg?: number;
+  delay?: number;
 };
 
 export type SkyOpenerSceneData = SceneTimingFields & {
@@ -292,19 +341,58 @@ export type SkyOpenerSceneData = SceneTimingFields & {
   subtitle?: string;
   cursorPill?: string;
   showStickers?: boolean;
+  stickers?: SkyStickerPlacement[];
+  backgroundImage?: string;
+  backgroundVideo?: string;
+  aiImage?: AiImageSpec;
+  aiVideo?: AiVideoSpec;
 };
 
 export type MascotOrbSceneData = SceneTimingFields & {
   type: "mascot-orb";
   promptText: string;
+  mascotVariant?: string;
   orbProgressStart?: number;
+  backgroundImage?: string;
+  backgroundVideo?: string;
+  mascotImage?: string;
+  orbVideo?: string;
+  aiImage?: AiImageSpec;
+  aiVideo?: AiVideoSpec;
+  mascotAiImage?: AiImageSpec;
+  orbAiVideo?: AiVideoSpec;
 };
 
 export type SpatialDesktopFocus = "overview" | "daw" | "anatomy" | "sheets";
 
+export type SpatialDesktopWindowSpec = {
+  id?: string;
+  kind: "video" | "image" | "code" | "daw" | "table" | "browser";
+  title?: string;
+  src?: string;
+  image?: string;
+  aiImage?: AiImageSpec;
+  aiVideo?: AiVideoSpec;
+  lines?: Array<{ code: string; accent?: boolean } | string>;
+  rows?: string[][];
+  columns?: string[];
+  toast?: string;
+  badge?: string;
+  stepTarget?: string;
+  focusFrameFrac?: number;
+  chat?: {
+    user: string;
+    reply: string;
+  };
+};
+
 export type SpatialDesktopSceneData = SceneTimingFields & {
   type: "spatial-desktop";
   promptHeader?: string;
+  cursorLabel?: string;
+  wallpaperImage?: string;
+  wallpaperAiImage?: AiImageSpec;
+  windows?: SpatialDesktopWindowSpec[];
   dawTitle?: string;
   dawStepTarget?: string;
   dawUserChat?: string;
@@ -337,6 +425,12 @@ export type CustomizerSplitSceneData = SceneTimingFields & {
   leftTitle?: string;
   packFrom?: string;
   packTo?: string;
+  previewTitle?: string;
+  previewImage?: string;
+  aiImage?: AiImageSpec;
+  navItems?: string[];
+  wallpaperImage?: string;
+  wallpaperAiImage?: AiImageSpec;
   headlineTop: string;
   headlineMid: string;
   headlineBottom: string;
@@ -352,11 +446,26 @@ export type SkyRailMilestone = {
 export type SkyRailSceneData = SceneTimingFields & {
   type: "sky-rail";
   items: SkyRailMilestone[];
+  backgroundImage?: string;
+  backgroundVideo?: string;
+  aiImage?: AiImageSpec;
+  aiVideo?: AiVideoSpec;
+};
+
+export type InteractiveGridWidgets = {
+  appName?: string;
+  sliderLabel?: string;
+  sliderValue?: string;
+  calendarTitle?: string;
+  tabs?: [string, string, string];
 };
 
 export type InteractiveGridSceneData = SceneTimingFields & {
   type: "interactive-grid";
-  triplets: [string, string, string];
+  prefix?: string;
+  rollingWords?: string[];
+  triplets?: [string, string, string];
+  widgets?: InteractiveGridWidgets;
 };
 
 export type ClipLayout = "phone" | "window" | "split-video" | "card";

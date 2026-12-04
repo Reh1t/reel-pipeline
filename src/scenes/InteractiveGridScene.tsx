@@ -1,9 +1,11 @@
 import { Audio } from "@remotion/media";
+import { CameraMotionBlur } from "@remotion/motion-blur";
 import React from "react";
 import {
   Easing,
   interpolate,
   Sequence,
+  spring,
   staticFile,
   useCurrentFrame,
   useVideoConfig,
@@ -29,50 +31,116 @@ export const InteractiveGridScene: React.FC<{
   readonly sfxEnabled?: boolean;
 }> = ({ scene, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const durationInFrames = useSceneDurationInFrames();
 
   const stageScale = Math.min(width / 1920, height / 1080);
 
   // Entire grid + floating OS widgets settle cleanly from `-5.5°` playful tilt into crisp `0.0°` level
-  const straightenEnd = Math.min(28, Math.round(durationInFrames * 0.28));
+  const straightenEnd = Math.min(24, Math.round(durationInFrames * 0.24));
   const settleAngle = interpolate(frame, [0, straightenEnd], [-5.5, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.out(Easing.cubic),
   });
 
-  const triplets = scene.triplets;
-  const slice = Math.max(12, Math.floor(durationInFrames / 3));
-  const activeIdx = Math.min(2, Math.floor(frame / slice));
-  const localFrame = frame - activeIdx * slice;
-  const localProgress = localFrame / Math.max(1, slice - 1);
+  // Resolve stationary left prefix + vertically scrolling right-side words cleanly
+  const triplets = scene.triplets ?? ["your apps.", "your workflow.", "your buddy."];
+  const prefix =
+    scene.prefix !== undefined ? scene.prefix.trim() : splitPhrase(triplets[0] || "your apps.").prefix;
+  const words =
+    scene.rollingWords && scene.rollingWords.length > 0
+      ? scene.rollingWords
+      : triplets.map((item) => splitPhrase(item).noun || item);
 
-  const { prefix, noun } = splitPhrase(triplets[activeIdx] || "your buddy.");
+  const count = Math.max(1, words.length);
+  const fallbackSlice = Math.max(18, Math.floor(durationInFrames / count));
 
-  // Triplet-specific micro-interactions
-  const appsFill = interpolate(localProgress, [0.15, 0.72], [0, 1], {
+  // Derive beat start frames from forced word timings when available so vertical scroll snaps right on the spoken word
+  const beatStarts: number[] = [0];
+  for (let i = 1; i < count; i += 1) {
+    const cleanNeedle = words[i].toLowerCase().replace(/[^a-z0-9]/g, "");
+    const match = scene.wordTimings?.find((wt) => {
+      const cleanedWord = wt.word.toLowerCase().replace(/[^a-z0-9]/g, "");
+      return cleanedWord === cleanNeedle || cleanedWord.startsWith(cleanNeedle);
+    });
+    const prevStart = beatStarts[i - 1];
+    const targetFrame = match
+      ? Math.max(prevStart + 10, Math.round(match.start * fps) - 2)
+      : i * fallbackSlice;
+    beatStarts.push(Math.min(durationInFrames - 10, targetFrame));
+  }
+
+  // Smooth cumulative vertical drum scroll position (`0 -> 1 -> 2 ...`) so left word stays locked stationary
+  const rollDuration = 11;
+  let scrollIndex = 0;
+  let rollVelocity = 0;
+  for (let i = 1; i < count; i += 1) {
+    const startF = Math.max(0, beatStarts[i] - 3);
+    const stepSpring = spring({
+      frame: Math.max(0, frame - startF),
+      fps,
+      config: { damping: 14, stiffness: 230, mass: 0.68 },
+    });
+    const clamped = interpolate(frame, [startF, startF + rollDuration], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    });
+    const delta = 0.25 * clamped + 0.75 * stepSpring;
+    scrollIndex += delta;
+    if (frame >= startF && frame <= startF + rollDuration) {
+      rollVelocity = Math.max(rollVelocity, 1 - Math.abs(delta - 0.5) * 1.4);
+    }
+  }
+
+  let activeIdx = 0;
+  for (let i = 1; i < count; i += 1) {
+    if (frame >= beatStarts[i]) activeIdx = i;
+  }
+  const activeStart = beatStarts[activeIdx];
+  const activeEnd = activeIdx + 1 < count ? beatStarts[activeIdx + 1] : durationInFrames;
+  const localFrame = frame - activeStart;
+  const localProgress = localFrame / Math.max(1, activeEnd - activeStart - 1);
+
+  // Per-word interactive highlight progressions
+  const fillProg = interpolate(localProgress, [0.16, 0.72], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.inOut(Easing.cubic),
   });
-  const workflowCursor = interpolate(localProgress, [0.1, 0.85], [0, 1], {
+  const sweepProg = interpolate(localProgress, [0.14, 0.82], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.out(Easing.cubic),
   });
-  const buddyBoxOpen = interpolate(localProgress, [0.12, 0.65], [0.4, 1], {
+  const boxOpen = interpolate(localProgress, [0.16, 0.65], [0.4, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: Easing.out(Easing.back(1.4)),
   });
 
+  const slotHeight = 192;
+  const rowStep = 172;
+  const longestWord = words.reduce((a, b) => (a.length >= b.length ? a : b), "");
+  const slotWidth = Math.max(540, Math.min(880, longestWord.length * 64 + 140));
+
+  const tabs = scene.widgets?.tabs ?? ["Select", "Layers", "Tune"];
+  const sliderLabel = scene.widgets?.sliderLabel ?? "Focus Context";
+  const sliderValue = scene.widgets?.sliderValue ?? "60%";
+  const calendarTitle = scene.widgets?.calendarTitle ?? "April";
+  const sliderPct = parseInt(sliderValue, 10) || 60;
+
   return (
     <DotGridCanvas showLines lineStep={216} gridAngleDeg={settleAngle}>
       {sfxEnabled
-        ? [0, 1, 2].map((i) => (
-            <Sequence key={i} from={i * slice + 2} durationInFrames={10} layout="none">
-              <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.3} />
+        ? words.map((_, i) => (
+            <Sequence
+              key={i}
+              from={Math.max(0, i === 0 ? 2 : beatStarts[i] - 2)}
+              durationInFrames={12}
+              layout="none"
+            >
+              <Audio src={staticFile(i === 0 ? "sfx/pop.wav" : "sfx/ui-tick.wav")} volume={0.76} />
             </Sequence>
           ))
         : null}
@@ -113,14 +181,15 @@ export const InteractiveGridScene: React.FC<{
                 width: 44,
                 height: 44,
                 borderRadius: 14,
-                backgroundColor: i === 1 ? "rgba(255,255,255,0.28)" : "rgba(255,255,255,0.14)",
+                backgroundColor:
+                  i === activeIdx % 3 ? "rgba(255,255,255,0.34)" : "rgba(255,255,255,0.14)",
                 border: "1px solid rgba(255,255,255,0.35)",
               }}
             />
           ))}
         </div>
 
-        {/* 2. Top-center: Segmented cursor/layers/sliders toggle pill */}
+        {/* 2. Top-center: Segmented toggle pill */}
         <div
           style={{
             position: "absolute",
@@ -135,14 +204,14 @@ export const InteractiveGridScene: React.FC<{
             gap: 8,
           }}
         >
-          {["Select", "Layers", "Tune"].map((t, i) => (
+          {tabs.map((t, i) => (
             <div
               key={t}
               style={{
                 padding: "9px 20px",
                 borderRadius: 999,
-                backgroundColor: i === 1 ? "#3B82F6" : "transparent",
-                color: i === 1 ? "#FFFFFF" : "#64748B",
+                backgroundColor: i === activeIdx % tabs.length ? "#3B82F6" : "transparent",
+                color: i === activeIdx % tabs.length ? "#FFFFFF" : "#64748B",
                 fontSize: 15,
                 fontWeight: 600,
               }}
@@ -152,7 +221,7 @@ export const InteractiveGridScene: React.FC<{
           ))}
         </div>
 
-        {/* 3. Top-right: 60% blue range slider + collapsed accordion */}
+        {/* 3. Top-right: Range slider card */}
         <div
           style={{
             position: "absolute",
@@ -170,15 +239,22 @@ export const InteractiveGridScene: React.FC<{
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, fontWeight: 600, color: "#475569" }}>
-            <span>Focus Context</span>
-            <span style={{ color: "#2563EB" }}>60%</span>
+            <span>{sliderLabel}</span>
+            <span style={{ color: "#2563EB" }}>{sliderValue}</span>
           </div>
           <div style={{ position: "relative", height: 10, borderRadius: 999, backgroundColor: "#E2E8F0" }}>
-            <div style={{ width: "60%", height: "100%", borderRadius: 999, backgroundColor: "#3B82F6" }} />
+            <div
+              style={{
+                width: `${Math.min(100, Math.max(15, sliderPct))}%`,
+                height: "100%",
+                borderRadius: 999,
+                backgroundColor: "#3B82F6",
+              }}
+            />
             <div
               style={{
                 position: "absolute",
-                left: "60%",
+                left: `${Math.min(100, Math.max(15, sliderPct))}%`,
                 top: "50%",
                 width: 20,
                 height: 20,
@@ -192,7 +268,7 @@ export const InteractiveGridScene: React.FC<{
           <div style={{ height: 26, borderRadius: 8, backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0" }} />
         </div>
 
-        {/* 4. Lower-left: Minimal April calendar card */}
+        {/* 4. Lower-left: Calendar card */}
         <div
           style={{
             position: "absolute",
@@ -207,7 +283,7 @@ export const InteractiveGridScene: React.FC<{
           }}
         >
           <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A", marginBottom: 10 }}>
-            April
+            {calendarTitle}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6 }}>
             {Array.from({ length: 15 }).map((_, i) => (
@@ -298,7 +374,7 @@ export const InteractiveGridScene: React.FC<{
           ))}
         </div>
 
-        {/* CENTER INTERACTIVE WORD SHOWCASE */}
+        {/* CENTER STATIONARY PREFIX + VERTICAL SLOT-DRUM WORD ROLLER */}
         <div
           style={{
             position: "absolute",
@@ -313,93 +389,160 @@ export const InteractiveGridScene: React.FC<{
             color: "#0F172A",
           }}
         >
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 22, position: "relative" }}>
-            {prefix ? <span>{prefix}</span> : null}
-
-            {/* Triplet 1: Outline stroke filled L->R cleanly */}
-            {activeIdx === 0 ? (
-              <span style={{ position: "relative", display: "inline-block" }}>
-                <span
-                  style={{
-                    color: "transparent",
-                    WebkitTextStroke: "2.5px #38BDF8",
-                  }}
-                >
-                  {noun}
-                </span>
-                <span
-                  style={{
-                    position: "absolute",
-                    inset: 0,
-                    color: "#0F172A",
-                    clipPath: `inset(0 ${(1 - appsFill) * 100}% 0 0)`,
-                  }}
-                >
-                  {noun}
-                </span>
-                <PointerCursor
-                  variant="clicky-blue"
-                  x={interpolate(appsFill, [0, 1], [-10, 220])}
-                  y={64}
-                  scale={0.95}
-                />
-              </span>
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 26, position: "relative" }}>
+            {prefix ? (
+              <span style={{ flexShrink: 0, lineHeight: 1.05 }}>{prefix}</span>
             ) : null}
 
-            {/* Triplet 2: Sweeping highlight cursor across `workflow.` */}
-            {activeIdx === 1 ? (
-              <span style={{ position: "relative", display: "inline-block" }}>
-                <span>{noun}</span>
-                <PointerCursor
-                  variant="clicky-blue"
-                  x={interpolate(workflowCursor, [0, 1], [15, 360])}
-                  y={52}
-                  scale={1.0}
-                />
-              </span>
-            ) : null}
+            {/* Masked vertical slot barrel: outgoing word rises upward while next word snaps cleanly into center */}
+            <div
+              style={{
+                position: "relative",
+                width: slotWidth,
+                height: slotHeight,
+                overflow: "hidden",
+                paddingLeft: 18,
+                paddingRight: 28,
+                marginLeft: -18,
+                WebkitMaskImage:
+                  "linear-gradient(180deg, transparent 0%, #000000 12%, #000000 88%, transparent 100%)",
+                maskImage:
+                  "linear-gradient(180deg, transparent 0%, #000000 12%, #000000 88%, transparent 100%)",
+              }}
+            >
+              <CameraMotionBlur shutterAngle={rollVelocity > 0.05 ? 160 : 0} samples={rollVelocity > 0.05 ? 4 : 1}>
+                <div style={{ position: "relative", width: "100%", height: slotHeight }}>
+                  {words.map((word, idx) => {
+                    const yOffset = (idx - scrollIndex) * rowStep;
+                    const mode = idx % 3;
+                    const dist = Math.abs(idx - scrollIndex);
+                    const rowOpacity = interpolate(dist, [0, 0.82, 1.15], [1, 0.35, 0], {
+                      extrapolateLeft: "clamp",
+                      extrapolateRight: "clamp",
+                    });
+                    if (rowOpacity <= 0.01) return null;
 
-            {/* Triplet 3: Bounding blue selection marquee with corner resize handles on `buddy.` */}
-            {activeIdx === 2 ? (
-              <span
-                style={{
-                  position: "relative",
-                  display: "inline-block",
-                  padding: "4px 18px 8px",
-                  borderRadius: 14,
-                  backgroundColor: `rgba(59, 130, 246, ${0.14 * buddyBoxOpen})`,
-                  border: "2.5px solid #3B82F6",
-                }}
-              >
-                <span>{noun}</span>
-                {/* 4 crisp corner handles */}
-                {[
-                  { top: -6, left: -6 },
-                  { top: -6, right: -6 },
-                  { bottom: -6, left: -6 },
-                  { bottom: -6, right: -6 },
-                ].map((pos, idx) => (
-                  <span
-                    key={idx}
-                    style={{
-                      position: "absolute",
-                      width: 11,
-                      height: 11,
-                      backgroundColor: "#FFFFFF",
-                      border: "2.5px solid #3B82F6",
-                      borderRadius: 2,
-                      ...pos,
-                    }}
-                  />
-                ))}
-                <PointerCursor
-                  variant="clicky-blue"
-                  x={290}
-                  y={84}
-                  scale={1.0}
-                />
-              </span>
-            ) : null}
+                    return (
+                      <div
+                        key={`${word}-${idx}`}
+                        style={{
+                          position: "absolute",
+                          left: 16,
+                          top: 0,
+                          height: slotHeight,
+                          display: "flex",
+                          alignItems: "center",
+                          transform: `translateY(${yOffset.toFixed(2)}px)`,
+                          opacity: rowOpacity,
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {mode === 0 ? (
+                          <span style={{ position: "relative", display: "inline-block" }}>
+                            <span
+                              style={{
+                                color: "transparent",
+                                WebkitTextStroke: "2.5px #38BDF8",
+                              }}
+                            >
+                              {word}
+                            </span>
+                            <span
+                              style={{
+                                position: "absolute",
+                                inset: 0,
+                                color: "#0F172A",
+                                clipPath: `inset(0 ${(1 - (idx === activeIdx ? fillProg : 1)) * 100}% 0 0)`,
+                              }}
+                            >
+                              {word}
+                            </span>
+                            {idx === activeIdx && dist < 0.35 ? null : null}
+                          </span>
+                        ) : mode === 1 ? (
+                          <span style={{ position: "relative", display: "inline-block" }}>
+                            <span
+                              style={{
+                                position: "relative",
+                                zIndex: 1,
+                              }}
+                            >
+                              {word}
+                            </span>
+                            <span
+                              style={{
+                                position: "absolute",
+                                left: -8,
+                                bottom: 10,
+                                height: 22,
+                                width: `${(idx === activeIdx ? sweepProg : 1) * 100}%`,
+                                backgroundColor: "rgba(59, 130, 246, 0.16)",
+                                borderRadius: 8,
+                                zIndex: 0,
+                              }}
+                            />
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              position: "relative",
+                              display: "inline-block",
+                              padding: "2px 18px 6px",
+                              borderRadius: 14,
+                              backgroundColor: `rgba(59, 130, 246, ${0.14 * (idx === activeIdx ? boxOpen : 1)})`,
+                              border: "2.5px solid #3B82F6",
+                            }}
+                          >
+                            <span>{word}</span>
+                            {[
+                              { top: -6, left: -6 },
+                              { top: -6, right: -6 },
+                              { bottom: -6, left: -6 },
+                              { bottom: -6, right: -6 },
+                            ].map((pos, cornerIdx) => (
+                              <span
+                                key={cornerIdx}
+                                style={{
+                                  position: "absolute",
+                                  width: 11,
+                                  height: 11,
+                                  backgroundColor: "#FFFFFF",
+                                  border: "2.5px solid #3B82F6",
+                                  borderRadius: 2,
+                                  ...pos,
+                                }}
+                              />
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </CameraMotionBlur>
+            </div>
+
+            {/* Unmasked active interactive pointer layered cleanly over settled word */}
+            {(() => {
+              const activeWord = words[activeIdx] || "buddy.";
+              const activeDist = Math.abs(activeIdx - scrollIndex);
+              if (activeDist >= 0.38) return null;
+              const mode = activeIdx % 3;
+              const prefixOffset = prefix ? prefix.length * 54 + 42 : 16;
+              const cursorX =
+                prefixOffset +
+                (mode === 0
+                  ? interpolate(fillProg, [0, 1], [-8, Math.min(340, activeWord.length * 46)])
+                  : mode === 1
+                    ? interpolate(sweepProg, [0, 1], [18, Math.min(460, activeWord.length * 48)])
+                    : Math.min(440, activeWord.length * 50 + 22));
+              const cursorY = mode === 0 ? 118 : mode === 1 ? 108 : 134;
+              return (
+                <div style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", zIndex: 12 }}>
+                  <PointerCursor variant="clicky-blue" x={cursorX} y={cursorY} scale={1.0} />
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

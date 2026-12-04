@@ -13,7 +13,7 @@ import process from "node:process";
 const THEMES = new Set(["midnight", "editorial", "neon", "emerald", "studio-light"]);
 const ASPECTS = new Set(["9:16", "16:9"]);
 const AESTHETICS = new Set(["default", "cloud-os", "editorial-swiss", "cobalt-glass"]);
-const TTS_BACKENDS = new Set(["auto", "chatterbox", "qwen3", "orpheus"]);
+const TTS_BACKENDS = new Set(["auto", "kokoro", "chatterbox", "qwen3", "orpheus"]);
 const SURFACES = new Set(["dark", "light", "paper", "accent"]);
 const CAMERAS = new Set(["none", "push", "push-fast", "pull", "float", "punch"]);
 const TRANSITIONS = new Set([
@@ -189,6 +189,16 @@ function validateScriptFile(filePath) {
     if (scene.sfx !== undefined && typeof scene.sfx !== "boolean") {
       errors.push(`${label}.sfx must be a boolean.`);
     }
+    for (const aiKey of ["aiImage", "wallpaperAiImage", "mascotAiImage", "aiVideo", "orbAiVideo"]) {
+      const val = scene[aiKey];
+      if (val !== undefined) {
+        if (typeof val === "string") {
+          if (val.trim().length === 0) errors.push(`${label}.${aiKey} prompt cannot be empty.`);
+        } else if (!val || typeof val !== "object" || typeof val.prompt !== "string" || val.prompt.trim().length === 0) {
+          errors.push(`${label}.${aiKey} must be a non-empty prompt string or { prompt, ... }.`);
+        }
+      }
+    }
 
     switch (scene.type) {
       case "stat":
@@ -286,9 +296,28 @@ function validateScriptFile(filePath) {
           errors.push(`${label} (sky-rail) requires non-empty 'items' array.`);
         }
         break;
+      case "spatial-desktop":
+        if (scene.windows !== undefined) {
+          if (!Array.isArray(scene.windows) || scene.windows.length === 0) {
+            errors.push(`${label} (spatial-desktop) 'windows' must be a non-empty array when set.`);
+          } else {
+            const validKinds = new Set(["video", "image", "code", "daw", "table", "browser"]);
+            scene.windows.forEach((win, wIdx) => {
+              if (!win || !validKinds.has(win.kind)) {
+                errors.push(`${label}.windows[${wIdx}].kind '${win?.kind}' is invalid.`);
+              }
+            });
+          }
+        }
+        break;
       case "interactive-grid":
-        if (!Array.isArray(scene.triplets) || scene.triplets.length !== 3) {
-          errors.push(`${label} (interactive-grid) requires a 3-item 'triplets' array.`);
+        if (
+          !nonEmptyArray(scene.rollingWords) &&
+          (!Array.isArray(scene.triplets) || scene.triplets.length !== 3)
+        ) {
+          errors.push(
+            `${label} (interactive-grid) requires non-empty 'rollingWords' array or 3-item 'triplets' array.`,
+          );
         }
         break;
       case "clip":

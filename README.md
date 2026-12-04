@@ -167,29 +167,41 @@ Do **not** set `seconds` or `audio` manually in `video.json`; `voice.py` writes 
 10. **`chat`** — Message/comment cards with cursor like-click & stamp (`title?`, `messages`)
 11. **`card-shine`** — 3D tilted dark metallic badge card with specular light gleam (`eyebrow?`, `value`, `unit?`, `label?`, `handle?`, `badge?`, `caption?`)
 12. **`audio-card`** — Frosted glass live equalizer audio card (`title`, `subtitle?`, `durationLabel?`, `badge?`)
-13. **`logo-draw`** — SVG path stroke trace dissolving into gradient mark (`title`, `subtitle?`, `monogram?`, `svgPath?`)
+13. **`logo-draw`** — SVG path stroke trace dissolving into gradient or co-branded NollaFrame lockup (`variant?: "monogram" | "nollaframe"`, `leadTitle?`, `creditPrefix?`, `title`, `subtitle?`)
 14. **`clip`** — Embed any local video/screen recording (`.mp4`, `.mov`, `.mkv`, `.webm`, `.png`) inside `"phone"`, `"window"`, `"split-video"`, or `"card"` layouts (`src`, `compareSrc?`, `layout?`, `startAtSec?`, `endAtSec?`, `callout?`, `playbackRate?`)
 15. **`cta`** — Closing conversion card (`style?: "default" | "liquid-glass" | "dm-funnel"`, `handle?`, `line?`, `sub?`, `badge?`, `buttonText?`, `clickedText?`, `stamp?`, `comment?`, `dm?`)
+16. **Dynamic `16:9` Cloud-OS Launch Suite (`cloud-os`):** `sky-opener` (`aiVideo` photoreal sky, `stickers`), `mascot-orb` (`aiImage` + `orbAiVideo` crystal lens), `spatial-desktop` (`windows[]` with `"video" | "image" | "code" | "daw" | "table" | "browser"` + `wallpaperAiImage`), `notes-highlight`, `dot-orbit`, `customizer-split`, `sky-rail` (`aiVideo` clouds), and `interactive-grid` (`prefix` + upward vertical slot-drum `rollingWords[]`).
 
-Full worked scripts live in [examples/fast-launch-v4.json](./examples/fast-launch-v4.json), [examples/bugfix-reel.json](./examples/bugfix-reel.json), and [examples/product-launch.json](./examples/product-launch.json).
+### Local AI Media & Dynamic Script CLI (`$0` GPU)
+
+- **Generate any new dynamic video script without editing React:**
+  ```powershell
+  npm run new -- --preset product-launch --title "My App" --brand "NollaFrame" --user "Rehan" --out examples/my-launch.json
+  npm run validate
+  .\make.ps1 -Script examples/my-launch.json -Out out/my-launch.mp4
+  ```
+- **Photoreal Still & Video Prompts in JSON:** Add `aiImage` (`FLUX.2-klein-4B GGUF`) or `aiVideo` (`LTX-Video 0.9.8 FP8` via headless `--lowvram` ComfyUI on `D:\AI-Models\ComfyUI`) on supported scenes or desktop `windows[]`. Assets auto-cache by SHA-256 hash into `public/generated/` (bypass with `-SkipAssets` in `make.ps1`).
+- **Natural Narrator Voice (`Kokoro-82M`):** Set `"tts": "kokoro"` and `"voiceSpeaker": "af_heart"` (plus `"qwen3"` / `"chatterbox"` presets) mastered at `48 kHz` (`-16 LUFS`).
+
+Full worked scripts live in [examples/heyclicky-nollaframe.json](./examples/heyclicky-nollaframe.json), [examples/fast-launch-v4.json](./examples/fast-launch-v4.json), [examples/bugfix-reel.json](./examples/bugfix-reel.json), and [examples/product-launch.json](./examples/product-launch.json).
 
 ---
 
 ## Roadmap (Build in Public)
 
-- **Core Engine (`Done`):** Multi-emotion `voice.py` router & FFmpeg `-16 LUFS` mastering, SHA-256 scene caching, `wav2vec2` forced word alignment, `15` scene primitives (including `clip`), and speech-ducked BGM.
-- **Cross-Platform TTS Fallback:** CPU / Apple Silicon support (`kokoro` / `piper`) alongside optional personal voice packs ([good first issue #2](https://github.com/Reh1t/reel-pipeline/issues/2)).
-- **Template #2 (`Planned`):** `1920x1080` 2–3 minute persistent canvas explainer template.
-- **Template #3 (`Planned`):** 3D & studio-composited motion template.
+- **Core Engine (`Done`):** Multi-emotion `voice.py` router (`Kokoro-82M` + `Chatterbox` + `Qwen3-TTS`) & `48 kHz` FFmpeg mastering, stereo `48 kHz` SFX foley, `assets.py` local `FLUX.2` + `LTX-Video` ComfyUI cache, SHA-256 caching, `wav2vec2` forced alignment, `23` scene primitives (with `16:9` & `9:16`), and `@remotion/motion-blur`.
+- **Dynamic CLI Generator (`Done`):** `scripts/new-video.mjs` generates product launches, comparisons, and dev reels cleanly in JSON with zero code edits.
 - **Local UI (`Planned`):** Lightweight `@remotion/player` live visual editor & AI co-pilot.
 
 ---
 
 ## Useful Commands
 
+- **Create a dynamic video script JSON:** `npm run new -- --preset product-launch --title "App" --out examples/app.json`
 - **Validate `video.json` & examples:** `npm run validate`
-- **Build full MP4 (Windows):** `.\make.ps1`
+- **Build full MP4 (Windows):** `.\make.ps1 -Script examples\heyclicky-nollaframe.json -Out out\heyclicky_nollaframe_16x9.mp4`
 - **Build full MP4 (Linux/macOS):** `./make.sh`
+- **AI visual assets step only:** `.\.venv\Scripts\python.exe assets.py --script examples\heyclicky-nollaframe.json --dry-run`
 - **Voice + SFX step only:** `.\.venv\Scripts\python.exe voice.py`
 - **Regenerate SFX pack only:** `.\.venv\Scripts\python.exe sfx.py`
 - **Lint & TypeScript check:** `npm run lint`
