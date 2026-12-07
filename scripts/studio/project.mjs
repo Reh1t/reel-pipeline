@@ -44,7 +44,7 @@ export function slugify(s) {
 }
 
 /** Step 1 — intake. Only the product (URL or info) is required. */
-export function createProject({ product, info = "", idea = "", reference = "", name = "", brand = "" }) {
+export function createProject({ product, info = "", idea = "", reference = "", name = "", brand = "", voice = "" }) {
   if (!product && !info) throw new Error("Give the product: a website URL (--product) or a description (--info).");
   const isUrl = /^https?:\/\//i.test(product || "");
   const slug = slugify(name || (isUrl ? product : info.split(/\s+/).slice(0, 3).join(" ")));
@@ -57,6 +57,7 @@ export function createProject({ product, info = "", idea = "", reference = "", n
     idea,
     reference: reference || "",
     ...(brand ? { brand } : {}),
+    ...(voice ? { voice } : {}),
   };
   writeJSON(path.join(dir, "project.json"), project);
   return project;

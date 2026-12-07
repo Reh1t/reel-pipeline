@@ -36,7 +36,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
 
   node scripts/studio.mjs doctor                         is this machine ready?
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
-                                [--reference <video file | url>] [--name slug] [--look metaphor]
+                                [--reference <video file | url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4317)
   node scripts/studio.mjs status   <slug>                where the project is
@@ -157,6 +157,7 @@ async function main() {
         reference: args.reference === true ? "" : args.reference || "",
         name: args.name === true ? "" : args.name || "",
         brand: args.brand === true ? "" : args.brand || "",
+        voice: ["kokoro", "chatterbox"].includes(args.voice) ? args.voice : "",
       });
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;

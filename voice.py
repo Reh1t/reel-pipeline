@@ -181,7 +181,12 @@ def find_voice_candidate(stem: str, root: Path) -> Path | None:
 
 
 def resolve_voice_prompt(emotion: str, explicit_prompt: str | None = None) -> tuple[Path | None, str]:
-    """Locate the cleanest matching reference audio clip for a requested emotion."""
+    """Locate the cleanest matching reference audio clip for a requested emotion.
+
+    voicePrompt "builtin" means Chatterbox's own voice: never clone a sample lying in the folder.
+    """
+    if explicit_prompt == "builtin":
+        return None, "built-in Chatterbox voice"
     if explicit_prompt:
         raw = Path(explicit_prompt)
         candidate = raw if raw.is_absolute() else BASE_DIR / raw
@@ -786,6 +791,7 @@ def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: 
             )
 
             synth_arrays: list[np.ndarray] = []
+            torch.manual_seed(TAKE_SEED_BASE + idx)  # same line, same take on every rebuild
             for chunk in chunks:
                 wav_tensor = tts_model.generate(
                     chunk,
@@ -1103,6 +1109,10 @@ def main(argv: list[str] | None = None) -> int:
                     prompt_cache[prompt_lookup_key] = (None, "builtin-default", label)
 
             prepared_wav, ref_hash, prompt_label = prompt_cache[prompt_lookup_key]
+            if prepared_wav is None:
+                # The built-in voice slurs words above ~0.6 exaggeration (A/B 2026-12-07: 88/90 words
+                # heard at 0.5, 83/90 at 0.8), so keep its delivery expressive but clear.
+                params = {**params, "exaggeration": min(float(params["exaggeration"]), 0.6)}
             cache_key = compute_scene_cache_key(
                 say_text,
                 tts_backend,

@@ -283,8 +283,8 @@ export function topLevel(project, sb, brandName) {
     : {
         aspect: "16:9",
         aesthetic: "cloud-os",
-        tts: "kokoro",
-        voiceSpeaker: "af_heart",
+        // Voice engine per project: Kokoro (default, fastest) or Chatterbox's built-in voice (more expressive).
+        ...(project.voice === "chatterbox" ? { tts: "chatterbox", voicePrompt: "builtin" } : { tts: "kokoro", voiceSpeaker: "af_heart" }),
         theme: "studio-light",
         accent: "#2563EB",
         autoContrast: false,
