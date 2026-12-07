@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,8 +25,19 @@ if importlib.util.find_spec("hf_transfer") is not None:
 
 import numpy as np
 import soundfile as sf
-import torch
-import torchaudio
+
+try:
+    import torch
+except ImportError:
+    # CPU-only machines (and --dry-run) do not need torch at all: the
+    # piper/kokoro backends and the faster-whisper alignment fallback run
+    # without it. Code that needs torch checks for None first.
+    torch = None  # type: ignore[assignment]
+
+try:
+    import torchaudio
+except ImportError:
+    torchaudio = None  # type: ignore[assignment]
 
 from clips import prepare_scenes_clips
 from sfx import ensure_music_pack, ensure_sfx_pack
@@ -53,9 +65,14 @@ EMOTION_PROFILES: dict[str, dict[str, float]] = {
     "urgent": {"exaggeration": 0.88, "cfg_weight": 0.35, "temperature": 0.80},
 }
 
-TTS_BACKENDS = ("auto", "chatterbox", "qwen3")
+TTS_BACKENDS = ("auto", "chatterbox", "qwen3", "piper", "kokoro")
+CUDA_BACKENDS = ("chatterbox", "qwen3")
+CPU_BACKENDS = ("piper", "kokoro")
 DEFAULT_QWEN_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
 DEFAULT_QWEN_SPEAKER = "Serena"
+DEFAULT_KOKORO_VOICE = "af_heart"
+DEFAULT_KOKORO_MODEL = "kokoro-v1.0.int8.onnx"
+DEFAULT_KOKORO_VOICES = "voices-v1.0.bin"
 EMOTION_INSTRUCTS: dict[str, str] = {
     "crisp": "Warm, clear, confident young studio demo narrator, crisp friendly articulation.",
     "hyped": "Upbeat, enthusiastic modern startup launch narrator, bright energetic smile.",
@@ -73,7 +90,7 @@ PACING_TAIL_SECONDS: dict[str, float] = {
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Synthesize multi-emotion TTS audio (Chatterbox / Qwen3-TTS) and word timings."
+        description="Synthesize multi-emotion TTS audio (Chatterbox / Qwen3-TTS / Piper / Kokoro) and word timings."
     )
     parser.add_argument(
         "--script",
@@ -95,7 +112,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--tts",
         choices=TTS_BACKENDS,
         default="auto",
-        help="TTS backend ('auto', 'chatterbox', or 'qwen3'; 'auto' selects qwen3 when 'instruct' or script.tts is set).",
+        help="TTS backend ('auto', 'chatterbox', 'qwen3', 'piper', or 'kokoro'; "
+        "'auto' selects qwen3 when 'instruct' or script.tts is set, and falls "
+        "back to a CPU backend when no CUDA device is available).",
+    )
+    parser.add_argument(
+        "--tts-backend",
+        dest="tts",
+        choices=TTS_BACKENDS,
+        default="auto",
+        help="Alias for --tts.",
     )
     parser.add_argument(
         "--speaker",
@@ -106,6 +132,35 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--qwen-model",
         default=DEFAULT_QWEN_MODEL,
         help=f"HuggingFace model id for qwen3 backend (default: {DEFAULT_QWEN_MODEL}).",
+    )
+    parser.add_argument(
+        "--piper-voice",
+        default=None,
+        help="Path to a Piper voice model (.onnx) for the piper backend. "
+        "Falls back to $PIPER_VOICE, then the first .onnx under voices/.",
+    )
+    parser.add_argument(
+        "--piper-speaker",
+        type=int,
+        default=None,
+        help="Speaker id for multi-speaker Piper voices (default: the voice default).",
+    )
+    parser.add_argument(
+        "--kokoro-model",
+        default=None,
+        help="Path to a Kokoro ONNX model for the kokoro backend. "
+        "Falls back to $KOKORO_MODEL, then models/kokoro-v1.0.int8.onnx.",
+    )
+    parser.add_argument(
+        "--kokoro-voices",
+        default=None,
+        help="Path to a Kokoro voices file for the kokoro backend. "
+        "Falls back to $KOKORO_VOICES, then models/voices-v1.0.bin.",
+    )
+    parser.add_argument(
+        "--kokoro-voice",
+        default=DEFAULT_KOKORO_VOICE,
+        help=f"Kokoro voice id for the kokoro backend (default: {DEFAULT_KOKORO_VOICE}).",
     )
     parser.add_argument(
         "--force",
@@ -502,6 +557,9 @@ def _align_with_wav2vec2(
     aligned: dict[int, list[dict[str, Any]] | None] = {}
     if not targets:
         return aligned
+    if torch is None or torchaudio is None:
+        print("NOTE: torchaudio wav2vec2 aligner unavailable (torch not installed).")
+        return aligned
 
     model: Any = None
     try:
@@ -601,7 +659,7 @@ def _align_with_faster_whisper(
         try:
             model = WhisperModel("base.en", device="cpu", compute_type="int8")
         except Exception:
-            if torch.cuda.is_available():
+            if _cuda_available():
                 model = WhisperModel("base.en", device="cuda", compute_type="float16")
                 backend_label = "CUDA float16"
     except Exception as exc:
@@ -680,18 +738,125 @@ def save_cache(cache: dict[str, Any]) -> None:
         f.write("\n")
 
 
+def _cuda_available() -> bool:
+    """True when torch is installed and a CUDA device is visible."""
+    return torch is not None and bool(torch.cuda.is_available())
+
+
+def _piper_available() -> bool:
+    """True when the piper backend can run (piper-tts package or piper binary)."""
+    return (
+        importlib.util.find_spec("piper") is not None
+        or shutil.which("piper") is not None
+    )
+
+
+def _kokoro_available() -> bool:
+    """True when the kokoro backend can run (kokoro-onnx package installed)."""
+    return importlib.util.find_spec("kokoro_onnx") is not None
+
+
+def select_cpu_fallback_backend(
+    requested: str,
+    explicit: bool,
+    cuda_available: bool,
+    piper_available: bool,
+    kokoro_available: bool,
+) -> str | None:
+    """Pick a CPU TTS backend when a CUDA backend cannot run.
+
+    Only applies to an implicitly selected CUDA backend ('auto' resolving to
+    chatterbox/qwen3): an explicit --tts chatterbox/qwen3 still fails loudly
+    so a typo or a missing GPU is not silently papered over. Piper is
+    preferred (fastest on CPU); Kokoro is the higher-quality fallback.
+    """
+    if requested not in CUDA_BACKENDS:
+        return None
+    if cuda_available or explicit:
+        return None
+    if piper_available:
+        return "piper"
+    if kokoro_available:
+        return "kokoro"
+    return None
+
+
 def resolve_tts_backend(
     cli_tts: str, root_data: dict[str, Any], raw_scenes: list[dict[str, Any]]
 ) -> str:
-    """Resolve the active TTS engine ('chatterbox' or 'qwen3') cleanly."""
-    if cli_tts in ("chatterbox", "qwen3"):
+    """Resolve the active TTS engine ('chatterbox', 'qwen3', 'piper', or 'kokoro')."""
+    if cli_tts in ("chatterbox", "qwen3", "piper", "kokoro"):
         return cli_tts
     script_tts = str(root_data.get("tts", "auto")).strip().lower() or "auto"
-    if script_tts in ("chatterbox", "qwen3"):
+    if script_tts in ("chatterbox", "qwen3", "piper", "kokoro"):
         return script_tts
     if any(isinstance(s, dict) and str(s.get("instruct", "")).strip() for s in raw_scenes):
         return "qwen3"
     return "chatterbox"
+
+
+def resolve_piper_voice(cli_path: str | None, strict: bool = True) -> Path:
+    """Locate the Piper voice model (.onnx) for the piper backend.
+
+    Order: --piper-voice, $PIPER_VOICE, first .onnx under voices/. With
+    strict=False (dry-run) a missing voice returns the requested path
+    instead of raising, so planning works before a voice is downloaded.
+    """
+    candidates: list[Path] = []
+    if cli_path:
+        candidates.append(Path(cli_path))
+    env_path = os.environ.get("PIPER_VOICE")
+    if env_path:
+        candidates.append(Path(env_path))
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    voices_dir = BASE_DIR / "voices"
+    if voices_dir.is_dir():
+        found = sorted(voices_dir.glob("*.onnx"))
+        if found:
+            return found[0]
+    if not strict:
+        return candidates[0] if candidates else voices_dir / "voice.onnx"
+    raise RuntimeError(
+        "Piper backend needs a voice model (.onnx + .onnx.json). Download one "
+        "from https://github.com/rhasspy/piper-voices/releases (e.g. "
+        "en_US-lessac-medium) and either pass --piper-voice <path>, set "
+        "$PIPER_VOICE, or drop the files under voices/."
+    )
+
+
+def resolve_kokoro_paths(
+    cli_model: str | None, cli_voices: str | None, strict: bool = True
+) -> tuple[Path, Path]:
+    """Locate the Kokoro ONNX model and voices file for the kokoro backend.
+
+    Order per file: CLI flag, env var ($KOKORO_MODEL / $KOKORO_VOICES), then
+    models/ under the repo root. With strict=False (dry-run) missing files
+    return their default paths instead of raising.
+    """
+    model = Path(
+        cli_model
+        or os.environ.get("KOKORO_MODEL")
+        or str(BASE_DIR / "models" / DEFAULT_KOKORO_MODEL)
+    )
+    voices = Path(
+        cli_voices
+        or os.environ.get("KOKORO_VOICES")
+        or str(BASE_DIR / "models" / DEFAULT_KOKORO_VOICES)
+    )
+    if strict:
+        missing = [p for p in (model, voices) if not p.is_file()]
+        if missing:
+            raise RuntimeError(
+                "Kokoro backend needs a model + voices file ("
+                + ", ".join(str(p) for p in missing)
+                + " missing). Download kokoro-v1.0.int8.onnx and voices-v1.0.bin "
+                "from https://huggingface.co/hexgrad/Kokoro-82M and either pass "
+                "--kokoro-model/--kokoro-voices, set $KOKORO_MODEL/$KOKORO_VOICES, "
+                "or drop the files under models/."
+            )
+    return model, voices
 
 
 def compute_scene_cache_key(
@@ -832,6 +997,122 @@ def _synthesize_with_qwen3(
         torch.cuda.empty_cache()
 
 
+def _synthesize_with_piper(
+    dirty_items: list[dict[str, Any]],
+    total_count: int,
+    voice_path: Path,
+    speaker_id: int | None = None,
+) -> None:
+    """Synthesize scenes on CPU with Piper (piper-tts). No GPU, no torch.
+
+    Voice cloning / emotion conditioning do not apply here: Piper reads the
+    script in the voice's own style. Output still goes through the same
+    chunking + crossfade + master_scene_wav (-16 LUFS) path as the CUDA
+    backends, so scene WAVs and resolved timings stay identical in shape.
+    """
+    try:
+        from piper import PiperVoice
+        from piper.config import SynthesisConfig
+    except ImportError:
+        raise RuntimeError(
+            "Piper backend needs piper-tts installed: pip install piper-tts"
+        ) from None
+
+    if not voice_path.is_file():
+        raise RuntimeError(
+            f"Piper voice model not found: {voice_path}. See resolve_piper_voice "
+            "for where to get one."
+        )
+    config_path = voice_path.with_suffix(voice_path.suffix + ".json")
+    print(f"Loading Piper voice {voice_path.name} for {len(dirty_items)} dirty scene(s)...")
+    voice = PiperVoice.load(
+        str(voice_path),
+        config_path=str(config_path) if config_path.is_file() else None,
+    )
+    sr_out = int(voice.config.sample_rate)
+    syn_config = SynthesisConfig(speaker_id=speaker_id) if speaker_id is not None else None
+
+    for item in dirty_items:
+        idx = item["idx"]
+        chunks = split_speech_chunks(item["say"])
+        print(
+            f"[{idx}/{total_count}] Synthesizing {item['filename']} "
+            f"(piper:{voice_path.stem}, {len(chunks)} chunk(s)): {item['say']!r}"
+        )
+        synth_arrays: list[np.ndarray] = []
+        for chunk in chunks:
+            raw = b"".join(
+                c.audio_int16_bytes
+                for c in voice.synthesize(chunk, syn_config=syn_config)
+            )
+            arr = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+            synth_arrays.append(np.clip(arr, -1.0, 1.0))
+
+        merged = concat_with_crossfade(synth_arrays, sr_out)
+        tmp_wav = AUDIO_DIR / f".tmp-{item['filename']}"
+        sf.write(str(tmp_wav), merged, sr_out, subtype="PCM_16")
+        duration = master_scene_wav(tmp_wav, item["out_wav"])
+        tmp_wav.unlink(missing_ok=True)
+        item["duration"] = duration
+        print(f"    Mastered {item['filename']} ({duration:.2f}s @ -16 LUFS)")
+
+
+def _synthesize_with_kokoro(
+    dirty_items: list[dict[str, Any]],
+    total_count: int,
+    model_path: Path,
+    voices_path: Path,
+    voice_name: str,
+) -> None:
+    """Synthesize scenes on CPU with Kokoro-82M (kokoro-onnx). No GPU, no torch.
+
+    Same contract as the Piper adapter: chunked synthesis, crossfade, then
+    master_scene_wav (-16 LUFS). Kokoro is slower than Piper on CPU
+    (~10x realtime on a small VM) but sounds more natural; pick it when
+    quality matters more than speed.
+    """
+    try:
+        from kokoro_onnx import Kokoro
+    except ImportError:
+        raise RuntimeError(
+            "Kokoro backend needs kokoro-onnx installed: pip install kokoro-onnx"
+        ) from None
+
+    if not model_path.is_file() or not voices_path.is_file():
+        raise RuntimeError(
+            f"Kokoro model/voices not found: {model_path}, {voices_path}. "
+            "See resolve_kokoro_paths for where to get them."
+        )
+    print(
+        f"Loading Kokoro voice {voice_name} for {len(dirty_items)} dirty scene(s)... "
+        "(CPU synthesis is slow, ~10x realtime on a small VM)"
+    )
+    kokoro = Kokoro(str(model_path), str(voices_path))
+
+    for item in dirty_items:
+        idx = item["idx"]
+        chunks = split_speech_chunks(item["say"])
+        print(
+            f"[{idx}/{total_count}] Synthesizing {item['filename']} "
+            f"(kokoro:{voice_name}, {len(chunks)} chunk(s)): {item['say']!r}"
+        )
+        synth_arrays: list[np.ndarray] = []
+        sr_out = 24000
+        for chunk in chunks:
+            samples, sr_out = kokoro.create(
+                chunk, voice=voice_name, speed=1.0, lang="en-us"
+            )
+            synth_arrays.append(np.asarray(samples, dtype=np.float32))
+
+        merged = concat_with_crossfade(synth_arrays, int(sr_out))
+        tmp_wav = AUDIO_DIR / f".tmp-{item['filename']}"
+        sf.write(str(tmp_wav), merged, int(sr_out), subtype="PCM_16")
+        duration = master_scene_wav(tmp_wav, item["out_wav"])
+        tmp_wav.unlink(missing_ok=True)
+        item["duration"] = duration
+        print(f"    Mastered {item['filename']} ({duration:.2f}s @ -16 LUFS)")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     input_path = Path(args.script)
@@ -854,6 +1135,53 @@ def main(argv: list[str] | None = None) -> int:
     default_speaker = str(
         args.speaker or root_data.get("voiceSpeaker") or DEFAULT_QWEN_SPEAKER
     ).strip()
+
+    # CPU fallback: an implicitly selected CUDA backend (plain `auto`) on a
+    # machine without CUDA drops to Piper/Kokoro instead of failing, so
+    # CPU-only and Apple Silicon contributors can still synthesize speech.
+    # An explicitly requested chatterbox/qwen3 still fails loudly below.
+    explicit_backend = args.tts in CUDA_BACKENDS or str(
+        root_data.get("tts", "")
+    ).strip().lower() in CUDA_BACKENDS
+    fallback_backend = select_cpu_fallback_backend(
+        tts_backend,
+        explicit_backend,
+        _cuda_available(),
+        _piper_available(),
+        _kokoro_available(),
+    )
+    if fallback_backend is not None:
+        print(
+            f"NOTE: No CUDA device found; falling back from '{tts_backend}' "
+            f"to CPU backend '{fallback_backend}'. Pass --tts-backend explicitly "
+            "to pick a different engine."
+        )
+        tts_backend = fallback_backend
+
+    # Resolve CPU-backend voices/models up front so the cache key is stable
+    # and a missing voice fails before any synthesis starts. In --dry-run
+    # the files are not required, so planning works before setup.
+    piper_voice_path: Path | None = None
+    piper_voice_sig = ""
+    kokoro_model_path: Path | None = None
+    kokoro_voices_path: Path | None = None
+    kokoro_voice_sig = ""
+    if tts_backend == "piper":
+        piper_voice_path = resolve_piper_voice(args.piper_voice, strict=not args.dry_run)
+        piper_voice_sig = (
+            file_sha256(piper_voice_path)
+            if piper_voice_path.is_file()
+            else str(piper_voice_path)
+        )
+    elif tts_backend == "kokoro":
+        kokoro_model_path, kokoro_voices_path = resolve_kokoro_paths(
+            args.kokoro_model, args.kokoro_voices, strict=not args.dry_run
+        )
+        kokoro_voice_sig = (
+            file_sha256(kokoro_model_path)
+            if kokoro_model_path.is_file()
+            else str(kokoro_model_path)
+        )
 
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     ensure_sfx_pack()
@@ -891,6 +1219,34 @@ def main(argv: list[str] | None = None) -> int:
                 emotion,
                 f"{args.qwen_model}:{speaker}",
                 instruct,
+                align_enabled=not args.no_align,
+            )
+        elif tts_backend == "piper":
+            # CPU backend: no voice cloning / emotion conditioning; the
+            # voice model itself is the cache identity.
+            speaker = ""
+            instruct = ""
+            prepared_wav = None
+            prompt_label = f"piper:{piper_voice_path.name if piper_voice_path else 'voice'}"
+            cache_key = compute_scene_cache_key(
+                say_text,
+                tts_backend,
+                emotion,
+                piper_voice_sig,
+                {"speaker": args.piper_speaker},
+                align_enabled=not args.no_align,
+            )
+        elif tts_backend == "kokoro":
+            speaker = ""
+            instruct = ""
+            prepared_wav = None
+            prompt_label = f"kokoro:{args.kokoro_voice}"
+            cache_key = compute_scene_cache_key(
+                say_text,
+                tts_backend,
+                emotion,
+                kokoro_voice_sig,
+                {"voice": args.kokoro_voice},
                 align_enabled=not args.no_align,
             )
         else:
@@ -966,19 +1322,37 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if dirty_items:
-        if not torch.cuda.is_available():
-            print(
-                "ERROR: torch.cuda.is_available() is False. "
-                "Install a CUDA-enabled PyTorch matching GPU pins.",
-                file=sys.stderr,
-            )
-            return 1
+        if tts_backend in CUDA_BACKENDS:
+            if not _cuda_available():
+                print(
+                    "ERROR: torch.cuda.is_available() is False, and the "
+                    f"'{tts_backend}' backend needs a CUDA GPU. Install a "
+                    "CUDA-enabled PyTorch matching GPU pins, or use a CPU "
+                    "backend: python voice.py --tts-backend piper "
+                    "(or kokoro).",
+                    file=sys.stderr,
+                )
+                return 1
 
-        print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
-        if tts_backend == "qwen3":
-            _synthesize_with_qwen3(dirty_items, len(plan), args.qwen_model)
+            print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
+            if tts_backend == "qwen3":
+                _synthesize_with_qwen3(dirty_items, len(plan), args.qwen_model)
+            else:
+                _synthesize_with_chatterbox(dirty_items, len(plan))
+        elif tts_backend == "piper":
+            _synthesize_with_piper(
+                dirty_items, len(plan), piper_voice_path, args.piper_speaker
+            )
+        elif tts_backend == "kokoro":
+            _synthesize_with_kokoro(
+                dirty_items,
+                len(plan),
+                kokoro_model_path,
+                kokoro_voices_path,
+                args.kokoro_voice,
+            )
         else:
-            _synthesize_with_chatterbox(dirty_items, len(plan))
+            raise ValueError(f"Unknown TTS backend: {tts_backend!r}")
     else:
         print(f"All {len(plan)} scenes matched SHA-256 audio cache; skipping TTS.")
 

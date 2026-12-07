@@ -82,6 +82,36 @@ npm run validate
 
 Output lands in `out/video.mp4` (`1080x1920 @ 30fps`).
 
+### Option C: CPU-Only Voice (No NVIDIA GPU)
+
+On CPU-only Linux/Windows or macOS Apple Silicon, Chatterbox and Qwen3
+can't run — `voice.py` falls back to a local CPU TTS engine instead, with
+the same mastered `-16 LUFS` WAVs and `video.resolved.json` output. No
+torch install needed for the fallback path.
+
+```bash
+# Piper (fast on CPU) — install the engine, then grab a voice model:
+pip install piper-tts
+# download a voice from https://github.com/rhasspy/piper-voices/releases
+# (e.g. en_US-lessac-medium) and drop the .onnx + .onnx.json under voices/
+python voice.py --script video.json --tts-backend piper
+
+# Kokoro-82M (slower, more natural) — install the engine, then grab the model:
+pip install kokoro-onnx
+# download kokoro-v1.0.int8.onnx + voices-v1.0.bin from
+# https://huggingface.co/hexgrad/Kokoro-82M into models/
+python voice.py --script video.json --tts-backend kokoro --kokoro-voice af_heart
+```
+
+With no `--tts-backend` given, `voice.py` picks the CUDA backend as before
+when a GPU is present, and automatically falls back to Piper (then Kokoro)
+when there is no CUDA device. An explicitly requested
+`--tts-backend chatterbox|qwen3` on a GPU-less machine still fails loudly
+instead of silently switching engines. Both CPU backends honor `--dry-run`
+and the SHA-256 audio cache, and word alignment still runs through the
+usual wav2vec2 path when torch is installed (faster-whisper fallback
+otherwise).
+
 ---
 
 ## Project Layout

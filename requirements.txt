@@ -15,3 +15,8 @@ soundfile==0.14.0
 # Forced word alignment uses built-in torchaudio WAV2VEC2_ASR_BASE_960H out of the box.
 # Optional CPU/CUDA Whisper fallback if offline without the wav2vec2 cache:
 # faster-whisper==1.2.1
+
+# Optional CPU TTS fallback backends for `voice.py --tts-backend piper|kokoro`
+# (no GPU, no torch needed; install only the engine you use):
+# piper-tts==1.8.0
+# kokoro-onnx==0.6.1
