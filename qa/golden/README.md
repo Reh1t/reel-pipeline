@@ -1,20 +1,21 @@
 # Golden measurements (Phase 0)
 
-Measured 2026-12-05 with `scripts/qa/measure.py`. Numbers only: no frames, audio or transcripts.
+Numbers measured from your own approved gold master and known-bad control renders with
+`scripts/qa/measure.py`. They describe real products' videos, so everything in this folder except
+this README is gitignored and stays on your machine.
+
+Suggested files:
 
 | File | Video | Role |
 |---|---|---|
-| `heyclicky_nollaframe.metrics.json` | `out/heyclicky_nollaframe_16x9.mp4` (38.6 s) | Gold master: the approved look |
-| `heyclicky_nollaframe.check.json` | same | Gold master vs `qa/targets.json` |
-| `heyclicky-social-launch.check.json` | `out/heyclicky-social-launch.mp4` (19 s) | Known-bad control: the kit must catch its frozen hook, true peak and loud SFX |
+| `<gold>.metrics.json` | your approved gold master render | Gold master: the approved look |
+| `<gold>.check.json` | same | Gold master vs `qa/targets.json` |
+| `<control>.check.json` | a render with known flaws | Known-bad control: the kit must catch its frozen hook, true peak and loud SFX |
 
-## Limits of the gold measurement
-- **No stems.** Its render config was overwritten, so the SFX-vs-voice checks show SKIP. Swoosh loudness on this video can't be measured exactly. The mix-based spike count also catches consonants and hi-hats.
-- **No script match.** `examples/heyclicky-nollaframe.json` was edited after this render, so it isn't the script the video spoke.
-- **It fails two must checks:** a 4.7 s low-motion stretch at 14.0–18.7 s (a small Notes highlight; fully still for about 2.5 s) and a true peak of −0.8 dBTP (Phase 8 fixes the loudnorm).
+`qa/targets.json` was drafted from such a gold master (16:9, 38.6 s) and reference batch 1.
 
-Re-measure:
+Measure:
 ```
-.venv/Scripts/python.exe scripts/qa/measure.py out/heyclicky_nollaframe_16x9.mp4 qa/runs/gold
+.venv/Scripts/python.exe scripts/qa/measure.py out/<gold>.mp4 qa/runs/gold
 .venv/Scripts/python.exe scripts/qa/check.py qa/runs/gold/metrics.json
 ```

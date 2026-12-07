@@ -1,0 +1,213 @@
+{
+  "title": "Acme Cloud — Launch demo (16:9, cloud-os look)",
+  "aspect": "16:9",
+  "aesthetic": "cloud-os",
+  "tts": "qwen3",
+  "voiceSpeaker": "Aiden",
+  "theme": "studio-light",
+  "accent": "#2563EB",
+  "autoContrast": false,
+  "pacing": "balanced",
+  "emotion": "crisp",
+  "showHeader": false,
+  "showCaptions": false,
+  "fullBleed": true,
+  "backdrop": "clean",
+  "camera": "none",
+  "transition": "none",
+  "sfx": true,
+  "brand": {
+    "name": "Acme Cloud",
+    "aliases": ["Acme Studio", "Jordan"]
+  },
+  "music": {
+    "track": "music/launch-120bpm.wav",
+    "volume": 0.30,
+    "duckVolume": 0.11
+  },
+  "scenes": [
+    {
+      "type": "sky-opener",
+      "mode": "opener",
+      "title": "What if...",
+      "subtitle": "your desktop could just do it for you.",
+      "cursorPill": "hey, Jordan! (^~^)",
+      "showStickers": true,
+      "aiVideo": {
+        "imagePrompt": "vibrant sunlit azure blue summer sky with luminous soft volumetric 3D white cumulus cloud banks along edges, wide open airy blue sky center, apple keynote product backdrop photography, zero text",
+        "prompt": "gentle slow camera glide forward through soft luminous sunlit white clouds in bright cerulean blue sky, volumetric daylight rays drifting calmly, smooth cinematic motion",
+        "outName": "sky-opener-clouds",
+        "steps": 10,
+        "frames": 49,
+        "seed": 101,
+        "loopMode": "pingpong",
+        "slowMo": 1.6
+      },
+      "say": "What if your desktop could just... do it for you?",
+      "emotion": "suspense",
+      "instruct": "Intimate conspiratorial whisper — start hushed and slow on 'What if your desktop', natural pause on the ellipsis 'just...', then drop low and knowing on 'do it for you?' with a slight upward question lilt. Unhurried. Conspiratorial.",
+      "pauseAfterSec": 0.18,
+      "transition": "none",
+      "camera": "none"
+    },
+    {
+      "type": "mascot-orb",
+      "promptText": "hey Jordan, what should we build? (^~^)",
+      "mascotVariant": "sky",
+      "orbProgressStart": 0.66,
+      "aiImage": {
+        "prompt": "soft ethereal pearl white and pale sky blue seamless infinite cyclorama studio mist bokeh gradient, smooth subtle studio ambient glow, completely clean empty center, zero objects, zero edges, no text",
+        "outName": "mascot-stage-bg",
+        "steps": 6,
+        "seed": 204
+      },
+      "orbAiVideo": {
+        "imagePrompt": "translucent frosted 3D sapphire crystal glass sphere floating over sunlit white studio surface, sharp luminous caustic light refraction ribbons inside liquid glass lens, macro product photography, no text",
+        "prompt": "smooth liquid refraction and luminous azure light caustics swirling slowly inside crystal glass lens orb, subtle glossy highlights, seamless studio motion",
+        "outName": "orb-glass-caustics",
+        "steps": 10,
+        "frames": 33,
+        "seed": 203,
+        "loopMode": "pingpong",
+        "slowMo": 1.5
+      },
+      "say": "Acme Cloud lives on your desktop — it sees everything happening on your screen.",
+      "emotion": "story",
+      "instruct": "Warm confident product reveal. Bright smile on 'Acme Cloud lives on your desktop', natural breath pause on the em dash, then intimate and certain on 'it sees everything happening on your screen' — clear weight on 'everything'.",
+      "pauseAfterSec": 0.30,
+      "transition": "white-flash",
+      "camera": "none"
+    },
+    {
+      "type": "spatial-desktop",
+      "promptHeader": "hey, Jordan! (^~^)",
+      "wallpaperAiImage": {
+        "prompt": "macOS studio sapphire blue and iridescent pearl silk abstract wave wallpaper, crisp soft daylight gradients, minimalist luxury workstation background, no text",
+        "outName": "macos-studio-wallpaper",
+        "steps": 6,
+        "seed": 301
+      },
+      "windows": [
+        {
+          "id": "acme-editor",
+          "kind": "code",
+          "title": "Acme Studio — launch.json",
+          "badge": "$0 Local GPU",
+          "chat": {
+            "user": "acme, render our launch video locally",
+            "reply": "rendering 1080p on your GPU ($0)!"
+          },
+          "lines": [
+            { "code": "const studio = createPipeline('acme-launch');", "accent": true },
+            { "code": "await studio.voice({ model: 'Kokoro-82M', eq: '48kHz' });" },
+            { "code": "await studio.assets({ image: 'FLUX.2-4B', video: 'LTX-0.9.8' });", "accent": true },
+            { "code": "await studio.export('out/acme-launch_16x9.mp4');" }
+          ]
+        },
+        {
+          "id": "acme-preview",
+          "kind": "image",
+          "title": "Preview — glass_orb_3d.png",
+          "badge": "FLUX.2-klein-4B",
+          "aiImage": {
+            "prompt": "glossy 3D frosted sapphire blue glass orb resting on minimal pearl white studio desk, soft studio rim light, minimalist industrial product render, no text",
+            "outName": "desktop-orb-render",
+            "steps": 6,
+            "width": 1024,
+            "height": 768,
+            "seed": 302
+          },
+          "chat": {
+            "user": "acme, make the orb look like real glass",
+            "reply": "generated locally with FLUX.2 ($0)!"
+          }
+        },
+        {
+          "id": "acme-pipeline",
+          "kind": "table",
+          "title": "Acme Studio — Launch Stack",
+          "badge": "Synced",
+          "toast": "The Acme Studio local AI pipeline is online & verified",
+          "columns": ["Module", "Local Engine", "Spec", "Status"],
+          "rows": [
+            ["Voiceover", "Kokoro-82M (af_heart)", "48 kHz LUFS-16", "Active"],
+            ["Image Gen", "FLUX.2-klein-4B Q4", "8 GB VRAM Safe", "Ready"],
+            ["Video Gen", "LTX-Video 0.9.8 FP8", "30fps Interpolated", "Ready"],
+            ["Motion FX", "@remotion/motion-blur", "1920x1080 @ 30fps", "Active"],
+            ["SFX Foley", "48 kHz Stereo Suite", "Primary Duck/Hit", "Synced"],
+            ["API Spend", "100% Offline Host", "$0.00 / Video", "Locked"]
+          ],
+          "chat": {
+            "user": "acme, organize the launch stack",
+            "reply": "sheet ready!"
+          }
+        }
+      ],
+      "say": "Ask it about any app, any screen, any workflow.",
+      "emotion": "crisp",
+      "instruct": "Crisp punchy demo narrator. Short confident stress on each item in the trio — 'any APP', 'any SCREEN', 'any WORKFLOW'. Forward momentum throughout, clean sharp close.",
+      "pauseAfterSec": 0.80,
+      "transition": "white-flash",
+      "camera": "none"
+    },
+    {
+      "type": "notes-highlight",
+      "windowTitle": "Jordan — notes",
+      "lines": [
+        "Meet Acme Cloud — a desktop assistant for effortless local work.",
+        "Ask questions across any app, render local FLUX.2 stills and LTX-Video motion, right on your machine.",
+        "It sees your exact context and guides you where you need to go.",
+        "But Acme Cloud doesn't just answer questions.",
+        "Give it a goal, and it can help complete the work for you.",
+        "Customize once in JSON, render locally forever with zero code edits.",
+        "Your code. Your launch. Your team."
+      ],
+      "highlightLine": "But Acme Cloud doesn't just answer questions.",
+      "say": "It sees everything on your screen. But Acme Cloud doesn't just answer questions.",
+      "emotion": "suspense",
+      "instruct": "Calm certain delivery on 'It sees everything on your screen' — steady, grounded. Natural breath. Then shift: deliberate heavier weight on 'But Acme Cloud DOESN'T just answer questions' — stress 'doesn't', lower resolved tone, let the sentence land with weight.",
+      "pauseAfterSec": 0.50,
+      "transition": "macro-pull",
+      "camera": "none"
+    },
+    {
+      "type": "interactive-grid",
+      "prefix": "your",
+      "rollingWords": [
+        "code.",
+        "launch.",
+        "team."
+      ],
+      "widgets": {
+        "appName": "Acme Cloud",
+        "sliderLabel": "Motion Clarity",
+        "sliderValue": "100%",
+        "calendarTitle": "Launch",
+        "tabs": ["Code", "Launch", "Team"]
+      },
+      "say": "Your code... Your launch... Your team.",
+      "emotion": "crisp",
+      "instruct": "Deliberate confident narrator. Short intentional breath pause after each phrase — 'Your code' pause, 'Your launch' pause, 'Your team'. Rising warmth with each, biggest warm smile on the final 'team'.",
+      "pauseAfterSec": 0.90,
+      "transition": "blur-swipe",
+      "camera": "none"
+    },
+    {
+      "type": "logo-draw",
+      "variant": "lockup",
+      "leadTitle": "Meet acme cloud",
+      "leadSubheading": "Made by Acme Studio",
+      "leadRatio": 0.36,
+      "creditPrefix": "MADE BY",
+      "eyebrow": "MEET ACME CLOUD  ·  MADE BY ACME STUDIO",
+      "title": "Acme Studio",
+      "subtitle": "$0 Local AI Video & Motion Studio",
+      "say": "Meet Acme Cloud, animated by Acme Studio.",
+      "emotion": "story",
+      "instruct": "Warm proud brand narrator. Gentle bright smile on 'Meet Acme Cloud', natural breath pause before 'animated by Acme Studio', clear proud clean credit close.",
+      "pauseAfterSec": 1.2,
+      "transition": "white-flash",
+      "camera": "none"
+    }
+  ]
+}

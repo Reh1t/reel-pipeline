@@ -127,7 +127,7 @@
       "surface": "dark",
       "transition": "zoom",
       "emotion": "hyped",
-      "handle": "@reh1t_",
+      "handle": "@acme_studio",
       "badge": "PART 1 · BASELINE VOICE",
       "comment": {
         "author": "dev_builder",
@@ -135,13 +135,13 @@
         "time": "1m"
       },
       "dm": {
-        "sender": "@reh1t_",
+        "sender": "@acme_studio",
         "message": "100% MIT Local 👇",
         "linkTitle": "Reh1t/reel-pipeline (v4)",
         "linkSubtitle": "$0 · Optimized · Part 2 voice pack next"
       },
       "text": "Save *this* before Part Two",
-      "sub": "Next: real multi-emotion voice pack test · @reh1t_",
+      "sub": "Next: real multi-emotion voice pack test · @acme_studio",
       "say": "Next up is testing this exact build with the multi-emotion voice pack. Follow so you see it."
     }
   ]

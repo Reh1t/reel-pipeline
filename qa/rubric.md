@@ -3,7 +3,7 @@
 Every check is one of three types:
 - **auto:** measured by `scripts/qa/measure.py` and enforced by `qa/targets.json`.
 - **vision:** judged from frame sheets, first by the local vision model, then by Claude during development.
-- **human:** Rehan's call.
+- **human:** the project owner's call.
 
 **must** items block release. **should** items get a fix card.
 

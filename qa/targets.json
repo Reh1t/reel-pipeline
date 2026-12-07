@@ -1,10 +1,10 @@
 {
-  "_about": "Draft v0 (2026-12-05). Measured targets for launch videos. Numbers come from the gold master (out/heyclicky_nollaframe_16x9.mp4) and reference batch 1; where they disagree, the stricter value wins. Speech numbers get calibrated once Whisper runs on the references. Human-only items (hook strength, taste, voice warmth) live in qa/rubric.md (Phase 1).",
+  "_about": "Draft v0 (2026-12-05). Measured targets for launch videos. Numbers come from the approved gold master and reference batch 1; where they disagree, the stricter value wins. Speech numbers get calibrated once Whisper runs on the references. Human-only items (hook strength, taste, voice warmth) live in qa/rubric.md (Phase 1).",
   "checks": [
     {"id": "no_black_frames", "path": "visual.black_segments#len", "op": "==", "value": 0, "severity": "must", "why": "black flashes or a black final frame read as broken"},
     {"id": "last_frame_not_black", "path": "visual.last_frame_luma", "op": ">=", "value": 12, "severity": "must", "why": "the social-launch render ended on black"},
     {"id": "motion_from_frame_one", "path": "visual.first_motion_t", "op": "<=", "value": 0.3, "severity": "must", "why": "the first 0.3 s decides the scroll; nothing may sit still"},
-    {"id": "no_long_still_mid_video", "path": "visual.longest_mid_hold", "op": "<=", "value": 3.0, "severity": "must", "why": "Rehan (2026-12-05): ~3 s is the average social view decision time, so no still stretch may outlast it"},
+    {"id": "no_long_still_mid_video", "path": "visual.longest_mid_hold", "op": "<=", "value": 3.0, "severity": "must", "why": "owner decision (2026-12-05): ~3 s is the average social view decision time, so no still stretch may outlast it"},
     {"id": "still_holds_tight", "path": "visual.longest_mid_hold", "op": "<=", "value": 2.0, "severity": "should", "why": "references rarely hold a still frame mid-video longer than ~1.1 s (Telelinkbiz does, and it drags)"},
     {"id": "hook_window_alive", "path": "visual.hook_window_hold", "op": "<=", "value": 1.0, "severity": "must", "why": "the first 3 s decide the scroll; nothing may sit still longer than 1 s inside them"},
     {"id": "end_card_hold", "path": "visual.end_hold", "op": "between", "value": [1.5, 3.5], "severity": "should", "why": "references hold the end card 2.8–3.3 s so the logo/CTA can be read"},

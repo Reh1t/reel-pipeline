@@ -112,7 +112,7 @@
           "likes": "1,420"
         },
         {
-          "author": "@reh1t",
+          "author": "@acme_studio",
           "text": "Yes — pure React, Remotion, and local CUDA voice.",
           "side": "right",
           "highlight": true,
@@ -132,7 +132,7 @@
       "buttonText": "+ Follow",
       "clickedText": "✓ Following",
       "stamp": "$0 STACK",
-      "say": "I'm Rehan, an applied AI engineer building this in public. Follow for the next upgrade."
+      "say": "I'm Jordan, an indie developer building this in public. Follow for the next upgrade."
     }
   ]
 }
