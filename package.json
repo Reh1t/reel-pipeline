@@ -1,21 +1,32 @@
 {
   "name": "reel-pipeline",
-  "version": "1.0.0",
-  "description": "A $0, 100% local AI video generation pipeline powered by Chatterbox TTS and Remotion.",
+  "version": "0.1.0",
+  "description": "Local, $0 launch-video studio: product + reference video + idea → researched storyboard you approve → motion-design video with voice, generated 3D objects, SFX, music and a QA report. Ollama, Kokoro, ComfyUI/FLUX and Remotion, all on your own GPU.",
+  "homepage": "https://github.com/Reh1t/reel-pipeline#readme",
+  "bugs": {
+    "url": "https://github.com/Reh1t/reel-pipeline/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Reh1t/reel-pipeline.git"
+    "url": "git+https://github.com/Reh1t/reel-pipeline.git"
   },
   "license": "MIT",
   "keywords": [
-    "remotion",
-    "ai-video",
-    "chatterbox-tts",
-    "reels",
-    "shorts",
+    "launch-video",
+    "product-video",
+    "motion-design",
     "video-generation",
+    "ai-video",
+    "storyboard",
+    "remotion",
+    "ollama",
+    "comfyui",
+    "flux",
+    "kokoro-tts",
+    "text-to-speech",
     "local-ai",
-    "text-to-speech"
+    "self-hosted",
+    "reels"
   ],
   "engines": {
     "node": "^20.19.0 || ^22.13.0 || >=24"

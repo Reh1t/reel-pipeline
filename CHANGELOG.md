@@ -1,0 +1,71 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0] — Studio MVP (2026-12-07)
+
+The first public release of the studio. `reel-pipeline` started as a `video.json` → vertical reel
+renderer; this release turns it into a local launch-video studio with an approval step.
+
+### Added
+
+- **Studio CLI** (`node scripts/studio.mjs`): `doctor`, `start`/`new`, `research`, `draft`, `compose`,
+  `preview`, `review`, `status`, `script`, `build`, `qa`. Projects live in `out/projects/<slug>/`.
+- **Three inputs → approved storyboard → render.** A product URL (or facts as text), a reference video for
+  style, and an idea. Research uses the installed Chrome/Edge headless; the reference is measured for pace,
+  cuts, hook timing and light/dark rhythm.
+- **Local storyboard writer** (Ollama, `qwen3.5:9b` by default): findings → story → scenes, every claim
+  cites a source, and on-screen numbers must exist in the research. The story is built around one core
+  promise that comes early, gets enough narration and returns in the closer.
+- **Review page** at `http://127.0.0.1:4317`: one preview still per scene, the core promise and each
+  scene's role, inline edits and change requests. Approve stays locked until the storyboard can render,
+  and any edit voids the approval (it's tied to a hash of the storyboard).
+- **Deterministic script step:** the approved storyboard becomes `video.json` with no model in between.
+- **`metaphor` look:** light, premium launch-film scenes (`type-sky`, `end-card`, `object-line`,
+  `tile-line`, `orb-agents`, `checklist`, `word-swap`, `branch-graph`, `file-meter`), with one clay-glass
+  house style for every generated 3D object.
+- **`cloud-os` look** scenes (sky opener, spatial desktop, Finder info, notes highlight, customizer split,
+  sky rail, interactive grid, mascot orb, dot orbit, logo draw) and the `recipes/cloud-os-launch` recipe.
+- **Generated objects and backgrounds** with FLUX.2 klein (and optional LTX-Video loops) through a
+  headless ComfyUI that `assets.py` starts and stops itself, with a prompt cache and cut-outs.
+- **Kokoro voice** as the default narrator (Chatterbox voice cloning optional), word timing, procedural
+  SFX, music bed, and two-pass mastering to −14 LUFS with true peak ≤ −1.5 dBTP.
+- **Measured QA:** voice/SFX/music stems plus 21 pass/warn/fail checks from `qa/targets.json` (frozen hook,
+  still holds, dead air, loudness, true peak, SFX masking words…), a human rubric in `qa/rubric.md`, and a
+  gold-master comparison tool (`scripts/qa/compare.py`).
+- **Offline rendering:** OFL fonts are vendored in `public/fonts/`, so renders need no network.
+- **Tests and CI:** `npm test` (studio unit tests) runs in CI next to lint, validate, bundle and a Python
+  syntax check. A fresh clone can compose every catalog scene from neutral "Acme" examples.
+- Community files: issue forms (bug, feature, platform report), PR template, contributing guide, security
+  policy, changelog.
+
+### Changed
+
+- Default voice is Kokoro instead of Chatterbox; Chatterbox is picked automatically only when it's
+  installed and a `my_voice.wav` exists (or when a script sets `"tts": "chatterbox"`).
+- README, AGENTS.md and CONTRIBUTING.md describe the studio flow first; hand-written `video.json` is the
+  lower-level path.
+
+### Fixed
+
+- Invalid voice emotions from the writer fall back instead of blocking the script step.
+- Products given as text are named from their first sentence.
+- Branch graph stays alive in metaphor videos; the hold detector counts regional motion.
+- The preview step drops stale stills.
+
+### Known limitations
+
+- **Only tested on Windows 11 with an 8 GB RTX 3070 Ti.** Linux and macOS are untested, and these gaps
+  are known:
+  - `studio.mjs build` calls `make.sh` with positional arguments, but `make.sh` only accepts
+    `--script`/`--out`, so `build` fails on Linux/macOS. Run `./make.sh --script … --out …` by hand meanwhile.
+  - `make.sh` has no generated-assets or preflight step yet (`make.ps1` does).
+  - `assets.py` looks for ComfyUI's Python at `$COMFYUI_DIR/.venv/Scripts/python.exe` (Windows layout).
+- `build` needs ComfyUI and the FLUX.2 model files whenever the storyboard has generated images, which the
+  `metaphor` and `cloud-os` looks do. Preview stills work without it.
+- `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
+- The studio makes 16:9 videos. 9:16 reels are hand-written `video.json` files.
+
+[0.1.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.1.0
