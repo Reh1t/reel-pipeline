@@ -1,54 +1,42 @@
-import { loadFont as loadInstrumentSerif } from "@remotion/google-fonts/InstrumentSerif";
-import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
-import { loadFont as loadJetBrainsMono } from "@remotion/google-fonts/JetBrainsMono";
-import { loadFont as loadNunito } from "@remotion/google-fonts/Nunito";
-import { loadFont as loadPlusJakartaSans } from "@remotion/google-fonts/PlusJakartaSans";
-import { loadFont as loadVarelaRound } from "@remotion/google-fonts/VarelaRound";
+import { continueRender, delayRender, staticFile } from "remotion";
+import { FONT_FACES } from "./fontManifest";
 
-const inter = loadInter("normal", {
-  weights: ["300", "400", "500", "600", "700", "800"],
-  subsets: ["latin"],
-});
+/**
+ * Fonts load from public/fonts/ (vendored by scripts/fonts/vendor-fonts.mjs, SIL Open Font License),
+ * never from the network, so a render works offline. The files and family names are the same ones
+ * @remotion/google-fonts used, so output is unchanged.
+ */
+const ready: Promise<void>[] = [];
 
-const jakarta = loadPlusJakartaSans("normal", {
-  weights: ["400", "500", "600", "700", "800"],
-  subsets: ["latin"],
-});
+if (typeof document !== "undefined" && typeof FontFace !== "undefined") {
+  for (const f of FONT_FACES) {
+    const handle = delayRender(`Loading font ${f.family} ${f.weight} ${f.style}`);
+    const face = new FontFace(f.family, `url(${staticFile(f.file)}) format('woff2')`, {
+      weight: f.weight,
+      style: f.style,
+      unicodeRange: f.unicodeRange,
+    });
+    ready.push(
+      face
+        .load()
+        .then((loaded) => {
+          document.fonts.add(loaded);
+        })
+        .catch((err: unknown) => {
+          console.error(`Font ${f.file} failed to load`, err);
+        })
+        .finally(() => continueRender(handle)),
+    );
+  }
+}
 
-const nunito = loadNunito("normal", {
-  weights: ["600", "700", "800"],
-  subsets: ["latin"],
-});
-
-const varela = loadVarelaRound("normal", {
-  weights: ["400"],
-  subsets: ["latin"],
-});
-
-const mono = loadJetBrainsMono("normal", {
-  weights: ["400", "500", "600", "700"],
-  subsets: ["latin"],
-});
-
-const serifItalic = loadInstrumentSerif("italic", {
-  weights: ["400"],
-  subsets: ["latin"],
-});
-
-export const INTER_FONT = inter.fontFamily;
-export const DISPLAY_FONT = `${jakarta.fontFamily}, ${inter.fontFamily}`;
-export const ROUNDED_FONT = `${varela.fontFamily}, ${nunito.fontFamily}, sans-serif`;
-export const NUNITO_FONT = `${nunito.fontFamily}, ${varela.fontFamily}, sans-serif`;
-export const MONO_FONT = mono.fontFamily;
-export const SERIF_FONT = serifItalic.fontFamily;
+export const INTER_FONT = "Inter";
+export const DISPLAY_FONT = `Plus Jakarta Sans, ${INTER_FONT}`;
+export const ROUNDED_FONT = "Varela Round, Nunito, sans-serif";
+export const NUNITO_FONT = "Nunito, Varela Round, sans-serif";
+export const MONO_FONT = "JetBrains Mono";
+export const SERIF_FONT = "Instrument Serif";
 
 export const waitForFonts = async (): Promise<void> => {
-  await Promise.all([
-    inter.waitUntilDone(),
-    jakarta.waitUntilDone(),
-    nunito.waitUntilDone(),
-    varela.waitUntilDone(),
-    mono.waitUntilDone(),
-    serifItalic.waitUntilDone(),
-  ]);
+  await Promise.all(ready);
 };
