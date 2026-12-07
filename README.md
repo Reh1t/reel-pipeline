@@ -97,7 +97,7 @@ never mixes realistic metal with clay-glass.
 
 ```text
 node scripts/studio.mjs doctor
-node scripts/studio.mjs start    --product <url> [--info] [--idea] [--reference <file|url>] [--name slug] [--look metaphor]
+node scripts/studio.mjs start    --product <url> [--info] [--brand Name] [--idea] [--reference <file|url>] [--name slug] [--look metaphor]
 node scripts/studio.mjs research <slug>
 node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only]
 node scripts/studio.mjs compose  <slug> [--scene N]

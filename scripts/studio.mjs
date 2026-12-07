@@ -139,6 +139,7 @@ async function main() {
         idea: args.idea === true ? "" : args.idea || "",
         reference: args.reference === true ? "" : args.reference || "",
         name: args.name === true ? "" : args.name || "",
+        brand: args.brand === true ? "" : args.brand || "",
       });
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;

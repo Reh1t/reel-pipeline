@@ -367,3 +367,37 @@ test("storyboard check: the same scene more than twice is an error", async () =>
   const { errors } = checkStoryboard(sb, {}, null);
   assert.ok(errors.some((e) => e.includes('"tile-line" is used 3 times')), errors.join("\n"));
 });
+
+test("polish: neighbours never share a tone, object-lines alternate, closer gets the story CTA", async () => {
+  const { polish } = await import("./compose.mjs");
+  const ol = (say) => ({ type: "object-line", say, lines: ["x"], tone: "paper", layout: "center", motion: "swing" });
+  const s = polish(
+    { scenes: [ol("One two three four five."), ol("Six seven eight nine ten."), { type: "tile-line", say: "a b c d e f", line: "x", tone: "paper" }, { type: "end-card", say: "Try it free today.", name: "Acme" }] },
+    { cta: "Try Acme free. No card needed." },
+  );
+  for (let i = 1; i < s.scenes.length; i++) assert.notEqual(s.scenes[i].tone, s.scenes[i - 1].tone);
+  assert.notEqual(s.scenes[0].layout, s.scenes[1].layout);
+  assert.notEqual(s.scenes[0].motion, s.scenes[1].motion);
+  assert.equal(s.scenes[3].cta, "Try Acme free");
+});
+
+test("storyboard check: branch-graph only for forks/versions; the hook names the product", async () => {
+  const { checkStoryboard } = await import("./storyboard.mjs");
+  const sc = (id, scene, say, screen) => ({ id, say, shows: "x", proves: "y", scene, fit: "template", screen });
+  const sb = { findings: {}, story: {}, scenes: [sc(1, "type-sky", "Dreading tax season this year?", { line: "Dreading tax season?" }), sc(2, "branch-graph", "Work offline and sync when online.")] };
+  const { warnings } = checkStoryboard(sb, {}, null);
+  assert.ok(warnings.some((w) => w.includes("branch-graph")), warnings.join("\n"));
+  assert.ok(warnings.some((w) => w.includes("{chip}")), warnings.join("\n"));
+});
+
+test("brandNameOf: a product given as text is named from its first sentence", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const os = await import("node:os");
+  const { brandNameOf } = await import("./compose.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-"));
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ product: { url: "", info: "Tally is a local-first expense tracker." } }));
+  assert.equal(brandNameOf("tally-demo", dir), "Tally");
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ brand: "Northwind", product: { url: "", info: "it tracks things" } }));
+  assert.equal(brandNameOf("x", dir), "Northwind");
+});

@@ -155,6 +155,16 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
     const max = id === "object-line" ? 4 : 2;
     if (n > max) errors.push(`scene "${id}" is used ${n} times (max ${max}): vary the visuals`);
   }
+  // Scenes used for something they can't mean.
+  (sb.scenes || []).forEach((s, i) => {
+    const tag = `scene ${s.id ?? i + 1}`;
+    if (s.scene === "branch-graph" && !/\b(fork|branch|version|revert|rewind|undo|history|roll ?back|copy|copies|merge)/i.test(`${s.say} ${s.shows}`)) {
+      warnings.push(`${tag}: "branch-graph" only proves forks, branches, versions or rewinds; pick another scene for "${String(s.say).slice(0, 50)}"`);
+    }
+    if (s.scene === "type-sky" && s.screen?.line && !s.screen.line.includes("{chip}")) {
+      warnings.push(`${tag}: the hook doesn't name the product; put {chip} in its line`);
+    }
+  });
   // The product must be named on screen in the first seconds.
   const first = sb.scenes?.[0]?.scene;
   const metaphor = (sb.scenes || []).some((s) => CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor");

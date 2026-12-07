@@ -262,6 +262,11 @@ function sceneMessage(scene, example, facts, brandName, problems) {
 export function brandNameOf(slug, dir) {
   const own = readJSON(path.join(ROOT, "examples", `${slug}.json`))?.brand?.name;
   if (own) return own;
+  const project = readJSON(path.join(dir, "project.json"), {});
+  if (project.brand) return project.brand;
+  // Facts given as text: "Tally is a local-first expense tracker…" → "Tally".
+  const lead = /^\s*([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})\s+(?:is|helps|lets|makes|turns)\s/.exec(project.product?.info || "");
+  if (lead && !project.product?.url) return lead[1];
   const title = readJSON(path.join(dir, "research", "index.json"))?.sources?.[0]?.title || "";
   // "Acme | Tagline", "Acme - Tagline", "Acme is the tagline." → "Acme". Too long to be a name → slug.
   const name = title.split(/\s+[|—–:-]\s+|\s+is\s+|\.\s/)[0].trim();
@@ -375,7 +380,7 @@ export function assemble(project, sb, brandName, examples) {
     script.scenes.push(buildScene(project.slug, s, examples[s.scene]));
     map.push(i);
   });
-  polish(script);
+  polish(script, { cta: sb.story?.cta });
   return { script, map };
 }
 
@@ -397,14 +402,35 @@ export function objectSubject(prompt) {
  * - pauses depend on position: short between scenes, a held beat only on the last scene;
  * - an end-card that opens the video is a title (no button) and runs short;
  * - every object-line object gets the one house style (clay-glass, cut out and trimmed);
- * - the branch graph is enlarged when it sits among the light metaphor scenes.
+ * - the branch graph is enlarged when it sits among the light metaphor scenes;
+ * - the closing end-card always has a button (the story's call to action when the writer left it out);
+ * - neighbours never share a background tone, and object-lines alternate layout and motion.
  */
-export function polish(script) {
+const TONES = ["mist", "sky", "paper"];
+const LAYOUTS = ["right", "left", "center"];
+const MOTIONS = ["float", "swing", "tilt"];
+const pickOther = (list, want, avoid) => (want && want !== avoid && list.includes(want) ? want : list.find((x) => x !== avoid));
+
+export function polish(script, { cta = "" } = {}) {
   const scenes = script.scenes;
   const metaphor = scenes.some((s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor");
+  let prevTone = "";
+  let prevObj = null;
   scenes.forEach((s, j) => {
     const last = j === scenes.length - 1;
     if (s.type === "end-card" && !last) delete s.cta;
+    if (s.type === "end-card" && last && !s.cta && cta) s.cta = String(cta).split(/[.!]/)[0].trim().slice(0, 32);
+    if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card"].includes(s.type)) {
+      s.tone = pickOther(TONES, s.tone, prevTone);
+      prevTone = s.tone;
+    } else {
+      prevTone = "";
+    }
+    if (s.type === "object-line") {
+      s.layout = pickOther(LAYOUTS, s.layout, prevObj?.layout);
+      s.motion = pickOther(MOTIONS, s.motion, prevObj?.motion);
+      prevObj = s;
+    }
     if (s.type === "object-line" && s.objectAiImage) {
       const o = s.objectAiImage;
       s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
