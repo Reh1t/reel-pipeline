@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Usage Guide & Schema Reference
+  - name: README (setup, commands, FAQ)
     url: https://github.com/Reh1t/reel-pipeline/blob/main/README.md
-    about: Check setup instructions, 10 scene schemas, and troubleshooting tips before opening an issue.
+    about: Run `node scripts/studio.mjs doctor` and check the prerequisites and FAQ before opening an issue.
+  - name: Report a security vulnerability
+    url: https://github.com/Reh1t/reel-pipeline/security/advisories/new
+    about: Please report security problems privately, not as a public issue.

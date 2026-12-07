@@ -1,30 +1,51 @@
-name: Bug Report
-description: Report a bug in scene rendering, voice synthesis, timing, or build scripts
+name: Bug report
+description: Something in the studio, a build, a scene or QA doesn't work as documented
 title: "[Bug]: "
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please don't paste private product facts, voice samples, or frames from a reference video you don't own.
+        Security problems go through SECURITY.md, not a public issue.
+
+  - type: dropdown
+    id: step
+    attributes:
+      label: Where did it break?
+      options:
+        - doctor / setup
+        - start / new / research
+        - draft (storyboard) / compose (on-screen text)
+        - preview stills / review page / approval
+        - script (storyboard → video.json)
+        - build (voice, assets, render, mastering)
+        - qa
+        - hand-written video.json (make.ps1 / make.sh / npm run dev)
+        - other
+    validations:
+      required: true
+
   - type: textarea
     id: description
     attributes:
-      label: What happened?
-      description: A clear description of the bug and what you expected instead.
+      label: What happened, and what did you expect?
     validations:
       required: true
 
   - type: textarea
     id: repro
     attributes:
-      label: Reproduction Steps / Minimal `video.json`
-      description: Paste the relevant scene snippet from `video.json` (please remove personal branding or voice paths).
-      render: json
+      label: Command and output
+      description: The exact command you ran and the error output (studio CLI, make.ps1 / make.sh, voice.py, assets.py, npx remotion …).
+      render: shell
     validations:
-      required: false
+      required: true
 
   - type: textarea
-    id: logs
+    id: doctor
     attributes:
-      label: Error Output / Logs
-      description: Copy terminal errors from `voice.py`, `make.ps1`, `make.sh`, or `npx remotion render`.
+      label: Output of `node scripts/studio.mjs doctor`
       render: shell
     validations:
       required: false
@@ -33,6 +54,6 @@ body:
     id: env
     attributes:
       label: Environment
-      description: "e.g. Windows 11 / RTX 3070 Ti / Node 22 / Python 3.11 / FFmpeg 8.0"
+      description: "OS, GPU + VRAM, Node, Python. e.g. Windows 11 / RTX 3070 Ti 8 GB / Node 22 / Python 3.11"
     validations:
       required: true

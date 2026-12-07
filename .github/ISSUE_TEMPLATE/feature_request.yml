@@ -1,34 +1,52 @@
-name: Feature Request
-description: Propose a new scene type, theme preset, audio upgrade, or template feature
+name: Feature request
+description: Propose a scene, a look, a studio step, a QA check or a docs improvement
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: dropdown
     id: area
     attributes:
-      label: Feature Area
+      label: Area
       options:
-        - New Scene Type (`src/scenes/`)
-        - Voice / Audio / SFX (`voice.py`, `sfx.py`)
-        - Theme / Captions / Camera Motion
-        - Future Template (Explainer / Visually 3D)
-        - Live Custom Editor
-        - Documentation / DX
+        - New scene (src/scenes + scene catalog)
+        - New look / recipe
+        - Studio flow (research, storyboard, review page, approval)
+        - Voice / SFX / music / mastering
+        - Generated images / 3D objects (ComfyUI)
+        - QA checks
+        - Platform support (Linux / macOS / other GPUs)
+        - Documentation / developer experience
     validations:
       required: true
 
   - type: textarea
-    id: summary
+    id: problem
     attributes:
-      label: What would you like to add or change?
-      description: Describe the use case, visual look, or JSON schema you envision.
+      label: What do you want to make, and what gets in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What the scene or feature shows or does. For a scene, say what claim it can prove and what it cannot show.
     validations:
       required: true
 
   - type: textarea
     id: example
     attributes:
-      label: Proposed `video.json` Snippet (optional)
+      label: Example (optional)
+      description: A video.json or storyboard snippet for a made-up product, or a link to public inspiration (no copyrighted frames in the issue).
       render: json
     validations:
       required: false
+
+  - type: checkboxes
+    id: local
+    attributes:
+      label: Local-only
+      options:
+        - label: This works without cloud models, paid APIs or API keys.
+          required: true

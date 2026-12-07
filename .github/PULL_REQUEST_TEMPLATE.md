@@ -1,15 +1,26 @@
 ## Summary
-<!-- Briefly describe what this PR adds, fixes, or improves -->
+<!-- What does this PR add, fix or change, and why? Link the issue if there is one. -->
 
-## Type of Change
-- [ ] New scene type or visual enhancement (`src/scenes/`, `src/components/`)
-- [ ] Voice / SFX / build script fix (`voice.py`, `sfx.py`, `make.ps1`, `make.sh`)
+## Type of change
+- [ ] New scene (`src/scenes/` + catalog + example)
+- [ ] Existing scene or look
+- [ ] Studio flow (`scripts/studio*`)
+- [ ] Voice / assets / SFX / mastering (`voice.py`, `assets.py`, `sfx.py`, `make.*`)
+- [ ] QA (`scripts/qa/`, `qa/`)
 - [ ] Bug fix
-- [ ] Documentation / examples (`README.md`, `CONTRIBUTING.md`, `examples/`)
+- [ ] Docs / examples
 
-## Verification Checklist
-- [ ] `npm run lint` (`eslint src && tsc`) passes with zero errors
-- [ ] `npm run validate` passes across `video.json` and `examples/*.json`
-- [ ] `npm run build` (`remotion bundle`) completes cleanly
-- [ ] For visual changes: checked rendered frame(s) via `npx remotion still` (attach PNG below if helpful)
-- [ ] Confirmed no personal voice clips (`my_voice.*`), `public/audio/*`, `public/sfx/*`, or `out/*` binaries are committed
+## Checks
+- [ ] `npm run lint` passes
+- [ ] `npm test` passes
+- [ ] `npm run validate` passes
+- [ ] `npm run build` passes
+- [ ] New scene: component, `ResolvedScene` type, `Composition.tsx` case, validator checks, `scene-catalog.json` entry and an "Acme" example in `scene-examples.json` (see CONTRIBUTING.md)
+- [ ] New behaviour in an existing scene is opt-in (defaults render as before)
+- [ ] Visual change: I looked at rendered frames (attach a still or short clip below)
+
+## Hygiene
+- [ ] No cloud models, paid APIs or API keys
+- [ ] No generated media (`*.wav`, `*.mp4`, `out/`, `public/audio/`, `public/generated/`), voice samples, reference-video frames, or real brands' logos and facts committed
+
+## Screenshots / clips
