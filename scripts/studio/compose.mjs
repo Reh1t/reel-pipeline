@@ -11,6 +11,7 @@
  * scene.screenKey records what the screen was made for (scene type + "shows"); if either changes,
  * the screen is stale and must be recomposed.
  */
+import { generate } from "./ollama.mjs";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -18,7 +19,6 @@ import path from "node:path";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
 import { loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
 
-const OLLAMA = "http://127.0.0.1:11434";
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
 // Canonical scripts first: the first example of each scene type wins. A local gold master
 // (examples/*-gold.json, gitignored) comes before everything else.
@@ -69,23 +69,8 @@ export function renameAssets(value, prefix) {
 }
 
 async function ollama(model, system, prompt) {
-  const res = await fetch(`${OLLAMA}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      system,
-      prompt,
-      stream: false,
-      think: false,
-      format: "json",
-      options: { temperature: 0.3, num_predict: 4000, num_ctx: 16384 },
-    }),
-    signal: AbortSignal.timeout(10 * 60_000),
-  });
-  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
-  const t = ((await res.json()).response || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-  const m = t.match(/\{[\s\S]*\}/);
+  const t = await generate(model, system, prompt, { temperature: 0.3, numPredict: 4000, numCtx: 16384 });
+  const m = t.match(/{[sS]*}/);
   return JSON.parse(m ? m[0] : t);
 }
 

@@ -7,6 +7,7 @@
  * editor tightens the voice lines to the reference's budgets (copyedit.mjs; kept only if the checks
  * improve). The user's change requests (feedback.json) are applied when revising.
  */
+import { generate } from "./ollama.mjs";
 import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
 import { copyEditPass } from "./copyedit.mjs";
@@ -14,27 +15,10 @@ import { styleBrief, styleText } from "./style.mjs";
 import { CATALOG, checkStoryboard, coreProblems, skeleton } from "./storyboard.mjs";
 import { loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
 
-const OLLAMA = "http://127.0.0.1:11434";
 const SOURCE_CHARS = 2600;
 
 async function ollama(model, system, prompt, { numPredict = 6000, temperature = 0.4 } = {}) {
-  const res = await fetch(`${OLLAMA}/api/generate`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model,
-      system,
-      prompt,
-      stream: false,
-      think: false,
-      format: "json",
-      options: { temperature, num_predict: numPredict, num_ctx: 24576 },
-    }),
-    signal: AbortSignal.timeout(15 * 60_000),
-  });
-  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
-  const data = await res.json();
-  return data.response || "";
+  return generate(model, system, prompt, { numPredict, temperature, numCtx: 24576 });
 }
 
 const SYSTEM = `You plan short product launch videos. You write a STORYBOARD as JSON, not a script for a template.
