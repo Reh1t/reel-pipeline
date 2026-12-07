@@ -58,9 +58,13 @@ export function storyboardHash(sb) {
 
 const words = (s) => (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
 /** True when `digits` appears in `text` as a number of its own ("48" matches "48.6 GB", not "248"). */
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 export const hasNumber = (text, digits) => {
   const escaped = digits.replace(/\./g, "\\.");
-  return new RegExp(`(^|[^\\d.])${escaped}(?!\\d)`).test(text);
+  if (new RegExp(`(^|[^\\d.])${escaped}(?!\\d)`).test(text)) return true;
+  // Small numbers are often written out in the research ("zero bytes", "two seconds").
+  const word = NUMBER_WORDS[Number(digits)];
+  return Boolean(word) && /^\d+$/.test(digits) && new RegExp(`\\b${word}\\b`, "i").test(text);
 };
 export const numbersIn = (s) => (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b|gb|tb|ms)?/gi) || []).map((n) => n.trim());
 
@@ -123,6 +127,11 @@ export function coreProblems(sb) {
     if (first > 2) out.push(`the core promise first appears in scene ${first + 1}; bring it into the first three scenes`);
     if (share < 0.35) out.push(`the core promise gets ${Math.round(share * 100)}% of the narration; give it at least 35% (2-4 scenes that show it)`);
   }
+  scenes.forEach((s, i) => {
+    if (i > 0 && s.scene === "end-card" && scenes[i - 1].scene === "end-card") {
+      out.push(`scenes ${i} and ${i + 1} are both end-cards; use ONE closing end-card whose line repeats the core promise and ends with the call to action`);
+    }
+  });
   const key = (t) => new Set((String(t).toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !STOP.has(w)));
   const last = scenes[scenes.length - 1];
   const promiseWords = key(promise);

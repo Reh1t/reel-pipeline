@@ -154,11 +154,18 @@ export function cleanText(v) {
  */
 export function factProblems(scene, example, researchText) {
   const research = researchText.toLowerCase().replace(/,/g, "");
+  // Words this product's own voice line and research use (rough stems: "copied" ~ "copying").
+  const stem = (w) => w.replace(/(ies|ied)$/, "y").replace(/(ing|ed|es|s)$/, "").slice(0, 5);
+  const ownWords = new Set(`${scene.say || ""} ${research}`.toLowerCase().match(/[a-z]{3,}/g)?.map(stem) || []);
+  const backed = (t) => {
+    const ws = t.toLowerCase().match(/[a-z]{3,}/g) || [];
+    return ws.length > 0 && ws.every((w) => ownWords.has(stem(w)));
+  };
   const exampleText = new Set(onScreenText(example).map(([, t]) => t.trim().toLowerCase()));
   const problems = [];
   for (const [key, text] of onScreenText(scene)) {
     const t = text.trim();
-    if (t.length > 3 && !commonWord(t) && exampleText.has(t.toLowerCase()) && !research.includes(t.toLowerCase().replace(/,/g, ""))) {
+    if (t.length > 3 && !commonWord(t) && exampleText.has(t.toLowerCase()) && !research.includes(t.toLowerCase().replace(/,/g, "")) && !backed(t)) {
       problems.push(`"${t}" (${key}) is copied from the example, not about this product`);
       continue;
     }
@@ -168,8 +175,8 @@ export function factProblems(scene, example, researchText) {
         break;
       }
     }
-    // Numbers that stand alone ("48.6 GB", "10x"), not digits inside names like "dataset_v1.png".
-    for (const m of t.matchAll(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)([kmb])?(?!\d)/gi)) {
+    // Numbers that stand alone ("48.6 GB", "10x"), not digits inside names like "dataset_v1.png" or "agent-2".
+    for (const m of t.matchAll(/(?<![\w.-])(\d[\d,]*(?:\.\d+)?)([kmb])?(?!\d)/gi)) {
       const n = m[1];
       const digits = n.replace(/,/g, "");
       if (m[2] && roundedFromResearch(Number(digits), m[2], research)) continue;
@@ -373,7 +380,7 @@ export function assemble(project, sb, brandName, examples) {
     script.scenes.push(buildScene(project.slug, s, examples[s.scene]));
     map.push(i);
   });
-  polish(script, { cta: sb.story?.cta });
+  polish(script, { cta: sb.story?.cta, brand: brandName });
   return { script, map };
 }
 
@@ -397,6 +404,7 @@ export function objectSubject(prompt) {
  * - every object-line object gets the one house style (clay-glass, cut out and trimmed);
  * - the branch graph is enlarged when it sits among the light metaphor scenes;
  * - the closing end-card always has a button (the story's call to action when the writer left it out);
+ * - an end-card always shows the product's name (it is the brand lockup, not a headline);
  * - neighbours never share a background tone, and object-lines alternate layout and motion;
  * - in metaphor videos every scene dissolves in over the previous one.
  */
@@ -405,7 +413,7 @@ const LAYOUTS = ["right", "left", "center"];
 const MOTIONS = ["float", "swing", "tilt"];
 const pickOther = (list, want, avoid) => (want && want !== avoid && list.includes(want) ? want : list.find((x) => x !== avoid));
 
-export function polish(script, { cta = "" } = {}) {
+export function polish(script, { cta = "", brand = "" } = {}) {
   const scenes = script.scenes;
   const metaphor = scenes.some((s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor");
   let prevTone = "";
@@ -414,6 +422,7 @@ export function polish(script, { cta = "" } = {}) {
   if (metaphor && script.music && typeof script.music === "object") script.music.arrange = true;
   scenes.forEach((s, j) => {
     const last = j === scenes.length - 1;
+    if (s.type === "end-card" && brand) s.name = brand;
     if (s.type === "end-card" && !last) delete s.cta;
     if (s.type === "end-card" && last && !s.cta && cta) s.cta = String(cta).split(/[.!]/)[0].trim().slice(0, 32);
     if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card", "file-meter"].includes(s.type)) {

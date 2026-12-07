@@ -600,3 +600,22 @@ test("the LOOK rule asks for the type-sky opener only in the metaphor look", asy
   assert.doesNotMatch(lookRule("cloud-os"), /type-sky|end-card|object-line/);
   assert.match(lookRule("cloud-os"), /Name the product on screen in the first scene/);
 });
+
+test("end-card always shows the product name; copied text backed by this product's line passes", async () => {
+  const { polish, factProblems: fp } = await import("./compose.mjs");
+  const s = polish({ scenes: [{ type: "type-sky", line: "x", say: "x" }, { type: "end-card", name: "Identity", tagline: "t", say: "Apply." }] }, { cta: "Apply", brand: "Acme Cloud" });
+  assert.equal(s.scenes[1].name, "Acme Cloud");
+  const ex = { branches: [{ name: "agent-1" }], caption: "0 bytes copied" };
+  assert.deepEqual(fp({ say: "Fork a drive per agent without copying data.", branches: [{ name: "agent-1" }], caption: "0 bytes copied" }, ex, "zero bytes of local disk"), []);
+  assert.ok(fp({ say: "Plan your week.", caption: "Prospect Pipeline" }, { caption: "Prospect Pipeline" }, "a calendar app").some((x) => x.includes("copied")));
+});
+
+test("two end-cards in a row are a story problem", async () => {
+  const { coreProblems: cp } = await import("./storyboard.mjs");
+  const sb = { story: { corePromise: "infinite space" }, scenes: [
+    { scene: "type-sky", role: "core", say: "Infinite space on any computer." },
+    { scene: "end-card", role: "core", say: "Acme. Infinite space." },
+    { scene: "end-card", role: "cta", say: "Apply for access." },
+  ] };
+  assert.ok(cp(sb).some((p) => p.includes("both end-cards")));
+});
