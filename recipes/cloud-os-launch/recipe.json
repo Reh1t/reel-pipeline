@@ -3,7 +3,7 @@
  "name": "Template A — Soft Sky OS",
  "version": "0.1.0",
  "status": "draft (Phase 1, 2026-12-05)",
- "source": "Gold master out/heyclicky_nollaframe_16x9.mp4 (38.6 s, approved), with its three known flaws fixed: weak hook, loud SFX and the frozen Notes beat. Style family is close to the Roshan Studio concept reels.",
+ "source": "The approved 16:9 gold master (38.6 s), with its three known flaws fixed: weak hook, loud SFX and the frozen Notes beat. Style family: soft-sky desktop concept reels.",
  "fits": "Consumer or prosumer software with a friendly personality: desktop assistants, AI companions, creative tools. Needs a mascot or a strong logo mark. Poor fit for serious B2B or infrastructure products; use Template C there.",
  "aspect": [
   "16:9"
@@ -41,7 +41,7 @@
    "accent": "brand accent, used on one word or element per scene, never as a large fill"
   },
   "light_dark_sequence": "sky → paper → paper → paper → paper → INK → sky → paper → paper → NAVY. Exactly one dark beat in the middle, plus the navy outro.",
-  "type": "Inter for UI and body; display lines in Inter 600 with a tight -2% track; lowercase product name if the brand writes it so ('heyclicky'). Max one display line per screen.",
+  "type": "Inter for UI and body; display lines in Inter 600 with a tight -2% track; lowercase product name if the brand writes it so ('acme cloud'). Max one display line per screen.",
   "motion_rules": [
    "Something moves at least every 1.2 s. Hard fail above 3 s; inside the first 3 s nothing sits still longer than 1 s.",
    "Text appears by typing (opener, bookend) or rolling words (grid). Never a static full paragraph that the viewer must read; notes-highlight shows texture, and only the highlighted line is meant to be read.",
@@ -96,7 +96,7 @@
      "kind": "copy",
      "max_chars": 22,
      "rule": "The product greeting the viewer, in the brand's voice (kaomoji only if the brand uses them)",
-     "example": "hey, Rehan! (^~^)"
+     "example": "hey, Jordan! (^~^)"
     },
     "stickers": {
      "kind": "choice",
@@ -139,7 +139,7 @@
      "kind": "copy",
      "max_chars": 40,
      "rule": "The product asking the user something friendly",
-     "example": "hey Rehan, what should we build? (^~^)"
+     "example": "hey Jordan, what should we build? (^~^)"
     },
     "mascotImage": {
      "kind": "asset",
@@ -160,7 +160,7 @@
      "kind": "copy",
      "max_words": 14,
      "rule": "'{Product} lives on/in {place} — it {core ability}.' The first time the name is spoken.",
-     "example": "Hey Clicky lives on your Mac — it sees everything happening on your screen."
+     "example": "Acme Cloud lives on your desktop — it sees everything happening on your screen."
     }
    }
   },
@@ -187,7 +187,7 @@
       3
      ],
      "rule": "Each window = one real app the audience uses + a chat {user ask ≤ 10 words, reply ≤ 8 words}. Use kinds code/image/table/browser to vary texture.",
-     "example": "NollaFrame Studio (code) · Preview (image) · Launch Stack (table)"
+     "example": "Acme Studio (code) · Preview (image) · Launch Stack (table)"
     },
     "wallpaperAiImage": {
      "kind": "asset",
@@ -225,19 +225,19 @@
       7
      ],
      "rule": "Texture text in the product's voice; only highlightLine needs to be read",
-     "example": "Meet HeyClicky … / But HeyClicky doesn't just answer questions. / …"
+     "example": "Meet Acme Cloud … / But Acme Cloud doesn't just answer questions. / …"
     },
     "highlightLine": {
      "kind": "copy",
      "max_words": 7,
      "rule": "The turn: 'But {product} doesn't just {X}.'",
-     "example": "But HeyClicky doesn't just answer questions."
+     "example": "But Acme Cloud doesn't just answer questions."
     },
     "say": {
      "kind": "copy",
      "max_words": 9,
      "rule": "Speak only the turn",
-     "example": "But Hey Clicky doesn't just answer questions."
+     "example": "But Acme Cloud doesn't just answer questions."
     }
    }
   },
@@ -263,12 +263,12 @@
     "closingText": {
      "kind": "copy",
      "max_words": 12,
-     "example": "and your Clicky helps NollaFrame ship every frame for you."
+     "example": "and your assistant ships every frame for you."
     },
     "say": {
      "kind": "copy",
      "max_words": 14,
-     "example": "Give it a goal, and your Clicky can help complete the work for you."
+     "example": "Give it a goal, and your assistant can help complete the work for you."
     }
    }
   },
@@ -300,7 +300,7 @@
     "headlineBottom": {
      "kind": "copy",
      "max_words": 2,
-     "example": "own Clickys"
+     "example": "own assistants"
     },
     "packs": {
      "kind": "asset",
@@ -309,7 +309,7 @@
     "say": {
      "kind": "copy",
      "max_words": 10,
-     "example": "Create your own Clickys, for every kind of work."
+     "example": "Create your own assistants, for every kind of work."
     }
    }
   },
@@ -335,7 +335,7 @@
      "example": [
       {
        "title": "Remember their purpose",
-       "subtitle": "Each Clicky remembers your workflow, branding, and goal."
+       "subtitle": "Each assistant remembers your workflow, branding, and goal."
       },
       {
        "title": "Keep Context",
@@ -416,29 +416,29 @@
     "end hold 2–3 s"
    ],
    "fixed": {
-    "variant": "nollaframe",
+    "variant": "lockup",
     "creditPrefix": "MADE BY"
    },
    "slots": {
     "leadTitle": {
      "kind": "copy",
      "rule": "'Meet {product}' in the brand's casing",
-     "example": "Meet heyclicky"
+     "example": "Meet acme cloud"
     },
     "leadSubheading": {
      "kind": "copy",
-     "example": "Made by NollaFrame"
+     "example": "Made by Acme Studio"
     },
     "subtitle": {
      "kind": "copy",
      "max_words": 10,
      "rule": "CTA or URL when the brief has one",
-     "example": "heyclicky.com"
+     "example": "acme.example"
     },
     "say": {
      "kind": "copy",
      "max_words": 8,
-     "example": "Meet Hey Clicky. Animated by Nolla Frame."
+     "example": "Meet Acme Cloud. Animated by Acme Studio."
     }
    }
   }

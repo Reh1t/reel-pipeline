@@ -7,16 +7,16 @@
  *
  * Usage:
  *   node scripts/generate-script.mjs \
- *     --product-url  "https://heyclicky.com" \
- *     --title        "HeyClicky" \
- *     --brand        "NollaFrame" \
- *     --user         "Rehan" \
+ *     --product-url  "https://acme.example" \
+ *     --title        "Acme Cloud" \
+ *     --brand        "Acme Studio" \
+ *     --user         "Jordan" \
  *     --aspect       "16:9" \
  *     --preset       "product-launch" \
  *     --backend      "auto|ollama|stub" \
  *     --model        "qwen3.5:9b" \
  *     --research-dir "out/research" \
- *     --out          "examples/generated-heyclicky.json" \
+ *     --out          "examples/generated-acme.json" \
  *     --render
  */
 
@@ -57,8 +57,8 @@ const referenceUrl   = args["reference-url"]   ? String(args["reference-url"])  
 const referenceVideo = args["reference-video"] ? String(args["reference-video"]) : "";
 const referenceNotes = args["reference-notes"] ? String(args["reference-notes"]) : "";
 const title          = String(args.title   || "Your Product");
-const brand          = String(args.brand   || "NollaFrame");
-const user           = String(args.user    || "Rehan");
+const brand          = String(args.brand   || "Acme Studio");
+const user           = String(args.user    || "Jordan");
 const aspect         = String(args.aspect  || "16:9");
 const preset         = String(args.preset  || "product-launch");
 const backend        = String(args.backend || "auto");
@@ -257,7 +257,7 @@ function buildReferenceTemplate(hookSay) {
             title: `${title} — in action`,
             chat: {
               user: "REPLACE: a real user question from the product page",
-              reply: "REPLACE: what HeyClicky does in response",
+              reply: "REPLACE: what the product does in response",
             },
             lines: [
               { code: "REPLACE: a real code or config line from the product", accent: true },
@@ -285,7 +285,6 @@ function buildReferenceTemplate(hookSay) {
       },
       {
         type: "logo-draw",
-        brand: "nollaframe",
         say: `Meet ${title}. Animated by ${brand}.`,
         leadTitle: `Meet ${title}`,
         leadRatio: 0.34,
