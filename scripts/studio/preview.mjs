@@ -79,6 +79,11 @@ export async function renderPreviews(slug, { only = null, log = (m) => process.s
   const url = await serveUrl(log);
   const outDir = path.join(dir, "previews");
   fs.mkdirSync(outDir, { recursive: true });
+  // Stills of scenes that no longer exist (the storyboard got shorter) would show on the review page.
+  for (const f of fs.readdirSync(outDir)) {
+    const n = Number(/^scene-(\d+)\.png$/.exec(f)?.[1]);
+    if (n > sb.scenes.length) fs.rmSync(path.join(outDir, f));
+  }
   const index = readJSON(path.join(outDir, "index.json"), {});
   const errors = readJSON(path.join(outDir, "errors.json"), {});
   const done = [];

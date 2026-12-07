@@ -37,8 +37,8 @@ export function skeleton(project) {
       proofPoints: [{ claim: "", sources: [] }],
       tone: "",
     },
-    story: { message: "", hook: "", arc: [""], cta: "", format: "16:9", targetSec: 40, styleNotes: "" },
-    scenes: [{ id: 1, say: "", shows: "", proves: "", scene: "", fit: "template", newSceneNeed: "" }],
+    story: { corePromise: "", message: "", hook: "", arc: [""], cta: "", format: "16:9", targetSec: 40, styleNotes: "" },
+    scenes: [{ id: 1, role: "", say: "", shows: "", proves: "", scene: "", fit: "template", newSceneNeed: "" }],
     openQuestions: [],
   };
 }
@@ -72,6 +72,35 @@ export const numbersIn = (s) => (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b
  * @param sources  { P1: "page text…", REF: "…" } — text the claims may cite
  * @param ref      reference summary (reference.json) or null
  */
+/**
+ * Is the video about one thing? The core promise must exist, arrive within the first three scenes,
+ * get at least 35% of the narration, and come back in the closer. Old storyboards without roles are skipped.
+ */
+export function coreProblems(sb) {
+  const scenes = sb?.scenes || [];
+  if (!scenes.some((s) => s.role)) return [];
+  const out = [];
+  const promise = String(sb.story?.corePromise || "").trim();
+  if (!promise) out.push("story.corePromise is empty: name the one thing that makes this product different");
+  const total = scenes.reduce((n, s) => n + words(s.say), 0) || 1;
+  const core = scenes.filter((s) => s.role === "core");
+  const share = core.reduce((n, s) => n + words(s.say), 0) / total;
+  const first = scenes.findIndex((s) => s.role === "core");
+  if (!core.length) out.push('no scene has role "core": the core promise is never shown');
+  else {
+    if (first > 2) out.push(`the core promise first appears in scene ${first + 1}; bring it into the first three scenes`);
+    if (share < 0.35) out.push(`the core promise gets ${Math.round(share * 100)}% of the narration; give it at least 35% (2-4 scenes that show it)`);
+  }
+  const key = (t) => new Set((String(t).toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !STOP.has(w)));
+  const last = scenes[scenes.length - 1];
+  const promiseWords = key(promise);
+  if (promise && last && ![...key(`${last.say} ${JSON.stringify(last.screen || {})}`)].some((w) => promiseWords.has(w))) {
+    out.push("the closer doesn't repeat the core promise");
+  }
+  return out;
+}
+const STOP = new Set(["your", "with", "that", "this", "from", "they", "have", "every", "into", "than", "what", "just", "more", "it's", "without"]);
+
 export function checkStoryboard(sb, sources = {}, ref = null) {
   const errors = [];
   const warnings = [];
@@ -161,10 +190,11 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
     if (s.scene === "branch-graph" && !/\b(fork|branch|version|revert|rewind|undo|history|roll ?back|copy|copies|merge)/i.test(`${s.say} ${s.shows}`)) {
       warnings.push(`${tag}: "branch-graph" only proves forks, branches, versions or rewinds; pick another scene for "${String(s.say).slice(0, 50)}"`);
     }
-    if (s.scene === "type-sky" && s.screen?.line && !s.screen.line.includes("{chip}")) {
-      warnings.push(`${tag}: the hook doesn't name the product; put {chip} in its line`);
+    if (s.scene === "type-sky" && s.screen?.line && !s.screen.line.includes("{chip}") && sb.scenes[i + 1]?.scene !== "end-card") {
+      warnings.push(`${tag}: the hook doesn't name the product; put {chip} in its line or follow it with an end-card title`);
     }
   });
+  for (const p of coreProblems(sb)) warnings.push(p);
   // The product must be named on screen in the first seconds.
   const first = sb.scenes?.[0]?.scene;
   const metaphor = (sb.scenes || []).some((s) => CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor");

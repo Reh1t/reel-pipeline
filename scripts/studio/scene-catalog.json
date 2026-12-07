@@ -296,6 +296,24 @@
         "emphasis",
         "skyAiImage prompt (painted landscape sky, no text)"
       ]
+    },
+    {
+      "id": "file-meter",
+      "family": "metaphor",
+      "minSec": 3.2,
+      "shows": "A glass file card: the file's real size counts up (e.g. 48.6 GB) while a second meter holds still (e.g. 'On disk: Zero bytes'), with up to 3 more files drifting beside it and a short typed line.",
+      "proves": "A number that grows while another stays fixed: storage that doesn't use local disk, files bigger than the machine, quotas, a cost that stays at zero. Use the product's own file names and numbers from the sources.",
+      "cannotShow": "Speed, collaboration between people or agents, branching, security, or anything without two numbers.",
+      "slots": [
+        "line (max 9 words)",
+        "file {name, size, kind video|folder|doc}",
+        "files (up to 3 {name, size})",
+        "sizeLabel",
+        "holdLabel",
+        "holdValue",
+        "emphasis",
+        "tone"
+      ]
     }
   ]
 }

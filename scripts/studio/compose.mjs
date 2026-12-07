@@ -423,7 +423,7 @@ export function polish(script, { cta = "" } = {}) {
     const last = j === scenes.length - 1;
     if (s.type === "end-card" && !last) delete s.cta;
     if (s.type === "end-card" && last && !s.cta && cta) s.cta = String(cta).split(/[.!]/)[0].trim().slice(0, 32);
-    if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card"].includes(s.type)) {
+    if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card", "file-meter"].includes(s.type)) {
       s.tone = pickOther(TONES, s.tone, prevTone);
       prevTone = s.tone;
     } else {

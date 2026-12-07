@@ -44,6 +44,7 @@ import { ObjectLineScene } from "./scenes/ObjectLineScene";
 import { EndCardScene } from "./scenes/EndCardScene";
 import { TileLineScene } from "./scenes/TileLineScene";
 import { TypeSkyScene } from "./scenes/TypeSkyScene";
+import { FileMeterScene } from "./scenes/FileMeterScene";
 import { OrbAgentsScene } from "./scenes/OrbAgentsScene";
 import { ChecklistScene } from "./scenes/ChecklistScene";
 import { WordSwapScene } from "./scenes/WordSwapScene";
@@ -351,6 +352,8 @@ const SceneVisual: React.FC<{
       return <ChecklistScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
     case "word-swap":
       return <WordSwapScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "file-meter":
+      return <FileMeterScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
     case "type-sky":
       return <TypeSkyScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
     case "tile-line":

@@ -58,6 +58,7 @@ const SCENE_TYPES = new Set([
   "end-card",
   "tile-line",
   "type-sky",
+  "file-meter",
   "orb-agents",
   "checklist",
   "word-swap",
@@ -337,6 +338,12 @@ function validateScriptFile(filePath) {
         if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (word-swap) 'tone' must be mist, sky or paper.`);
         if (typeof scene.lead !== "string" || !scene.lead.trim()) errors.push(`${label} (word-swap) requires 'lead'.`);
         if (!Array.isArray(scene.words) || scene.words.length < 2 || scene.words.length > 4 || scene.words.some((x) => typeof x !== "string" || !x.trim() || x.length > 14)) errors.push(`${label} (word-swap) 'words' must be 2 to 4 short strings (max 14 characters).`);
+        break;
+      case "file-meter":
+        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 9) errors.push(`${label} (file-meter) requires 'line': at most 9 words.`);
+        if (!scene.file || typeof scene.file.name !== "string" || typeof scene.file.size !== "string") errors.push(`${label} (file-meter) requires 'file': { name, size }.`);
+        if (scene.files && (!Array.isArray(scene.files) || scene.files.length > 3)) errors.push(`${label} (file-meter) 'files' is at most 3 { name, size }.`);
+        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (file-meter) tone must be mist, sky or paper.`);
         break;
       case "type-sky":
         if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 10) errors.push(`${label} (type-sky) requires 'line': at most 10 words.`);

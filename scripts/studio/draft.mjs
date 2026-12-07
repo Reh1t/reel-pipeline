@@ -9,7 +9,7 @@
 import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
 import { styleBrief, styleText } from "./style.mjs";
-import { CATALOG, checkStoryboard, skeleton } from "./storyboard.mjs";
+import { CATALOG, checkStoryboard, coreProblems, skeleton } from "./storyboard.mjs";
 import { loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
 
 const OLLAMA = "http://127.0.0.1:11434";
@@ -44,13 +44,14 @@ Rules:
 4. Coverage: the scenes together must show every key feature, not just one.
 5. Style: follow the USER IDEA, and follow the STYLE BRIEF numbers exactly (number of scenes, length, words per scene, hook length and kind, light/dark rhythm). The brief describes another video's style only: never reuse its words, product or claims. Product facts win over the idea if they conflict; put conflicts in "openQuestions".
 6. Voice lines: plain spoken English, 8-24 words per scene, spell out awkward tokens (e.g. "Space F S", "S Q L").
-7. Output JSON only, with exactly these keys:
+7. Core promise: before writing scenes, find the ONE thing that makes this product different. It is usually the homepage headline, the line under it, and the demo the page spends the most space on. Write it in "story.corePromise" in plain words a non-expert understands. The video is ABOUT it: the hook sets up the pain it removes; the next 2-4 scenes (at least 40% of the narration) say it and SHOW it with the product's own numbers and examples; other features come after as short support, one scene each, tied back to it; the closer repeats it. Mark each scene's "role": "hook", "core", "support" or "cta". After watching, a viewer must be able to say the core promise in one sentence.
+8. Output JSON only, with exactly these keys:
 {
   "findings": {"oneLiner": "", "audience": "", "problem": "", "tone": "",
     "features": [{"name": "", "detail": "", "proofShot": "", "sources": ["P1"]}],
     "proofPoints": [{"claim": "", "sources": ["P1"]}]},
-  "story": {"message": "", "hook": "", "arc": ["", ""], "cta": "", "format": "16:9", "targetSec": 40, "styleNotes": ""},
-  "scenes": [{"id": 1, "say": "", "shows": "", "proves": "", "scene": "", "fit": "template|adapt|new", "newSceneNeed": ""}],
+  "story": {"corePromise": "", "message": "", "hook": "", "arc": ["", ""], "cta": "", "format": "16:9", "targetSec": 40, "styleNotes": ""},
+  "scenes": [{"id": 1, "role": "hook|core|support|cta", "say": "", "shows": "", "proves": "", "scene": "", "fit": "template|adapt|new", "newSceneNeed": ""}],
   "openQuestions": [""]
 }`;
 
@@ -142,14 +143,16 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
   const known = new Set(CATALOG.scenes.filter(inLook(look)).map((c) => c.id));
   const gapErrors = (x) =>
     catalogOnly || look ?x.scenes.filter((s) => !known.has(s.scene)).map((s) => `scene ${s.id}: pick one catalog scene id; "new" and empty are not allowed in this draft`) : [];
-  const problems = [...check.errors, ...gapErrors(sb)];
+  // A new draft must be built around one promise (old storyboards only get warnings).
+  const storyErrors = (x) => coreProblems(x).map((p) => `${p} (rule 7)`);
+  const problems = [...check.errors, ...gapErrors(sb), ...storyErrors(sb)];
   if (problems.length) {
     log(`[draft] ${problems.length} problem(s); asking the writer to fix them once…`);
     const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
     try {
       const fixed = normalize(parse(await ollama(model, SYSTEM, fix)), slug, model);
       const c2 = checkStoryboard(fixed, sources, ref);
-      if (c2.errors.length + gapErrors(fixed).length <= problems.length) {
+      if (c2.errors.length + gapErrors(fixed).length + storyErrors(fixed).length <= problems.length) {
         keepScreens(fixed, previous);
         [sb, check] = [fixed, c2];
       }

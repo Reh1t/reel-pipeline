@@ -572,6 +572,23 @@ export type ChecklistSceneData = SceneTimingFields & {
   tone?: LightTone;
 };
 
+export type FileMeterSceneData = SceneTimingFields & {
+  type: "file-meter";
+  /** Typed beside the card (max 9 words). */
+  line: string;
+  emphasis?: string[];
+  /** The file whose size counts up, e.g. { name: "A003_C001_4K.mov", size: "48.6 GB", kind: "video" }. */
+  file: { name: string; size: string; kind?: "video" | "folder" | "doc" };
+  /** Up to 3 more files drifting beside it. */
+  files?: { name: string; size: string }[];
+  /** Label of the growing meter (default "Size"). */
+  sizeLabel?: string;
+  /** Label and value of the meter that holds still (default "On disk" / "Zero bytes"). */
+  holdLabel?: string;
+  holdValue?: string;
+  tone?: LightTone;
+};
+
 export type WordSwapSceneData = SceneTimingFields & {
   type: "word-swap";
   lead: string;
@@ -670,6 +687,7 @@ export type ResolvedScene =
   | ObjectLineSceneData
   | EndCardSceneData
   | TypeSkySceneData
+  | FileMeterSceneData
   | OrbAgentsSceneData
   | ChecklistSceneData
   | WordSwapSceneData

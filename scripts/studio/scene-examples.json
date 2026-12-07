@@ -371,5 +371,32 @@
     },
     "emotion": "story",
     "pauseAfterSec": 0.4
+  },
+  "file-meter": {
+    "type": "file-meter",
+    "line": "A huge archive. Zero bytes on disk.",
+    "emphasis": [
+      "Zero"
+    ],
+    "file": {
+      "name": "archive-2026.zip",
+      "size": "12.4 GB",
+      "kind": "folder"
+    },
+    "files": [
+      {
+        "name": "photos",
+        "size": "3.1 GB"
+      },
+      {
+        "name": "renders",
+        "size": "880 MB"
+      }
+    ],
+    "holdLabel": "On disk",
+    "holdValue": "Zero bytes",
+    "tone": "sky",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
   }
 }

@@ -401,3 +401,16 @@ test("brandNameOf: a product given as text is named from its first sentence", as
   fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ brand: "Northwind", product: { url: "", info: "it tracks things" } }));
   assert.equal(brandNameOf("x", dir), "Northwind");
 });
+
+test("coreProblems: the core promise must come early, get enough narration and return in the closer", async () => {
+  const { coreProblems } = await import("./storyboard.mjs");
+  const sc = (role, say) => ({ role, say });
+  const bad = { story: { corePromise: "Infinite space on any computer" }, scenes: [sc("hook", "Out of room again on this laptop?"), sc("support", "Agents share one live drive in milliseconds."), sc("support", "Fork a drive for every agent."), sc("support", "Revert any file instantly."), sc("core", "Zero bytes on disk."), sc("cta", "Apply for access today.")] };
+  const p = coreProblems(bad);
+  assert.ok(p.some((x) => x.includes("first appears in scene 5")), p.join("\n"));
+  assert.ok(p.some((x) => x.includes("% of the narration")), p.join("\n"));
+  assert.ok(p.some((x) => x.includes("closer")), p.join("\n"));
+  const good = { story: { corePromise: "Infinite space on any computer" }, scenes: [sc("hook", "Out of room again?"), sc("core", "SpaceFS gives any computer infinite space."), sc("core", "A forty eight gigabyte video uses zero bytes on disk."), sc("support", "Agents share one drive."), sc("cta", "Infinite space on any computer. Apply for access.")] };
+  assert.deepEqual(coreProblems(good), []);
+  assert.deepEqual(coreProblems({ scenes: [{ say: "old storyboard" }] }), []);
+});
