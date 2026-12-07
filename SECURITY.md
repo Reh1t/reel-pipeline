@@ -1,22 +1,30 @@
-# Security & Privacy Policy
+# Security policy
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-If you discover a security vulnerability (for example, command/path injection in local build scripts, unsafe handling of untrusted `video.json` inputs, or dependency vulnerabilities), please **do not open a public issue**.
+Please **don't open a public issue** for security problems. Report them privately through GitHub:
+**Security → Advisories → [Report a vulnerability](https://github.com/Reh1t/reel-pipeline/security/advisories/new)**.
 
-Instead, report it privately via **GitHub Security Advisories** (`Security` -> `Advisories` -> `Report a vulnerability` on this repository).
+Include the affected file(s), steps or a proof of concept, and the impact you expect. This is a
+volunteer-run project, so there's no fixed response time, but reports are taken seriously.
 
-Please include:
-- A clear description of the issue and affected file(s)
-- Reproduction steps or proof-of-concept payload
-- Potential impact
+## What's in scope
 
----
+`reel-pipeline` runs entirely on your machine, but it does handle untrusted input:
 
-## Voice Data & Local Privacy Hygiene
+- **Product web pages** loaded by a headless Chrome/Edge during research, and their text passed to the
+  local LLM.
+- **Reference videos and links** downloaded with yt-dlp and processed with ffmpeg.
+- **LLM output** (storyboards, on-screen text) that becomes `video.json` and file names.
+- **The review page**, an HTTP server bound to `127.0.0.1` that can edit and approve a storyboard.
+- **Build scripts** (`make.ps1`, `make.sh`, Python helpers) that spawn ffmpeg, ComfyUI and Remotion.
 
-Because `reel-pipeline` integrates with local voice cloning (`ChatterboxTTS`), contributors and users should follow these precautions:
+Examples of what to report: command or path injection through any of the above, the review server
+reachable from another machine, or a storyboard that can write outside `out/` or `public/`.
 
-1. **Never commit raw voice samples (`my_voice.*`, `voices/`, `*.m4a`, `*.wav`) or generated audio (`public/audio/`)** to public repositories or pull requests. Keep `.gitignore` rules intact.
-2. **Only clone voices you own or have explicit consent to use.**
-3. **Treat untrusted `video.json` scripts cautiously** before running automated renders or shell commands in shared environments.
+## Keeping your own data private
+
+- Never commit voice samples (`my_voice.*`, `voices/`), generated audio or video (`public/audio/`,
+  `public/generated/`, `out/`), reference videos or their frames. `.gitignore` covers these.
+- Only clone voices you own or have explicit consent to use.
+- Treat `video.json` files and storyboards from strangers like code: read them before you build them.

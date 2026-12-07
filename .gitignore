@@ -19,6 +19,8 @@ voices/
 *.mp3
 *.wav
 *.mp4
+# ...except the README demo (a render of a fictional product, made by this repo)
+!.github/media/*.mp4
 public/audio/
 public/clips/
 public/generated/

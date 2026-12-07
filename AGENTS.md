@@ -26,7 +26,7 @@ Rules that keep it honest:
 
 ## Changing scenes (`src/`)
 
-- A new scene needs: a component in `src/scenes/`, a type in `src/types.ts` (and the `Scene` union), a
+- A new scene needs: a component in `src/scenes/`, a type in `src/types.ts` (and the `ResolvedScene` union), a
   case in `src/Composition.tsx`, checks in `scripts/validate-script.mjs`, an entry in
   `scripts/studio/scene-catalog.json` (what it shows, proves, cannot show, `minSec`) and a neutral
   (fictional "Acme") example in `scripts/studio/scene-examples.json`.
@@ -40,7 +40,7 @@ Rules that keep it honest:
 ## Hand-written videos (lower level)
 
 Write a `video.json` (schema: `src/types.ts`, examples in `examples/`), then
-`.\make.ps1 -Script my.json -Out out/my.mp4` (Windows) or `./make.sh my.json out/my.mp4`.
+`.\make.ps1 -Script my.json -Out out/my.mp4` (Windows) or `./make.sh --script my.json --out out/my.mp4`.
 
 - Don't set `seconds` or `audio`; `voice.py` measures the voice and writes `public/video.resolved.json`.
 - Keep `say` to ~8–24 words per scene and spell out awkward tokens ("Space F S", "S Q L").

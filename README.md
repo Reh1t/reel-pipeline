@@ -1,14 +1,58 @@
 # reel-pipeline
 
-> A local launch-video studio. Give it your product, a reference video whose style you like, and your idea. It researches the product, writes the story and storyboard, shows you every scene as a still, and renders the video **only after you approve**. Voice, images, motion, sound and QA all run on your own machine: **$0 per video, no cloud services.**
+> **A launch-video studio that runs on your own GPU.** Give it your product, a video whose style you like,
+> and your idea. It researches the product, writes a storyboard around the product's core promise, shows you
+> every scene as a still, and renders a motion-design launch video **only after you approve**, with voice,
+> generated 3D objects, sound effects, music and a measured QA report.
+> **$0 per video. No cloud models, no API keys, no subscriptions.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-blue.svg)](https://www.remotion.dev/)
-[![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-brightgreen.svg)](#quickstart)
+[![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-brightgreen.svg)](#faq)
+[![Status: v0.1 MVP](https://img.shields.io/badge/Status-v0.1_MVP-orange.svg)](./CHANGELOG.md)
+
+**Who it's for:** founders, indie hackers and developers who need a launch or feature video, have a
+reasonably recent NVIDIA GPU, and would rather approve a storyboard than learn After Effects or pay per
+render.
+
+---
+
+## See it
+
+<!--
+  Demo media: drop a short render here before launch (a fictional product, made with this repo):
+    .github/media/demo.gif  (inline preview, keep it under ~10 MB)
+    .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
+  Never use footage or frames from a reference video, and never a real brand you don't own.
+-->
+<p align="center">
+  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="A launch video made by reel-pipeline" width="720"></a>
+</p>
+
+Three looks ship today:
+
+| Look | Feel | Scenes |
+| --- | --- | --- |
+| `metaphor` | light, calm, premium launch film: one clay-glass 3D object per idea | `type-sky`, `end-card`, `object-line`, `tile-line`, `orb-agents`, `checklist`, `word-swap`, `branch-graph`, `file-meter` |
+| `cloud-os` | desktop-OS product demo: sky, windows, mascot | `sky-opener`, `spatial-desktop`, `finder-info`, `notes-highlight`, `customizer-split`, `sky-rail`, `interactive-grid`, `mascot-orb`, `dot-orbit`, `logo-draw` |
+| reel (9:16) | fast vertical developer reels, 1080x1920 | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` |
+
+The studio makes 16:9 videos. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
+and follows that look's rules. Without `--look`, it picks from the whole scene catalog, `cloud-os` scenes
+included. Reels are written by hand as a `video.json` (see
+[Lower level](#lower-level-hand-written-videojson)); the studio can only borrow a few reel scenes.
 
 ---
 
 ## How it works
+
+**1. Tell it.** A product URL (or the facts as text), a reference video for style, and your idea.
+
+**2. Approve.** It researches, drafts the storyboard and shows one still per scene in your browser. You
+edit or ask for changes until it's right. Nothing expensive runs before you press Approve.
+
+**3. Render.** Voice, generated objects, render, mastering and QA run locally. You get an MP4 and a
+pass/warn/fail report.
 
 ```text
  1 intake      product URL or facts  +  reference video (style only)  +  your idea
@@ -18,11 +62,13 @@
  3c stills     one preview frame per scene (no voice, no AI images yet: cheap)
  4 approve     you review, edit or request changes in the browser; Approve stays locked until it can render
  5 build       voice (Kokoro) → AI objects/backgrounds (FLUX via ComfyUI) → Remotion render → mastering
- 6 QA          voice/SFX/music stems + 20 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
+ 6 QA          voice/SFX/music stems + 21 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
 ```
 
-Nothing expensive happens before step 4, and nothing changes after it: the video script is copied from the
-approved storyboard with no model in between. Edit the storyboard and the approval is void.
+Nothing changes after step 4: the video script is copied from the approved storyboard with no model in
+between. Edit the storyboard and the approval is void.
+
+---
 
 ## Quickstart
 
@@ -33,7 +79,7 @@ npm install
 node scripts/studio.mjs doctor          # checks every local tool and tells you how to fix what's missing
 ```
 
-Then make a video:
+Install what `doctor` asks for (see [Prerequisites](#prerequisites)), then make a video:
 
 ```bash
 node scripts/studio.mjs start \
@@ -43,93 +89,186 @@ node scripts/studio.mjs start \
   --look metaphor
 ```
 
-`start` creates the project, researches, drafts the storyboard, renders the stills and opens the review page
-(http://127.0.0.1:4317). Approve there, then:
+`start` creates the project, researches, drafts the storyboard, renders the stills and serves the review page
+at http://127.0.0.1:4317 (open it in your browser). Approve there, then:
 
 ```bash
-node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic)
+node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic, no model)
 node scripts/studio.mjs build  <slug>   # voice, images, render, master, QA → out/projects/<slug>/<slug>.mp4
 ```
 
 No website? Pass the facts instead: `--info "What it is, what it does, numbers you can prove…"`.
+Projects live in `out/projects/<slug>/` (not in git).
 
-### Prerequisites
+---
+
+## Prerequisites
 
 | Tool | Why | Required |
 | --- | --- | --- |
-| Node.js 20+ and `npm install` | Remotion render, studio | yes |
+| Node.js 20.19+ / 22.13+ / 24+ and `npm install` | Remotion render, studio | yes |
 | ffmpeg / ffprobe on PATH | encode, measure, master | yes |
 | Python 3.11 venv in `.venv` with `requirements.txt` (install PyTorch first) | Kokoro voice, SFX, mastering, QA | yes |
 | [Ollama](https://ollama.com) + `ollama pull qwen3.5:9b` | storyboard and on-screen writer | yes |
-| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | optional (placeholders without it) |
+| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 klein (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | for `build` of any storyboard with generated images (the `metaphor` and `cloud-os` looks use them); preview stills work without it |
 | Chrome or Edge | product research | optional (use `--info`) |
 | `.venv-whisper` with `requirements-whisper.txt` | reference transcripts, QA word timing | optional |
 
-Tested on Windows 11 with an 8 GB RTX 3070 Ti; GPU jobs run one at a time.
-
-**Windows:**
+**Python venv (Windows):**
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install torch==2.6.0+cu124 torchaudio==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-**Linux / macOS:**
+**Python venv (Linux / macOS):**
 ```bash
 python3.11 -m venv .venv
 .venv/bin/python -m pip install torch==2.6.0 torchaudio==2.6.0
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-## Looks (templates)
+**ComfyUI models.** `assets.py` starts ComfyUI headless on its own (`--lowvram`, 127.0.0.1); you don't
+need to keep it running. It expects ComfyUI's own venv at `$COMFYUI_DIR/.venv`, the
+[ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) custom node, and these files:
 
-| Look | Scenes | Feel |
+| File | Folder under `$COMFYUI_DIR/models/` | Used for |
 | --- | --- | --- |
-| `metaphor` | `end-card` (title + closer), `object-line` (one clay-glass 3D object per idea, word-timed type), `tile-line` (typed line + drifting product nouns), `orb-agents`, `checklist`, `word-swap`, `branch-graph` | light, calm, premium launch film |
-| `cloud-os` | `sky-opener`, `spatial-desktop`, `finder-info`, `notes-highlight`, `customizer-split`, `sky-rail`, `interactive-grid`, `mascot-orb`, `dot-orbit`, `logo-draw` | desktop-OS product demo |
-| reel (9:16) | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` | fast developer reels |
+| `flux-2-klein-4b-Q4_K_M.gguf` | `diffusion_models/` | still images and 3D objects |
+| `Qwen3-4B-Q4_K_M.gguf` | `text_encoders/` | FLUX.2 text encoder |
+| `flux2-vae.safetensors` | `vae/` | FLUX.2 VAE |
+| `ltxv-2b-0.9.8-distilled-fp8.safetensors` | `checkpoints/` | motion loops (LTX-Video), only scenes that ask for one |
+| `t5-v1_1-xxl-encoder-Q4_K_M.gguf` | `text_encoders/` | LTX-Video text encoder |
 
-The storyboard rules keep videos varied: a scene type may appear at most twice (`object-line` four times),
-and the metaphor look opens on the product name. Every generated object gets one house style, so a video
-never mixes realistic metal with clay-glass.
+Generated images are cached in `public/generated/` (keyed by their prompt and settings), so rebuilding a
+video doesn't regenerate them.
+
+**Optional voices.** Kokoro is the default narrator. If `chatterbox-tts` is installed and a `my_voice.wav`
+(10–15 s, clean) sits in the repo root, `voice.py` clones that voice instead. Only clone voices you own or
+have consent to use; `my_voice.*` and `voices/` are gitignored.
+
+---
+
+## Hardware and platforms
+
+- **Tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM). GPU jobs run one at a time (writer,
+  voice, image generation), so 8 GB is enough.
+- **Untested:** Linux and macOS. The scripts have POSIX paths and `make.sh`, but nobody has run the full
+  studio there yet, and there are known gaps (see [CHANGELOG](./CHANGELOG.md#known-limitations)). If you try
+  it, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and
+  what didn't: that's the most useful contribution right now.
+- **No NVIDIA GPU?** Kokoro and Ollama can run on CPU (slowly); FLUX image generation on CPU is not
+  practical. You can still develop scenes, run the studio up to the preview stills, and render
+  hand-written videos.
+- **Disk:** plan for well over 10 GB of models (Ollama writer, FLUX.2, optional LTX-Video, PyTorch).
+
+---
 
 ## All commands
 
 ```text
 node scripts/studio.mjs doctor
-node scripts/studio.mjs start    --product <url> [--info] [--brand Name] [--idea] [--reference <file|url>] [--name slug] [--look metaphor]
-node scripts/studio.mjs research <slug>
-node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only]
-node scripts/studio.mjs compose  <slug> [--scene N]
+node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug] [--look metaphor]
+node scripts/studio.mjs new      --product <url> [--info] [--brand] [--idea] [--reference] [--name]     (create only)
+node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
+node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only] [--model qwen3.5:9b]
+node scripts/studio.mjs compose  <slug> [--scene N] [--all]
 node scripts/studio.mjs preview  <slug> [--scene N]
-node scripts/studio.mjs review   <slug>
+node scripts/studio.mjs review   <slug> [--port 4317]
 node scripts/studio.mjs status   <slug>
 node scripts/studio.mjs script   <slug> [--check]
 node scripts/studio.mjs build    <slug> [--no-qa]
 node scripts/studio.mjs qa       <slug>
 ```
 
-Lower level: write a `video.json` by hand (schema in [`src/types.ts`](./src/types.ts), checked by
-`npm run validate`) and run `.\make.ps1 -Script my.json -Out out/my.mp4` (or `./make.sh my.json out/my.mp4`).
+`npm run doctor` and `npm run studio -- <command> …` are shortcuts for the same CLI.
+
+### Lower level: hand-written `video.json`
+
+Write a `video.json` (schema in [`src/types.ts`](./src/types.ts), examples in [`examples/`](./examples),
+checked by `npm run validate`) and build it:
+
+```bash
+.\make.ps1 -Script my.json -Out out/my.mp4              # Windows (add -Draft for a 0.67x render)
+./make.sh --script my.json --out out/my.mp4             # Linux / macOS (untested)
+npm run dev                                             # Remotion Studio, live preview
+npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick check
+```
+
+---
 
 ## Project layout
 
 ```text
-scripts/studio.mjs           the studio CLI
-scripts/studio/              research, draft (storyboard), compose (on-screen text), preview, review page, doctor
-scripts/studio/scene-catalog.json   what each scene can show and prove (the writer picks from this)
-scripts/qa/                  measure.py, stems.py, check.py, compare.py (+ qa/targets.json)
+scripts/studio.mjs                 the studio CLI
+scripts/studio/                    research, draft (storyboard), compose (on-screen text), preview, review page, doctor
+scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
+scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
 voice.py / assets.py / sfx.py      Kokoro voice + timing, ComfyUI FLUX/LTX assets with caching, procedural SFX
-src/                         Remotion scenes and composition
-examples/                    hand-written video.json examples
+make.ps1 / make.sh                 voice → assets → render → master for one video.json (make.sh: no assets step yet)
+src/                               Remotion scenes and composition
+examples/                          hand-written video.json examples
+recipes/                           frozen art direction for a look (scene order, slots, timing)
 ```
 
-## Contributing & licensing
+---
 
-Contributions, bug reports and new scenes are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md).
+## FAQ
+
+**What does it cost?** Nothing per video. You need the hardware and the electricity; every model runs
+locally and the code is MIT.
+
+**Does anything leave my machine?** No product data, script, voice or image is sent to an AI service.
+The network is used only to: read the product pages you point it at (with your local Chrome/Edge), download
+a reference *link* if you give one instead of a file (yt-dlp), and download models and packages the first
+time. The review page listens on 127.0.0.1 only.
+
+**What about model licenses?** The pipeline code is MIT, but the models you download keep their own
+licenses, and some differ by size or version. Check each before commercial use:
+
+| Component | Role | License |
+| --- | --- | --- |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | default voice | Apache-2.0 |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) | optional voice cloning | MIT |
+| Qwen (`qwen3.5:9b` via Ollama) | storyboard writer | see the model page on [ollama.com](https://ollama.com/library) |
+| [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs) | images and 3D objects | see Black Forest Labs' model card |
+| [LTX-Video](https://github.com/Lightricks/LTX-Video) | optional motion loops | see Lightricks' model card |
+| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | runs FLUX/LTX (separate process, not bundled) | GPL-3.0 |
+| [Remotion](https://www.remotion.dev/docs/license) | rendering | free for individuals and companies up to 3 people; larger companies need a company license |
+| Fonts in `public/fonts/` | typography | SIL OFL 1.1 ([details](./public/fonts/OFL.md)) |
+
+**What is the reference video used for?** Measuring style only: pace, cut rate, hook timing, light/dark
+rhythm. Its frames and audio are never put in your video. Don't commit reference videos or their frames.
+
+**Can I edit the video before it renders?** Yes. That's the point of the review page: edit any line, ask
+for changes, re-render stills. The approval is tied to a hash of the storyboard, so any edit needs a new
+approval.
+
+**How do I know a video is good?** `build` runs QA: voice/SFX/music stems plus the checks in
+[`qa/targets.json`](./qa/targets.json) (loudness, true peak, frozen frames, dead air, SFX masking words…),
+written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see [`qa/rubric.md`](./qa/rubric.md).
+
+---
+
+## Roadmap
+
+- [x] Studio MVP: research → storyboard → stills → approval → render → QA (v0.1.0)
+- [ ] Demo video in this README
+- [ ] Linux and macOS verified end to end (`make.sh` parity with `make.ps1`, ComfyUI paths)
+- [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
+- [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
+- [ ] Studio-made 9:16 videos (restyle the reel scenes to the studio's quality bar)
+
+Ideas and votes welcome in [issues](https://github.com/Reh1t/reel-pipeline/issues).
+
+---
+
+## Contributing and licensing
+
+Bug reports, platform reports and new scenes are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md), the
+[Code of Conduct](./CODE_OF_CONDUCT.md) and [SECURITY.md](./SECURITY.md). Credits for upstream skills and
+libraries are in [CREDITS.md](./CREDITS.md).
 
 - **Pipeline code:** [MIT](./LICENSE).
-- **Remotion** is free for individuals and companies of up to 3 people; larger organizations need a
-  [company license](https://www.remotion.dev/docs/license).
-- **Models** you download (Kokoro, FLUX.2, Qwen) keep their own licenses; check them before commercial use.
+- **Remotion, models and fonts** keep their own licenses (see the [FAQ](#faq)).
 - Reference videos are used only for measuring style; never commit them or their frames.
