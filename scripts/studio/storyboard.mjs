@@ -158,7 +158,9 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
   // The product must be named on screen in the first seconds.
   const first = sb.scenes?.[0]?.scene;
   const metaphor = (sb.scenes || []).some((s) => CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor");
-  if (metaphor && first && first !== "end-card") warnings.push('scene 1 should be an "end-card" title (product name + tagline) so the product is named at the start');
+  if (metaphor && first && !["end-card", "type-sky"].includes(first)) {
+    warnings.push('scene 1 should name the product: a "type-sky" hook question with the product as {chip}, or an "end-card" title');
+  }
 
   const target = Number(st.targetSec) || ref?.duration_sec || 0;
   if (target && Math.abs(estSec - target) / target > 0.3) {

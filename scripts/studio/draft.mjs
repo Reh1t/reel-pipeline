@@ -79,7 +79,7 @@ function userMessage(project, sources, ref, feedback, previous, catalogOnly = fa
       ? `THE USER'S CHANGE REQUESTS. These override the previous storyboard. Apply every one; the result must visibly differ wherever a request asks for a change:\n${feedback}\n\nAlso return "changesMade": [{"request": "...", "change": "what you changed, quoting the new text"}], one entry per request.`
       : "",
     look
-      ? `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is an end-card with the product name and tagline. Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`
+      ? `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`
       : "",
     catalogOnly
       ? 'CATALOG ONLY: every scene MUST use one catalog id (never "new", never empty). Write each scene\'s "shows" so it is what that catalog scene can really show, and say in "proves" how it backs the voice line.'

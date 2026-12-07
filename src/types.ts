@@ -580,6 +580,18 @@ export type WordSwapSceneData = SceneTimingFields & {
   tone?: LightTone;
 };
 
+export type TypeSkySceneData = SceneTimingFields & {
+  type: "type-sky";
+  /** The hook question (max 10 words). Write {chip} where the product pill goes. */
+  line: string;
+  emphasis?: string[];
+  /** Text of the inline product pill (usually the product name). */
+  chip?: string;
+  skyImage?: string;
+  /** Painted sky, landscape. */
+  skyAiImage?: AiImageSpec;
+};
+
 export type EndCardSceneData = SceneTimingFields & {
   type: "end-card";
   name?: string;
@@ -657,6 +669,7 @@ export type ResolvedScene =
   | InteractiveGridSceneData
   | ObjectLineSceneData
   | EndCardSceneData
+  | TypeSkySceneData
   | OrbAgentsSceneData
   | ChecklistSceneData
   | WordSwapSceneData

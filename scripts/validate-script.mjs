@@ -57,6 +57,7 @@ const SCENE_TYPES = new Set([
   "object-line",
   "end-card",
   "tile-line",
+  "type-sky",
   "orb-agents",
   "checklist",
   "word-swap",
@@ -336,6 +337,10 @@ function validateScriptFile(filePath) {
         if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (word-swap) 'tone' must be mist, sky or paper.`);
         if (typeof scene.lead !== "string" || !scene.lead.trim()) errors.push(`${label} (word-swap) requires 'lead'.`);
         if (!Array.isArray(scene.words) || scene.words.length < 2 || scene.words.length > 4 || scene.words.some((x) => typeof x !== "string" || !x.trim() || x.length > 14)) errors.push(`${label} (word-swap) 'words' must be 2 to 4 short strings (max 14 characters).`);
+        break;
+      case "type-sky":
+        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 10) errors.push(`${label} (type-sky) requires 'line': at most 10 words.`);
+        if (scene.line?.includes("{chip}") && !scene.chip) errors.push(`${label} (type-sky) uses {chip} but has no 'chip' text.`);
         break;
       case "tile-line":
         if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (tile-line) 'tone' must be mist, sky or paper.`);

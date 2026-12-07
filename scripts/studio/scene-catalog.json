@@ -282,6 +282,20 @@
         "words (2-4, max 14 characters)",
         "tone"
       ]
+    },
+    {
+      "id": "type-sky",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "Hook: a painted dreamy sky (generated) with one short question typed word by word in big white type. A {chip} in the line becomes an inline glass pill with the product mark and name.",
+      "proves": "Opens on the viewer's problem or desire as a question, and names the product in the same breath. Use it as scene 1 (before or instead of the title card).",
+      "cannotShow": "Product UI, numbers, lists or more than one sentence.",
+      "slots": [
+        "line (max 10 words, may include {chip})",
+        "chip (product name)",
+        "emphasis",
+        "skyAiImage prompt (painted landscape sky, no text)"
+      ]
     }
   ]
 }

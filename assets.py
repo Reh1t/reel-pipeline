@@ -496,7 +496,7 @@ def _encode_ltx_frames(frame_paths: list[Path], out_mp4: Path, spec: dict[str, A
             p.unlink(missing_ok=True)
 
 
-_SPEC_KEY_FOR_FIELD = {"wallpaperImage": "wallpaperAiImage", "mascotImage": "mascotAiImage", "objectImage": "objectAiImage"}
+_SPEC_KEY_FOR_FIELD = {"wallpaperImage": "wallpaperAiImage", "mascotImage": "mascotAiImage", "objectImage": "objectAiImage", "skyImage": "skyAiImage"}
 
 
 def _cutout_png(src: Path, trim: bool = False) -> Path:
@@ -594,6 +594,7 @@ def _walk_ai_refs(
         ("wallpaperAiImage", "wallpaperImage"),
         ("mascotAiImage", "mascotImage"),
         ("objectAiImage", "objectImage"),
+        ("skyAiImage", "skyImage"),
     )
     for src_key, dst_key in image_field_map:
         if src_key in node and node[src_key]:
@@ -635,7 +636,7 @@ def _walk_ai_refs(
             bindings.append((node, dst_key, vh, out_mp4))
 
     for key, val in node.items():
-        if key not in ("aiImage", "wallpaperAiImage", "mascotAiImage", "objectAiImage", "aiVideo", "orbAiVideo"):
+        if key not in ("aiImage", "wallpaperAiImage", "mascotAiImage", "objectAiImage", "skyAiImage", "aiVideo", "orbAiVideo"):
             _walk_ai_refs(val, aspect, image_tasks, video_tasks, bindings)
 
 
