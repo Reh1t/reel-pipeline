@@ -32,6 +32,23 @@ import { serveReview } from "./studio/review.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 
+const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
+
+  node scripts/studio.mjs doctor                         is this machine ready?
+  node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
+                                [--reference <video file | url>] [--name slug] [--look metaphor]
+                                                         research + storyboard + stills + review page
+  node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4317)
+  node scripts/studio.mjs status   <slug>                where the project is
+  node scripts/studio.mjs draft    <slug> [--revise]     (re)write the storyboard with the local model
+  node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
+  node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
+  node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
+  node scripts/studio.mjs build    <slug> [--no-qa]      voice, images, music, render, QA
+  node scripts/studio.mjs qa       <slug>                re-run the QA report
+
+Projects live in out/projects/<slug>/. Details: README.md.`;
+
 function parseArgs(argv) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -54,7 +71,7 @@ const args = parseArgs(process.argv.slice(2));
 const [cmd, slugArg] = args._;
 const need = (v, what) => {
   if (!v) {
-    console.error(`Missing ${what}. See: node scripts/studio.mjs (usage at the top of scripts/studio.mjs)`);
+    console.error(`Missing ${what}. Run node scripts/studio.mjs for usage.`);
     process.exit(2);
   }
   return v;
@@ -181,7 +198,8 @@ async function main() {
       serveReview(need(slugArg, "<slug>"), { port: Number(args.port) || 4317 });
       return;
     case "status":
-      printStatus(need(slugArg, "<slug>"));
+      loadProject(need(slugArg, "<slug>")); // says so when the project doesn't exist
+      printStatus(slugArg);
       return;
     case "script": {
       const slug = need(slugArg, "<slug>");
@@ -203,7 +221,9 @@ async function main() {
     case "qa":
       process.exit(qa(need(slugArg, "<slug>")));
     default:
-      console.log("Usage: see the comment at the top of scripts/studio.mjs");
+      if (cmd) console.error(`Unknown command "${cmd}".
+`);
+      console.log(USAGE);
       process.exit(cmd ? 2 : 0);
   }
 }

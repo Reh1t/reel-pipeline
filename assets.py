@@ -22,8 +22,28 @@ PUBLIC_DIR = BASE_DIR / "public"
 GENERATED_DIR = PUBLIC_DIR / "generated"
 CACHE_JSON = GENERATED_DIR / ".cache.json"
 
-COMFY_DIR = Path(os.environ.get("COMFYUI_DIR", r"D:\AI-Models\ComfyUI"))
-COMFY_PYTHON = COMFY_DIR / ".venv" / "Scripts" / "python.exe"
+def _find_comfy_dir() -> Path:
+    """COMFYUI_DIR, else the usual install places (home folder, or a drive root on Windows)."""
+    env = os.environ.get("COMFYUI_DIR")
+    if env:
+        return Path(env)
+    home = Path.home()
+    cands = [home / "ComfyUI", home / "AI-Models" / "ComfyUI", home / "ComfyUI_windows_portable" / "ComfyUI"]
+    if os.name == "nt":
+        for d in "CDEFGH":
+            cands += [Path(f"{d}:/ComfyUI"), Path(f"{d}:/AI-Models/ComfyUI"), Path(f"{d}:/ComfyUI_windows_portable/ComfyUI")]
+    return next((c for c in cands if (c / "main.py").is_file()), home / "ComfyUI")
+
+
+def _find_comfy_python(root: Path) -> Path:
+    """ComfyUI's own Python: its venv (Windows or POSIX layout) or the portable build's embedded one."""
+    cands = [root / ".venv" / "Scripts" / "python.exe", root / ".venv" / "bin" / "python", root / "venv" / "Scripts" / "python.exe",
+             root / "venv" / "bin" / "python", root.parent / "python_embeded" / "python.exe"]
+    return next((c for c in cands if c.is_file()), cands[0] if os.name == "nt" else cands[1])
+
+
+COMFY_DIR = _find_comfy_dir()
+COMFY_PYTHON = _find_comfy_python(COMFY_DIR)
 COMFY_MAIN = COMFY_DIR / "main.py"
 COMFY_OUTPUT_DIR = COMFY_DIR / "output"
 COMFY_INPUT_DIR = COMFY_DIR / "input"

@@ -4,20 +4,23 @@
  *
  *   required: Node 20+, ffmpeg/ffprobe, the Python venv with the voice stack, Remotion's packages
  *   writer:   Ollama running with the storyboard model pulled
- *   optional: ComfyUI with FLUX (generated objects/backgrounds; scenes fall back to placeholders),
- *             Chrome/Edge (research), yt-dlp (reference links), faster-whisper (reference transcripts)
+ *   images:   ComfyUI + ComfyUI-GGUF + FLUX.2 model files (every generated object/background; build fails without them)
+ *   optional: Chrome/Edge (research), yt-dlp (reference links), faster-whisper (reference transcripts)
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { findBrowser } from "../research/local-browser.mjs";
 import { ROOT } from "./project.mjs";
 
 const WIN = process.platform === "win32";
 const PY = path.join(ROOT, ".venv", WIN ? "Scripts" : "bin", WIN ? "python.exe" : "python");
 
 function run(cmd, argv, opts = {}) {
-  const r = spawnSync(cmd, argv, { encoding: "utf8", timeout: 60_000, shell: false, ...opts });
-  return { ok: r.status === 0, out: `${r.stdout || ""}${r.stderr || ""}`.trim() };
+  // Importing torch can take a minute on a busy machine; say so instead of failing with no message.
+  const r = spawnSync(cmd, argv, { encoding: "utf8", timeout: 240_000, shell: false, ...opts });
+  const out = `${r.stdout || ""}${r.stderr || ""}`.trim();
+  return { ok: r.status === 0, out: out || (r.error ? String(r.error.code || r.error.message) : r.signal ? `timed out (${r.signal})` : "no output") };
 }
 
 async function reachable(url, ms = 3000) {
@@ -49,7 +52,7 @@ export async function doctor({ model = "qwen3.5:9b", log = console.log } = {}) {
   add("required", "npm packages (Remotion)", remotion, remotion ? "installed" : "node_modules missing", "npm install");
 
   const venv = fs.existsSync(PY);
-  add("required", "Python venv (.venv)", venv, venv ? PY : "missing", "python -m venv .venv, then install requirements.txt into it (see README)");
+  add("required", "Python venv (.venv)", venv, venv ? PY : "missing", WIN ? "py -3.11 -m venv .venv, install PyTorch first, then .venv/Scripts/python -m pip install -r requirements.txt (README, Prerequisites)" : "python3.11 -m venv .venv, install PyTorch first, then .venv/bin/python -m pip install -r requirements.txt (README, Prerequisites)");
   if (venv) {
     const mods = run(PY, ["-c", "import kokoro, librosa, soundfile, numpy, scipy, PIL, pyloudnorm, torch; print(torch.__version__, torch.cuda.is_available())"]);
     add("required", "Voice + audio stack (Kokoro, librosa, torch)", mods.ok, mods.ok ? `torch ${mods.out.split("\n").pop()}` : mods.out.split("\n").pop().slice(0, 90), ".venv python -m pip install -r requirements.txt");
@@ -62,16 +65,41 @@ export async function doctor({ model = "qwen3.5:9b", log = console.log } = {}) {
     add("writer", `Writer model ${model}`, have, have ? "pulled" : "not pulled", `ollama pull ${model}`);
   }
 
-  const comfyDir = process.env.COMFYUI_DIR || (WIN ? "D:\\AI-Models\\ComfyUI" : path.join(process.env.HOME || "", "ComfyUI"));
+  // Same discovery as assets.py: COMFYUI_DIR, else the usual install places.
+  const home = process.env.USERPROFILE || process.env.HOME || "";
+  const comfyCands = process.env.COMFYUI_DIR
+    ? [process.env.COMFYUI_DIR]
+    : [
+        path.join(home, "ComfyUI"),
+        path.join(home, "AI-Models", "ComfyUI"),
+        path.join(home, "ComfyUI_windows_portable", "ComfyUI"),
+        ...(WIN ? "CDEFGH".split("").flatMap((d) => [`${d}:/ComfyUI`, `${d}:/AI-Models/ComfyUI`, `${d}:/ComfyUI_windows_portable/ComfyUI`]) : []),
+      ];
+  const comfyDir = comfyCands.find((d) => fs.existsSync(path.join(d, "main.py"))) || comfyCands[0];
   const comfy = fs.existsSync(path.join(comfyDir, "main.py"));
-  add("optional", "ComfyUI (FLUX objects/backgrounds)", comfy, comfy ? comfyDir : `not found at ${comfyDir}`, "Install ComfyUI + FLUX.2 and set COMFYUI_DIR; without it generated images show as placeholders");
+  add("images", "ComfyUI", comfy, comfy ? comfyDir : `not found (looked in ${comfyCands.slice(0, 3).join(", ")}, …)`, "Install ComfyUI (github.com/comfyanonymous/ComfyUI), or set COMFYUI_DIR to it");
+  if (comfy) {
+    const comfyPy = firstExisting([
+      path.join(comfyDir, ".venv", "Scripts", "python.exe"),
+      path.join(comfyDir, ".venv", "bin", "python"),
+      path.join(comfyDir, "venv", "Scripts", "python.exe"),
+      path.join(comfyDir, "venv", "bin", "python"),
+      path.join(comfyDir, "..", "python_embeded", "python.exe"),
+    ]);
+    add("images", "ComfyUI Python", Boolean(comfyPy), comfyPy || "no .venv, venv or python_embeded", "Create ComfyUI's own venv (see ComfyUI's README) so the studio can start it");
+    const gguf = fs.existsSync(path.join(comfyDir, "custom_nodes", "ComfyUI-GGUF"));
+    add("images", "ComfyUI-GGUF node", gguf, gguf ? "installed" : "missing", "git clone https://github.com/city96/ComfyUI-GGUF into ComfyUI/custom_nodes");
+    const models = [
+      ["diffusion_models", "flux-2-klein-4b-Q4_K_M.gguf"],
+      ["text_encoders", "Qwen3-4B-Q4_K_M.gguf"],
+      ["vae", "flux2-vae.safetensors"],
+    ];
+    const missing = models.filter(([dir, f]) => !fs.existsSync(path.join(comfyDir, "models", dir, f))).map(([dir, f]) => `models/${dir}/${f}`);
+    add("images", "FLUX.2 model files", missing.length === 0, missing.length ? `missing ${missing.join(", ")}` : "found", "Download the files listed in README (Prerequisites) into ComfyUI/models");
+  }
 
-  const chrome = firstExisting(
-    WIN
-      ? ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"]
-      : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"],
-  );
-  add("optional", "Chrome / Edge (research)", Boolean(chrome), chrome || "not found", "Install Chrome or Edge; or pass --info with the product facts");
+  const chrome = findBrowser();
+  add("optional", "Chrome / Edge (research)", Boolean(chrome), chrome || "not found", "Install Chrome or Edge (or set CHROME_PATH); or pass --info with the product facts");
 
   if (venv) {
     const yt = run(PY, ["-m", "yt_dlp", "--version"]);
@@ -83,7 +111,7 @@ export async function doctor({ model = "qwen3.5:9b", log = console.log } = {}) {
   add("optional", "faster-whisper (reference transcript, QA words)", fw.ok, fw.ok ? ".venv-whisper" : "missing", "python -m venv .venv-whisper, then .venv-whisper python -m pip install -r requirements-whisper.txt");
 
   const mark = (r) => (r.ok ? "✓" : r.level === "optional" ? "·" : "✗");
-  for (const level of ["required", "writer", "optional"]) {
+  for (const level of ["required", "writer", "images", "optional"]) {
     log(`\n${level.toUpperCase()}`);
     for (const r of rows.filter((x) => x.level === level)) {
       log(`  ${mark(r)} ${r.name.padEnd(46)} ${r.detail}${r.ok ? "" : `\n      fix: ${r.fix}`}`);
