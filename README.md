@@ -153,8 +153,9 @@ have consent to use; `my_voice.*` and `voices/` are gitignored.
 
 - **Tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM). GPU jobs run one at a time (writer,
   voice, image generation), so 8 GB is enough.
-- **Untested:** Linux and macOS. The scripts have POSIX paths and `make.sh`, but nobody has run the full
-  studio there yet, and there are known gaps (see [CHANGELOG](./CHANGELOG.md#known-limitations)). If you try
+- **Untested:** Linux and macOS. The scripts have POSIX paths and `make.sh` mirrors `make.ps1`, but nobody
+  has run the full studio there yet, and there are known gaps (see
+  [CHANGELOG](./CHANGELOG.md#known-limitations)). If you try
   it, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and
   what didn't: that's the most useful contribution right now.
 - **No NVIDIA GPU?** Kokoro and Ollama can run on CPU (slowly); FLUX image generation on CPU is not
@@ -205,7 +206,7 @@ scripts/studio/                    research, draft (storyboard), compose (on-scr
 scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
 scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
 voice.py / assets.py / sfx.py      Kokoro voice + timing, ComfyUI FLUX/LTX assets with caching, procedural SFX
-make.ps1 / make.sh                 voice → assets → render → master for one video.json (make.sh: no assets step yet)
+make.ps1 / make.sh                 voice → assets → music score → preflight → render → master, for one video.json
 src/                               Remotion scenes and composition
 examples/                          hand-written video.json examples
 recipes/                           frozen art direction for a look (scene order, slots, timing)

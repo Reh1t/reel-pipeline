@@ -48,4 +48,4 @@ jobs:
           python-version: "3.11"
 
       - name: Compile-check Python scripts
-        run: python -m py_compile voice.py sfx.py clips.py assets.py scripts/master_audio.py scripts/qa/*.py scripts/refs/*.py scripts/research/*.py
+        run: python -m py_compile voice.py sfx.py clips.py assets.py scripts/master_audio.py scripts/audio/*.py scripts/qa/*.py scripts/refs/*.py scripts/research/*.py

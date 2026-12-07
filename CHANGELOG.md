@@ -31,7 +31,12 @@ renderer; this release turns it into a local launch-video studio with an approva
 - **Generated objects and backgrounds** with FLUX.2 klein (and optional LTX-Video loops) through a
   headless ComfyUI that `assets.py` starts and stops itself, with a prompt cache and cut-outs.
 - **Kokoro voice** as the default narrator (Chatterbox voice cloning optional), word timing, procedural
-  SFX, music bed, and two-pass mastering to −14 LUFS with true peak ≤ −1.5 dBTP.
+  SFX, music arranged to the story (`scripts/audio/score.py`: muffled hook, drop, break, ring-out), and
+  two-pass mastering to −14 LUFS with true peak ≤ −1.5 dBTP.
+- **Motion polish for metaphor videos:** visual beats land on the spoken word, a `dissolve` transition
+  (scenes overlap, no empty frames), soft decontaminated cut-out edges on generated objects.
+- **`make.sh`** now mirrors `make.ps1` (voice → assets → score → preflight → render → master) and takes
+  either `--script/--out` or positional arguments.
 - **Measured QA:** voice/SFX/music stems plus 21 pass/warn/fail checks from `qa/targets.json` (frozen hook,
   still holds, dead air, loudness, true peak, SFX masking words…), a human rubric in `qa/rubric.md`, and a
   gold-master comparison tool (`scripts/qa/compare.py`).
@@ -57,12 +62,9 @@ renderer; this release turns it into a local launch-video studio with an approva
 
 ### Known limitations
 
-- **Only tested on Windows 11 with an 8 GB RTX 3070 Ti.** Linux and macOS are untested, and these gaps
-  are known:
-  - `studio.mjs build` calls `make.sh` with positional arguments, but `make.sh` only accepts
-    `--script`/`--out`, so `build` fails on Linux/macOS. Run `./make.sh --script … --out …` by hand meanwhile.
-  - `make.sh` has no generated-assets or preflight step yet (`make.ps1` does).
-  - `assets.py` looks for ComfyUI's Python at `$COMFYUI_DIR/.venv/Scripts/python.exe` (Windows layout).
+- **Only tested on Windows 11 with an 8 GB RTX 3070 Ti.** Linux and macOS are untested. One gap is
+  known: `assets.py` looks for ComfyUI's Python at `$COMFYUI_DIR/.venv/Scripts/python.exe` (the Windows
+  venv layout), so generated images won't work there yet.
 - `build` needs ComfyUI and the FLUX.2 model files whenever the storyboard has generated images, which the
   `metaphor` and `cloud-os` looks do. Preview stills work without it.
 - `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
