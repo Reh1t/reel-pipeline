@@ -354,8 +354,13 @@ function validateScriptFile(filePath) {
       case "object-line":
         if (!nonEmptyArray(scene.lines) || scene.lines.some((l) => typeof l !== "string" || !l.trim())) {
           errors.push(`${label} (object-line) requires 'lines': one or two short strings.`);
-        } else if (scene.lines.length > 2 || scene.lines.some((l) => l.split(/\s+/).length > 6)) {
-          errors.push(`${label} (object-line) takes at most 2 lines of at most 6 words.`);
+        } else if (scene.lines.length > 2 || scene.lines.some((l) => l.trim().split(/\s+/).length > 6)) {
+          // Name the offending line: a small model fixes "this line has 8 words" far more often than a rule.
+          const long = scene.lines.find((l) => l.trim().split(/\s+/).length > 6);
+          const detail = long
+            ? ` "${long.trim()}" has ${long.trim().split(/\s+/).length} words: show only its key words (not the voice line), 6 or fewer.`
+            : ` It has ${scene.lines.length} lines.`;
+          errors.push(`${label} (object-line) takes at most 2 lines of at most 6 words.${detail}`);
         }
         for (const [key, allowed] of [["tone", ["mist", "sky", "paper"]], ["layout", ["left", "right", "center"]], ["motion", ["float", "swing", "tilt"]]]) {
           if (scene[key] !== undefined && !allowed.includes(scene[key])) errors.push(`${label} (object-line) '${key}' must be one of ${allowed.join(", ")}.`);
