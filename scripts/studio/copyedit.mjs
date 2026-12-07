@@ -171,5 +171,5 @@ export async function copyEditPass(sb, { sources = {}, ref = null, llm, log = ()
     log(`[copy] kept the edit: ${a.words} → ${b.words} words, ~${a.estSec} → ~${b.estSec} s, ${a.lint} → ${b.lint} copy problem(s)`);
     best = edited;
   }
-  return { storyboard: best, accepted: best !== sb, rounds: history };
+  return { storyboard: best, original: sb, accepted: best !== sb, rounds: history };
 }
