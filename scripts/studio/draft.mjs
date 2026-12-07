@@ -66,6 +66,14 @@ function catalogText(look) {
     .join("\n");
 }
 
+/** The LOOK line of the writer prompt. The type-sky/end-card opener and object-line rhythm exist only in the metaphor family. */
+export function lookRule(look) {
+  if (look === "metaphor") {
+    return `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`;
+  }
+  return `LOOK: "${look}". Use only the catalog scenes above. Name the product on screen in the first scene. Never use the same scene id more than twice, and vary neighbouring scenes so no two look alike.`;
+}
+
 function userMessage(project, sources, ref, feedback, previous, catalogOnly = false, look = "") {
   const src = Object.entries(sources)
     .map(([id, text]) => `[${id}]\n${text.slice(0, SOURCE_CHARS)}`)
@@ -81,9 +89,7 @@ function userMessage(project, sources, ref, feedback, previous, catalogOnly = fa
     feedback
       ? `THE USER'S CHANGE REQUESTS. These override the previous storyboard. Apply every one; the result must visibly differ wherever a request asks for a change:\n${feedback}\n\nAlso return "changesMade": [{"request": "...", "change": "what you changed, quoting the new text"}], one entry per request.`
       : "",
-    look
-      ? `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`
-      : "",
+    look ? lookRule(look) : "",
     catalogOnly
       ? 'CATALOG ONLY: every scene MUST use one catalog id (never "new", never empty). Write each scene\'s "shows" so it is what that catalog scene can really show, and say in "proves" how it backs the voice line.'
       : "",

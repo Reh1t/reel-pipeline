@@ -61,9 +61,13 @@ export function unsourcedNumbers(sb, sources = {}) {
 export function copyMetrics(sb, { sources = {}, ref = null } = {}) {
   const budget = budgetFor(sb, ref);
   const lint = copyLint(sb, budget);
+  const errorList = checkStoryboard(sb, sources, ref).errors;
+  const coreList = coreProblems(sb);
   return {
-    errors: checkStoryboard(sb, sources, ref).errors.length,
-    core: coreProblems(sb).length,
+    errors: errorList.length,
+    core: coreList.length,
+    errorList,
+    coreList,
     lint: lint.length,
     gap: budgetGap(sb, budget),
     unsourced: unsourcedNumbers(sb, sources),
@@ -119,7 +123,15 @@ function factsFor(sb, sources) {
   return `${lines.join("\n")}\n\n${pages.join("\n\n")}`;
 }
 
-export function editorMessage(sb, { sources = {}, budget, problems = [], feedback = "" }) {
+/** What the editor is told when its last edit failed the gate: why, its rejected lines, and what was wrong in them. */
+export function rejectionText(failure) {
+  if (!failure) return "";
+  const lines = failure.lines ? `\nYour rejected lines (keep what was good, fix what is listed):\n${JSON.stringify(failure.lines, null, 1)}` : "";
+  const found = failure.found?.length ? `\nProblems found in your rejected lines:\n- ${failure.found.join("\n- ")}` : "";
+  return `YOUR LAST EDIT WAS REJECTED because:\n- ${failure.reasons.join("\n- ")}${lines}${found}\nEvery number must be one the FACTS contain (only its units may change). Keep the core scenes carrying the core promise, and the closer repeating it.`;
+}
+
+export function editorMessage(sb, { sources = {}, budget, problems = [], feedback = "", rejected = null }) {
   const st = sb.story || {};
   const scenes = (sb.scenes || []).map((s) => ({ id: s.id, role: s.role || "", shows: s.shows || "", say: s.say, words: words(s.say) }));
   return [
@@ -130,6 +142,7 @@ export function editorMessage(sb, { sources = {}, budget, problems = [], feedbac
     `FACTS:\n${factsFor(sb, sources)}`,
     `CURRENT LINES:\n${JSON.stringify(scenes, null, 1)}`,
     problems.length ? `PROBLEMS TO FIX:\n- ${problems.join("\n- ")}` : "",
+    rejectionText(rejected),
     'Return {"scenes": [{"id": 1, "say": "..."}]} now.',
   ]
     .filter(Boolean)
@@ -137,39 +150,58 @@ export function editorMessage(sb, { sources = {}, budget, problems = [], feedbac
 }
 
 /**
- * Run the copy edit (up to `rounds` times while problems remain). Returns the storyboard to keep
- * (the original when no edit passed the gate) and each round's verdict.
+ * Run the copy edit (up to `rounds` kept edits while problems remain). An edit that fails the gate
+ * (or can't be read) is retried with the specific failures, up to `retries` times in all.
+ * Returns the storyboard to keep (the original when no edit passed) and every attempt's verdict.
  * @param llm async (system, prompt) => model text (or parsed object)
  */
-export async function copyEditPass(sb, { sources = {}, ref = null, llm, log = () => {}, rounds = 2, feedback = "" } = {}) {
+export async function copyEditPass(sb, { sources = {}, ref = null, llm, log = () => {}, rounds = 2, retries = 1, feedback = "" } = {}) {
   let best = sb;
+  let retriesLeft = retries;
+  let rejected = null;
   const history = [];
-  for (let r = 1; r <= rounds; r++) {
+  for (let r = 1; r <= rounds; ) {
     const budget = budgetFor(best, ref);
     const lint = copyLint(best, budget);
     if (!lint.length) {
-      if (r === 1) log("[copy] the lines are within budget; no copy edit needed");
+      if (r === 1 && !history.length) log("[copy] the lines are within budget; no copy edit needed");
       break;
     }
     const problems = [...lint.map((p) => p.message), ...coreProblems(best)];
-    log(`[copy] round ${r}: ${lint.length} copy problem(s), ${narrationSec(best)} s for a ${budget.targetSec} s target; asking the editor…`);
+    log(`[copy] ${rejected ? "retry" : `round ${r}`}: ${lint.length} copy problem(s), ${narrationSec(best)} s for a ${budget.targetSec} s target; asking the editor…`);
     let edited;
     try {
-      edited = applyCopy(best, parseJSON(await llm(EDITOR_SYSTEM, editorMessage(best, { sources, budget, problems, feedback }))));
+      edited = applyCopy(best, parseJSON(await llm(EDITOR_SYSTEM, editorMessage(best, { sources, budget, problems, feedback, rejected }))));
     } catch (err) {
-      log(`[copy] WARN: the copy edit failed (${err.message}); keeping the lines as they are`);
       history.push({ accept: false, reasons: [`edit failed: ${err.message}`] });
+      if (retriesLeft-- > 0) {
+        log(`[copy] the edit failed (${err.message}); retrying once`);
+        rejected = { reasons: [`your answer could not be used (${err.message}); return JSON {"scenes": [{"id": 1, "say": "..."}]}`] };
+        continue;
+      }
+      log(`[copy] WARN: the copy edit failed (${err.message}); keeping the lines as they are`);
       break;
     }
     const verdict = judgeCopyEdit(best, edited, { sources, ref });
     history.push(verdict);
     const { before: a, after: b } = verdict;
     if (!verdict.accept) {
+      if (retriesLeft-- > 0) {
+        log(`[copy] edit rejected (${verdict.reasons.join("; ")}); retrying once with the failures`);
+        rejected = {
+          reasons: verdict.reasons,
+          lines: edited.scenes.map((s) => ({ id: s.id, say: s.say })),
+          found: [...b.errorList, ...b.coreList, ...b.problems, ...b.unsourced.map((n) => `"${n}" is not in the FACTS`)],
+        };
+        continue;
+      }
       log(`[copy] kept the previous lines: ${verdict.reasons.join("; ")}`);
       break;
     }
     log(`[copy] kept the edit: ${a.words} → ${b.words} words, ~${a.estSec} → ~${b.estSec} s, ${a.lint} → ${b.lint} copy problem(s)`);
     best = edited;
+    rejected = null;
+    r++;
   }
   return { storyboard: best, original: sb, accepted: best !== sb, rounds: history };
 }

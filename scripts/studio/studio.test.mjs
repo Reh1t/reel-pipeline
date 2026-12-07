@@ -565,18 +565,37 @@ test("copyEditPass: calls the editor only when needed and keeps the original whe
   assert.match(calls[0], /48,601,234,688 bytes/);
   assert.match(calls[0], /PROBLEMS TO FIX/);
 
+  calls.length = 0;
   const original = copySb(VERBOSE);
-  const bad = await copyEditPass(original, { sources: COPY_SRC, llm: llm(AGENCY.map((l, i) => (i === 2 ? "This video is 99 gigabytes." : l))) });
+  const invented = AGENCY.map((l, i) => (i === 2 ? "This video is 99 gigabytes." : l));
+  const bad = await copyEditPass(original, { sources: COPY_SRC, llm: llm(invented) });
   assert.equal(bad.accepted, false);
   assert.equal(bad.storyboard, original);
+  assert.equal(calls.length, 2, "one retry, then give up");
   assert.ok(bad.rounds[0].reasons.some((r) => r.includes("99")), bad.rounds[0].reasons.join("; "));
+  assert.match(calls[1], /YOUR LAST EDIT WAS REJECTED[\s\S]*99[\s\S]*This video is 99 gigabytes/);
+
+  // The retry carries the failures; a fixed second answer is kept.
+  let n = 0;
+  const fixed = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: async () => reply(n++ ? AGENCY : invented) });
+  assert.equal(fixed.accepted, true);
+  assert.deepEqual(fixed.storyboard.scenes.map((s) => s.say), AGENCY);
+  assert.deepEqual(fixed.rounds.map((v) => v.accept), [false, true]);
 
   const broken = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: async () => "not json" });
   assert.equal(broken.accepted, false);
+  assert.equal(broken.rounds.length, 2);
   assert.match(broken.rounds[0].reasons[0], /edit failed/);
 
   calls.length = 0;
   const clean = await copyEditPass(copySb(AGENCY), { sources: COPY_SRC, llm: llm(VERBOSE) });
   assert.equal(calls.length, 0);
   assert.equal(clean.accepted, false);
+});
+
+test("the LOOK rule asks for the type-sky opener only in the metaphor look", async () => {
+  const { lookRule } = await import("./draft.mjs");
+  assert.match(lookRule("metaphor"), /type-sky/);
+  assert.doesNotMatch(lookRule("cloud-os"), /type-sky|end-card|object-line/);
+  assert.match(lookRule("cloud-os"), /Name the product on screen in the first scene/);
 });
