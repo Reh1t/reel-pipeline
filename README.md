@@ -143,9 +143,12 @@ need to keep it running. It expects ComfyUI's own venv at `$COMFYUI_DIR/.venv`, 
 Generated images are cached in `public/generated/` (keyed by their prompt and settings), so rebuilding a
 video doesn't regenerate them.
 
-**Optional voices.** Kokoro is the default narrator. If `chatterbox-tts` is installed and a `my_voice.wav`
-(10–15 s, clean) sits in the repo root, `voice.py` clones that voice instead. Only clone voices you own or
-have consent to use; `my_voice.*` and `voices/` are gitignored.
+**Voices.** Kokoro is the default narrator (fast, clear). For a more expressive read, install
+`chatterbox-tts` (MIT) into `.venv` and start the project with `--voice chatterbox`: it uses Chatterbox's
+built-in voice, about twice Kokoro's pitch range in our A/B with the same word clarity. Hand-written
+scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–15 s `my_voice.wav` in the repo
+root (or `voicePrompt`), `voice.py` clones it. Only clone voices you own or have consent to use;
+`my_voice.*` and `voices/` are gitignored.
 
 ---
 
@@ -169,7 +172,7 @@ have consent to use; `my_voice.*` and `voices/` are gitignored.
 
 ```text
 node scripts/studio.mjs doctor
-node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug] [--look metaphor]
+node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
 node scripts/studio.mjs new      --product <url> [--info] [--brand] [--idea] [--reference] [--name]     (create only)
 node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
 node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only] [--model qwen3.5:9b]
@@ -230,7 +233,7 @@ licenses, and some differ by size or version. Check each before commercial use:
 | Component | Role | License |
 | --- | --- | --- |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | default voice | Apache-2.0 |
-| [Chatterbox](https://github.com/resemble-ai/chatterbox) | optional voice cloning | MIT |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) | optional expressive voice (`--voice chatterbox`) and voice cloning; output carries its inaudible Perth watermark | MIT |
 | Qwen (`qwen3.5:9b` via Ollama) | storyboard writer | see the model page on [ollama.com](https://ollama.com/library) |
 | [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs) | images and 3D objects | see Black Forest Labs' model card |
 | [LTX-Video](https://github.com/Lightricks/LTX-Video) | optional motion loops | see Lightricks' model card |
