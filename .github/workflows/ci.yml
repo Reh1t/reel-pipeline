@@ -29,6 +29,9 @@ jobs:
       - name: Validate video scripts
         run: npm run validate
 
+      - name: Studio tests
+        run: npm test
+
       - name: Verify Remotion bundle
         run: npm run build
 
