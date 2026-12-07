@@ -39,6 +39,9 @@ def main() -> None:
     a.out.mkdir(parents=True, exist_ok=True)
     script = json.loads(a.resolved.read_text(encoding="utf-8"))
     branding = json.loads((ROOT / "branding.json").read_text(encoding="utf-8"))
+    local = ROOT / "branding.local.json"  # gitignored: your own name and handle
+    if local.exists():
+        branding.update(json.loads(local.read_text(encoding="utf-8")))
     branding = {k: branding.get(k) for k in ("name", "title", "handle")}
 
     for name, flags in {"voice": (True, False, False), "sfx": (False, True, False),

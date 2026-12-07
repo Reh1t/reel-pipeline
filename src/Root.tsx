@@ -1,6 +1,6 @@
 import React from "react";
 import { Composition } from "remotion";
-import brandingJson from "../branding.json";
+import { BRANDING } from "./branding";
 import { calculateReelMetadata, ReelComposition } from "./Composition";
 import { REEL_FPS, REEL_HEIGHT, REEL_WIDTH } from "./theme";
 
@@ -16,9 +16,9 @@ export const RemotionRoot: React.FC = () => {
       calculateMetadata={calculateReelMetadata}
       defaultProps={{
         branding: {
-          name: brandingJson.name,
-          title: brandingJson.title,
-          handle: brandingJson.handle,
+          name: BRANDING.name,
+          title: BRANDING.title,
+          handle: BRANDING.handle,
         },
         script: {
           theme: "midnight",

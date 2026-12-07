@@ -17,7 +17,7 @@ import { loadProject, projectDir, readJSON, ROOT, writeJSON } from "./project.mj
 const FPS = 30;
 const BUNDLE_DIR = path.join(ROOT, "out", "preview-bundle");
 
-/** Newest modification time under src/, public/*.json and branding.json: when it changes, rebundle. */
+/** Newest modification time under src/, public/*.json and branding(.local).json: when it changes, rebundle. */
 function sourceStamp() {
   let newest = 0;
   const walk = (d) => {
@@ -28,7 +28,9 @@ function sourceStamp() {
     }
   };
   walk(path.join(ROOT, "src"));
-  newest = Math.max(newest, fs.statSync(path.join(ROOT, "branding.json")).mtimeMs);
+  for (const f of ["branding.json", "branding.local.json"]) {
+    if (fs.existsSync(path.join(ROOT, f))) newest = Math.max(newest, fs.statSync(path.join(ROOT, f)).mtimeMs);
+  }
   return String(Math.round(newest));
 }
 
@@ -75,7 +77,8 @@ export async function renderPreviews(slug, { only = null, log = (m) => process.s
     log("[preview] no scene has current on-screen content yet; compose first");
     return [];
   }
-  const branding = readJSON(path.join(ROOT, "branding.json"), {});
+  // branding.local.json (gitignored) holds your own name and handle; branding.json is the demo default.
+  const branding = { ...readJSON(path.join(ROOT, "branding.json"), {}), ...readJSON(path.join(ROOT, "branding.local.json"), {}) };
   const url = await serveUrl(log);
   const outDir = path.join(dir, "previews");
   fs.mkdirSync(outDir, { recursive: true });

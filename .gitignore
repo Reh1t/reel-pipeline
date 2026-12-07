@@ -62,3 +62,6 @@ public/music/score-*.wav
 
 # Agent worktrees (local only)
 .claude/worktrees/
+
+# Your own creator branding (overrides branding.json field by field)
+branding.local.json
