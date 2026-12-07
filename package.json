@@ -49,7 +49,9 @@
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
     "validate": "node scripts/validate-script.mjs",
-    "new": "node scripts/new-video.mjs"
+    "new": "node scripts/new-video.mjs",
+    "generate": "node scripts/generate-script.mjs",
+    "generate:render": "node scripts/generate-script.mjs --render"
   },
   "allowScripts": {
     "esbuild": false

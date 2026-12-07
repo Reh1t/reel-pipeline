@@ -55,7 +55,10 @@ try {
         }
     }
 
-    if (-not $SkipAssets) {
+    # Always resolve assets: it's a ~0.3 s cache lookup, and skipping it makes every scene fall back
+    # to CSS placeholders (2026-12-05). -SkipAssets is kept for old command lines but has no effect.
+    if ($SkipAssets) { Write-Host "    (-SkipAssets ignored: cached assets still have to be resolved.)" -ForegroundColor DarkGray }
+    if ($true) {
         Write-Host "==> [2/3] Generating & caching local AI visual assets (FLUX.2 / LTX-Video)..." -ForegroundColor Cyan
         $AssetTimer = [System.Diagnostics.Stopwatch]::StartNew()
         $AssetArgs = @((Join-Path $ProjectDir "assets.py"), "--script", $ScriptPath, "--resolved-out", $ResolvedJson)
@@ -74,6 +77,11 @@ try {
         New-Item -ItemType Directory -Path $OutDir | Out-Null
     }
 
+    & $VenvPython (Join-Path $ProjectDir "scripts\qa\preflight.py") $ResolvedJson
+    if ($LASTEXITCODE -ne 0) {
+        throw "Preflight failed: AI assets are unresolved, so the render would use CSS placeholders."
+    }
+
     Write-Host "==> [3/3] Rendering Reel to $Out..." -ForegroundColor Cyan
     $RenderTimer = [System.Diagnostics.Stopwatch]::StartNew()
     $RenderArgs = @("remotion", "render", "Reel", $Out)
@@ -85,9 +93,15 @@ try {
         throw "npx remotion render failed with exit code $LASTEXITCODE"
     }
     $RenderTimer.Stop()
-    $TotalTimer.Stop()
-
     Write-Host ("    Render step finished in {0:N1}s" -f $RenderTimer.Elapsed.TotalSeconds) -ForegroundColor DarkGray
+
+    Write-Host "==> [4/4] Mastering audio (-14 LUFS, true peak <= -1.5 dBTP, two-pass)..." -ForegroundColor Cyan
+    & $VenvPython (Join-Path $ProjectDir "scripts\master_audio.py") $OutPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "Mastering is out of spec (see the line above); the file was not accepted."
+    }
+
+    $TotalTimer.Stop()
     Write-Host ("Done in {0:N1}s -> {1}" -f $TotalTimer.Elapsed.TotalSeconds, $OutPath) -ForegroundColor Green
 }
 finally {

@@ -1,0 +1,362 @@
+/**
+ * Step 4 — the approval page: what we found, the story, the storyboard, and the checks.
+ * Served on 127.0.0.1 only. Edits save to storyboard.json; "Approve" writes approval.json with
+ * the storyboard's hash; "Request changes" saves feedback.json and has the writer revise.
+ */
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { checkRenderable, composeScreens, screenLeaves } from "./compose.mjs";
+import { draft } from "./draft.mjs";
+import { freshPreviews, previewKey, renderPreviews } from "./preview.mjs";
+import { compareToBrief, styleBrief } from "./style.mjs";
+import { CATALOG, checkStoryboard, storyboardHash } from "./storyboard.mjs";
+import { loadProject, loadReference, loadSources, projectDir, readJSON, status, writeJSON } from "./project.mjs";
+
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ed = (p, v, cls = "") => `<div class="ed ${cls}" contenteditable="true" data-path="${p}">${esc(v)}</div>`;
+const edList = (p, arr) => `<span class="ed chips" contenteditable="true" data-path="${p}" data-type="list">${esc((arr || []).join(", "))}</span>`;
+
+function sel(p, value, options) {
+  return `<select data-path="${p}">${options
+    .map((o) => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(o)}</option>`)
+    .join("")}</select>`;
+}
+
+export function renderReview(slug) {
+  const dir = projectDir(slug);
+  const project = loadProject(slug);
+  const index = readJSON(path.join(dir, "research", "index.json"), { sources: [] });
+  const sb = readJSON(path.join(dir, "storyboard.json"));
+  const ref = loadReference(slug);
+  const sources = loadSources(slug);
+  const st = status(slug);
+  const check = sb ? checkStoryboard(sb, sources, ref) : null;
+  // Can this become a valid video.json? Approve stays locked until it can (no failures after approval).
+  const ren = sb ? checkRenderable(slug, sb, { sources }) : null;
+  const mustFix = sb ? [...check.errors, ...ren.blockers] : [];
+  const fresh = sb ? freshPreviews(slug, sb) : {};
+  const previewErrors = readJSON(path.join(dir, "previews", "errors.json"), {});
+  const approval = readJSON(path.join(dir, "approval.json"));
+  const sceneIds = [...CATALOG.scenes.map((s) => s.id), "new"];
+  const badge = st.approved
+    ? `<span class="pill ok">Approved ${esc(approval.approvedAt.slice(0, 16).replace("T", " "))}</span>`
+    : st.approvalStale
+      ? `<span class="pill warn">Changed since approval: approve again</span>`
+      : `<span class="pill">Draft, waiting for your approval</span>`;
+  const src = (id) => index.sources.find((s) => s.id === id);
+
+  const sourcesHtml = index.sources
+    .map((s) => `<li><b>${s.id}</b> ${s.url ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || s.url)}</a>` : esc(s.title)}</li>`)
+    .join("");
+  const hero = fs.existsSync(path.join(dir, "research", "p1", "hero.png"))
+    ? `<img class="shot" src="/files/research/p1/hero.png" alt="product home page">`
+    : "";
+
+  const refHtml = ref
+    ? `<section><h2>Reference video: style only</h2>
+      <p class="muted">We copy the style, never the footage or music. Source: ${esc(project.reference)}</p>
+      <div class="grid4">
+        <div><span>Format</span><b>${esc(ref.format)}</b></div>
+        <div><span>Length</span><b>${ref.duration_sec}s</b></div>
+        <div><span>Pace</span><b>${esc(ref.pacing.label)}</b><small>${ref.pacing.cuts_per_10s} hard cuts / 10 s</small></div>
+        <div><span>Narration</span><b>${ref.speech.narrated ? `${ref.speech.wpm} wpm` : "none"}</b><small>${esc(ref.speech.hook_first_3s)}</small></div>
+        <div><span>Look</span><b>${esc(ref.look.brightness)}</b><small>${ref.look.top_colors.map((c) => `<i class="sw" style="background:${esc(c)}"></i>`).join("")}</small></div>
+        <div><span>Music</span><b>${ref.audio.has_music_or_beat ? `~${ref.audio.tempo_bpm} bpm` : "none"}</b></div>
+      </div>
+      ${(() => {
+        const brief = styleBrief(ref);
+        const rows = sb ? compareToBrief(sb, brief, check.estSec) : [];
+        const rhythm = brief.rhythm.length ? brief.rhythm.map((r) => `<i class="sw" title="${r}" style="background:${r === "light" ? "#f5f5f7" : r === "dark" ? "#14161a" : "#7aa7d9"}"></i>`).join("") : "";
+        return `<h3>What the video takes from it</h3>
+        <p class="muted">The writer is told to follow these numbers; the table shows whether the storyboard does.</p>
+        <table><tr><th>Style</th><th>Reference</th><th>This storyboard</th><th></th></tr>${
+          rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(r.reference)}</td><td>${esc(r.storyboard)}</td><td>${r.ok ? "✓" : "<b style='color:#b45309'>differs</b>"}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No storyboard yet.</td></tr>`
+        }</table>
+        <p class="muted">Hook: ${esc(brief.hook.kind)}. Spoken rhythm (words per sentence): ${esc(brief.beats.join(", "))}. Light/dark rhythm: ${rhythm || "n/a"}</p>`;
+      })()}
+      ${fs.existsSync(path.join(dir, "research", "reference", "contact.jpg")) ? `<details><summary>Show the reference frame by frame</summary><img class="sheet" src="/files/research/reference/contact.jpg" alt="reference contact sheet"></details>` : ""}
+    </section>`
+    : "";
+
+  let body;
+  if (!sb) {
+    body = `<section><h2>No storyboard yet</h2><p>Run <code>node scripts/studio.mjs draft ${esc(slug)}</code>.</p></section>`;
+  } else {
+    const f = sb.findings;
+    const features = f.features
+      .map(
+        (x, i) => `<tr><td>${ed(`findings.features.${i}.name`, x.name, "b")}</td><td>${ed(`findings.features.${i}.detail`, x.detail)}</td>
+        <td>${ed(`findings.features.${i}.proofShot`, x.proofShot)}</td><td>${edList(`findings.features.${i}.sources`, x.sources)}</td></tr>`,
+      )
+      .join("");
+    const proofs = (f.proofPoints || [])
+      .map((x, i) => `<tr><td>${ed(`findings.proofPoints.${i}.claim`, x.claim)}</td><td>${edList(`findings.proofPoints.${i}.sources`, x.sources)}</td></tr>`)
+      .join("");
+    const arc = (sb.story.arc || []).map((a, i) => `<li>${ed(`story.arc.${i}`, a)}</li>`).join("");
+    const screenRow = (s, i, problems) => {
+      const leaves = s.screen ? screenLeaves(s.screen) : [];
+      const fields = leaves
+        .map(([p, t]) => `<div class="leaf"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`)
+        .join("");
+      const probs = problems.length ? `<ul class="err">${problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+      const canCompose = !(s.fit === "new" || s.scene === "new");
+      const pic = fresh[i]
+        ? `<img class="pv" src="/files/previews/scene-${i + 1}.png?k=${previewKey(s)}" alt="preview of scene ${i + 1}">`
+        : `<div class="pv none">${previewErrors[i + 1] ? `Preview failed: ${esc(previewErrors[i + 1])}` : s.screen && !canComposeOnly(s) ? "No preview yet" : "No preview"}</div>`;
+      return `<tr class="screenrow ${problems.length ? "bad" : ""}"><td></td><td colspan="5"><div class="srow"><div class="pvbox">${pic}</div><div class="sbody">
+        <div class="screenhead"><b>Text and numbers on screen</b>${
+          canCompose ? `<button onclick="compose([${i}])">${s.screen ? "Recompose" : "Compose"}</button>` : ""
+        }${s.screen && !problems.length ? '<span class="okmark">✓ sourced and valid</span>' : ""}</div>
+        ${fields ? `<div class="leaves">${fields}</div>` : canCompose ? '<p class="muted">Not made yet.</p>' : '<p class="muted">Needs a scene we do not have yet.</p>'}${probs}</div></div></td></tr>`;
+    };
+    const canComposeOnly = (s) => s.fit === "new" || s.scene === "new";
+    const scenes = sb.scenes
+      .map((s, i) => {
+        const gap = s.fit === "new" || s.scene === "new" || s.fit === "adapt";
+        return `<tr class="${gap ? "gaprow" : ""}"><td class="n">${i + 1}</td>
+        <td>${ed(`scenes.${i}.say`, s.say, "say")}</td>
+        <td>${ed(`scenes.${i}.shows`, s.shows)}</td>
+        <td>${ed(`scenes.${i}.proves`, s.proves)}</td>
+        <td>${sel(`scenes.${i}.scene`, s.scene || "new", sceneIds)}<br>${sel(`scenes.${i}.fit`, s.fit || "template", ["template", "adapt", "new"])}
+          ${gap ? `<div class="need">${ed(`scenes.${i}.newSceneNeed`, s.newSceneNeed || "")}</div>` : ""}</td>
+        <td class="acts"><button onclick="addScene(${i})" title="Add a scene below">＋</button><button onclick="removeScene(${i})" title="Remove">✕</button></td></tr>${screenRow(s, i, ren.perScene[i])}`;
+      })
+      .join("");
+    const list = (items, cls) => (items.length ? `<ul class="${cls}">${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">None.</p>`);
+    body = `
+    <section><h2>1 · What I found</h2>
+      <div class="kv"><span>In one line</span>${ed("findings.oneLiner", f.oneLiner, "big")}</div>
+      <div class="kv"><span>Who it's for</span>${ed("findings.audience", f.audience)}</div>
+      <div class="kv"><span>Problem it solves</span>${ed("findings.problem", f.problem)}</div>
+      <div class="kv"><span>Tone</span>${ed("findings.tone", f.tone)}</div>
+      <h3>Key features</h3>
+      <table><tr><th>Feature</th><th>What it does</th><th>What the viewer should see</th><th>Sources</th></tr>${features}</table>
+      <h3>Proof points</h3>
+      <table><tr><th>Claim</th><th>Sources</th></tr>${proofs}</table>
+      <h3>Sources</h3><ul class="src">${sourcesHtml}</ul>${hero}
+    </section>
+    ${refHtml}
+    <section><h2>2 · The story</h2>
+      <div class="kv"><span>The one thing to remember</span>${ed("story.message", sb.story.message, "big")}</div>
+      <div class="kv"><span>Hook (first 3 seconds)</span>${ed("story.hook", sb.story.hook)}</div>
+      <div class="kv"><span>Arc</span><ol>${arc}</ol></div>
+      <div class="kv"><span>Ending / call to action</span>${ed("story.cta", sb.story.cta)}</div>
+      <div class="kv"><span>Format · length</span><div class="row">${sel("story.format", sb.story.format, ["16:9", "9:16", "1:1"])}
+        <span class="ed num" contenteditable="true" data-path="story.targetSec" data-type="number">${esc(sb.story.targetSec)}</span> s target
+        · about <b>${check.estSec}s</b> of narration as written</div></div>
+      <div class="kv"><span>Style notes</span>${ed("story.styleNotes", sb.story.styleNotes)}</div>
+    </section>
+    <section><h2>3 · Storyboard</h2>
+      <p class="muted">Each visual must prove its line. Rows in blue need a scene we don't have yet (or one we must change).</p>
+      <p><button onclick="compose(null)">Compose on-screen content for scenes that need it</button> <button onclick="previews()">Render preview stills</button>
+        <span class="muted">Stills use placeholder shapes for AI images (those are generated after you approve) and show no voice or motion.</span></p>
+      <table class="sb"><tr><th>#</th><th>Voice says</th><th>On screen</th><th>Why it proves the line</th><th>Scene</th><th></th></tr>${scenes}</table>
+    </section>
+    <section><h2>Checks</h2>
+      <div class="checks">
+        <div><h3 class="err">Must fix (${mustFix.length})</h3>${list(mustFix, "err")}</div>
+        <div><h3 class="wrn">Worth a look (${check.warnings.length})</h3>${list(check.warnings, "wrn")}</div>
+        <div><h3 class="gap">Scenes to build or change (${check.gaps.length})</h3>${list(check.gaps.map((g) => `Scene ${g.scene}: ${g.need}`), "gap")}</div>
+      </div>
+      <h3>Open questions</h3>${list(sb.openQuestions || [], "")}
+    </section>`;
+  }
+
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(slug)} · storyboard review</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#14161a;--mut:#6b7280;--line:#e5e7eb;--bg:#f7f7f8;--acc:#2563eb}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:14px 32px;display:flex;gap:16px;align-items:center}
+header h1{font-size:18px;margin:0}main{max-width:1180px;margin:0 auto;padding:24px 32px 120px}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin:18px 0}
+h2{font-size:19px;margin:0 0 14px}h3{font-size:14px;margin:18px 0 8px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+.muted{color:var(--mut)}.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:#eef2ff;color:#3730a3}.pill.ok{background:#dcfce7;color:#166534}.pill.warn{background:#fef3c7;color:#92400e}
+.kv{display:grid;grid-template-columns:210px 1fr;gap:12px;padding:8px 0;border-top:1px solid #f1f1f3}.kv>span{color:var(--mut);font-size:13px;padding-top:4px}
+.ed{border-radius:6px;padding:3px 6px;min-height:1.5em;outline:none;border:1px solid transparent}.ed:hover{border-color:var(--line)}.ed:focus{border-color:var(--acc);background:#f8fbff}
+.ed.big{font-size:18px;font-weight:600}.ed.b{font-weight:600}.ed.say{font-weight:500}.ed.num{display:inline-block;min-width:40px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:6px;border-bottom:1px solid var(--line)}
+td{vertical-align:top;padding:6px;border-bottom:1px solid #f1f1f3}td.n{font-weight:700;color:var(--mut);width:28px}
+.sb td:nth-child(2){width:24%}.sb td:nth-child(3){width:27%}.sb td:nth-child(4){width:22%}
+tr.gaprow{background:#eff6ff}.need{margin-top:6px;font-size:12px;color:#1e40af}.chips{font-size:12px;color:#1e40af}
+select{font:inherit;font-size:13px;padding:2px 4px;margin:2px 0;border:1px solid var(--line);border-radius:6px;background:#fff}
+.acts button{border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;margin:1px;width:28px;height:26px}
+.grid4{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.grid4>div{border:1px solid var(--line);border-radius:10px;padding:10px}.grid4 span{display:block;font-size:12px;color:var(--mut)}.grid4 small{display:block;color:var(--mut)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:3px;border:1px solid #0001}
+.shot{display:block;width:100%;max-height:420px;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:10px;margin-top:12px}
+.sheet{max-width:100%;border-radius:10px;margin-top:10px}details{margin-top:12px}summary{cursor:pointer;color:var(--acc);font-size:14px}.src{padding-left:18px}
+.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.checks ul{padding-left:18px;font-size:13px}
+h3.err{color:#b91c1c}h3.wrn{color:#b45309}h3.gap{color:#1d4ed8}.row{display:flex;gap:8px;align-items:center}
+footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:12px 32px;display:flex;gap:12px;align-items:center}
+footer textarea{flex:1;height:44px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+footer button{font:inherit;font-weight:600;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer}
+footer button.primary{background:#16a34a;color:#fff;border-color:#16a34a}footer button:disabled{opacity:.45;cursor:not-allowed}
+#msg{font-size:13px;color:var(--mut)}
+tr.screenrow td{background:#fafafb;border-bottom:1px solid var(--line);padding:8px 6px 14px}tr.screenrow.bad td{background:#fef2f2}
+.screenhead{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.screenhead button{font:inherit;font-size:12px;text-transform:none;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer}.okmark{color:#166534;text-transform:none}
+.srow{display:flex;gap:14px;align-items:flex-start}.pvbox{flex:0 0 260px}.sbody{flex:1;min-width:0}
+.pv{width:260px;border-radius:8px;border:1px solid var(--line);display:block}.pv.none{height:146px;display:flex;align-items:center;justify-content:center;background:#f1f1f3;color:var(--mut);font-size:12px}
+.leaves{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px}.leaf{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 6px;max-width:340px}.leaf small{display:block;color:var(--mut);font-size:10px}
+ul.err{color:#b91c1c;font-size:13px;padding-left:18px;margin:6px 0 0}
+</style></head><body>
+<header><h1>${esc(slug)}: storyboard review</h1>${badge}<span class="muted" style="margin-left:auto">${esc(sb?.draftedBy || "")}</span></header>
+<main>
+<section><h2>Your brief</h2>
+  <div class="kv"><span>Product</span><div>${project.product.url ? `<a href="${esc(project.product.url)}" target="_blank">${esc(project.product.url)}</a>` : ""} ${esc(project.product.info)}</div></div>
+  <div class="kv"><span>Idea</span><div>${esc(project.idea) || '<span class="muted">none: the writer proposed an angle</span>'}</div></div>
+  <div class="kv"><span>Reference video</span><div>${esc(project.reference) || '<span class="muted">none: default style</span>'}</div></div>
+</section>
+${(() => {
+  const fb = readJSON(path.join(dir, "feedback.json"));
+  if (!fb?.changesMade?.length) return "";
+  return `<section><h2>Last revision</h2><p class="muted">You asked: ${esc(fb.notes)}</p>
+    <table><tr><th>Request</th><th>What the writer says it changed (check it below)</th></tr>
+    ${fb.changesMade.map((c) => `<tr><td>${esc(c.request)}</td><td>${esc(c.change)}</td></tr>`).join("")}</table></section>`;
+})()}
+${body}
+</main>
+<footer>
+  <button onclick="save()">Save edits</button>
+  <textarea id="notes" placeholder="Request changes: tell the writer what to change, then press Request changes"></textarea>
+  <button onclick="requestChanges()">Request changes</button>
+  <button onclick="requestChanges(true)" title="Redraft so every scene uses a scene we already have">Redraft with existing scenes only</button>
+  <button class="primary" onclick="approve()" ${!sb || mustFix.length ? "disabled title=\"Fix the 'Must fix' items first\"" : ""}>Approve storyboard</button>
+  <span id="msg"></span>
+</footer>
+<script>
+const SB = ${JSON.stringify(sb).replace(/</g, "\\u003c")};
+const msg = (t) => (document.getElementById("msg").textContent = t);
+function setPath(o, p, v) { const k = p.split("."); let x = o; for (let i = 0; i < k.length - 1; i++) x = x[k[i]]; x[k[k.length - 1]] = v; }
+function collect() {
+  document.querySelectorAll("[data-path]").forEach((el) => {
+    let v = el.tagName === "SELECT" ? el.value : el.innerText.trim();
+    if (el.dataset.type === "list") v = v.split(",").map((s) => s.trim()).filter(Boolean);
+    if (el.dataset.type === "number") v = Number(v) || 0;
+    setPath(SB, el.dataset.path, v);
+  });
+  SB.scenes.forEach((s, i) => (s.id = i + 1));
+  return SB;
+}
+async function post(url, body) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function save(reload = true) { msg("Saving…"); try { await post("/api/storyboard", collect()); if (reload) location.reload(); } catch (e) { msg("Not saved: " + e.message); } }
+function addScene(i) { collect(); SB.scenes.splice(i + 1, 0, { id: 0, say: "", shows: "", proves: "", scene: "new", fit: "new", newSceneNeed: "" }); save(); }
+function removeScene(i) { if (!confirm("Remove scene " + (i + 1) + "?")) return; collect(); SB.scenes.splice(i, 1); save(); }
+async function compose(only) {
+  msg("Writing the on-screen content with the local model (a minute or two per scene)…");
+  document.querySelectorAll("footer button, button").forEach((b) => (b.disabled = true));
+  try { await post("/api/storyboard", collect()); await post("/api/compose", { only }); location.reload(); }
+  catch (e) { msg("Compose failed: " + e.message); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+}
+async function previews() {
+  msg("Rendering one still per scene (local, about 10 seconds each after the first)…");
+  document.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  try { await post("/api/storyboard", collect()); await post("/api/previews", {}); location.reload(); }
+  catch (e) { msg("Previews failed: " + e.message); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+}
+async function approve() {
+  try { await post("/api/storyboard", collect()); await post("/api/approve", { notes: document.getElementById("notes").value }); location.reload(); }
+  catch (e) { msg("Not approved: " + e.message); }
+}
+async function requestChanges(catalogOnly) {
+  let notes = document.getElementById("notes").value.trim();
+  if (catalogOnly && !notes) notes = "Keep the story and voice lines, but use only scenes from the catalog; no new scenes.";
+  if (!notes) { msg("Write what to change first."); return; }
+  msg("The writer is revising the storyboard (local model, a few minutes)…");
+  document.querySelectorAll("footer button").forEach((b) => (b.disabled = true));
+  try { await post("/api/storyboard", collect()); await post("/api/revise", { notes, catalogOnly: catalogOnly === true }); location.reload(); }
+  catch (e) { msg("Revision failed: " + e.message); document.querySelectorAll("footer button").forEach((b) => (b.disabled = false)); }
+}
+</script></body></html>`;
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let s = "";
+    req.on("data", (d) => (s += d));
+    req.on("end", () => {
+      try {
+        resolve(s ? JSON.parse(s) : {});
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".json": "application/json" };
+
+export function serveReview(slug, { port = 4317, log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+  const dir = projectDir(slug);
+  const sbPath = path.join(dir, "storyboard.json");
+  const send = (res, code, body, type = "application/json") => {
+    res.writeHead(code, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
+    res.end(type === "application/json" ? JSON.stringify(body) : body);
+  };
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, "http://127.0.0.1");
+      if (req.method === "GET" && url.pathname === "/") {
+        const html = renderReview(slug);
+        fs.writeFileSync(path.join(dir, "review.html"), html, "utf8");
+        return send(res, 200, html, "text/html");
+      }
+      if (req.method === "GET" && url.pathname.startsWith("/files/")) {
+        const f = path.resolve(dir, decodeURIComponent(url.pathname.slice(7)));
+        if (!f.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(f)) return send(res, 404, { error: "not found" });
+        res.writeHead(200, { "Content-Type": TYPES[path.extname(f).toLowerCase()] || "application/octet-stream" });
+        return fs.createReadStream(f).pipe(res);
+      }
+      if (req.method === "POST" && url.pathname === "/api/storyboard") {
+        const sb = await readBody(req);
+        if (!sb || !Array.isArray(sb.scenes)) return send(res, 400, { error: "invalid storyboard" });
+        writeJSON(sbPath, sb);
+        return send(res, 200, { ok: true, hash: storyboardHash(sb) });
+      }
+      if (req.method === "POST" && url.pathname === "/api/approve") {
+        const { notes = "" } = await readBody(req);
+        const sb = readJSON(sbPath);
+        const sources = loadSources(slug);
+        const check = checkStoryboard(sb, sources, loadReference(slug));
+        const ren = checkRenderable(slug, sb, { sources });
+        const n = check.errors.length + ren.blockers.length;
+        if (n) return send(res, 400, { error: `fix ${n} problem(s) first (see "Must fix")` });
+        const approval = { approvedAt: new Date().toISOString(), hash: storyboardHash(sb), notes, warnings: check.warnings.length, gaps: check.gaps };
+        writeJSON(path.join(dir, "approval.json"), approval);
+        log(`[review] Approved ${slug} (storyboard ${approval.hash})`);
+        return send(res, 200, approval);
+      }
+      if (req.method === "POST" && url.pathname === "/api/compose") {
+        const { only = null } = await readBody(req);
+        const r = await composeScreens(slug, { only: Array.isArray(only) ? only : null, all: false, log });
+        return send(res, 200, { ok: true, composed: r.composed.length, left: r.left.length });
+      }
+      if (req.method === "POST" && url.pathname === "/api/previews") {
+        const done = await renderPreviews(slug, { log });
+        return send(res, 200, { ok: true, rendered: done.length });
+      }
+      if (req.method === "POST" && url.pathname === "/api/revise") {
+        const { notes = "", catalogOnly = false } = await readBody(req);
+        writeJSON(path.join(dir, "feedback.json"), { at: new Date().toISOString(), notes });
+        log(`[review] Change requests saved; revising…`);
+        const r = await draft(slug, { revise: true, catalogOnly: Boolean(catalogOnly), log });
+        return send(res, 200, { ok: true, errors: r.check.errors.length });
+      }
+      return send(res, 404, { error: "not found" });
+    } catch (err) {
+      log(`[review] ERROR ${err.stack || err.message}`);
+      return send(res, 500, { error: err.message });
+    }
+  });
+  server.requestTimeout = 0;
+  server.listen(port, "127.0.0.1", () => log(`[review] Open http://127.0.0.1:${port}/  (Ctrl+C to stop)`));
+  return server;
+}

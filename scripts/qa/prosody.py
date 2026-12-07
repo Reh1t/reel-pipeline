@@ -1,0 +1,105 @@
+"""Take scoring for TTS lines: were all scripted words said, and did the stress land where asked?
+
+Shared by voice.py (picks the best of N takes) and scripts/qa/measure.py (script match).
+Word timings come from Whisper (scripts/qa/transcribe.py), so the score judges what was said.
+
+Stress is estimated per word from three cues, each z-scored within the line:
+loudness (90th-percentile RMS), peak pitch above the line's median (semitones), and
+duration per letter (stressed words are drawn out). It's a rough proxy for what a listener
+hears as stressed, so the winning take still goes to a human ear.
+"""
+from __future__ import annotations
+
+import difflib
+import re
+from pathlib import Path
+
+import numpy as np
+
+def norm(word: str) -> str:
+    return re.sub(r"[^a-z0-9']", "", word.lower().replace("’", "'"))
+
+
+def norm_words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9']+", text.lower().replace("’", "'"))
+
+
+def script_match(script_text: str, heard_text: str) -> tuple[float, list[str]]:
+    """Share of script words heard, plus the missing chunks. 'hey clicky' counts for 'heyclicky'."""
+    ref, hyp = norm_words(script_text), norm_words(heard_text)
+    sm = difflib.SequenceMatcher(a=ref, b=hyp, autojunk=False)
+    matched, missing = 0, []
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "equal" or (op == "replace" and "".join(ref[i1:i2]) == "".join(hyp[j1:j2])):
+            matched += i2 - i1
+        elif op in ("delete", "replace"):
+            missing.append(" ".join(ref[i1:i2]))
+    return round(matched / max(len(ref), 1), 3), missing
+
+
+def word_prominence(wav: Path, words: list[dict]) -> np.ndarray:
+    """One stress score per word (higher = more stressed). `words`: [{"w", "start", "end"}]."""
+    import librosa
+
+    y, sr = librosa.load(str(wav), sr=22050, mono=True)
+    hop = 256
+    rms = 20 * np.log10(librosa.feature.rms(y=y, hop_length=hop)[0] + 1e-6)
+    f0, voiced, _ = librosa.pyin(y, fmin=65, fmax=400, sr=sr, hop_length=hop)
+    med = np.nanmedian(f0[voiced]) if voiced.any() else np.nan
+    loud, pitch, dur = [], [], []
+    for w in words:
+        a = min(int(w["start"] * sr / hop), len(rms) - 1)
+        b = max(a + 1, int(w["end"] * sr / hop))
+        loud.append(float(np.percentile(rms[a:b], 90)))
+        ff = f0[a:b][voiced[a:b]]
+        pitch.append(float(12 * np.log2(np.nanmax(ff) / med)) if len(ff) and med == med else np.nan)
+        dur.append((w["end"] - w["start"]) / max(len(norm(w["w"])), 2))
+
+    def z(v):
+        v = np.array(v, dtype=float)
+        return (v - np.nanmean(v)) / (np.nanstd(v) + 1e-6)
+
+    return z(loud) + np.nan_to_num(z(pitch)) + 0.5 * z(dur)
+
+
+def stress_score(words: list[dict], prominence: np.ndarray, targets: list[str]) -> tuple[float | None, dict]:
+    """1.0 = every target is the most stressed word(s) of the line; 0.0 = the least.
+
+    Each target scores its percentile rank among the line's words; a repeated target uses its
+    best occurrence. A target that was not heard scores 0.
+    """
+    if not targets:
+        return None, {}
+    order = list(np.argsort(-prominence))
+    n = len(words)
+    ranks: dict[str, int | None] = {}
+    for t in targets:
+        idxs = [i for i, w in enumerate(words) if norm(w["w"]) == norm(t)]
+        ranks[t] = min(order.index(i) + 1 for i in idxs) if idxs else None
+    pct = [0.0 if r is None else (1.0 if n <= 1 else 1 - (r - 1) / (n - 1)) for r in ranks.values()]
+    return round(float(np.mean(pct)), 3), ranks
+
+
+def score_take(wav: Path, transcript: dict, say: str, targets: list[str]) -> dict:
+    """transcript: transcribe.py output for this file ({"text", "words": [{"w","start","end","p"}]})."""
+    words = transcript.get("words", [])
+    match, missing = script_match(say, transcript.get("text", ""))
+    clarity = round(float(np.mean([w["p"] for w in words])), 3) if words else 0.0
+    stress, ranks = (None, {})
+    if words and targets:
+        stress, ranks = stress_score(words, word_prominence(wav, words), targets)
+    return {"match": match, "missing": missing, "clarity": clarity, "stress": stress,
+            "stress_ranks": ranks, "heard": transcript.get("text", "")}
+
+
+def pick_best(scores: list[dict]) -> int:
+    """Most script words heard first, then best stress, then clearest diction.
+
+    A wrong word beats any stress gain: a 0.92-match take that said "A clicky" for "Hey Clicky"
+    must lose to a 1.00-match take (2026-12-05). Whisper spelling variants of brand names
+    ("Nola Frame") lower every take of a line equally, so they don't change the ranking.
+    """
+    def key(i: int):
+        s = scores[i]
+        return (s["match"], s["stress"] if s["stress"] is not None else 0.0, s["clarity"])
+    return max(range(len(scores)), key=key)

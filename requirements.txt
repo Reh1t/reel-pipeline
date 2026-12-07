@@ -1,17 +1,27 @@
-# Python 3.11+ dependencies for local voice cloning & procedural SFX
+# Python 3.11+ dependencies for local voice, procedural SFX, mastering and QA. All local, $0.
 #
-# Recommended setup on NVIDIA CUDA GPUs (Windows / Linux):
+# Install PyTorch for your platform first so pip does not fall back to CPU-only torch, e.g. NVIDIA CUDA:
 #   pip install torch==2.6.0+cu124 torchaudio==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
 #   pip install -r requirements.txt
-#
-# Install PyTorch matching your platform/CUDA version first so pip does not fall back to CPU-only torch.
+# (CPU-only torch works too; voices just take longer.)
 
-chatterbox-tts==0.1.7
+# Default narration voice (Kokoro 82M, Apache-2.0)
+kokoro==0.9.4
+misaki[en]==0.9.4
+
+# Audio analysis, SFX, mastering
 librosa==0.11.0
 numpy==1.26.4
 scipy==1.17.1
 soundfile==0.14.0
+pyloudnorm==0.2.0
 
-# Forced word alignment uses built-in torchaudio WAV2VEC2_ASR_BASE_960H out of the box.
-# Optional CPU/CUDA Whisper fallback if offline without the wav2vec2 cache:
-# faster-whisper==1.2.1
+# Image cut-outs and contact sheets
+pillow>=10
+
+# Reference links (Instagram/TikTok/YouTube) are downloaded locally for measuring style
+yt-dlp>=2025.1.1
+
+# Optional voices:
+# chatterbox-tts==0.1.7      # voice cloning from my_voice.wav
+# hf_transfer==0.1.9         # faster first model download

@@ -270,7 +270,11 @@ export type NostalgiaStickerKind =
 export const NostalgiaSticker: React.FC<{
   readonly kind: NostalgiaStickerKind;
   readonly spinDeg?: number;
-}> = ({ kind, spinDeg = 0 }) => {
+  /** Name-tag text (default "heyclicky"). */
+  readonly tag?: string;
+  /** Tech-card lines (default ["WE HAVE", "TECHNOLOGY"]). */
+  readonly techCard?: readonly [string, string];
+}> = ({ kind, spinDeg = 0, tag = "heyclicky", techCard = ["WE HAVE", "TECHNOLOGY"] }) => {
   switch (kind) {
     case "nametag-blue":
     case "nametag-red": {
@@ -309,7 +313,7 @@ export const NostalgiaSticker: React.FC<{
               color: "#0F172A",
             }}
           >
-            heyclicky
+            {tag}
           </div>
         </div>
       );
@@ -490,10 +494,10 @@ export const NostalgiaSticker: React.FC<{
           }}
         >
           <div style={{ fontSize: 9, fontWeight: 700, color: "#0369A1", letterSpacing: "0.04em" }}>
-            WE HAVE
+            {techCard[0]}
           </div>
           <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A" }}>
-            TECHNOLOGY
+            {techCard[1]}
           </div>
           <div
             style={{

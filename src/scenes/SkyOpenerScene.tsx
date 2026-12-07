@@ -1,16 +1,15 @@
-import { Audio } from "@remotion/media";
 import React from "react";
+import { Sfx } from "../audio/mix";
+import { BrandMark, useBrand } from "../brand";
 import {
   Easing,
   interpolate,
   Sequence,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
 import {
-  ClickySmileMark,
   computePopScale,
   NostalgiaSticker,
   type NostalgiaStickerKind,
@@ -51,6 +50,7 @@ export const SkyOpenerScene: React.FC<{
   readonly sfxEnabled?: boolean;
 }> = ({ scene, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
+  const brand = useBrand();
   const { fps, width, height } = useVideoConfig();
   const durationInFrames = useSceneDurationInFrames();
 
@@ -108,8 +108,10 @@ export const SkyOpenerScene: React.FC<{
     config: { damping: 14, stiffness: 170 },
   });
   const showCursor = Boolean(scene.cursorPill) && !isLockup && frame >= cursorStart;
-  const cursorX = interpolate(cursorSpring, [0, 1], [width * 0.65, width * 0.56]);
-  const cursorY = interpolate(cursorSpring, [0, 1], [height * 0.56, height * 0.49]);
+  // scene.cursorTo: where the cursor lands, as [x, y] fractions of the frame (default [0.56, 0.49]).
+  const [toX, toY] = scene.cursorTo ?? [0.56, 0.49];
+  const cursorX = interpolate(cursorSpring, [0, 1], [width * (toX + 0.09), width * toX]);
+  const cursorY = interpolate(cursorSpring, [0, 1], [height * (toY + 0.07), height * toY]);
 
   if (isLockup) {
     return (
@@ -126,7 +128,7 @@ export const SkyOpenerScene: React.FC<{
             fontFamily: DISPLAY_FONT,
           }}
         >
-          <ClickySmileMark size={108} color="#0F172A" strokeWidth={3.8} />
+          <BrandMark size={108} color="#0F172A" strokeWidth={3.8} />
           <div
             style={{
               display: "flex",
@@ -169,11 +171,11 @@ export const SkyOpenerScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={2} durationInFrames={30} layout="none">
-            <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.68} />
+            <Sfx src={"sfx/sky-chime.wav"} volume={0.68} />
           </Sequence>
           {showCursor ? (
             <Sequence from={cursorStart + 4} durationInFrames={14} layout="none">
-              <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.76} />
+              <Sfx src={"sfx/droplet-pop.wav"} volume={0.76} />
             </Sequence>
           ) : null}
         </>
@@ -286,6 +288,8 @@ export const SkyOpenerScene: React.FC<{
                 <NostalgiaSticker
                   kind={st.kind}
                   spinDeg={st.kind === "beachball" ? frame * 7 : 0}
+                  tag={brand.stickerTag ?? brand.name?.toLowerCase()}
+                  techCard={brand.techCard}
                 />
               </div>
             );
@@ -306,7 +310,7 @@ export const SkyOpenerScene: React.FC<{
         }}
       >
         <div style={{ marginBottom: 16, opacity: interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" }) }}>
-          <ClickySmileMark size={114} color="#FFFFFF" strokeWidth={9.2} />
+          <BrandMark size={114} color="#FFFFFF" strokeWidth={9.2} />
         </div>
 
         <div

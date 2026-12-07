@@ -1,11 +1,11 @@
-import { Audio, Video } from "@remotion/media";
+import { Video } from "@remotion/media";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   Img,
   interpolate,
   Sequence,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -160,7 +160,7 @@ const DynamicWindowContent: React.FC<{
           return (
             <div key={idx} style={{ display: "flex", gap: 14 }}>
               <span style={{ color: "#475569", userSelect: "none", width: 22 }}>{idx + 1}</span>
-              <span style={{ color: item.accent ? "#60A5FA" : "#E2E8F0", fontWeight: item.accent ? 600 : 400 }}>
+              <span style={{ color: item.accent ? "var(--ui-400, #60A5FA)" : "#E2E8F0", fontWeight: item.accent ? 600 : 400 }}>
                 {item.code}
               </span>
             </div>
@@ -215,7 +215,7 @@ const DynamicWindowContent: React.FC<{
                   isTargetStep5 && dawStepActive
                     ? "#FFFFFF"
                     : lit
-                      ? "#60A5FA"
+                      ? "var(--ui-400, #60A5FA)"
                       : isGroupB
                         ? "#3D4452"
                         : "#2B303B";
@@ -346,12 +346,12 @@ const DynamicWindowContent: React.FC<{
               borderBottom: "1px solid #F1F5F9",
               padding: "8px 8px",
               color: "#0F172A",
-              backgroundColor: rIdx === 0 ? "#EFF6FF" : "#FFFFFF",
+              backgroundColor: rIdx === 0 ? "var(--ui-50, #EFF6FF)" : "#FFFFFF",
             }}
           >
             <span style={{ color: "#94A3B8" }}>{rIdx + 1}</span>
             <span style={{ fontWeight: 500 }}>{row[0] ?? ""}</span>
-            <span style={{ color: "#2563EB" }}>{row[1] ?? ""}</span>
+            <span style={{ color: "var(--ui-600, #2563EB)" }}>{row[1] ?? ""}</span>
             <span style={{ color: "#475569" }}>{row[2] ?? ""}</span>
             <span style={{ color: "#16A34A", fontWeight: 600 }}>{row[3] ?? ""}</span>
           </div>
@@ -436,22 +436,22 @@ export const SpatialDesktopScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={k1 + 20} durationInFrames={12} layout="none">
-            <Audio src={staticFile("sfx/daw-kick.wav")} volume={0.74} />
+            <Sfx src={"sfx/daw-kick.wav"} volume={0.74} />
           </Sequence>
           <Sequence from={k1 + 26} durationInFrames={12} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.68} />
+            <Sfx src={"sfx/droplet-pop.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={k2} durationInFrames={16} layout="none">
-            <Audio src={staticFile("sfx/whoosh.wav")} volume={0.68} />
+            <Sfx src={"sfx/whoosh.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={k2 + 22} durationInFrames={12} layout="none">
-            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.72} />
+            <Sfx src={"sfx/ui-tick.wav"} volume={0.72} />
           </Sequence>
           <Sequence from={k3} durationInFrames={16} layout="none">
-            <Audio src={staticFile("sfx/whoosh.wav")} volume={0.68} />
+            <Sfx src={"sfx/whoosh.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={k3 + 18} durationInFrames={22} layout="none">
-            <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.62} />
+            <Sfx src={"sfx/sky-chime.wav"} volume={0.62} />
           </Sequence>
         </>
       ) : null}
@@ -551,7 +551,7 @@ export const SpatialDesktopScene: React.FC<{
                       </span>
                     </div>
                     {win.badge ? (
-                      <span style={{ fontSize: 11.5, fontWeight: 600, color: isDarkWin ? "#93C5FD" : "#2563EB" }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, color: isDarkWin ? "var(--ui-300, #93C5FD)" : "var(--ui-600, #2563EB)" }}>
                         {win.badge}
                       </span>
                     ) : null}
@@ -753,9 +753,9 @@ export const SpatialDesktopScene: React.FC<{
                   style={{
                     padding: "5px 12px",
                     borderRadius: 999,
-                    backgroundColor: "#EFF6FF",
-                    border: "1px solid #93C5FD",
-                    color: "#1D4ED8",
+                    backgroundColor: "var(--ui-50, #EFF6FF)",
+                    border: "1px solid var(--ui-300, #93C5FD)",
+                    color: "var(--ui-700, #1D4ED8)",
                     fontSize: 12,
                     fontWeight: 600,
                   }}
@@ -801,14 +801,26 @@ export const SpatialDesktopScene: React.FC<{
           }}
         >
           <div style={{ marginBottom: -30, zIndex: 2 }}>
-            <CloudMascotBody width={150} variant="sky" frame={frame} showPaws pawOffsetY={6} />
+            {scene.mascotImage ? (
+              <Img
+                src={resolvePublicOrUrl(scene.mascotImage)}
+                style={{
+                  width: 170,
+                  height: 128,
+                  objectFit: "contain",
+                  filter: "drop-shadow(0 12px 22px color-mix(in srgb, var(--ui-600, #2563EB) 22%, transparent))",
+                }}
+              />
+            ) : (
+              <CloudMascotBody width={150} variant="sky" frame={frame} showPaws pawOffsetY={6} />
+            )}
           </div>
           <div
             style={{
               padding: "16px 30px",
               borderRadius: 999,
               backgroundColor: "rgba(224,242,254,0.92)",
-              border: "1.5px solid rgba(96,165,250,0.45)",
+              border: "1.5px solid color-mix(in srgb, var(--ui-400, #60A5FA) 45%, transparent)",
               boxShadow: "0 16px 38px rgba(15,23,42,0.18)",
               fontSize: 20,
               fontWeight: 500,

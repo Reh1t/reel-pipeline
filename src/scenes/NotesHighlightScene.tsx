@@ -1,10 +1,9 @@
-import { Audio } from "@remotion/media";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   interpolate,
   Sequence,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -49,15 +48,36 @@ export const NotesHighlightScene: React.FC<{
   const stageScale = Math.min(width / 1920, height / 1080);
   const needle = scene.highlightLine.trim().toLowerCase();
 
+  // Opt-in (scene.focusPush): after the sweep, push toward the highlighted line and dim the rest,
+  // so the second half of the beat is not a 4.7 s still (the gold master's one flaw).
+  const focus = scene.focusPush === true;
+  const targetIdx = scene.lines.findIndex((l) => needle.length > 0 && l.toLowerCase().includes(needle));
+  const pushProgress = focus
+    ? interpolate(frame, [Math.round(pullEnd * 0.6), durationInFrames], [0, 1], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+        easing: Easing.inOut(Easing.sin),
+      })
+    : 0;
+  const pushScale = interpolate(pushProgress, [0, 1], [1, 1.7]);
+  const pushOriginY = targetIdx >= 0 ? 14 + (78 * (targetIdx + 0.5)) / scene.lines.length : 50;
+  const dimOthers = focus
+    ? interpolate(frame, [sweepEnd - 4, sweepEnd + 14], [1, 0.28], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+        easing: Easing.out(Easing.cubic),
+      })
+    : 1;
+
   return (
     <DotGridCanvas>
       {sfxEnabled ? (
         <>
           <Sequence from={3} durationInFrames={16} layout="none">
-            <Audio src={staticFile("sfx/whoosh.wav")} volume={0.62} />
+            <Sfx src={"sfx/whoosh.wav"} volume={0.62} />
           </Sequence>
           <Sequence from={Math.max(0, sweepStart - 2)} durationInFrames={22} layout="none">
-            <Audio src={staticFile("sfx/marker-zip.wav")} volume={0.78} />
+            <Sfx src={"sfx/marker-zip.wav"} volume={0.78} />
           </Sequence>
         </>
       ) : null}
@@ -80,8 +100,10 @@ export const NotesHighlightScene: React.FC<{
             backgroundColor: "#FFFFFF",
             border: "1px solid rgba(15,23,42,0.1)",
             boxShadow: `0 34px 86px rgba(15, 23, 42, ${0.06 + 0.12 * chromeOpacity})`,
-            transform: `scale(${stageScale * cardScale}) translateY(${cardTranslateY}px)`,
-            transformOrigin: "center 48%",
+            transform: focus
+              ? `scale(${stageScale * cardScale}) translateY(${cardTranslateY}px) scale(${pushScale})`
+              : `scale(${stageScale * cardScale}) translateY(${cardTranslateY}px)`,
+            transformOrigin: focus ? `center ${48 + (pushOriginY - 48) * pushProgress}%` : "center 48%",
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",
@@ -148,7 +170,7 @@ export const NotesHighlightScene: React.FC<{
               const isTarget = needle.length > 0 && line.toLowerCase().includes(needle);
               if (!isTarget) {
                 return (
-                  <div key={idx} style={{ color: "#9CA3AF" }}>
+                  <div key={idx} style={{ color: "#9CA3AF", opacity: dimOthers }}>
                     {line}
                   </div>
                 );

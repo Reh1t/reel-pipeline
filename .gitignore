@@ -3,6 +3,7 @@ node_modules/
 dist/
 build/
 .venv/
+.venv-*/
 __pycache__/
 *.pyc
 *.pyo
@@ -35,3 +36,17 @@ brand-kit/
 
 # Local planning & strategy docs
 docs/
+
+# QA runs (frame sheets, stems, transcripts)
+qa/runs/
+# third-party product brand assets (logos) used for client videos; never commit
+public/brands/*
+
+# Examples made for real products (their names, facts and logos stay local)
+examples/heyclicky-gold.json
+examples/heyclicky-cloud-os.json
+examples/heyclicky-social-launch.json
+examples/duolingo.json
+examples/supermemory.json
+examples/spacefs*.json
+!public/brands/tally/

@@ -496,6 +496,79 @@ def _encode_ltx_frames(frame_paths: list[Path], out_mp4: Path, spec: dict[str, A
             p.unlink(missing_ok=True)
 
 
+_SPEC_KEY_FOR_FIELD = {"wallpaperImage": "wallpaperAiImage", "mascotImage": "mascotAiImage", "objectImage": "objectAiImage"}
+
+
+def _cutout_png(src: Path, trim: bool = False) -> Path:
+    """Key out the white studio background of an object shot (aiImage spec "cutout": true).
+
+    1. Strict key: near-white neutral pixels connected to the image border.
+    2. Shadow key: lighter greys (also blue-tinted) with no hard edge, only in the bottom quarter of the
+       object, so the model's soft contact shadow goes (the scene draws its own) but white parts of the
+       object, which meet the background with a crisp edge, stay.
+    3. Small detached flat slabs under the object (floor reflections) are dropped; holes are filled.
+    Writes <name>-cutout2.png / -trim2.png next to the source once.
+    """
+    out = src.with_name(f"{src.stem}-trim2.png" if trim else f"{src.stem}-cutout2.png")
+    if out.is_file() and out.stat().st_mtime >= src.stat().st_mtime:
+        return out
+    import numpy as np
+    from PIL import Image, ImageFilter
+    from scipy import ndimage
+
+    rgb = np.asarray(Image.open(src).convert("RGB")).astype(np.float32)
+    lum = rgb.mean(axis=2)
+    whiteness = rgb.min(axis=2)  # high only where all channels are bright
+    spread = rgb.max(axis=2) - rgb.min(axis=2)  # low for neutral greys/whites
+
+    def border_connected(mask):
+        labels, _ = ndimage.label(mask)
+        edge = np.unique(np.concatenate([labels[0], labels[-1], labels[:, 0], labels[:, -1]]))
+        return np.isin(labels, edge[edge > 0])
+
+    strict = (whiteness > 225) & (spread < 18)
+    rows = np.where((~border_connected(strict)).any(axis=1))[0]
+    top, bot = (rows.min(), rows.max()) if len(rows) else (0, rgb.shape[0])
+    below = np.zeros(strict.shape, dtype=bool)
+    below[int(top + 0.72 * (bot - top)):, :] = True
+    smooth = ndimage.gaussian_filter(lum, 1.2)
+    grad = np.hypot(ndimage.sobel(smooth, 0), ndimage.sobel(smooth, 1)) / 8
+    shadow = (lum > 185) & (spread < 48) & (grad < 4.0) & below
+    bg = ndimage.binary_opening(border_connected(strict | shadow), iterations=1)
+
+    obj = ~bg
+    parts, n = ndimage.label(obj)
+    if n > 1:
+        sizes = ndimage.sum(obj, parts, range(1, n + 1))
+        main = int(np.argmax(sizes)) + 1
+        main_bot = np.where(parts == main)[0].max()
+        keep = [main]
+        for j in range(1, n + 1):
+            if j == main or sizes[j - 1] < sizes.max() * 0.03:
+                continue
+            ys = np.where(parts == j)[0]
+            if ys.mean() > main_bot - 0.05 * obj.shape[0] and ys.max() - ys.min() < 0.08 * obj.shape[0]:
+                continue  # a flat slab under the object: reflection or shadow
+            keep.append(j)
+        obj = np.isin(parts, keep)
+    obj = ndimage.binary_fill_holes(obj)
+    alpha = Image.fromarray(np.where(obj, 255, 0).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))
+    im = Image.open(src).convert("RGBA")
+    im.putalpha(alpha)
+    if trim:
+        # Crop to the object (spec "trim": true) and centre it on a square canvas with a small margin,
+        # so every object fills its slot the same way whatever the model's framing was.
+        box = alpha.point(lambda v: 255 if v > 24 else 0).getbbox()
+        if box:
+            im = im.crop(box)
+            side = int(max(im.size) * 1.08)
+            canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+            canvas.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
+            im = canvas
+    im.save(out)
+    return out
+
+
 def _walk_ai_refs(
     node: Any,
     aspect: str,
@@ -520,6 +593,7 @@ def _walk_ai_refs(
         ("aiImage", ai_img_target),
         ("wallpaperAiImage", "wallpaperImage"),
         ("mascotAiImage", "mascotImage"),
+        ("objectAiImage", "objectImage"),
     )
     for src_key, dst_key in image_field_map:
         if src_key in node and node[src_key]:
@@ -561,7 +635,7 @@ def _walk_ai_refs(
             bindings.append((node, dst_key, vh, out_mp4))
 
     for key, val in node.items():
-        if key not in ("aiImage", "wallpaperAiImage", "mascotAiImage", "aiVideo", "orbAiVideo"):
+        if key not in ("aiImage", "wallpaperAiImage", "mascotAiImage", "objectAiImage", "aiVideo", "orbAiVideo"):
             _walk_ai_refs(val, aspect, image_tasks, video_tasks, bindings)
 
 
@@ -659,7 +733,12 @@ def prepare_script_assets(
 
     for node, dst_key, _h, out_path in bindings:
         if out_path.is_file():
-            node[dst_key] = _rel_public(out_path)
+            spec_key = _SPEC_KEY_FOR_FIELD.get(dst_key, "aiImage")
+            raw = node.get(spec_key)
+            if out_path.suffix == ".png" and isinstance(raw, dict) and raw.get("cutout"):
+                node[dst_key] = _rel_public(_cutout_png(out_path, trim=bool(raw.get("trim"))))
+            else:
+                node[dst_key] = _rel_public(out_path)
 
     return {
         "total_images": len(image_tasks),

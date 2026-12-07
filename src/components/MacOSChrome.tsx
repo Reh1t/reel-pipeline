@@ -1,6 +1,7 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
 import { INTER_FONT } from "../fonts";
+import { BrandMark, useBrand } from "../brand";
 import { CLOUD_OS_TOKENS } from "../theme";
 
 /**
@@ -291,6 +292,7 @@ const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
 export const MacOSDock: React.FC<{
   readonly scale?: number;
 }> = ({ scale = 1 }) => {
+  const brand = useBrand();
   return (
     <div
       style={{
@@ -313,7 +315,7 @@ export const MacOSDock: React.FC<{
             width: 46,
             height: 46,
             borderRadius: 11,
-            background: app.bg,
+            background: app.kind === "clicky" && brand.dockBg ? brand.dockBg : app.bg,
             overflow: "hidden",
             display: "flex",
             alignItems: "center",
@@ -321,7 +323,11 @@ export const MacOSDock: React.FC<{
             boxShadow: "0 5px 12px rgba(15,23,42,0.2), inset 0 1px 0 rgba(255,255,255,0.45)",
           }}
         >
-          <DockAppGlyph kind={app.kind} />
+          {app.kind === "clicky" && brand.logo ? (
+            <BrandMark size={44} color="#FFFFFF" />
+          ) : (
+            <DockAppGlyph kind={app.kind} />
+          )}
         </div>
       ))}
       <div style={{ width: 1, height: 34, backgroundColor: "rgba(255,255,255,0.48)", margin: "0 2px" }} />
@@ -379,12 +385,13 @@ export const PointerCursor: React.FC<{
         <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
           <defs>
             <filter id="blue-cursor-shadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#1D4ED8" floodOpacity="0.32" />
+              <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#1D4ED8" floodOpacity="0.32" style={{ floodColor: "var(--ui-700, #1D4ED8)" }} />
             </filter>
           </defs>
           <path
             d="M 4 4 L 28 14 L 15 18 L 10 29 Z"
             fill={CLOUD_OS_TOKENS.clickyBlue}
+            style={{ fill: "var(--ui-500, #3B82F6)" }}
             stroke="#FFFFFF"
             strokeWidth="2.2"
             strokeLinejoin="round"
@@ -399,7 +406,7 @@ export const PointerCursor: React.FC<{
             marginLeft: 18,
             padding: "11px 22px",
             borderRadius: 999,
-            background: "linear-gradient(180deg, #60A5FA 0%, #3B82F6 100%)",
+            background: "linear-gradient(180deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)",
             color: "#FFFFFF",
             fontFamily: INTER_FONT,
             fontSize: 22,
@@ -407,7 +414,7 @@ export const PointerCursor: React.FC<{
             letterSpacing: "-0.02em",
             whiteSpace: "nowrap",
             boxShadow:
-              "0 14px 32px rgba(37,99,235,0.34), inset 0 1px 0 rgba(255,255,255,0.5)",
+              "0 14px 32px color-mix(in srgb, var(--ui-600, #2563EB) 34%, transparent), inset 0 1px 0 rgba(255,255,255,0.5)",
             border: "1px solid rgba(255,255,255,0.45)",
           }}
         >
@@ -448,7 +455,7 @@ export const ChatBubblePill: React.FC<{
         padding: isUser ? "16px 24px" : "13px 22px",
         borderRadius: isUser ? "24px 24px 6px 24px" : "24px 24px 24px 6px",
         background: isUser
-          ? "linear-gradient(135deg, #60A5FA 0%, #3B82F6 100%)"
+          ? "linear-gradient(135deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)"
           : "linear-gradient(135deg, #FEF08A 0%, #FDBA74 100%)",
         color: isUser ? "#FFFFFF" : "#111827",
         fontFamily: INTER_FONT,
@@ -457,7 +464,7 @@ export const ChatBubblePill: React.FC<{
         letterSpacing: "-0.02em",
         lineHeight: 1.32,
         boxShadow: isUser
-          ? "0 16px 34px rgba(59,130,246,0.28), inset 0 1px 0 rgba(255,255,255,0.42)"
+          ? "0 16px 34px color-mix(in srgb, var(--ui-500, #3B82F6) 28%, transparent), inset 0 1px 0 rgba(255,255,255,0.42)"
           : "0 14px 28px rgba(249,115,22,0.22), inset 0 1px 0 rgba(255,255,255,0.65)",
         border: "1px solid rgba(255,255,255,0.5)",
       }}

@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +38,12 @@ VOICES_DIR = BASE_DIR / "voices"
 PREPARED_VOICES_DIR = VOICES_DIR / ".prepared"
 AUDIO_DIR = BASE_DIR / "public" / "audio"
 CACHE_JSON = AUDIO_DIR / ".cache.json"
+# Multi-take qwen3 lines: every take + its scores, for listening to the runners-up.
+# Kept out of public/ so takes are not copied into every Remotion bundle.
+TAKES_DIR = BASE_DIR / "out" / "voice-takes"
+WHISPER_PY = BASE_DIR / ".venv-whisper" / "Scripts" / "python.exe"
+TAKE_SEED_BASE = 1000
+TAKE_PICK_VERSION = "pick-v1"  # bump when scripts/qa/prosody.py scoring changes
 
 AUDIO_EXTS = (".wav", ".m4a", ".ogg", ".opus", ".mp3", ".flac", ".aac")
 FALLBACK_VOICE_ORDER = ("crisp", "story", "hyped", "suspense", "urgent")
@@ -114,6 +121,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--qwen-model",
         default=DEFAULT_QWEN_MODEL,
         help=f"HuggingFace model id for qwen3 backend (default: {DEFAULT_QWEN_MODEL}).",
+    )
+    parser.add_argument(
+        "--takes",
+        type=int,
+        default=None,
+        help="qwen3 only: takes per line (overrides voiceTakes in the script). The take where every "
+        "word is heard and the 'stress' words land is kept; all takes go to out/voice-takes/.",
     )
     parser.add_argument(
         "--force",
@@ -709,7 +723,10 @@ def resolve_tts_backend(
         return "kokoro"
     if any(isinstance(s, dict) and str(s.get("instruct", "")).strip() for s in raw_scenes):
         return "qwen3"
-    return "chatterbox"
+    # Voice cloning only when it is installed and there is a voice to clone; otherwise the bundled Kokoro voice.
+    if importlib.util.find_spec("chatterbox") is not None and find_voice_candidate("my_voice", BASE_DIR):
+        return "chatterbox"
+    return "kokoro"
 
 
 def compute_scene_cache_key(
@@ -824,30 +841,116 @@ def _synthesize_with_qwen3(
             )
             print(f"    instruct={instruct!r}")
 
-            synth_arrays: list[np.ndarray] = []
-            sr_out = 24000
-            for chunk in chunks:
-                wavs, sr_out = tts_model.generate_custom_voice(
-                    text=chunk,
-                    speaker=speaker,
-                    language="English",
-                    instruct=instruct,
-                )
-                arr = wavs[0].astype(np.float32)
-                synth_arrays.append(np.clip(arr, -1.0, 1.0))
+            takes = int(item.get("takes") or 1)
+            stress = item.get("stress") or []
+            if stress:
+                # Capitals are the one text cue Qwen3 partly follows for word stress (tested
+                # 2026-12-05); the instruct only sets the overall mood. Display text is unchanged.
+                chunks = [emphasize(c, stress) for c in chunks]
+                print(f"    stress={stress} -> {' '.join(chunks)!r}")
+            take_dir = TAKES_DIR / item["out_wav"].stem
+            if takes > 1:
+                take_dir.mkdir(parents=True, exist_ok=True)
+                for old in take_dir.glob("t*.wav"):
+                    old.unlink()
+            item["take_files"] = []
 
-            merged = concat_with_crossfade(synth_arrays, int(sr_out))
-            tmp_wav = AUDIO_DIR / f".tmp-{item['filename']}"
-            sf.write(str(tmp_wav), merged, int(sr_out), subtype="PCM_16")
-            duration = master_scene_wav(tmp_wav, item["out_wav"])
-            tmp_wav.unlink(missing_ok=True)
-            item["duration"] = duration
-            print(f"    Mastered {item['filename']} ({duration:.2f}s @ -16 LUFS)")
+            for t in range(takes):
+                if takes > 1:
+                    torch.manual_seed(TAKE_SEED_BASE + t)  # reproducible takes
+                synth_arrays: list[np.ndarray] = []
+                sr_out = 24000
+                for chunk in chunks:
+                    wavs, sr_out = tts_model.generate_custom_voice(
+                        text=chunk,
+                        speaker=speaker,
+                        language="English",
+                        instruct=instruct,
+                    )
+                    arr = wavs[0].astype(np.float32)
+                    synth_arrays.append(np.clip(arr, -1.0, 1.0))
+
+                # 0.25s breath gap between sentence chunks preserves natural pacing
+                merged = concat_with_crossfade(synth_arrays, int(sr_out), gap_sec=0.25)
+                tmp_wav = AUDIO_DIR / f".tmp-{item['filename']}"
+                sf.write(str(tmp_wav), merged, int(sr_out), subtype="PCM_16")
+                target = item["out_wav"] if takes == 1 else take_dir / f"t{t}.wav"
+                duration = master_scene_wav(tmp_wav, target)
+                tmp_wav.unlink(missing_ok=True)
+                if takes == 1:
+                    item["duration"] = duration
+                    print(f"    Mastered {item['filename']} ({duration:.2f}s @ -16 LUFS)")
+                else:
+                    item["take_files"].append(target)
+            if takes > 1:
+                print(f"    {takes} takes mastered -> {take_dir.relative_to(BASE_DIR)}")
     finally:
         # Release Qwen3 VRAM cleanly before optional forced alignment (<= 8 GB VRAM safety)
         del tts_model
         gc.collect()
         torch.cuda.empty_cache()
+
+
+def emphasize(text: str, words: list[str]) -> str:
+    """Upper-case each stress word (whole words, case-insensitive) in the text sent to TTS."""
+    for w in sorted(words, key=len, reverse=True):
+        pat = r"(?<![\w'’])" + re.escape(w).replace("'", "['’]") + r"(?![\w'’])"
+        text = re.sub(pat, lambda m: m.group(0).upper(), text, flags=re.IGNORECASE)
+    return text
+
+
+def _pick_best_takes(items: list[dict[str, Any]]) -> None:
+    """Transcribe every take once (Whisper, CPU), score it, and copy the winner to the scene WAV.
+
+    Score (scripts/qa/prosody.py): every scripted word heard first, then the 'stress' words
+    ranking as the most prominent words of the line, then diction clarity.
+    """
+    if not items:
+        return
+    sys.path.insert(0, str(BASE_DIR / "scripts" / "qa"))
+    from prosody import pick_best, score_take
+
+    all_takes = [f for it in items for f in it["take_files"]]
+    transcripts: dict[str, Any] = {}
+    if WHISPER_PY.is_file():
+        batch_json = TAKES_DIR / "_transcripts.json"
+        print(f"Scoring {len(all_takes)} take(s) with Whisper (CPU)...")
+        proc = subprocess.run(
+            [str(WHISPER_PY), str(BASE_DIR / "scripts" / "qa" / "transcribe.py"),
+             "--batch", str(batch_json), *[str(f) for f in all_takes]],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        if proc.returncode == 0 and batch_json.is_file():
+            transcripts = json.loads(batch_json.read_text(encoding="utf-8"))
+            batch_json.unlink(missing_ok=True)
+        else:
+            print(f"WARNING: take transcription failed; keeping take 0.\n{proc.stderr[-600:]}")
+    else:
+        print(f"WARNING: {WHISPER_PY} missing (see requirements-whisper.txt); keeping take 0.")
+
+    for it in items:
+        files = it["take_files"]
+        scores = []
+        for f in files:
+            tr = transcripts.get(str(f))
+            sc = (score_take(f, tr, it["say"], it.get("stress") or []) if tr
+                  else {"match": 0.0, "missing": [], "clarity": 0.0, "stress": None,
+                        "stress_ranks": {}, "heard": ""})
+            scores.append({"take": f.name, **sc})
+        best = pick_best(scores) if transcripts else 0
+        shutil.copyfile(files[best], it["out_wav"])
+        it["duration"] = float(sf.info(str(it["out_wav"])).duration)
+        it["take_pick"] = {"take": files[best].name, "of": len(files), **{
+            k: scores[best][k] for k in ("match", "stress", "stress_ranks", "clarity")}}
+        (files[0].parent / "report.json").write_text(
+            json.dumps({"say": it["say"], "stress": it.get("stress") or [], "picked": files[best].name,
+                        "takes": scores}, indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"  {it['filename']}: picked {files[best].name} of {len(files)} | {it['say']!r}")
+        for i, sc in enumerate(scores):
+            mark = "*" if i == best else " "
+            st = "  -  " if sc["stress"] is None else f"{sc['stress']:.2f}"
+            print(f"    {mark} {sc['take']:6} words {sc['match']:.2f}  stress {st}  "
+                  f"clarity {sc['clarity']:.2f}  ranks {sc['stress_ranks'] or ''}  heard {sc['heard']!r}")
 
 
 def _synthesize_with_kokoro(dirty_items: list[dict[str, Any]], total_count: int) -> None:
@@ -968,12 +1071,20 @@ def main(argv: list[str] | None = None) -> int:
             )
             prepared_wav = None
             prompt_label = f"{speaker} ({args.qwen_model.split('/')[-1]})"
+            takes = int(args.takes or scene.get("voiceTakes") or root_data.get("voiceTakes") or 1)
+            stress = [str(w).strip() for w in scene.get("stress") or [] if str(w).strip()]
+            # Single-take lines without stress targets keep the old key, so their cache survives.
+            control: Any = (
+                instruct if takes == 1 and not stress
+                else {"instruct": instruct, "takes": takes, "stress": stress,
+                      "seed": TAKE_SEED_BASE, "pick": TAKE_PICK_VERSION}
+            )
             cache_key = compute_scene_cache_key(
                 say_text,
                 tts_backend,
                 emotion,
                 f"{args.qwen_model}:{speaker}",
-                instruct,
+                control,
                 align_enabled=not args.no_align,
             )
         else:
@@ -1025,6 +1136,8 @@ def main(argv: list[str] | None = None) -> int:
                 "speaker": speaker,
                 "speed": speed,
                 "instruct": instruct,
+                "takes": takes if tts_backend == "qwen3" else 1,
+                "stress": stress if tts_backend == "qwen3" else [],
                 "params": params,
                 "prepared_wav": prepared_wav,
                 "prompt_label": prompt_label,
@@ -1068,6 +1181,7 @@ def main(argv: list[str] | None = None) -> int:
             _synthesize_with_kokoro(dirty_items, len(plan))
         elif tts_backend == "qwen3":
             _synthesize_with_qwen3(dirty_items, len(plan), args.qwen_model)
+            _pick_best_takes([it for it in dirty_items if it.get("take_files")])
         else:
             _synthesize_with_chatterbox(dirty_items, len(plan))
     else:
@@ -1131,6 +1245,10 @@ def main(argv: list[str] | None = None) -> int:
             "audioDuration": round(duration, 3),
             "wordTimings": item.get("wordTimings"),
         }
+        if item.get("take_pick"):
+            cache[filename]["takePick"] = item["take_pick"]
+        elif isinstance(item["cached_entry"], dict) and not item["needs_tts"]                 and item["cached_entry"].get("takePick"):
+            cache[filename]["takePick"] = item["cached_entry"]["takePick"]
 
     prepare_scenes_clips(resolved_scenes, script_dir=input_path.parent, dry_run=False)
     save_cache(cache)

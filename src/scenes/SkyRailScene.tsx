@@ -1,11 +1,10 @@
-import { Audio } from "@remotion/media";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   interpolate,
   Sequence,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -132,7 +131,7 @@ export const SkyRailScene: React.FC<{
       {sfxEnabled
         ? items.map((_, i) => (
             <Sequence key={i} from={i * sliceFrames} durationInFrames={20} layout="none">
-              <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.62} />
+              <Sfx src={"sfx/sky-chime.wav"} volume={0.62} />
             </Sequence>
           ))
         : null}

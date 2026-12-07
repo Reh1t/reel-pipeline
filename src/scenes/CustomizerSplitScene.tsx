@@ -1,12 +1,11 @@
-import { Audio } from "@remotion/media";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   Img,
   interpolate,
   Sequence,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -47,6 +46,27 @@ const PUFF_PALS: readonly { id: PuffPalId; label: string }[] = [
   { id: "indie", label: "Indie" },
   { id: "coco", label: "Coco" },
 ];
+
+/** A product avatar: the scene's previewImage in a circle, hue-rotated. */
+const Avatar: React.FC<{ readonly src: string; readonly size: number; readonly hue?: number; readonly ring?: boolean }> = ({
+  src,
+  size,
+  hue = 0,
+  ring = false,
+}) => (
+  <Img
+    src={resolvePublicOrUrl(src)}
+    style={{
+      width: size,
+      height: size,
+      borderRadius: "50%",
+      objectFit: "cover",
+      filter: hue ? `hue-rotate(${hue}deg)` : undefined,
+      border: ring ? "3px solid #0B0D12" : undefined,
+      boxSizing: "border-box",
+    }}
+  />
+);
 
 export const CustomizerSplitScene: React.FC<{
   readonly scene: CustomizerSplitSceneData;
@@ -103,18 +123,25 @@ export const CustomizerSplitScene: React.FC<{
 
   const stageScale = Math.min(width / 1920, height / 1080);
 
+  // Product avatars (scene.packTiles + previewImage) replace the built-in HeyClicky mascots.
+  const avatarSrc = scene.packTiles || scene.headHues ? scene.previewImage : undefined;
+  const fromTiles = avatarSrc && scene.packTiles ? scene.packTiles.from.slice(0, 8) : null;
+  const toTiles = avatarSrc && scene.packTiles ? scene.packTiles.to.slice(0, 8) : null;
+  const headHues = avatarSrc && scene.headHues?.length ? scene.headHues : null;
+  const headHue = (i: number) => (headHues ? headHues[i % headHues.length] : 0);
+
   return (
     <DotGridCanvas>
       {sfxEnabled ? (
         <>
           <Sequence from={6} durationInFrames={14} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.68} />
+            <Sfx src={"sfx/droplet-pop.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={Math.max(0, switchFrame)} durationInFrames={14} layout="none">
-            <Audio src={staticFile("sfx/ui-tick.wav")} volume={0.76} />
+            <Sfx src={"sfx/ui-tick.wav"} volume={0.76} />
           </Sequence>
           <Sequence from={Math.round(durationInFrames * 0.4)} durationInFrames={14} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.7} />
+            <Sfx src={"sfx/droplet-pop.wav"} volume={0.7} />
           </Sequence>
         </>
       ) : null}
@@ -192,8 +219,8 @@ export const CustomizerSplitScene: React.FC<{
                   height: 142,
                   borderRadius: "50%",
                   background: "radial-gradient(circle at 50% 35%, #1E293B 0%, #090D16 100%)",
-                  border: "2.5px solid #60A5FA",
-                  boxShadow: "0 0 28px rgba(96,165,250,0.28)",
+                  border: "2.5px solid var(--ui-400, #60A5FA)",
+                  boxShadow: "0 0 28px color-mix(in srgb, var(--ui-400, #60A5FA) 28%, transparent)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -219,7 +246,11 @@ export const CustomizerSplitScene: React.FC<{
                 )}
               </div>
               <div style={{ fontSize: 15, fontWeight: 600, color: "#E2E8F0" }}>
-                {isPuffPals ? "Blue" : "Dreamy Sky"}
+                {scene.previewLabels
+                  ? scene.previewLabels[isPuffPals ? 1 : 0]
+                  : isPuffPals
+                    ? "Blue"
+                    : "Dreamy Sky"}
               </div>
               <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
                 {(scene.navItems?.length ? scene.navItems : ["Appearance", "Context Rules", "Shortcuts", "Voice"]).map((nav, i) => (
@@ -228,8 +259,8 @@ export const CustomizerSplitScene: React.FC<{
                     style={{
                       padding: "9px 12px",
                       borderRadius: 10,
-                      backgroundColor: i === 0 ? "rgba(59,130,246,0.18)" : "transparent",
-                      color: i === 0 ? "#60A5FA" : "#94A3B8",
+                      backgroundColor: i === 0 ? "color-mix(in srgb, var(--ui-500, #3B82F6) 18%, transparent)" : "transparent",
+                      color: i === 0 ? "var(--ui-400, #60A5FA)" : "#94A3B8",
                       fontSize: 13.5,
                       fontWeight: i === 0 ? 600 : 500,
                     }}
@@ -252,8 +283,8 @@ export const CustomizerSplitScene: React.FC<{
                   style={{
                     padding: "8px 16px",
                     borderRadius: 999,
-                    backgroundColor: !isPuffPals ? "rgba(59,130,246,0.22)" : "#171A22",
-                    border: `1.5px solid ${!isPuffPals ? "#60A5FA" : "rgba(255,255,255,0.1)"}`,
+                    backgroundColor: !isPuffPals ? "color-mix(in srgb, var(--ui-500, #3B82F6) 22%, transparent)" : "#171A22",
+                    border: `1.5px solid ${!isPuffPals ? "var(--ui-400, #60A5FA)" : "rgba(255,255,255,0.1)"}`,
                     color: !isPuffPals ? "#FFFFFF" : "#94A3B8",
                     fontSize: 13.5,
                     fontWeight: 600,
@@ -265,8 +296,8 @@ export const CustomizerSplitScene: React.FC<{
                   style={{
                     padding: "8px 16px",
                     borderRadius: 999,
-                    backgroundColor: isPuffPals ? "rgba(59,130,246,0.22)" : "#171A22",
-                    border: `1.5px solid ${isPuffPals ? "#60A5FA" : "rgba(255,255,255,0.1)"}`,
+                    backgroundColor: isPuffPals ? "color-mix(in srgb, var(--ui-500, #3B82F6) 22%, transparent)" : "#171A22",
+                    border: `1.5px solid ${isPuffPals ? "var(--ui-400, #60A5FA)" : "rgba(255,255,255,0.1)"}`,
                     color: isPuffPals ? "#FFFFFF" : "#94A3B8",
                     fontSize: 13.5,
                     fontWeight: 600,
@@ -285,14 +316,33 @@ export const CustomizerSplitScene: React.FC<{
                     gap: 12,
                   }}
                 >
-                  {DREAMY_CLOUDS.slice(0, 8).map((c, idx) => (
+                  {fromTiles && avatarSrc
+                    ? fromTiles.map((c, idx) => (
+                        <div
+                          key={c.label}
+                          style={{
+                            borderRadius: 14,
+                            padding: "12px 8px",
+                            backgroundColor: "#14171F",
+                            border: idx === 0 ? "1.5px solid var(--ui-400, #60A5FA)" : "1px solid rgba(255,255,255,0.08)",
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            gap: 8,
+                          }}
+                        >
+                          <Avatar src={avatarSrc} size={56} hue={c.hue} />
+                          <span style={{ fontSize: 11.5, color: "#CBD5E1" }}>{c.label}</span>
+                        </div>
+                      ))
+                    : DREAMY_CLOUDS.slice(0, 8).map((c, idx) => (
                     <div
                       key={c.id}
                       style={{
                         borderRadius: 14,
                         padding: "12px 8px",
                         backgroundColor: "#14171F",
-                        border: idx === 0 ? "1.5px solid #60A5FA" : "1px solid rgba(255,255,255,0.08)",
+                        border: idx === 0 ? "1.5px solid var(--ui-400, #60A5FA)" : "1px solid rgba(255,255,255,0.08)",
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
@@ -321,14 +371,33 @@ export const CustomizerSplitScene: React.FC<{
                       gap: 12,
                     }}
                   >
-                    {PUFF_PALS.map((p, idx) => (
+                    {toTiles && avatarSrc
+                      ? toTiles.map((p, idx) => (
+                          <div
+                            key={p.label}
+                            style={{
+                              borderRadius: 14,
+                              padding: "10px 8px",
+                              backgroundColor: "#14171F",
+                              border: idx === 0 ? "1.5px solid var(--ui-400, #60A5FA)" : "1px solid rgba(255,255,255,0.08)",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              gap: 6,
+                            }}
+                          >
+                            <Avatar src={avatarSrc} size={56} hue={p.hue} />
+                            <span style={{ fontSize: 11.5, color: "#CBD5E1" }}>{p.label}</span>
+                          </div>
+                        ))
+                      : PUFF_PALS.map((p, idx) => (
                       <div
                         key={p.id}
                         style={{
                           borderRadius: 14,
                           padding: "10px 8px",
                           backgroundColor: "#14171F",
-                          border: idx === 0 ? "1.5px solid #60A5FA" : "1px solid rgba(255,255,255,0.08)",
+                          border: idx === 0 ? "1.5px solid var(--ui-400, #60A5FA)" : "1px solid rgba(255,255,255,0.08)",
                           display: "flex",
                           flexDirection: "column",
                           alignItems: "center",
@@ -352,9 +421,11 @@ export const CustomizerSplitScene: React.FC<{
                       justifyContent: "space-between",
                     }}
                   >
-                    <span style={{ fontSize: 12.5, color: "#94A3B8", fontWeight: 600 }}>Hair</span>
+                    <span style={{ fontSize: 12.5, color: "#94A3B8", fontWeight: 600 }}>
+                      {scene.stripLabel ?? "Hair"}
+                    </span>
                     <div style={{ display: "flex", gap: 8 }}>
-                      {["#FACC15", "#FB923C", "#EC4899", "#3B82F6", "#1E293B"].map((clr, idx) => (
+                      {(scene.stripColors ?? ["#FACC15", "#FB923C", "#EC4899", "#3B82F6", "#1E293B"]).map((clr, idx) => (
                         <div
                           key={clr}
                           style={{
@@ -420,13 +491,13 @@ export const CustomizerSplitScene: React.FC<{
                 </span>
                 <div style={{ display: "flex", alignItems: "center" }}>
                   <div style={{ transform: `scale(${row1Head0})` }}>
-                    <PuffPalHead pal="blue" size={76} />
+                    {avatarSrc && headHues ? <Avatar src={avatarSrc} size={76} hue={headHue(0)} ring /> : <PuffPalHead pal="blue" size={76} />}
                   </div>
                   <div style={{ transform: `scale(${row1Head1})`, marginLeft: -8 }}>
-                    <PuffPalHead pal="poppy" size={76} />
+                    {avatarSrc && headHues ? <Avatar src={avatarSrc} size={76} hue={headHue(1)} ring /> : <PuffPalHead pal="poppy" size={76} />}
                   </div>
                   <div style={{ transform: `scale(${row1Head2})`, marginLeft: -8 }}>
-                    <PuffPalHead pal="sprout" size={76} />
+                    {avatarSrc && headHues ? <Avatar src={avatarSrc} size={76} hue={headHue(2)} ring /> : <PuffPalHead pal="sprout" size={76} />}
                   </div>
                 </div>
               </div>
@@ -442,7 +513,11 @@ export const CustomizerSplitScene: React.FC<{
                         marginLeft: idx === 0 ? 0 : -10,
                       }}
                     >
-                      <PuffPalHead pal={item.pal} size={66} />
+                      {avatarSrc && headHues ? (
+                        <Avatar src={avatarSrc} size={66} hue={headHue(3 + idx)} ring />
+                      ) : (
+                        <PuffPalHead pal={item.pal} size={66} />
+                      )}
                     </div>
                   ))}
                 </div>

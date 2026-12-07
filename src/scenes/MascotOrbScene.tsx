@@ -1,12 +1,11 @@
-import { Audio } from "@remotion/media";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   Img,
   interpolate,
   Sequence,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -83,10 +82,10 @@ export const MascotOrbScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={3} durationInFrames={14} layout="none">
-            <Audio src={staticFile("sfx/droplet-pop.wav")} volume={0.72} />
+            <Sfx src={"sfx/droplet-pop.wav"} volume={0.72} />
           </Sequence>
           <Sequence from={Math.max(0, orbStartFrame - 3)} durationInFrames={26} layout="none">
-            <Audio src={staticFile("sfx/lens-swell.wav")} volume={0.82} />
+            <Sfx src={"sfx/lens-swell.wav"} volume={0.82} />
           </Sequence>
         </>
       ) : null}
@@ -113,14 +112,23 @@ export const MascotOrbScene: React.FC<{
           {scene.mascotImage ? (
             <Img
               src={resolvePublicOrUrl(scene.mascotImage)}
-              style={{
-                width: 280,
-                height: 210,
-                objectFit: "cover",
-                borderRadius: 999,
-                boxShadow: "0 20px 44px rgba(37,99,235,0.28)",
-                border: "2px solid rgba(255,255,255,0.85)",
-              }}
+              style={
+                scene.mascotCutout
+                  ? {
+                      width: 360,
+                      height: 270,
+                      objectFit: "contain",
+                      filter: "drop-shadow(0 18px 30px color-mix(in srgb, var(--ui-600, #2563EB) 22%, transparent))",
+                    }
+                  : {
+                      width: 280,
+                      height: 210,
+                      objectFit: "cover",
+                      borderRadius: 999,
+                      boxShadow: "0 20px 44px color-mix(in srgb, var(--ui-600, #2563EB) 28%, transparent)",
+                      border: "2px solid rgba(255,255,255,0.85)",
+                    }
+              }
             />
           ) : (
             <CloudMascotBody
@@ -141,9 +149,9 @@ export const MascotOrbScene: React.FC<{
             background:
               "linear-gradient(180deg, rgba(232,244,255,0.96) 0%, rgba(162,212,255,0.88) 100%)",
             backdropFilter: "blur(18px)",
-            border: "1.5px solid rgba(96,165,250,0.48)",
+            border: "1.5px solid color-mix(in srgb, var(--ui-400, #60A5FA) 48%, transparent)",
             boxShadow:
-              "0 24px 52px rgba(59,130,246,0.16), inset 0 2px 0 rgba(255,255,255,0.92)",
+              "0 24px 52px color-mix(in srgb, var(--ui-500, #3B82F6) 16%, transparent), inset 0 2px 0 rgba(255,255,255,0.92)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -187,7 +195,7 @@ export const MascotOrbScene: React.FC<{
             backdropFilter: "blur(8px)",
             border: "3px solid rgba(255,255,255,0.85)",
             boxShadow:
-              "0 0 80px rgba(96,165,250,0.65), inset 0 0 60px rgba(255,255,255,0.75)",
+              "0 0 80px color-mix(in srgb, var(--ui-400, #60A5FA) 65%, transparent), inset 0 0 60px rgba(255,255,255,0.75)",
             overflow: "hidden",
             pointerEvents: "none",
             zIndex: 55,

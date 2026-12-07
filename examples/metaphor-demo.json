@@ -1,0 +1,204 @@
+{
+  "title": "Tally - metaphor look demo (fictional product)",
+  "aspect": "16:9",
+  "aesthetic": "cloud-os",
+  "tts": "kokoro",
+  "voiceSpeaker": "af_heart",
+  "theme": "studio-light",
+  "accent": "#3478F6",
+  "autoContrast": false,
+  "pacing": "balanced",
+  "emotion": "crisp",
+  "showHeader": false,
+  "showCaptions": false,
+  "fullBleed": true,
+  "backdrop": "clean",
+  "camera": "none",
+  "transition": "none",
+  "sfx": true,
+  "voiceLeadSec": 0.25,
+  "sfxMix": "under-voice",
+  "brand": {
+    "name": "Tally",
+    "logo": "brands/tally/logo-mark.svg",
+    "logoAspect": 1.0
+  },
+  "music": {
+    "track": "music/space-120bpm.wav",
+    "volume": 0.3,
+    "duckVolume": 0.11
+  },
+  "scenes": [
+    {
+      "type": "end-card",
+      "say": "Tally. The expense tracker for freelancers.",
+      "name": "Tally",
+      "tagline": "The expense tracker for freelancers",
+      "tone": "mist",
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "object-line",
+      "say": "Tax season. A shoebox full of crumpled receipts.",
+      "lines": [
+        "Tax season.",
+        "A shoebox of receipts."
+      ],
+      "emphasis": [
+        "shoebox"
+      ],
+      "tone": "paper",
+      "layout": "right",
+      "motion": "swing",
+      "objectAiImage": {
+        "prompt": "an open cardboard shoebox overflowing with curled paper receipts, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+        "outName": "tally-shoebox",
+        "width": 1024,
+        "height": 1024,
+        "steps": 6,
+        "seed": 201,
+        "cutout": true,
+        "trim": true
+      },
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "object-line",
+      "say": "Snap a photo. Tally reads the amount, date and vendor in two seconds.",
+      "lines": [
+        "Snap it.",
+        "Read in two seconds."
+      ],
+      "emphasis": [
+        "two"
+      ],
+      "caption": "Amount · date · vendor",
+      "tone": "sky",
+      "layout": "left",
+      "motion": "float",
+      "objectAiImage": {
+        "prompt": "a compact instant camera, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+        "outName": "tally-camera",
+        "width": 1024,
+        "height": 1024,
+        "steps": 6,
+        "seed": 202,
+        "cutout": true,
+        "trim": true
+      },
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "tile-line",
+      "say": "Every expense sorts itself into the right tax category.",
+      "line": "Sorted for tax, automatically",
+      "emphasis": [
+        "automatically"
+      ],
+      "tone": "paper",
+      "tiles": [
+        {
+          "name": "Travel",
+          "note": "deductible"
+        },
+        {
+          "name": "Meals",
+          "note": "50%"
+        },
+        {
+          "name": "Software",
+          "note": "deductible"
+        },
+        {
+          "name": "Office",
+          "note": "deductible"
+        },
+        {
+          "name": "Phone",
+          "note": "business"
+        }
+      ],
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "word-swap",
+      "say": "It works offline, syncs when you're back, and stays encrypted end to end.",
+      "lead": "Your books stay",
+      "words": [
+        "Offline",
+        "Synced",
+        "Encrypted"
+      ],
+      "tone": "mist",
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "object-line",
+      "say": "Turn tracked hours into an invoice with one click.",
+      "lines": [
+        "Hours to invoice,",
+        "one click."
+      ],
+      "emphasis": [
+        "one"
+      ],
+      "tone": "mist",
+      "layout": "right",
+      "motion": "tilt",
+      "objectAiImage": {
+        "prompt": "a folded paper plane, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+        "outName": "tally-plane",
+        "width": 1024,
+        "height": 1024,
+        "steps": 6,
+        "seed": 203,
+        "cutout": true,
+        "trim": true
+      },
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "checklist",
+      "say": "At quarter end, export a tax-ready report as PDF or CSV.",
+      "line": "Quarter end, handled",
+      "emphasis": [
+        "handled"
+      ],
+      "title": "Tax report",
+      "rows": [
+        "Every receipt matched",
+        "Categories totalled",
+        "PDF or CSV export"
+      ],
+      "tone": "paper",
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "orb-agents",
+      "say": "Phone and laptop, receipts and invoices, all in one place.",
+      "line": "Everything in one place",
+      "emphasis": [
+        "one"
+      ],
+      "center": "Tally",
+      "items": [
+        "Phone",
+        "Laptop",
+        "Receipts",
+        "Invoices",
+        "Reports"
+      ],
+      "tone": "sky",
+      "pauseAfterSec": 0.4
+    },
+    {
+      "type": "end-card",
+      "say": "Try Tally free. Your first fifty receipts every month are on us.",
+      "name": "Tally",
+      "tagline": "Free for 50 receipts a month",
+      "cta": "Try Tally free",
+      "tone": "mist",
+      "pauseAfterSec": 2.4
+    }
+  ]
+}

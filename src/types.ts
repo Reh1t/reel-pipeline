@@ -61,6 +61,10 @@ export type SceneTimingFields = {
   wordTimings?: WordTimingEntry[];
   emotion?: VoiceEmotion;
   instruct?: string;
+  /** Words the voice must stress; voice.py scores takes on them (qwen3). */
+  stress?: string[];
+  /** Takes to generate for this line; the best-scoring one is kept. */
+  voiceTakes?: number;
   pauseAfterSec?: number;
   stampAtProgress?: number;
   surface?: SceneSurface;
@@ -286,6 +290,17 @@ export type LogoDrawSceneData = SceneTimingFields & {
   svgPath?: string;
   title: string;
   subtitle?: string;
+  /** "nollaframe" variant: the product mark drawn on the end card (outlines draw, then fill).
+   *  Default: the NollaFrame gate strokes. */
+  markPaths?: string[];
+  /** viewBox for markPaths, e.g. "0 0 22.5 19". */
+  markViewBox?: string;
+  /** End-card accent (stroke start, glow, pill). Default #2563EB. */
+  accent?: string;
+  /** End-card background. Default #0F172A. */
+  endBg?: string;
+  /** Wordmark font. Default "rounded". */
+  wordmarkFont?: "rounded" | "display";
 };
 
 export type AiImageSpec =
@@ -299,6 +314,10 @@ export type AiImageSpec =
       cfg?: number;
       seed?: number;
       outName?: string;
+      /** Key out the plain white studio background (objects shot for the Metaphor Objects template). */
+      cutout?: boolean;
+      /** With cutout: crop to the object and centre it on a square, so it fills its slot. */
+      trim?: boolean;
     };
 
 export type AiVideoSpec =
@@ -346,6 +365,8 @@ export type SkyOpenerSceneData = SceneTimingFields & {
   backgroundVideo?: string;
   aiImage?: AiImageSpec;
   aiVideo?: AiVideoSpec;
+  /** Where the cursor + pill land, [x, y] as fractions of the frame. Default [0.56, 0.49]. */
+  cursorTo?: [number, number];
 };
 
 export type MascotOrbSceneData = SceneTimingFields & {
@@ -356,6 +377,8 @@ export type MascotOrbSceneData = SceneTimingFields & {
   backgroundImage?: string;
   backgroundVideo?: string;
   mascotImage?: string;
+  /** Show mascotImage whole, as a transparent cut-out (spec "cutout": true). Default: oval photo crop. */
+  mascotCutout?: boolean;
   orbVideo?: string;
   aiImage?: AiImageSpec;
   aiVideo?: AiVideoSpec;
@@ -404,13 +427,47 @@ export type SpatialDesktopSceneData = SceneTimingFields & {
   sheetsReplyChat?: string;
   sheetsToast?: string;
   initialFocus?: SpatialDesktopFocus;
+  /** Image above the opening prompt pill instead of the cloud mascot (from mascotAiImage). */
+  mascotImage?: string;
+  mascotAiImage?: AiImageSpec;
 };
 
 export type NotesHighlightSceneData = SceneTimingFields & {
   type: "notes-highlight";
   windowTitle?: string;
+  /** Push toward the highlighted line and dim the rest (fixes the gold's 4.7 s still). */
+  focusPush?: boolean;
   lines: string[];
   highlightLine: string;
+};
+
+/** Finder window on the product's drive → right-click → Get Info → marker on the proving row. */
+export type FinderInfoSceneData = SceneTimingFields & {
+  type: "finder-info";
+  /** Drive name in the sidebar (default: brand name). */
+  drive?: string;
+  windowTitle?: string;
+  sidebar?: string[];
+  /** Up to 7 rows. onDisk defaults to "Zero bytes". */
+  items: { name: string; size: string; onDisk?: string; kind?: "folder" | "file" }[];
+  /** Name of the item that gets Get Info. */
+  target: string;
+  info: { size: string; onDisk?: string; where?: string; kind?: string; extra?: [string, string][] };
+  /** Info row label to highlight. Default "On disk". */
+  highlight?: string;
+};
+
+/** Version graph drawing itself: trunk, agent branches (some landing), caption, optional rewind. */
+export type BranchGraphSceneData = SceneTimingFields & {
+  type: "branch-graph";
+  title?: string;
+  /** Enlarge the whole graph around its centre (1 = gold size, up to 1.4). */
+  zoom?: number;
+  trunk?: string;
+  /** 1–3 branches. */
+  branches: { name: string; label?: string; color?: string; land?: boolean }[];
+  caption?: string;
+  rewindLabel?: string;
 };
 
 export type DotOrbitSceneData = SceneTimingFields & {
@@ -434,6 +491,18 @@ export type CustomizerSplitSceneData = SceneTimingFields & {
   headlineTop: string;
   headlineMid: string;
   headlineBottom: string;
+  /** Product avatars instead of the HeyClicky mascots: each tile/head is previewImage hue-rotated. */
+  packTiles?: {
+    from: { label: string; hue?: number }[];
+    to: { label: string; hue?: number }[];
+  };
+  /** Hue (deg) per head on the right panel: 3 in row 1, 5 in row 2. */
+  headHues?: number[];
+  /** Preview caption before / after the tab switch. */
+  previewLabels?: [string, string];
+  /** Settings strip under the "to" grid (default "Hair" + hair colours). */
+  stripLabel?: string;
+  stripColors?: string[];
 };
 
 export type SkyRailMilestone = {
@@ -450,6 +519,74 @@ export type SkyRailSceneData = SceneTimingFields & {
   backgroundVideo?: string;
   aiImage?: AiImageSpec;
   aiVideo?: AiVideoSpec;
+};
+
+/** Metaphor Objects template (docs/METAPHOR_OBJECTS_TEMPLATE.md): light backgrounds only. */
+export type LightTone = "mist" | "sky" | "paper";
+
+export type ObjectLineSceneData = SceneTimingFields & {
+  type: "object-line";
+  /** One or two short lines, revealed word by word in time with the voice. */
+  lines: string[];
+  /** Words in the lines to set in the accent colour. */
+  emphasis?: string[];
+  /** Small pill under the line (e.g. "0 bytes on disk"). */
+  caption?: string;
+  tone?: LightTone;
+  /** Where the object sits; the line goes opposite. Default "right". */
+  layout?: "left" | "right" | "center";
+  motion?: "float" | "swing" | "tilt";
+  objectImage?: string;
+  /** Generated object on a plain white background; use "cutout": true. */
+  objectAiImage?: AiImageSpec;
+};
+
+export type TileLineSceneData = SceneTimingFields & {
+  type: "tile-line";
+  /** One short line (max 8 words), typed word by word with the voice. */
+  line: string;
+  emphasis?: string[];
+  /** Up to 6 glass tiles drifting around the line: the product's own nouns. */
+  tiles?: { name: string; note?: string }[];
+  tone?: LightTone;
+};
+
+export type OrbAgentsSceneData = SceneTimingFields & {
+  type: "orb-agents";
+  line: string;
+  emphasis?: string[];
+  /** Text inside the orb (the product name). */
+  center?: string;
+  /** Up to 6 chips orbiting the orb. */
+  items?: string[];
+  tone?: LightTone;
+};
+
+export type ChecklistSceneData = SceneTimingFields & {
+  type: "checklist";
+  line: string;
+  emphasis?: string[];
+  title?: string;
+  /** 2-5 rows that tick on one by one. */
+  rows: string[];
+  tone?: LightTone;
+};
+
+export type WordSwapSceneData = SceneTimingFields & {
+  type: "word-swap";
+  lead: string;
+  /** 2-4 words swapped through one giant pill. */
+  words: string[];
+  tone?: LightTone;
+};
+
+export type EndCardSceneData = SceneTimingFields & {
+  type: "end-card";
+  name?: string;
+  tagline?: string;
+  cta?: string;
+  url?: string;
+  tone?: LightTone;
 };
 
 export type InteractiveGridWidgets = {
@@ -513,9 +650,17 @@ export type ResolvedScene =
   | SpatialDesktopSceneData
   | NotesHighlightSceneData
   | DotOrbitSceneData
+  | FinderInfoSceneData
+  | BranchGraphSceneData
   | CustomizerSplitSceneData
   | SkyRailSceneData
   | InteractiveGridSceneData
+  | ObjectLineSceneData
+  | EndCardSceneData
+  | OrbAgentsSceneData
+  | ChecklistSceneData
+  | WordSwapSceneData
+  | TileLineSceneData
   | ClipSceneData;
 
 export type ResolvedVideoScript = {
@@ -523,6 +668,14 @@ export type ResolvedVideoScript = {
   aspect?: AspectRatioPreset;
   aesthetic?: AestheticPreset;
   tts?: TtsBackendPreset;
+  /** Default takes per line for qwen3; the best-scoring take is kept (see voice.py). */
+  voiceTakes?: number;
+  /** Seconds the voice waits after an audible transition (0/absent = gold behaviour). */
+  voiceLeadSec?: number;
+  /** "under-voice" ducks every SFX under speech; absent/"legacy" = gold behaviour. */
+  sfxMix?: "legacy" | "under-voice";
+  /** Product brand for the cloud-os scenes (logo, Dock icon, stickers); see src/brand.tsx. */
+  brand?: import("./brand").Brand;
   theme?: ThemePresetName;
   accent?: string;
   autoContrast?: boolean;

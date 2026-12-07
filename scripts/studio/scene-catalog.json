@@ -1,0 +1,287 @@
+{
+  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (HeyClicky). 'reel' = the older vertical-reel look: usable only after it is restyled to match.",
+  "scenes": [
+    {
+      "id": "sky-opener",
+      "family": "cloud-os",
+      "shows": "Big title + one-line subtitle over an AI sky/landscape clip, product mark, a cursor with a short pill label, optional decorative stickers.",
+      "proves": "Product name and its one-line promise. Sets the mood.",
+      "cannotShow": "Any feature in action.",
+      "slots": [
+        "title",
+        "subtitle",
+        "cursorPill",
+        "background clip prompt",
+        "stickers on/off"
+      ]
+    },
+    {
+      "id": "mascot-orb",
+      "family": "cloud-os",
+      "shows": "One hero object (AI image, cut out) on a soft stage with a prompt pill under it, then a zoom into a glass orb clip.",
+      "proves": "One single idea or result with a short label (e.g. a folder with '0 bytes on disk').",
+      "cannotShow": "A process, several features, or a real UI.",
+      "slots": [
+        "hero object prompt",
+        "pill text",
+        "orb clip prompt"
+      ]
+    },
+    {
+      "id": "spatial-desktop",
+      "family": "cloud-os",
+      "shows": "A macOS desktop; the camera pans across three windows. Window kinds today: code (dark, monospace lines), image (one AI image), table (rows + a toast). Chat bubbles beside each window.",
+      "proves": "Something happening on a Mac: code running, a file previewed, data in a table.",
+      "cannotShow": "Phone apps, Finder windows, Get Info panels, live chat with an agent, branching, several machines.",
+      "slots": [
+        "3 windows: kind + title + content",
+        "chat pair per window",
+        "wallpaper prompt"
+      ]
+    },
+    {
+      "id": "notes-highlight",
+      "family": "cloud-os",
+      "shows": "A Notes window of up to 7 text lines; one line gets a marker highlight; optional push-in on it.",
+      "proves": "A written statement or a list being emphasized. Good for a 'but it doesn't just…' turn.",
+      "cannotShow": "Anything visual; it is text being read.",
+      "slots": [
+        "window title",
+        "lines",
+        "highlight line"
+      ]
+    },
+    {
+      "id": "finder-info",
+      "family": "cloud-os",
+      "shows": "A macOS Finder window on the product's drive listing up to 7 files/folders with sizes; the cursor right-clicks one, opens Get Info, and a marker sweeps one info row (e.g. 'On disk: Zero bytes on disk') while the camera pushes in on it.",
+      "proves": "Claims about files and storage: size vs. space used, where files live, that a drive mounts like a normal disk.",
+      "cannotShow": "Terminal output, multiple machines, apps other than Finder, anything that is not a file or folder.",
+      "slots": [
+        "drive name",
+        "items (name, size, on disk)",
+        "target item",
+        "info rows (size, on disk, where, extra)",
+        "highlight row"
+      ],
+      "minSec": 3.6
+    },
+    {
+      "id": "branch-graph",
+      "family": "metaphor",
+      "shows": "A version graph drawing itself: a main line, 1-3 named branches forking off with a short label each, some merging back ('landed'), an optional caption pill and an optional dashed rewind arrow back to an earlier point.",
+      "proves": "Branching and versioning only: forking a copy, working on branches in parallel, merging back, reverting to an earlier point in time. Use it only when the voice line is about forks, branches, versions or rewinds.",
+      "cannotShow": "Real file contents, performance numbers, UI of the product. Not a metaphor for syncing, uploading, offline mode, pipelines or steps.",
+      "slots": [
+        "trunk name",
+        "branches (name, label, lands?)",
+        "caption",
+        "rewind label"
+      ]
+    },
+    {
+      "id": "dot-orbit",
+      "family": "cloud-os",
+      "shows": "Coloured dots in a ring around a short phrase that morphs into a second phrase.",
+      "proves": "Nothing on its own; it is a typographic beat.",
+      "cannotShow": "Any feature, data, or product.",
+      "slots": [
+        "opening phrase",
+        "closing phrase"
+      ]
+    },
+    {
+      "id": "customizer-split",
+      "family": "cloud-os",
+      "shows": "Left: a dark app window with a grid of labelled avatar tiles (one AI avatar image, recoloured) and a sidebar. Right: a 3-line headline assembling.",
+      "proves": "Choosing among many items (agents, courses, templates) and a 3-part headline.",
+      "cannotShow": "What the items do; tiles are small and labels hard to read.",
+      "slots": [
+        "window title",
+        "tile labels",
+        "avatar image prompt",
+        "3-part headline"
+      ]
+    },
+    {
+      "id": "sky-rail",
+      "family": "cloud-os",
+      "shows": "Three glass cards (icon + title + subtitle) sliding over a sky clip.",
+      "proves": "Three short benefit statements or numbers, as captions.",
+      "cannotShow": "Proof of those benefits.",
+      "slots": [
+        "3 cards: title + subtitle + colour",
+        "sky clip prompt"
+      ]
+    },
+    {
+      "id": "interactive-grid",
+      "family": "cloud-os",
+      "shows": "'your ___.' with a rolling word (3 words), surrounded by small UI widgets (tabs, slider, calendar).",
+      "proves": "A three-word rhythm ('Your agents. Your files. Your space.').",
+      "cannotShow": "Features; the widgets are decoration.",
+      "slots": [
+        "prefix",
+        "3 rolling words",
+        "slider label/value"
+      ]
+    },
+    {
+      "id": "logo-draw",
+      "family": "cloud-os",
+      "shows": "Call-to-action line, then the product mark drawn and filled on a dark end card with the wordmark.",
+      "proves": "Brand sign-off and the call to action.",
+      "cannotShow": "Features.",
+      "slots": [
+        "lead title",
+        "lead subheading (URL)",
+        "eyebrow",
+        "logo"
+      ]
+    },
+    {
+      "id": "chat",
+      "family": "reel",
+      "shows": "A conversation (1-3 messages) with names and highlights.",
+      "proves": "An exchange, e.g. an agent answering with remembered context.",
+      "cannotShow": "Anything beyond text messages.",
+      "slots": [
+        "messages"
+      ]
+    },
+    {
+      "id": "split",
+      "family": "reel",
+      "shows": "Before/after wipe between two cards.",
+      "proves": "A clear before vs after (without the product / with it).",
+      "cannotShow": "Real UI.",
+      "slots": [
+        "before card",
+        "after card"
+      ]
+    },
+    {
+      "id": "stat",
+      "family": "reel",
+      "shows": "One big animated number with a label (bar, ring or bento).",
+      "proves": "One sourced number.",
+      "cannotShow": "Unsourced claims.",
+      "slots": [
+        "value",
+        "label"
+      ]
+    },
+    {
+      "id": "terminal",
+      "family": "reel",
+      "shows": "Commands typed in a terminal with output lines.",
+      "proves": "A CLI workflow (install, mount, run).",
+      "cannotShow": "Non-developer products.",
+      "slots": [
+        "commands",
+        "output"
+      ]
+    },
+    {
+      "id": "clip",
+      "family": "reel",
+      "shows": "Real footage or a screen recording in a phone, window or card frame.",
+      "proves": "The real product in use, if we have footage we may use.",
+      "cannotShow": "Anything we have no footage for.",
+      "slots": [
+        "video file",
+        "frame layout",
+        "caption"
+      ]
+    },
+    {
+      "id": "object-line",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "One generated 3D clay-glass object on a light background (floating, swinging or tilting) with one or two short lines typed word by word in time with the voice, and an optional caption pill. The object is ONE concrete, everyday physical thing anyone recognises at a glance (a folder, a key, an hourglass, a stopwatch, a padlock, a magnet, a paper plane); never an icon, arrow, symbol, abstract shape or a scene. The image prompt names only the object (the house style is added automatically).",
+      "proves": "One idea made physical: the object is a metaphor for the claim (a folder for storage, branching tubes for forks, keycaps for mounting, an hourglass for waiting, a shield for safety). Best for a single benefit per scene.",
+      "cannotShow": "Real product UI, terminal output, charts, numbers or words inside the image, more than two lines of text.",
+      "slots": [
+        "lines (max 2, max 6 words each)",
+        "emphasis words",
+        "caption pill",
+        "tone: mist | sky | paper",
+        "layout: left | right | center",
+        "motion: float | swing | tilt",
+        "objectAiImage prompt (cutout)"
+      ]
+    },
+    {
+      "id": "end-card",
+      "family": "metaphor",
+      "minSec": 3.4,
+      "shows": "A light card with the product mark and name, then the tagline, then (optional) one call-to-action button. Use it as the OPENER (name + tagline, no cta) so the product is named in the first seconds, and again as the last scene (with cta).",
+      "proves": "Who the product is (opener) and what to do next (closer).",
+      "cannotShow": "Anything other than the name, tagline, one call to action and an optional URL.",
+      "slots": [
+        "name",
+        "tagline: the product's one-line description (never the call to action)",
+        "cta: only on the last scene",
+        "url",
+        "tone"
+      ]
+    },
+    {
+      "id": "tile-line",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "A big centred line typed word by word with up to six glass tiles drifting around it. Each tile is a short name with an optional note (a file and its size, a state, a feature word).",
+      "proves": "A claim made concrete with the product's own nouns: the tiles are the real things the line is about (files, sizes, agents, branches).",
+      "cannotShow": "Charts, UI screenshots, terminal output, or any generated image.",
+      "slots": [
+        "line (max 8 words)",
+        "emphasis words",
+        "tiles (max 6: name + note)",
+        "tone: mist | sky | paper"
+      ]
+    },
+    {
+      "id": "orb-agents",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "A glass orb carrying the product name with up to six chips orbiting it (agents, machines, sandboxes) and one typed line below.",
+      "proves": "Many things working through one shared product: the chips are the real parties (agents, machines, tools) around the product.",
+      "cannotShow": "Numbers, charts, UI or code.",
+      "slots": [
+        "line (max 8 words)",
+        "center text",
+        "items (max 6 short labels)",
+        "emphasis",
+        "tone"
+      ]
+    },
+    {
+      "id": "checklist",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "A glass card of two to five rows that tick on one by one, with a typed line beside it.",
+      "proves": "A short list of guarantees or steps the product ticks off (e.g. what you get, what you do not have to do).",
+      "cannotShow": "Long text, numbers that are not in the rows, or UI screenshots.",
+      "slots": [
+        "line (max 7 words)",
+        "title",
+        "rows (2-5)",
+        "emphasis",
+        "tone"
+      ]
+    },
+    {
+      "id": "word-swap",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "A short lead-in line, then one giant word swapping through two to four words in a glass pill.",
+      "proves": "A claim that comes in parallel parts (for example three verbs or three nouns that all apply).",
+      "cannotShow": "Sentences, numbers or UI.",
+      "slots": [
+        "lead",
+        "words (2-4, max 14 characters)",
+        "tone"
+      ]
+    }
+  ]
+}

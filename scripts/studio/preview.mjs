@@ -1,0 +1,118 @@
+/**
+ * One still frame per scene, rendered BEFORE approval, so the user sees what each scene will look
+ * like with the real on-screen text, not just a scene name.
+ *
+ * Cheap on purpose: no voice, no music, no AI images. Each scene is rendered alone as a still, with
+ * a duration estimated from its voice line. AI images show as the scene's CSS placeholders until the
+ * asset step runs after approval; the review page says so. The bundle is built once and reused until
+ * src/ changes. Everything is local (Remotion's own headless browser).
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { bundle } from "@remotion/bundler";
+import { renderStill, selectComposition } from "@remotion/renderer";
+import { assemble, brandNameOf, contentId, sceneExamples, sceneSeconds, screenKey } from "./compose.mjs";
+import { loadProject, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
+
+const FPS = 30;
+const BUNDLE_DIR = path.join(ROOT, "out", "preview-bundle");
+
+/** Newest modification time under src/, public/*.json and branding.json: when it changes, rebundle. */
+function sourceStamp() {
+  let newest = 0;
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) walk(p);
+      else newest = Math.max(newest, fs.statSync(p).mtimeMs);
+    }
+  };
+  walk(path.join(ROOT, "src"));
+  newest = Math.max(newest, fs.statSync(path.join(ROOT, "branding.json")).mtimeMs);
+  return String(Math.round(newest));
+}
+
+async function serveUrl(log) {
+  const stampFile = path.join(BUNDLE_DIR, ".stamp");
+  const stamp = sourceStamp();
+  if (fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8") === stamp && fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
+    return BUNDLE_DIR;
+  }
+  log("[preview] Bundling the scenes (once, until src/ changes)…");
+  fs.rmSync(BUNDLE_DIR, { recursive: true, force: true });
+  await bundle({
+    entryPoint: path.join(ROOT, "src", "index.ts"),
+    rootDir: ROOT,
+    outDir: BUNDLE_DIR,
+    rspack: true,
+    enableCaching: true,
+  });
+  fs.writeFileSync(stampFile, stamp, "utf8");
+  return BUNDLE_DIR;
+}
+
+/** What a preview image was rendered from; the review page shows it only while this still matches. */
+export const previewKey = (s) => contentId({ scene: s.scene, screen: s.screen });
+
+/** { [sceneIndex]: true } for previews that exist and match the scene's current content. */
+export function freshPreviews(slug, sb) {
+  const index = readJSON(path.join(projectDir(slug), "previews", "index.json"), {});
+  const out = {};
+  sb.scenes.forEach((s, i) => {
+    if (s.screen && s.screenKey === screenKey(s) && index[i + 1] === previewKey(s) && fs.existsSync(path.join(projectDir(slug), "previews", `scene-${i + 1}.png`))) out[i] = true;
+  });
+  return out;
+}
+
+export async function renderPreviews(slug, { only = null, log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+  const dir = projectDir(slug);
+  const sb = readJSON(path.join(dir, "storyboard.json"));
+  if (!sb) throw new Error("No storyboard yet.");
+  const project = loadProject(slug);
+  const { script, map } = assemble(project, sb, brandNameOf(slug, dir), sceneExamples());
+  const todo = script.scenes.map((scene, j) => ({ scene, i: map[j] })).filter(({ i }) => !only || only.includes(i));
+  if (!todo.length) {
+    log("[preview] no scene has current on-screen content yet; compose first");
+    return [];
+  }
+  const branding = readJSON(path.join(ROOT, "branding.json"), {});
+  const url = await serveUrl(log);
+  const outDir = path.join(dir, "previews");
+  fs.mkdirSync(outDir, { recursive: true });
+  const index = readJSON(path.join(outDir, "index.json"), {});
+  const errors = readJSON(path.join(outDir, "errors.json"), {});
+  const done = [];
+  for (const { scene, i } of todo) {
+    // The same length the real render will have, so a scene that is too short fails here, not in the build.
+    const seconds = Math.round(sceneSeconds(scene, {}).seconds * 10) / 10;
+    const inputProps = {
+      branding: { name: branding.name, title: branding.title, handle: branding.handle },
+      script: { ...script, scenes: [{ ...scene, seconds, audio: "" }] },
+    };
+    log(`[preview] scene ${i + 1}/${sb.scenes.length} ${scene.type} …`);
+    try {
+      const composition = await selectComposition({ serveUrl: url, id: "Reel", inputProps });
+      const frame = Math.min(composition.durationInFrames - 1, Math.round(seconds * FPS * 0.72));
+      await renderStill({
+        composition,
+        serveUrl: url,
+        frame,
+        output: path.join(outDir, `scene-${i + 1}.png`),
+        imageFormat: "png",
+        inputProps,
+        scale: 0.5,
+      });
+      index[i + 1] = previewKey(sb.scenes[i]);
+      delete errors[i + 1];
+      done.push(i);
+    } catch (err) {
+      // One scene that can't render must not hide the others; the review page shows why.
+      errors[i + 1] = String(err.message).split("\n")[0].slice(0, 200);
+      log(`[preview]   scene ${i + 1} could not be rendered: ${errors[i + 1]}`);
+    }
+  }
+  writeJSON(path.join(outDir, "index.json"), index);
+  writeJSON(path.join(outDir, "errors.json"), errors);
+  log(`[preview] ${done.length} still(s) in ${outDir}`);
+  return done;
+}

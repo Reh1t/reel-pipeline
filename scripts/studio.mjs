@@ -1,0 +1,213 @@
+#!/usr/bin/env node
+/**
+ * studio — make a launch video, research and story first, visuals only after approval.
+ *
+ *   node scripts/studio.mjs doctor                            is this machine ready? (checks every local tool, says how to fix)
+ *   node scripts/studio.mjs start    --product <url> [--info "…"] [--idea "…"] [--reference <social url | file>] [--name slug]
+ *                                    (= new + research + draft + review)
+ *   node scripts/studio.mjs new      --product <url> [--info] [--idea] [--reference] [--name]
+ *   node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
+ *   node scripts/studio.mjs draft    <slug> [--model qwen3.5:9b] [--revise] [--catalog-only]   (catalog-only: no "new" scenes)
+ *   node scripts/studio.mjs preview  <slug> [--scene N]   one still per scene (no voice, no AI images), shown on the review page
+ *   node scripts/studio.mjs review   <slug> [--port 4317]     approve / edit / request changes in the browser
+ *   node scripts/studio.mjs status   <slug>
+ *   node scripts/studio.mjs compose  <slug> [--scene N] [--all] [--model]
+ *                                    make the on-screen content of each scene (done by draft; use after edits)
+ *   node scripts/studio.mjs script   <slug> [--check]  approved storyboard → video.json (no model: voice lines and
+ *                                    on-screen content copied as approved); --check re-checks a hand-edited video.json
+ *   node scripts/studio.mjs build    <slug> [--no-qa]         refuses unless the current storyboard is approved; then runs QA
+ *   node scripts/studio.mjs qa       <slug>                   stems + measurements + pass/warn/fail checks of the built video
+ *
+ * Everything runs locally: the installed Chrome/Edge for research, yt-dlp + ffmpeg + faster-whisper
+ * for the reference video, Ollama for the writer. Projects live in out/projects/<slug>/ (not in git).
+ */
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { composeScreens } from "./studio/compose.mjs";
+import { draft } from "./studio/draft.mjs";
+import { doctor } from "./studio/doctor.mjs";
+import { renderPreviews } from "./studio/preview.mjs";
+import { createProject, loadProject, projectDir, readJSON, research, ROOT, status } from "./studio/project.mjs";
+import { serveReview } from "./studio/review.mjs";
+import { makeVideoScript } from "./studio/videoscript.mjs";
+import { storyboardHash } from "./studio/storyboard.mjs";
+
+function parseArgs(argv) {
+  const out = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (!a.startsWith("--")) {
+      out._.push(a);
+      continue;
+    }
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) out[a.slice(2)] = true;
+    else {
+      out[a.slice(2)] = next;
+      i++;
+    }
+  }
+  return out;
+}
+
+const args = parseArgs(process.argv.slice(2));
+const [cmd, slugArg] = args._;
+const need = (v, what) => {
+  if (!v) {
+    console.error(`Missing ${what}. See: node scripts/studio.mjs (usage at the top of scripts/studio.mjs)`);
+    process.exit(2);
+  }
+  return v;
+};
+
+function printStatus(slug) {
+  const s = status(slug);
+  const mark = (b) => (b ? "✓" : "·");
+  console.log(`${slug}
+  ${mark(s.intake)} 1 intake          ${mark(s.research)} 2 research
+  ${mark(s.storyboard)} 3 storyboard      ${mark(s.screens)} 3b on-screen text   ${mark(s.previews)} 3c preview stills
+  ${s.approved ? "✓" : s.approvalStale ? "!" : "·"} 4 approved${s.approvalStale ? " (storyboard changed since; approve again)" : ""}
+  ${mark(s.videoScript)} 5 video script    (then: build)
+  folder: ${projectDir(slug)}`);
+}
+
+function build(slug) {
+  loadProject(slug);
+  const dir = projectDir(slug);
+  const sb = readJSON(path.join(dir, "storyboard.json"));
+  const approval = readJSON(path.join(dir, "approval.json"));
+  if (!sb || !approval) {
+    console.error(`Not approved. Review and approve the storyboard first:\n  node scripts/studio.mjs review ${slug}`);
+    process.exit(3);
+  }
+  const hash = storyboardHash(sb);
+  if (approval.hash !== hash) {
+    console.error(`The storyboard changed after it was approved (${approval.hash} → ${hash}). Approve it again:\n  node scripts/studio.mjs review ${slug}`);
+    process.exit(3);
+  }
+  const meta = readJSON(path.join(dir, "video.meta.json"));
+  if (!readJSON(path.join(dir, "video.json")) || !meta) {
+    console.error(`Storyboard approved ✓. The video script hasn't been made from it yet. Run: node scripts/studio.mjs script ${slug}`);
+    process.exit(4);
+  }
+  if (meta.storyboardHash !== hash) {
+    console.error(`video.json was made from another storyboard (${meta.storyboardHash}), not the approved one (${hash}).`);
+    process.exit(3);
+  }
+  const video = readJSON(path.join(dir, "video.json"));
+  const changed = sb.scenes.filter((s, i) => video.scenes?.[i]?.say !== s.say);
+  if (video.scenes?.length !== sb.scenes.length || changed.length) {
+    console.error(`video.json's voice lines differ from the approved storyboard (scenes ${changed.map((s) => s.id).join(", ") || "count"}). Run: node scripts/studio.mjs script ${slug}`);
+    process.exit(3);
+  }
+  if (meta.valid === false) {
+    const list = meta.problems.map((p) => `  - ${p}`).join("\n");
+    console.error(`video.json still has problems:\n${list}\nFix them in video.json or run: node scripts/studio.mjs script ${slug}`);
+    process.exit(4);
+  }
+  const out = path.join(dir, `${slug}.mp4`);
+  const script = path.relative(ROOT, path.join(dir, "video.json"));
+  const r =
+    process.platform === "win32"
+      ? spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "make.ps1", "-Script", script, "-Out", out], { cwd: ROOT, stdio: "inherit" })
+      : spawnSync("bash", ["make.sh", script, out], { cwd: ROOT, stdio: "inherit" });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+  if (!args["no-qa"]) process.exit(qa(slug));
+}
+
+/** Full QA of the built video: voice/SFX/music stems, then measure + the pass/warn/fail checks (qa/targets.json). */
+function qa(slug) {
+  const dir = projectDir(slug);
+  const py = process.platform === "win32" ? path.join(ROOT, ".venv", "Scripts", "python.exe") : path.join(ROOT, ".venv", "bin", "python");
+  const qaDir = path.join(dir, "qa");
+  const run = (argv) => spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] }).status;
+  console.log("==> QA: stems, measurements, checks");
+  if (run([path.join("scripts", "qa", "stems.py"), path.join(qaDir, "stems")]) !== 0) console.warn("QA: stems failed; SFX checks will be skipped");
+  run([path.join("scripts", "qa", "measure.py"), path.join(dir, `${slug}.mp4`), qaDir, "--script", path.join(dir, "video.json"), "--stems", path.join(qaDir, "stems")]);
+  const status = run([path.join("scripts", "qa", "check.py"), path.join(qaDir, "metrics.json")]);
+  console.log(`QA report: ${path.join(qaDir, "report.md")}`);
+  return status ?? 1;
+}
+
+async function main() {
+  switch (cmd) {
+    case "new":
+    case "start": {
+      const p = createProject({
+        product: args.product === true ? "" : args.product,
+        info: args.info === true ? "" : args.info || "",
+        idea: args.idea === true ? "" : args.idea || "",
+        reference: args.reference === true ? "" : args.reference || "",
+        name: args.name === true ? "" : args.name || "",
+      });
+      console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
+      if (cmd === "new") return;
+      await research(p.slug, { maxPages: Number(args.pages) || 4 });
+      await draft(p.slug, { model: args.model || "qwen3.5:9b", catalogOnly: Boolean(args["catalog-only"]), look: args.look || "" });
+      try {
+        await renderPreviews(p.slug, {});
+      } catch (err) {
+        console.error(`[preview] skipped: ${err.message} (press "Render preview stills" on the review page)`);
+      }
+      printStatus(p.slug);
+      serveReview(p.slug, { port: Number(args.port) || 4317 });
+      return;
+    }
+    case "research": {
+      const slug = need(slugArg, "<slug>");
+      const idx = await research(slug, { maxPages: Number(args.pages) || 4, skipReference: Boolean(args["no-reference"]) });
+      console.log(`Sources: ${idx.sources.map((s) => `${s.id} ${s.url || s.title}`).join(" · ")}${idx.reference ? " · reference analyzed" : ""}`);
+      return;
+    }
+    case "draft": {
+      const slug = need(slugArg, "<slug>");
+      await draft(slug, { model: args.model || "qwen3.5:9b", revise: Boolean(args.revise), catalogOnly: Boolean(args["catalog-only"]), look: args.look || "" });
+      return;
+    }
+    case "compose": {
+      const slug = need(slugArg, "<slug>");
+      const only = args.scene && args.scene !== true ? [Number(args.scene) - 1] : null;
+      const r = await composeScreens(slug, { model: args.model || "qwen3.5:9b", only, all: Boolean(args.all) });
+      if (r.left.length) console.error(["Still to fix on the review page:", ...r.left.map((p) => `  - ${p}`)].join("\n"));
+      return;
+    }
+    case "preview": {
+      const slug = need(slugArg, "<slug>");
+      await renderPreviews(slug, { only: args.scene && args.scene !== true ? [Number(args.scene) - 1] : null });
+      return;
+    }
+    case "review":
+      serveReview(need(slugArg, "<slug>"), { port: Number(args.port) || 4317 });
+      return;
+    case "status":
+      printStatus(need(slugArg, "<slug>"));
+      return;
+    case "script": {
+      const slug = need(slugArg, "<slug>");
+      try {
+        await makeVideoScript(slug, { checkOnly: Boolean(args.check) });
+      } catch (err) {
+        console.error(err.message);
+        process.exit(err.code || 1);
+      }
+      return;
+    }
+    case "build":
+      build(need(slugArg, "<slug>"));
+      return;
+    case "doctor": {
+      const { ready } = await doctor({ model: args.model || "qwen3.5:9b" });
+      process.exit(ready ? 0 : 1);
+    }
+    case "qa":
+      process.exit(qa(need(slugArg, "<slug>")));
+    default:
+      console.log("Usage: see the comment at the top of scripts/studio.mjs");
+      process.exit(cmd ? 2 : 0);
+  }
+}
+
+main().catch((err) => {
+  console.error(`studio: ${err.message}`);
+  process.exit(1);
+});

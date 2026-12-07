@@ -9,6 +9,14 @@ import {
   staticFile,
   useCurrentFrame,
 } from "remotion";
+import {
+  applyVoiceLead,
+  MixProvider,
+  sfxDuckFactor,
+  UNDER_VOICE_SFX_TRIM,
+  voiceLeadFrames,
+} from "./audio/mix";
+import { BrandProvider, uiAccentVars } from "./brand";
 import { BrandingHeader } from "./components/BrandingHeader";
 import { CameraRig } from "./components/CameraRig";
 import { Captions } from "./components/Captions";
@@ -30,6 +38,14 @@ import { InteractiveGridScene } from "./scenes/InteractiveGridScene";
 import { LogoDrawScene } from "./scenes/LogoDrawScene";
 import { MascotOrbScene } from "./scenes/MascotOrbScene";
 import { NotesHighlightScene } from "./scenes/NotesHighlightScene";
+import { FinderInfoScene } from "./scenes/FinderInfoScene";
+import { BranchGraphScene } from "./scenes/BranchGraphScene";
+import { ObjectLineScene } from "./scenes/ObjectLineScene";
+import { EndCardScene } from "./scenes/EndCardScene";
+import { TileLineScene } from "./scenes/TileLineScene";
+import { OrbAgentsScene } from "./scenes/OrbAgentsScene";
+import { ChecklistScene } from "./scenes/ChecklistScene";
+import { WordSwapScene } from "./scenes/WordSwapScene";
 import { RepoScene } from "./scenes/RepoScene";
 import { SkyOpenerScene } from "./scenes/SkyOpenerScene";
 import { SkyRailScene } from "./scenes/SkyRailScene";
@@ -152,6 +168,8 @@ export const calculateReelMetadata: CalculateMetadataFunction<ReelProps> = async
       }
     }
   }
+
+  script = applyVoiceLead(script); // no-op unless script.voiceLeadSec > 0
 
   const totalFrames = script.scenes.reduce(
     (sum, scene) => sum + secondsToFrames(scene.seconds),
@@ -320,6 +338,22 @@ const SceneVisual: React.FC<{
           sfxEnabled={sfxEnabled}
         />
       );
+    case "finder-info":
+      return <FinderInfoScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "branch-graph":
+      return <BranchGraphScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "object-line":
+      return <ObjectLineScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "orb-agents":
+      return <OrbAgentsScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "checklist":
+      return <ChecklistScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "word-swap":
+      return <WordSwapScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "tile-line":
+      return <TileLineScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+    case "end-card":
+      return <EndCardScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
     case "dot-orbit":
       return (
         <DotOrbitScene
@@ -434,16 +468,22 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
       sceneDuration,
       Math.max(1, Math.round(speechSec * REEL_FPS)),
     );
+    const lead = voiceLeadFrames(scene); // 0 unless script.voiceLeadSec
     speechWindows.push({
-      startFrame,
-      endFrame: startFrame + speechFrames,
+      startFrame: startFrame + lead,
+      endFrame: Math.min(startFrame + sceneDuration, startFrame + lead + speechFrames),
     });
   });
 
   const totalFrames = Math.max(1, cursorFrame);
 
+  const sfxMix = script.sfxMix ?? "legacy";
+  const underVoice = sfxMix === "under-voice";
+
   return (
-    <AbsoluteFill style={{ backgroundColor: THEME.background }}>
+    <BrandProvider brand={script.brand}>
+    <MixProvider windows={speechWindows} mode={sfxMix}>
+    <AbsoluteFill style={{ backgroundColor: THEME.background, ...uiAccentVars(script.brand) }}>
       {musicSettings ? (
         <Audio
           loop
@@ -492,7 +532,7 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
             <ReelBackdrop palette={palette} backdropStyle={backdropStyle} />
 
             {scene.audio ? (
-              <Sequence from={orbLeadFrames} layout="none">
+              <Sequence from={orbLeadFrames + voiceLeadFrames(scene)} layout="none">
                 <Audio src={staticFile(scene.audio)} />
               </Sequence>
             ) : null}
@@ -512,7 +552,17 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                             : { file: "sfx/whoosh.wav", frames: 16, vol: 0.76, at: orbLeadFrames };
                 return (
                   <Sequence from={sfxAsset.at} durationInFrames={sfxAsset.frames} layout="none">
-                    <Audio src={staticFile(sfxAsset.file)} volume={sfxAsset.vol} />
+                    <Audio
+                      src={staticFile(sfxAsset.file)}
+                      volume={
+                        underVoice
+                          ? (f) =>
+                              sfxAsset.vol *
+                              UNDER_VOICE_SFX_TRIM *
+                              sfxDuckFactor(seqFrom + sfxAsset.at + f, speechWindows)
+                          : sfxAsset.vol
+                      }
+                    />
                   </Sequence>
                 );
               })()
@@ -527,7 +577,19 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                   >
                     <Audio
                       src={staticFile(`sfx/${cue.name}.wav`)}
-                      volume={cue.volume ?? 0.72}
+                      volume={
+                        underVoice
+                          ? (f) =>
+                              (cue.volume ?? 0.72) *
+                              sfxDuckFactor(
+                                seqFrom +
+                                  orbLeadFrames +
+                                  Math.max(0, Math.round(cue.atSec * REEL_FPS)) +
+                                  f,
+                                speechWindows,
+                              )
+                          : (cue.volume ?? 0.72)
+                      }
                     />
                   </Sequence>
                 ))
@@ -609,5 +671,7 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
         );
       })}
     </AbsoluteFill>
+    </MixProvider>
+    </BrandProvider>
   );
 };

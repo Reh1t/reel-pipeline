@@ -1,0 +1,7 @@
+# QA speech-to-text, installed in a separate venv so it can't disturb the TTS stack's pins:
+#   py -3.13 -m venv .venv-whisper
+#   .venv-whisper/Scripts/python.exe -m pip install -r requirements-whisper.txt
+# The small.en model (~460 MB) downloads once on first use, then runs offline.
+faster-whisper==1.2.1
+# faster-whisper 1.2.1 passes av.open(metadata_errors=...), which PyAV 16+ removed
+av>=14,<16

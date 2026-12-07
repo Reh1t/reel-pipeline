@@ -1,0 +1,172 @@
+/**
+ * Step 3 — draft the storyboard (findings + story + scenes) with the local LLM (Ollama).
+ *
+ * The writer only uses facts from the research sources and cites them; every scene states what is
+ * on screen and why that proves the voice line; scenes the template can't show are marked "new"
+ * (gaps). The draft is checked (storyboard.mjs) and sent back once to fix errors. The user's
+ * change requests (feedback.json) are applied when revising.
+ */
+import path from "node:path";
+import { composeScreens, screenKey } from "./compose.mjs";
+import { styleBrief, styleText } from "./style.mjs";
+import { CATALOG, checkStoryboard, skeleton } from "./storyboard.mjs";
+import { loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
+
+const OLLAMA = "http://127.0.0.1:11434";
+const SOURCE_CHARS = 2600;
+
+async function ollama(model, system, prompt, { numPredict = 6000 } = {}) {
+  const res = await fetch(`${OLLAMA}/api/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      system,
+      prompt,
+      stream: false,
+      think: false,
+      format: "json",
+      options: { temperature: 0.4, num_predict: numPredict, num_ctx: 24576 },
+    }),
+    signal: AbortSignal.timeout(15 * 60_000),
+  });
+  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  return data.response || "";
+}
+
+const SYSTEM = `You plan short product launch videos. You write a STORYBOARD as JSON, not a script for a template.
+
+Rules:
+1. Facts: use ONLY facts in the SOURCES. Every feature and proof point cites source ids (e.g. ["P1","P3"]). Never invent numbers, customers or features.
+2. Proof: for every scene, "shows" describes exactly what the viewer sees, and "proves" says why that makes the voice line ("say") believable. A visual that only decorates proves nothing.
+3. Scenes: set "scene" to a CATALOG id only if that scene can show the proof shot as described in the catalog. If no catalog scene can, set "scene": "new", "fit": "new" and describe the missing scene in "newSceneNeed". Use "fit": "adapt" when a catalog scene needs real changes. Decorative scenes (dot-orbit, interactive-grid) only for a rhythm beat, never to carry a feature.
+4. Coverage: the scenes together must show every key feature, not just one.
+5. Style: follow the USER IDEA, and follow the STYLE BRIEF numbers exactly (number of scenes, length, words per scene, hook length and kind, light/dark rhythm). The brief describes another video's style only: never reuse its words, product or claims. Product facts win over the idea if they conflict; put conflicts in "openQuestions".
+6. Voice lines: plain spoken English, 8-24 words per scene, spell out awkward tokens (e.g. "Space F S", "S Q L").
+7. Output JSON only, with exactly these keys:
+{
+  "findings": {"oneLiner": "", "audience": "", "problem": "", "tone": "",
+    "features": [{"name": "", "detail": "", "proofShot": "", "sources": ["P1"]}],
+    "proofPoints": [{"claim": "", "sources": ["P1"]}]},
+  "story": {"message": "", "hook": "", "arc": ["", ""], "cta": "", "format": "16:9", "targetSec": 40, "styleNotes": ""},
+  "scenes": [{"id": 1, "say": "", "shows": "", "proves": "", "scene": "", "fit": "template|adapt|new", "newSceneNeed": ""}],
+  "openQuestions": [""]
+}`;
+
+const inLook = (look) => (s) => !look || s.family === look;
+
+function catalogText(look) {
+  return CATALOG.scenes
+    .filter(inLook(look))
+    .map((s) => `- ${s.id} (${s.family}): SHOWS ${s.shows} PROVES ${s.proves} CANNOT ${s.cannotShow}`)
+    .join("\n");
+}
+
+function userMessage(project, sources, ref, feedback, previous, catalogOnly = false, look = "") {
+  const src = Object.entries(sources)
+    .map(([id, text]) => `[${id}]\n${text.slice(0, SOURCE_CHARS)}`)
+    .join("\n\n");
+  return [
+    feedback ? `YOU ARE REVISING A STORYBOARD. The user's change requests (repeated at the end) come first:\n${feedback}` : "",
+    `PRODUCT: ${project.product.url || "(no website)"}`,
+    `USER IDEA: ${project.idea || "(none: propose the strongest angle from the sources)"}`,
+    `STYLE BRIEF (from the user's reference video):\n${styleText(styleBrief(ref))}`,
+    `CATALOG (existing scenes):\n${catalogText(look)}`,
+    `SOURCES:\n${src}`,
+    previous ? `PREVIOUS STORYBOARD (to revise, not to copy):\n${JSON.stringify(previous)}` : "",
+    feedback
+      ? `THE USER'S CHANGE REQUESTS. These override the previous storyboard. Apply every one; the result must visibly differ wherever a request asks for a change:\n${feedback}\n\nAlso return "changesMade": [{"request": "...", "change": "what you changed, quoting the new text"}], one entry per request.`
+      : "",
+    look
+      ? `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is an end-card with the product name and tagline. Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`
+      : "",
+    catalogOnly
+      ? 'CATALOG ONLY: every scene MUST use one catalog id (never "new", never empty). Write each scene\'s "shows" so it is what that catalog scene can really show, and say in "proves" how it backs the voice line.'
+      : "",
+    "Write the storyboard JSON now.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function parse(raw) {
+  const t = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const m = t.match(/\{[\s\S]*\}/);
+  return JSON.parse(m ? m[0] : t);
+}
+
+function normalize(sb, slug, model) {
+  const base = skeleton({ slug });
+  const out = { ...base, ...sb, version: 1, project: slug, draftedBy: `ollama:${model}` };
+  out.findings = { ...base.findings, ...(sb.findings || {}) };
+  out.story = { ...base.story, ...(sb.story || {}) };
+  out.scenes = (sb.scenes || []).map((s, i) => ({ ...base.scenes[0], ...s, id: i + 1 }));
+  out.openQuestions = (sb.openQuestions || []).filter(Boolean);
+  return out;
+}
+
+/** A revision keeps the on-screen content of any scene whose type and visual are unchanged: no remaking, no drift. */
+function keepScreens(sb, previous) {
+  const old = new Map((previous?.scenes || []).filter((s) => s.screen && s.screenKey === screenKey(s)).map((s) => [screenKey(s), s.screen]));
+  for (const s of sb.scenes) {
+    const screen = old.get(screenKey(s));
+    if (screen) Object.assign(s, { screen, screenKey: screenKey(s) });
+  }
+}
+
+export async function draft(slug, { model = "qwen3.5:9b", revise = false, compose = true, catalogOnly = false, look = "", log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+  const project = loadProject(slug);
+  // The look sticks to the project, so revisions from the review page keep using it.
+  if (look && project.look !== look) writeJSON(path.join(projectDir(slug), "project.json"), { ...project, look });
+  look = look || project.look || "";
+  const sources = loadSources(slug);
+  if (Object.keys(sources).length === 0) throw new Error("No research yet. Run: node scripts/studio.mjs research " + slug);
+  const ref = loadReference(slug);
+  const dir = projectDir(slug);
+  const feedback = revise ? readJSON(path.join(dir, "feedback.json"))?.notes || "" : "";
+  const previous = revise ? readJSON(path.join(dir, "storyboard.json")) : null;
+
+  log(`[draft] ${revise ? "Revising" : "Writing"} the storyboard with ${model} (local)…`);
+  const raw = parse(await ollama(model, SYSTEM, userMessage(project, sources, ref, feedback, previous, catalogOnly, look)));
+  if (revise) {
+    // What the writer says it changed, per request: shown on the review page, not part of the storyboard.
+    const fb = readJSON(path.join(dir, "feedback.json"), {});
+    writeJSON(path.join(dir, "feedback.json"), { ...fb, changesMade: raw.changesMade || [], revisedAt: new Date().toISOString() });
+    for (const c of raw.changesMade || []) log(`[draft]   • ${c.request} → ${c.change}`);
+  }
+  delete raw.changesMade;
+  let sb = normalize(raw, slug, model);
+  keepScreens(sb, previous);
+  let check = checkStoryboard(sb, sources, ref);
+  const known = new Set(CATALOG.scenes.filter(inLook(look)).map((c) => c.id));
+  const gapErrors = (x) =>
+    catalogOnly || look ?x.scenes.filter((s) => !known.has(s.scene)).map((s) => `scene ${s.id}: pick one catalog scene id; "new" and empty are not allowed in this draft`) : [];
+  const problems = [...check.errors, ...gapErrors(sb)];
+  if (problems.length) {
+    log(`[draft] ${problems.length} problem(s); asking the writer to fix them once…`);
+    const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
+    try {
+      const fixed = normalize(parse(await ollama(model, SYSTEM, fix)), slug, model);
+      const c2 = checkStoryboard(fixed, sources, ref);
+      if (c2.errors.length + gapErrors(fixed).length <= problems.length) {
+        keepScreens(fixed, previous);
+        [sb, check] = [fixed, c2];
+      }
+    } catch (err) {
+      log(`[draft] WARN: fix pass failed (${err.message}); keeping the first draft`);
+    }
+  }
+  writeJSON(path.join(dir, "storyboard.json"), sb);
+  if (compose) {
+    // The on-screen content is part of what the user approves, so it is made now, not after approval.
+    try {
+      await composeScreens(slug, { model, log });
+    } catch (err) {
+      log(`[draft] WARN: could not make the on-screen content yet (${err.message}). Press Compose on the review page.`);
+    }
+    sb = readJSON(path.join(dir, "storyboard.json"));
+  }
+  log(`[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${check.warnings.length} warnings · ${check.gaps.length} gaps`);
+  return { storyboard: sb, check };
+}

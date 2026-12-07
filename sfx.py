@@ -403,9 +403,25 @@ def _make_minimal_pulse_bed() -> np.ndarray:
     return mix.astype(np.float32)
 
 
-def _make_launch_120bpm_bed() -> np.ndarray:
+_LAUNCH_BARS = [
+    (43.65, [261.63, 329.63, 392.00, 440.00], [0, 3, 6]),
+    (49.00, [246.94, 329.63, 392.00, 493.88], [0, 3, 6]),
+    (41.20, [246.94, 293.66, 392.00, 493.88], [0, 3, 6]),
+    (55.00, [261.63, 329.63, 392.00, 523.25], [0, 3, 5, 7]),
+]
+
+# Same groove, brighter and more open: Dmaj7 -> F#m7 -> Gmaj7 -> A6/9 (used by space-120bpm.wav).
+_SPACE_BARS = [
+    (36.71, [293.66, 369.99, 440.00, 554.37], [0, 3, 6]),
+    (46.25, [220.00, 277.18, 329.63, 369.99], [0, 3, 6]),
+    (49.00, [246.94, 293.66, 369.99, 440.00], [0, 3, 6]),
+    (55.00, [277.18, 329.63, 440.00, 493.88], [0, 3, 5, 7]),
+]
+
+
+def _make_launch_120bpm_bed(bars_spec=None, seed: int = 2027) -> np.ndarray:
     """Modern Apple/Stripe-style warm Rhodes + Moog sub + organic brushed groove (120 BPM, 8.00s loop)."""
-    rng = np.random.default_rng(2027)
+    rng = np.random.default_rng(seed)
     bpm = 120.0
     beat_sec = 60.0 / bpm
     bars = 4
@@ -413,12 +429,7 @@ def _make_launch_120bpm_bed() -> np.ndarray:
     dur = total_beats * beat_sec
     n = int(round(SR * dur))
 
-    bars_spec = [
-        (43.65, [261.63, 329.63, 392.00, 440.00], [0, 3, 6]),
-        (49.00, [246.94, 329.63, 392.00, 493.88], [0, 3, 6]),
-        (41.20, [246.94, 293.66, 392.00, 493.88], [0, 3, 6]),
-        (55.00, [261.63, 329.63, 392.00, 523.25], [0, 3, 5, 7]),
-    ]
+    bars_spec = bars_spec or _LAUNCH_BARS
 
     pad = np.zeros((n, 2), dtype=np.float64)
     bass = np.zeros(n, dtype=np.float64)
@@ -504,6 +515,22 @@ def _make_launch_120bpm_bed() -> np.ndarray:
     return mix.astype(np.float32)
 
 
+# Wide sweeps whose 1–4 kHz density collides with vocal formants; apply -4 dB notch.
+_MID_NOTCH_SFX = frozenset({"whoosh.wav", "blur-swipe.wav", "lens-swell.wav", "macro-pull.wav", "marker-zip.wav"})
+
+
+def _apply_mid_notch(mono: np.ndarray, lo_hz: float = 1200.0, hi_hz: float = 3500.0, gain_db: float = -4.0) -> np.ndarray:
+    """Subtract a portion of the 1.2–3.5 kHz band to reduce vocal-frequency collision."""
+    arr = mono.astype(np.float64)
+    nyq = 0.5 * SR
+    lo = max(0.001, min(0.98, lo_hz / nyq))
+    hi = max(lo + 0.01, min(0.99, hi_hz / nyq))
+    b, a = scipy_signal.butter(2, [lo, hi], btype="band")
+    mid_band = scipy_signal.filtfilt(b, a, arr)
+    factor = 1.0 - 10.0 ** (gain_db / 20.0)  # ≈ 0.369 for -4 dB
+    return (arr - factor * mid_band).astype(np.float32)
+
+
 def ensure_sfx_pack(force: bool = False) -> list[Path]:
     SFX_DIR.mkdir(parents=True, exist_ok=True)
     builders = {
@@ -528,7 +555,11 @@ def ensure_sfx_pack(force: bool = False) -> list[Path]:
     for filename, fn in builders.items():
         out_path = SFX_DIR / filename
         if force or not out_path.exists():
-            _write_wav(out_path, fn(), peak=0.95, drive=1.45)
+            samples = fn()
+            if filename in _MID_NOTCH_SFX:
+                # Apply vocal-range notch before normalization (mono source)
+                samples = _apply_mid_notch(samples if samples.ndim == 1 else samples.mean(axis=-1))
+            _write_wav(out_path, samples, peak=0.72, drive=1.1)
             written.append(out_path)
     return written
 
@@ -538,6 +569,7 @@ def ensure_music_pack(force: bool = False) -> list[Path]:
     builders = {
         "minimal-pulse.wav": _make_minimal_pulse_bed,
         "launch-120bpm.wav": _make_launch_120bpm_bed,
+        "space-120bpm.wav": lambda: _make_launch_120bpm_bed(_SPACE_BARS, seed=2031),
     }
     written: list[Path] = []
     for filename, fn in builders.items():

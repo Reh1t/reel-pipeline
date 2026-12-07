@@ -52,6 +52,14 @@ const SCENE_TYPES = new Set([
   "spatial-desktop",
   "notes-highlight",
   "dot-orbit",
+  "finder-info",
+  "branch-graph",
+  "object-line",
+  "end-card",
+  "tile-line",
+  "orb-agents",
+  "checklist",
+  "word-swap",
   "customizer-split",
   "sky-rail",
   "interactive-grid",
@@ -143,6 +151,11 @@ function validateScriptFile(filePath) {
     return errors;
   }
 
+  const validTakes = (v) => Number.isInteger(v) && v >= 1 && v <= 12;
+  if (data.voiceTakes !== undefined && !validTakes(data.voiceTakes)) {
+    errors.push("'voiceTakes' must be an integer from 1 to 12.");
+  }
+
   data.scenes.forEach((scene, index) => {
     const label = `scenes[${index}]`;
     if (!scene || typeof scene !== "object" || Array.isArray(scene)) {
@@ -171,6 +184,21 @@ function validateScriptFile(filePath) {
     }
     if (scene.emotion !== undefined && !EMOTIONS.has(scene.emotion)) {
       errors.push(`${label}.emotion '${scene.emotion}' is invalid.`);
+    }
+    if (scene.voiceTakes !== undefined && !validTakes(scene.voiceTakes)) {
+      errors.push(`${label}.voiceTakes must be an integer from 1 to 12.`);
+    }
+    if (scene.stress !== undefined) {
+      const words = String(scene.say ?? "").toLowerCase().replace(/[’]/g, "'").match(/[a-z0-9']+/g) ?? [];
+      if (!Array.isArray(scene.stress) || scene.stress.some((w) => typeof w !== "string" || !w.trim())) {
+        errors.push(`${label}.stress must be an array of words.`);
+      } else {
+        for (const w of scene.stress) {
+          if (!words.includes(w.toLowerCase().replace(/[’]/g, "'").trim())) {
+            errors.push(`${label}.stress word '${w}' does not appear in say.`);
+          }
+        }
+      }
     }
     if (
       scene.pauseAfterSec !== undefined &&
@@ -275,6 +303,54 @@ function validateScriptFile(filePath) {
       case "notes-highlight":
         if (!nonEmptyArray(scene.lines) || typeof scene.highlightLine !== "string") {
           errors.push(`${label} (notes-highlight) requires non-empty 'lines' and 'highlightLine'.`);
+        }
+        break;
+      case "finder-info":
+        if (!nonEmptyArray(scene.items) || typeof scene.target !== "string" || !scene.info || typeof scene.info.size !== "string") {
+          errors.push(`${label} (finder-info) requires 'items', 'target' and 'info.size'.`);
+        } else if (!scene.items.some((i) => i.name === scene.target)) {
+          errors.push(`${label} (finder-info) 'target' must be the name of one of the items.`);
+        }
+        break;
+      case "object-line":
+        if (!nonEmptyArray(scene.lines) || scene.lines.some((l) => typeof l !== "string" || !l.trim())) {
+          errors.push(`${label} (object-line) requires 'lines': one or two short strings.`);
+        } else if (scene.lines.length > 2 || scene.lines.some((l) => l.split(/\s+/).length > 6)) {
+          errors.push(`${label} (object-line) takes at most 2 lines of at most 6 words.`);
+        }
+        for (const [key, allowed] of [["tone", ["mist", "sky", "paper"]], ["layout", ["left", "right", "center"]], ["motion", ["float", "swing", "tilt"]]]) {
+          if (scene[key] !== undefined && !allowed.includes(scene[key])) errors.push(`${label} (object-line) '${key}' must be one of ${allowed.join(", ")}.`);
+        }
+        break;
+      case "orb-agents":
+        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (orb-agents) 'tone' must be mist, sky or paper.`);
+        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 8) errors.push(`${label} (orb-agents) requires 'line': at most 8 words.`);
+        if (scene.items !== undefined && (!Array.isArray(scene.items) || scene.items.length > 6 || scene.items.some((x) => typeof x !== "string" || !x.trim()))) errors.push(`${label} (orb-agents) 'items' must be at most 6 non-empty strings.`);
+        break;
+      case "checklist":
+        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (checklist) 'tone' must be mist, sky or paper.`);
+        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 7) errors.push(`${label} (checklist) requires 'line': at most 7 words.`);
+        if (!Array.isArray(scene.rows) || scene.rows.length < 2 || scene.rows.length > 5 || scene.rows.some((x) => typeof x !== "string" || !x.trim())) errors.push(`${label} (checklist) 'rows' must be 2 to 5 non-empty strings.`);
+        break;
+      case "word-swap":
+        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (word-swap) 'tone' must be mist, sky or paper.`);
+        if (typeof scene.lead !== "string" || !scene.lead.trim()) errors.push(`${label} (word-swap) requires 'lead'.`);
+        if (!Array.isArray(scene.words) || scene.words.length < 2 || scene.words.length > 4 || scene.words.some((x) => typeof x !== "string" || !x.trim() || x.length > 14)) errors.push(`${label} (word-swap) 'words' must be 2 to 4 short strings (max 14 characters).`);
+        break;
+      case "tile-line":
+        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (tile-line) 'tone' must be mist, sky or paper.`);
+        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 8) errors.push(`${label} (tile-line) requires 'line': one string of at most 8 words.`);
+        if (scene.tiles !== undefined && (!Array.isArray(scene.tiles) || scene.tiles.length > 6 || scene.tiles.some((x) => !x || typeof x.name !== "string" || !x.name.trim()))) errors.push(`${label} (tile-line) 'tiles' must be at most 6 items, each with a 'name'.`);
+        break;
+      case "end-card":
+        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (end-card) 'tone' must be mist, sky or paper.`);
+        break;
+      case "branch-graph":
+        if (scene.zoom !== undefined && (typeof scene.zoom !== "number" || scene.zoom < 1 || scene.zoom > 1.4)) errors.push(`${label} (branch-graph) 'zoom' must be a number from 1 to 1.4.`);
+        if (!nonEmptyArray(scene.branches) || scene.branches.some((b) => typeof b.name !== "string")) {
+          errors.push(`${label} (branch-graph) requires 'branches' with a 'name' each.`);
+        } else if (scene.branches.length > 3) {
+          errors.push(`${label} (branch-graph) takes at most 3 branches.`);
         }
         break;
       case "dot-orbit":

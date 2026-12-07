@@ -1,0 +1,29 @@
+{
+  "_about": "Draft v0 (2026-12-05). Measured targets for launch videos. Numbers come from the gold master (out/heyclicky_nollaframe_16x9.mp4) and reference batch 1; where they disagree, the stricter value wins. Speech numbers get calibrated once Whisper runs on the references. Human-only items (hook strength, taste, voice warmth) live in qa/rubric.md (Phase 1).",
+  "checks": [
+    {"id": "no_black_frames", "path": "visual.black_segments#len", "op": "==", "value": 0, "severity": "must", "why": "black flashes or a black final frame read as broken"},
+    {"id": "last_frame_not_black", "path": "visual.last_frame_luma", "op": ">=", "value": 12, "severity": "must", "why": "the social-launch render ended on black"},
+    {"id": "motion_from_frame_one", "path": "visual.first_motion_t", "op": "<=", "value": 0.3, "severity": "must", "why": "the first 0.3 s decides the scroll; nothing may sit still"},
+    {"id": "no_long_still_mid_video", "path": "visual.longest_mid_hold", "op": "<=", "value": 3.0, "severity": "must", "why": "Rehan (2026-12-05): ~3 s is the average social view decision time, so no still stretch may outlast it"},
+    {"id": "still_holds_tight", "path": "visual.longest_mid_hold", "op": "<=", "value": 2.0, "severity": "should", "why": "references rarely hold a still frame mid-video longer than ~1.1 s (Telelinkbiz does, and it drags)"},
+    {"id": "hook_window_alive", "path": "visual.hook_window_hold", "op": "<=", "value": 1.0, "severity": "must", "why": "the first 3 s decide the scroll; nothing may sit still longer than 1 s inside them"},
+    {"id": "end_card_hold", "path": "visual.end_hold", "op": "between", "value": [1.5, 3.5], "severity": "should", "why": "references hold the end card 2.8–3.3 s so the logo/CTA can be read"},
+    {"id": "light_dark_rhythm", "path": "visual.light_dark_flips", "op": ">=", "value": 3, "severity": "should", "why": "every reference alternates light and dark every 2–4 beats"},
+
+    {"id": "loudness", "path": "audio.lufs", "op": "between", "value": [-15.0, -13.0], "severity": "must", "why": "all references and platforms sit at about -14 LUFS"},
+    {"id": "true_peak", "path": "audio.true_peak_dbtp", "op": "<=", "value": -1.0, "severity": "must", "why": "headroom for lossy re-encoding on Instagram/X"},
+    {"id": "true_peak_target", "path": "audio.true_peak_dbtp", "op": "<=", "value": -1.5, "severity": "should", "why": "pipeline target; needs the two-pass loudnorm"},
+
+    {"id": "sfx_not_on_words", "path": "stems.sfx_loud_on_word_onset#len", "op": "==", "value": 0, "severity": "must", "why": "a whoosh within 150 ms of a word onset and not 6 dB under the voice masks the word (the 'loud swoosh' complaint). Needs stems: the mix-based spike count also catches consonants and hi-hats (checked 2026-12-05: 18 of 24 mix spikes were the voice)"},
+    {"id": "sfx_under_voice", "path": "stems.sfx_max_over_voice_during_speech_db", "op": "<=", "value": -6.0, "severity": "must", "why": "while someone talks, SFX sit at least 6 dB under the voice (needs stems)"},
+    {"id": "sfx_peak_vs_voice", "path": "stems.sfx_peak_minus_voice_median_db", "op": "<=", "value": 0.0, "severity": "should", "why": "no SFX louder than the typical voice level, even in gaps (needs stems)"},
+    {"id": "music_under_voice", "path": "stems.music_under_voice_db", "op": "between", "value": [10.0, 22.0], "severity": "should", "why": "bed audible but clearly under the voice (needs stems)"},
+    {"id": "voice_not_monotone", "path": "stems.pitch_range_st_p10_p90", "op": ">=", "value": 4.0, "severity": "should", "why": "a narrow pitch range sounds robotic (needs stems)"},
+
+    {"id": "voice_starts_fast", "path": "speech.first_word_t", "op": "<=", "value": 0.8, "severity": "should", "why": "references speak or type the hook within the first second"},
+    {"id": "script_fully_spoken", "path": "speech.script_word_match", "op": ">=", "value": 0.9, "severity": "must", "why": "every scripted word is said clearly (TTS dropped or garbled words)"},
+    {"id": "speaking_rate", "path": "speech.wpm", "op": "between", "value": [130, 200], "severity": "should", "why": "draft range; calibrate from references"},
+    {"id": "no_dead_air", "path": "speech.longest_pause", "op": "<=", "value": 1.0, "severity": "should", "why": "pauses longer than ~1 s feel like a stall unless a visual beat fills them"},
+    {"id": "cuts_on_words", "path": "speech.cuts_on_word_share", "op": ">=", "value": 0.5, "severity": "should", "why": "references cut on a spoken word; draft value, calibrate from references"}
+  ]
+}

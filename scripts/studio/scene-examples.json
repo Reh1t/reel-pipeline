@@ -1,0 +1,184 @@
+{
+  "_about": "Shape examples for scenes that no examples/*.json uses yet. Read by videoscript.mjs; say is ignored.",
+  "finder-info": {
+    "type": "finder-info",
+    "drive": "SpaceFS",
+    "windowTitle": "SpaceFS",
+    "items": [
+      {
+        "name": "chromium",
+        "size": "41.86 GB"
+      },
+      {
+        "name": "linux",
+        "size": "5.37 GB"
+      },
+      {
+        "name": "Media",
+        "size": "3.20 TB"
+      },
+      {
+        "name": "Video",
+        "size": "1.20 TB"
+      },
+      {
+        "name": "Docs",
+        "size": "248 MB"
+      },
+      {
+        "name": "A003_C001_4K.mov",
+        "size": "48.6 GB",
+        "kind": "file"
+      }
+    ],
+    "target": "chromium",
+    "info": {
+      "size": "41,862,519,304 bytes (41.86 GB)",
+      "onDisk": "Zero bytes on disk",
+      "where": "SpaceFS",
+      "extra": [
+        [
+          "Contains",
+          "498,213 items"
+        ]
+      ]
+    },
+    "emotion": "crisp",
+    "pauseAfterSec": 0.6,
+    "transition": "white-flash",
+    "camera": "none"
+  },
+  "branch-graph": {
+    "type": "branch-graph",
+    "trunk": "main",
+    "branches": [
+      {
+        "name": "agent-1",
+        "label": "fix the tests",
+        "land": true
+      },
+      {
+        "name": "agent-2",
+        "label": "refactor auth"
+      },
+      {
+        "name": "agent-3",
+        "label": "try a new API",
+        "land": true
+      }
+    ],
+    "caption": "0 bytes copied",
+    "rewindLabel": "revert any file to 4:12 PM",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.8,
+    "transition": "none",
+    "camera": "none"
+  },
+  "object-line": {
+    "type": "object-line",
+    "lines": [
+      "Never miss",
+      "a beat"
+    ],
+    "emphasis": [
+      "Never"
+    ],
+    "caption": "Always on",
+    "tone": "mist",
+    "layout": "right",
+    "motion": "float",
+    "objectAiImage": {
+      "prompt": "a glossy blue clay-glass 3D alarm clock, soft translucent glass and white porcelain, gentle studio lighting, centered, on a plain pure white seamless studio background, no text, no letters, no logo",
+      "outName": "example-clock",
+      "width": 1024,
+      "height": 1024,
+      "steps": 6,
+      "seed": 21,
+      "cutout": true,
+      "trim": true
+    },
+    "emotion": "crisp",
+    "pauseAfterSec": 0.5
+  },
+  "end-card": {
+    "type": "end-card",
+    "name": "Acme",
+    "tagline": "Work that never waits",
+    "cta": "Get started",
+    "tone": "mist",
+    "emotion": "crisp",
+    "pauseAfterSec": 2.2
+  },
+  "tile-line": {
+    "type": "tile-line",
+    "line": "Everything in one place",
+    "emphasis": [
+      "one"
+    ],
+    "tiles": [
+      {
+        "name": "report.pdf",
+        "note": "2 MB"
+      },
+      {
+        "name": "photos",
+        "note": "4,200"
+      },
+      {
+        "name": "notes.md"
+      },
+      {
+        "name": "backup",
+        "note": "synced"
+      }
+    ],
+    "tone": "paper",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
+  },
+  "orb-agents": {
+    "type": "orb-agents",
+    "line": "Everyone in sync",
+    "emphasis": [
+      "sync"
+    ],
+    "center": "Acme",
+    "items": [
+      "Ana",
+      "Ben",
+      "Chen",
+      "Dara"
+    ],
+    "tone": "sky",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
+  },
+  "checklist": {
+    "type": "checklist",
+    "line": "Nothing left to do",
+    "emphasis": [
+      "Nothing"
+    ],
+    "title": "Included",
+    "rows": [
+      "Setup",
+      "Backups",
+      "Support"
+    ],
+    "tone": "paper",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
+  },
+  "word-swap": {
+    "type": "word-swap",
+    "lead": "Fast, simple and",
+    "words": [
+      "Fast",
+      "Simple",
+      "Safe"
+    ],
+    "tone": "mist",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
+  }
+}

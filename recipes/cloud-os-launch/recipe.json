@@ -1,0 +1,466 @@
+{
+ "id": "cloud-os-launch",
+ "name": "Template A — Soft Sky OS",
+ "version": "0.1.0",
+ "status": "draft (Phase 1, 2026-12-05)",
+ "source": "Gold master out/heyclicky_nollaframe_16x9.mp4 (38.6 s, approved), with its three known flaws fixed: weak hook, loud SFX and the frozen Notes beat. Style family is close to the Roshan Studio concept reels.",
+ "fits": "Consumer or prosumer software with a friendly personality: desktop assistants, AI companions, creative tools. Needs a mascot or a strong logo mark. Poor fit for serious B2B or infrastructure products; use Template C there.",
+ "aspect": [
+  "16:9"
+ ],
+ "duration_sec": [
+  28,
+  40
+ ],
+ "globals": {
+  "aesthetic": "cloud-os",
+  "theme": "studio-light",
+  "accent": "{brand.accent | #2563EB}",
+  "pacing": "balanced",
+  "showHeader": false,
+  "showCaptions": false,
+  "fullBleed": true,
+  "backdrop": "clean",
+  "camera": "none",
+  "transition": "none",
+  "sfx": true,
+  "music": {
+   "track": "music/launch-120bpm.wav",
+   "volume": 0.3,
+   "duckVolume": 0.11
+  },
+  "tts": "qwen3",
+  "voiceSpeaker": "{intake.voice | Aiden}"
+ },
+ "style": {
+  "palette_roles": {
+   "sky": "saturated cerulean #2F7BE5 to #9CC8F5 with white cumulus; used for opener and rail",
+   "paper": "pearl white #F6F8FB to #FFFFFF; used for mascot, desktop, notes, grid, bookend",
+   "ink": "near-black #0B0D12; used once mid-video (customizer) as the dark beat",
+   "outro": "deep navy #0E1A3A to #1B2C5C; outro only",
+   "accent": "brand accent, used on one word or element per scene, never as a large fill"
+  },
+  "light_dark_sequence": "sky → paper → paper → paper → paper → INK → sky → paper → paper → NAVY. Exactly one dark beat in the middle, plus the navy outro.",
+  "type": "Inter for UI and body; display lines in Inter 600 with a tight -2% track; lowercase product name if the brand writes it so ('heyclicky'). Max one display line per screen.",
+  "motion_rules": [
+   "Something moves at least every 1.2 s. Hard fail above 3 s; inside the first 3 s nothing sits still longer than 1 s.",
+   "Text appears by typing (opener, bookend) or rolling words (grid). Never a static full paragraph that the viewer must read; notes-highlight shows texture, and only the highlighted line is meant to be read.",
+   "Transitions are motivated: the orb zooms into the desktop, a blur pull goes into the notes, a band wipe leads into the outro. No generic whip or zoom.",
+   "Camera stays 'none'; motion comes from elements, not from scaling the whole frame."
+  ],
+  "sound": {
+   "music": "120 BPM bright launch bed, ducked under the voice (0.30 → 0.11).",
+   "sfx_rules": [
+    "SFX at least 6 dB under the voice while someone is speaking (qa: sfx_under_voice).",
+    "No SFX transient within 150 ms of a word onset (qa: sfx_not_on_words). Transition SFX land in the gap before the scene's first word, or the voice starts 0.2 s after the cut.",
+    "Prefer soft swells (lens-swell, white-flash) over broadband whooshes. Use at most one whoosh in the whole video."
+   ],
+   "master": "-14 LUFS, true peak at or below -1.5 dBTP (two-pass loudnorm)."
+  },
+  "voice": "One warm, confident narrator. A conspiratorial opener, then a product reveal with a smile, then crisp demo lines. Every scene gets an 'instruct' acting note of 120–260 characters."
+ },
+ "scenes": [
+  {
+   "id": "hook",
+   "type": "sky-opener",
+   "job": "Stop the scroll with the viewer's problem or wish, as a question. Don't name the product yet.",
+   "dur_sec": [
+    3.5,
+    5.0
+   ],
+   "transition_in": "none",
+   "motion": [
+    "sky loop drifts from frame 0",
+    "question types on, cursor blinking",
+    "stickers pop in staggered around the edges",
+    "subtitle fades up after the title finishes"
+   ],
+   "fixed": {
+    "mode": "opener",
+    "showStickers": true
+   },
+   "slots": {
+    "title": {
+     "kind": "copy",
+     "max_words": 3,
+     "rule": "Question opener, ending in '...' or '?'",
+     "example": "What if..."
+    },
+    "subtitle": {
+     "kind": "copy",
+     "max_words": 9,
+     "rule": "Completes the question with the outcome the viewer wants, in their words",
+     "example": "your Mac could just do it for you."
+    },
+    "cursorPill": {
+     "kind": "copy",
+     "max_chars": 22,
+     "rule": "The product greeting the viewer, in the brand's voice (kaomoji only if the brand uses them)",
+     "example": "hey, Rehan! (^~^)"
+    },
+    "stickers": {
+     "kind": "choice",
+     "rule": "4–8 small app-icon stickers for the apps the product works with; default set if unknown"
+    },
+    "aiVideo": {
+     "kind": "asset",
+     "engine": "LTX",
+     "rule": "Ambient sky loop only; from the brand palette",
+     "example_prompt": "vibrant sunlit azure blue summer sky with luminous soft volumetric 3D white cumulus cloud banks along edges, wide open airy blue sky center, apple keynote product backdrop photography, zero text"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 12,
+     "rule": "Same question, spoken. First word within 0.8 s.",
+     "example": "What if your Mac could just... do it for you?"
+    },
+    "instruct": {
+     "kind": "acting",
+     "example": "Intimate conspiratorial whisper; natural pause on the ellipsis, then drop low and knowing with a slight upward question lilt."
+    }
+   }
+  },
+  {
+   "id": "reveal",
+   "type": "mascot-orb",
+   "job": "Reveal the product as a character: name it, and say where it lives.",
+   "dur_sec": [
+    2.0,
+    4.0
+   ],
+   "transition_in": "white-flash (SFX swell, under the voice)",
+   "motion": [
+    "mascot fades and rises in",
+    "prompt bubble types",
+    "orb grows from orbProgressStart and carries the cut into the desktop"
+   ],
+   "slots": {
+    "promptText": {
+     "kind": "copy",
+     "max_chars": 40,
+     "rule": "The product asking the user something friendly",
+     "example": "hey Rehan, what should we build? (^~^)"
+    },
+    "mascotImage": {
+     "kind": "asset",
+     "engine": "brand or FLUX",
+     "rule": "The brand mascot or logo mark as a cut-out (Phase 2 makes this a prop)"
+    },
+    "aiImage": {
+     "kind": "asset",
+     "engine": "FLUX",
+     "rule": "Pale seamless studio background"
+    },
+    "orbAiVideo": {
+     "kind": "asset",
+     "engine": "LTX",
+     "rule": "Glass orb caustics loop in the brand hue"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 14,
+     "rule": "'{Product} lives on/in {place} — it {core ability}.' The first time the name is spoken.",
+     "example": "Hey Clicky lives on your Mac — it sees everything happening on your screen."
+    }
+   }
+  },
+  {
+   "id": "demo",
+   "type": "spatial-desktop",
+   "job": "Show it working across real apps: 2–3 windows, each with a user ask and a product reply.",
+   "dur_sec": [
+    4.5,
+    6.5
+   ],
+   "transition_in": "orb-zoom (carried from reveal)",
+   "motion": [
+    "windows slide in staggered",
+    "cursor travels between windows",
+    "chat bubbles type in each window",
+    "toast or status pill confirms the result"
+   ],
+   "slots": {
+    "windows": {
+     "kind": "structure",
+     "count": [
+      2,
+      3
+     ],
+     "rule": "Each window = one real app the audience uses + a chat {user ask ≤ 10 words, reply ≤ 8 words}. Use kinds code/image/table/browser to vary texture.",
+     "example": "NollaFrame Studio (code) · Preview (image) · Launch Stack (table)"
+    },
+    "wallpaperAiImage": {
+     "kind": "asset",
+     "engine": "FLUX",
+     "rule": "Abstract silk wave wallpaper in the brand hue"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 10,
+     "rule": "A rhythmic trio",
+     "example": "Ask it about any app, any screen, any workflow."
+    }
+   }
+  },
+  {
+   "id": "turn",
+   "type": "notes-highlight",
+   "job": "The turn: it doesn't just answer, it acts. One highlighted line carries the idea.",
+   "dur_sec": [
+    2.0,
+    3.0
+   ],
+   "transition_in": "macro-pull",
+   "motion": [
+    "blur pull into the page, handing straight over to a slow push toward the highlighted line (1.0 → 1.7, scaled around that line)",
+    "highlight sweeps across the key line in time with the stressed word (cue: wordTimings, e.g. 'but')",
+    "after the sweep the other lines dim to ~30% so only the turn is left to read"
+   ],
+   "flaw_fixed": "2026-12-05. The gold master froze here for 4.7 s: the sweep ran on a fixed 38% fallback before the word, and a highlight on a small card doesn't register as motion. The push and dim keep motion from the first frame to the cut (scene-only render: longest still 4.8 s → 0 s). Opt-in per scene with \"focusPush\": true; the default stays the gold behaviour so the gold replica (scripts/qa/compare.py) stays exact.",
+   "slots": {
+    "lines": {
+     "kind": "copy",
+     "count": [
+      5,
+      7
+     ],
+     "rule": "Texture text in the product's voice; only highlightLine needs to be read",
+     "example": "Meet HeyClicky … / But HeyClicky doesn't just answer questions. / …"
+    },
+    "highlightLine": {
+     "kind": "copy",
+     "max_words": 7,
+     "rule": "The turn: 'But {product} doesn't just {X}.'",
+     "example": "But HeyClicky doesn't just answer questions."
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 9,
+     "rule": "Speak only the turn",
+     "example": "But Hey Clicky doesn't just answer questions."
+    }
+   }
+  },
+  {
+   "id": "goal",
+   "type": "dot-orbit",
+   "job": "Pay off the turn: give it a goal and it does the work.",
+   "dur_sec": [
+    2.5,
+    3.5
+   ],
+   "transition_in": "dissolve",
+   "motion": [
+    "dots gather around the opening text",
+    "dots orbit out as the closing line types"
+   ],
+   "slots": {
+    "openingText": {
+     "kind": "copy",
+     "max_words": 4,
+     "example": "Give it a goal"
+    },
+    "closingText": {
+     "kind": "copy",
+     "max_words": 12,
+     "example": "and your Clicky helps NollaFrame ship every frame for you."
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 14,
+     "example": "Give it a goal, and your Clicky can help complete the work for you."
+    }
+   }
+  },
+  {
+   "id": "make-it-yours",
+   "type": "customizer-split",
+   "job": "The one dark beat: personalization or variety (packs, themes, modes).",
+   "dur_sec": [
+    2.8,
+    3.8
+   ],
+   "transition_in": "blur-swipe (horizontal)",
+   "motion": [
+    "app window with a pack grid on the left",
+    "headline builds word by word on the right with inline mascot chips",
+    "a pack swaps from packFrom to packTo"
+   ],
+   "slots": {
+    "headlineTop": {
+     "kind": "copy",
+     "max_words": 1,
+     "example": "Create"
+    },
+    "headlineMid": {
+     "kind": "copy",
+     "max_words": 1,
+     "example": "your"
+    },
+    "headlineBottom": {
+     "kind": "copy",
+     "max_words": 2,
+     "example": "own Clickys"
+    },
+    "packs": {
+     "kind": "asset",
+     "rule": "Variants of the mascot or theme (Phase 2 turns the hard-coded packs into props)"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 10,
+     "example": "Create your own Clickys, for every kind of work."
+    }
+   }
+  },
+  {
+   "id": "benefits",
+   "type": "sky-rail",
+   "job": "Three benefits on a calm sky, one per beat.",
+   "dur_sec": [
+    4.0,
+    5.5
+   ],
+   "transition_in": "blur reveal (vertical)",
+   "motion": [
+    "sky plate drifts",
+    "rail line draws",
+    "glass cards slide in one at a time, each icon pops"
+   ],
+   "slots": {
+    "items": {
+     "kind": "structure",
+     "count": 3,
+     "rule": "title ≤ 4 words (verb first), subtitle ≤ 12 words",
+     "example": [
+      {
+       "title": "Remember their purpose",
+       "subtitle": "Each Clicky remembers your workflow, branding, and goal."
+      },
+      {
+       "title": "Keep Context",
+       "subtitle": "Its pipeline remembers every scene with zero code edits."
+      },
+      {
+       "title": "Work alongside you",
+       "subtitle": "Local AI video, voiceover, and motion made wherever you create."
+      }
+     ]
+    },
+    "aiVideo": {
+     "kind": "asset",
+     "engine": "FLUX + LTX",
+     "rule": "Wide horizon sky with low cloud bank"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 18,
+     "rule": "The three benefits as one sentence, matching the card order"
+    }
+   }
+  },
+  {
+   "id": "anthem",
+   "type": "interactive-grid",
+   "job": "The anthem line with rolling words; lands the positioning.",
+   "dur_sec": [
+    2.5,
+    3.5
+   ],
+   "transition_in": "blur fade",
+   "motion": [
+    "prefix fixed, word rolls three times",
+    "widgets tick (slider, tabs, calendar)"
+   ],
+   "slots": {
+    "prefix": {
+     "kind": "copy",
+     "max_words": 1,
+     "example": "your"
+    },
+    "rollingWords": {
+     "kind": "copy",
+     "count": 3,
+     "max_words_each": 1,
+     "rule": "Widening scope, warmest word last",
+     "example": [
+      "apps.",
+      "workflow.",
+      "buddy."
+     ]
+    },
+    "widgets": {
+     "kind": "copy",
+     "rule": "appName = product; tabs mirror rollingWords"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 8,
+     "example": "Your apps... Your workflow... Your buddy."
+    }
+   }
+  },
+  {
+   "id": "name-and-credit",
+   "type": "logo-draw",
+   "job": "Bookend the product name (typed, on paper), then band-wipe to the studio outro on navy.",
+   "dur_sec": [
+    4.0,
+    5.5
+   ],
+   "transition_in": "white-flash",
+   "motion": [
+    "'Meet {product}' types",
+    "band wipe",
+    "studio mark draws",
+    "end hold 2–3 s"
+   ],
+   "fixed": {
+    "variant": "nollaframe",
+    "creditPrefix": "MADE BY"
+   },
+   "slots": {
+    "leadTitle": {
+     "kind": "copy",
+     "rule": "'Meet {product}' in the brand's casing",
+     "example": "Meet heyclicky"
+    },
+    "leadSubheading": {
+     "kind": "copy",
+     "example": "Made by NollaFrame"
+    },
+    "subtitle": {
+     "kind": "copy",
+     "max_words": 10,
+     "rule": "CTA or URL when the brief has one",
+     "example": "heyclicky.com"
+    },
+    "say": {
+     "kind": "copy",
+     "max_words": 8,
+     "example": "Meet Hey Clicky. Animated by Nolla Frame."
+    }
+   }
+  }
+ ],
+ "variants": {
+  "short": {
+   "drop": [
+    "goal",
+    "make-it-yours",
+    "benefits"
+   ],
+   "duration_sec": [
+    22,
+    28
+   ],
+   "note": "This is the Part A v4 cut (6 scenes)."
+  },
+  "no-mascot": {
+   "replace": {
+    "reveal": "sky-opener mode=lockup with the logo"
+   },
+   "note": "For brands without a character; needs Phase 2 props."
+  }
+ }
+}

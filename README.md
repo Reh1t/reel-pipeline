@@ -1,219 +1,135 @@
 # reel-pipeline
 
-> Turn plain `video.json` scripts into crisp **1080x1920 @ 30fps** vertical reels with **100% local GPU voice cloning (Chatterbox TTS)**, **Remotion motion graphics**, **procedural sound effects**, and **safe-zone kinetic captions** — at **$0 cloud or SaaS cost**.
+> A local launch-video studio. Give it your product, a reference video whose style you like, and your idea. It researches the product, writes the story and storyboard, shows you every scene as a still, and renders the video **only after you approve**. Voice, images, motion, sound and QA all run on your own machine: **$0 per video, no cloud services.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-blue.svg)](https://www.remotion.dev/)
-[![TTS: Chatterbox](https://img.shields.io/badge/TTS-Chatterbox_Local-orange.svg)](https://github.com/resemble-ai/chatterbox)
 [![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-brightgreen.svg)](#quickstart)
 
-<!-- Tip: Once you push to GitHub, drag-and-drop your best rendered out/video.mp4 or preview GIF right here in README.md so visitors see the output immediately. -->
-
 ---
 
-## Why `reel-pipeline`?
+## How it works
 
-Most AI video tools lock you into monthly SaaS credits, generic stock B-roll, or sloppy text overlays. `reel-pipeline` treats short-form engineering videos like **structured code**:
+```text
+ 1 intake      product URL or facts  +  reference video (style only)  +  your idea
+ 2 research    local headless Chrome reads the product pages; the reference is measured (pace, cuts, hook, light/dark)
+ 3 storyboard  a local LLM (Ollama) writes findings → story → scenes; every claim cites a source
+ 3b on-screen  the exact text, numbers and labels each scene will show; numbers must exist in the research
+ 3c stills     one preview frame per scene (no voice, no AI images yet: cheap)
+ 4 approve     you review, edit or request changes in the browser; Approve stays locked until it can render
+ 5 build       voice (Kokoro) → AI objects/backgrounds (FLUX via ComfyUI) → Remotion render → mastering
+ 6 QA          voice/SFX/music stems + 20 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
+```
 
-- **Zero Cloud Fees:** Voice synthesis, procedural SFX (`whoosh`, `pop`, `click`, `key`, `stamp`, `chime`), speech-ducked music bed (`minimal-pulse.wav`), typography fitting, and MP4 encoding all run locally.
-- **15 Purpose-Built Motion Scenes:** `hook` (`slam` / `selection`), `beats`, `split` (before/after wipe), `clip` (embed local `.mp4`/`.mkv`/`.mov` screen recordings or side-by-side renders), `stat` (`bento` sparkline / `ring` / `bar`), `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `logo-draw`, and `cta` (`dm-funnel` / `liquid-glass`).
-- **Audio-First Auto Timing & Multi-Emotion Voice:** Never guess scene durations — `voice.py` preprocesses reference clips (`voices/<emotion>.*`), synthesizes cached audio, masters to `-16 LUFS`, and locks Remotion frame durations cleanly.
-- **Dynamic Design System:** 5 built-in themes (`midnight`, `editorial`, `neon`, `emerald`, `studio-light`), 4 surface polarities (`dark`, `light`, `paper`, `accent`), auto-contrast flips, `"fast" | "balanced" | "explainer"` pacing, `glass-tag` headers, and 4 caption modes (`pill`, `minimal`, `kinetic`, `block`).
-- **Creative + Code Agent Team (`.agents/skills/`, `AGENTS.md`):** Includes dedicated `reel-hook-strategist`, `reel-scriptwriter` (with `humanizer`), and `reel-director` skills alongside Remotion best practices.
-
----
+Nothing expensive happens before step 4, and nothing changes after it: the video script is copied from the
+approved storyboard with no model in between. Edit the storyboard and the approval is void.
 
 ## Quickstart
-
-### Option A: 60-Second Visual Preview (No NVIDIA GPU Required)
-
-Want to inspect animations, scenes, themes, and live Remotion Studio **without** installing PyTorch or cloning voice models?
 
 ```bash
 git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
 npm install
-npm run validate
-npm run dev
+node scripts/studio.mjs doctor          # checks every local tool and tells you how to fix what's missing
 ```
 
-Copy any starter script from [examples/](./examples/) (for example `examples/product-launch.json` -> `video.json`), customize [branding.json](./branding.json) (see [branding.example.json](./branding.example.json)), and tweak props live inside Remotion Studio.
+Then make a video:
 
-### Option B: Full Local Build (Voice + SFX + MP4 Export)
+```bash
+node scripts/studio.mjs start \
+  --product https://your-product.com \
+  --reference path/to/a-launch-video-you-like.mp4 \
+  --idea "Open with the product name, then the pain, one clear visual per feature. Calm, light, 30 seconds." \
+  --look metaphor
+```
 
-#### Prerequisites
-- **Node.js** `20.19+` / `22.13+` / `24+`
-- **Python** `3.11` + **CUDA GPU** (tested on RTX 3070 Ti 8 GB VRAM)
-- **FFmpeg** installed and available in `PATH`
+`start` creates the project, researches, drafts the storyboard, renders the stills and opens the review page
+(http://127.0.0.1:4317). Approve there, then:
 
-#### 1. Install Dependencies
+```bash
+node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic)
+node scripts/studio.mjs build  <slug>   # voice, images, render, master, QA → out/projects/<slug>/<slug>.mp4
+```
 
-**Windows (PowerShell):**
+No website? Pass the facts instead: `--info "What it is, what it does, numbers you can prove…"`.
+
+### Prerequisites
+
+| Tool | Why | Required |
+| --- | --- | --- |
+| Node.js 20+ and `npm install` | Remotion render, studio | yes |
+| ffmpeg / ffprobe on PATH | encode, measure, master | yes |
+| Python 3.11 venv in `.venv` with `requirements.txt` (install PyTorch first) | Kokoro voice, SFX, mastering, QA | yes |
+| [Ollama](https://ollama.com) + `ollama pull qwen3.5:9b` | storyboard and on-screen writer | yes |
+| [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | optional (placeholders without it) |
+| Chrome or Edge | product research | optional (use `--info`) |
+| `.venv-whisper` with `requirements-whisper.txt` | reference transcripts, QA word timing | optional |
+
+Tested on Windows 11 with an 8 GB RTX 3070 Ti; GPU jobs run one at a time.
+
+**Windows:**
 ```powershell
-npm install
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install torch==2.6.0+cu124 torchaudio==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 **Linux / macOS:**
 ```bash
-npm install
 python3.11 -m venv .venv
-.venv/bin/python -m pip install --upgrade pip
 .venv/bin/python -m pip install torch==2.6.0 torchaudio==2.6.0
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-#### 2. Configure Your Branding & Optional Voice Prompt
-- Update `branding.json` (`name`, `title`, `handle`).
-- Optional: drop a clean `10–15s` reference clip at `my_voice.wav` in the repo root for local Chatterbox voice cloning (gitignored by default so your raw audio never leaks; if omitted, Chatterbox falls back to its built-in voice).
+## Looks (templates)
 
-#### 3. Validate & Build One Command
-```powershell
-npm run validate
-.\make.ps1        # Windows PowerShell
-```
-```bash
-npm run validate
-./make.sh         # Linux / macOS
-```
+| Look | Scenes | Feel |
+| --- | --- | --- |
+| `metaphor` | `end-card` (title + closer), `object-line` (one clay-glass 3D object per idea, word-timed type), `tile-line` (typed line + drifting product nouns), `orb-agents`, `checklist`, `word-swap`, `branch-graph` | light, calm, premium launch film |
+| `cloud-os` | `sky-opener`, `spatial-desktop`, `finder-info`, `notes-highlight`, `customizer-split`, `sky-rail`, `interactive-grid`, `mascot-orb`, `dot-orbit`, `logo-draw` | desktop-OS product demo |
+| reel (9:16) | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` | fast developer reels |
 
-Output lands in `out/video.mp4` (`1080x1920 @ 30fps`).
+The storyboard rules keep videos varied: a scene type may appear at most twice (`object-line` four times),
+and the metaphor look opens on the product name. Every generated object gets one house style, so a video
+never mixes realistic metal with clay-glass.
 
----
-
-## Project Layout
+## All commands
 
 ```text
-reel-pipeline/
-├── branding.json               # Active creator name, title, and handle
-├── branding.example.json       # Clean starter template for contributors
-├── CREDITS.md                  # Upstream MIT skill & library attributions
-├── video.json                  # Active reel script
-├── examples/                   # Plug-and-play sample scripts (fast-launch-v4, bugfix-reel, product-launch)
-├── scripts/
-│   └── validate-script.mjs     # Fast schema check (`npm run validate`)
-├── voice.py                    # Local Chatterbox TTS, caching & timing -> public/video.resolved.json
-├── clips.py                    # Auto-stages & transcodes local .mp4/.mkv/.mov/.webm clips -> public/clips/
-├── sfx.py                      # Offline procedural SFX & BGM generator -> public/sfx/, public/music/
-├── make.ps1 / make.sh          # One-command Windows & POSIX build runners (-Script, -Draft, -Scene, -NoVoice)
-├── .agents/skills/             # Remotion + viral-hooks/reels/short-form/humanizer/director agent skills
-├── .github/                    # Issue/PR templates and CI lint/bundle workflow
-└── src/
-    ├── Root.tsx                # Registers Composition "Reel" (1080x1920, 30fps)
-    ├── Composition.tsx         # Metadata, Sequences, Audio ducking, CameraRig, Captions
-    ├── theme.ts                # Theme presets, polarity surfaces, safe-zone constants
-    ├── types.ts                # TypeScript definitions for all 15 scene types
-    ├── fonts.ts                # Inter + JetBrains Mono + Instrument Serif
-    ├── utils/fitTextBlock.ts   # Text measurement & auto-shrink/wrap helpers
-    ├── components/             # ReelBackdrop, CameraRig, RichText, MotionEffects, BrandingHeader, Captions
-    └── scenes/                 # Hook, Beats, Split, Clip, Terminal, Stat, Diff, Repo, Flow, Timeline, Chat, CardShine, AudioCard, LogoDraw, Cta
+node scripts/studio.mjs doctor
+node scripts/studio.mjs start    --product <url> [--info] [--idea] [--reference <file|url>] [--name slug] [--look metaphor]
+node scripts/studio.mjs research <slug>
+node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only]
+node scripts/studio.mjs compose  <slug> [--scene N]
+node scripts/studio.mjs preview  <slug> [--scene N]
+node scripts/studio.mjs review   <slug>
+node scripts/studio.mjs status   <slug>
+node scripts/studio.mjs script   <slug> [--check]
+node scripts/studio.mjs build    <slug> [--no-qa]
+node scripts/studio.mjs qa       <slug>
 ```
 
----
+Lower level: write a `video.json` by hand (schema in [`src/types.ts`](./src/types.ts), checked by
+`npm run validate`) and run `.\make.ps1 -Script my.json -Out out/my.mp4` (or `./make.sh my.json out/my.mp4`).
 
-## Layout & Social Safe Zones (`1080x1920`, `30fps`)
+## Project layout
 
-- **Top 12% (`0–230px`):** Empty safe margin (clears status bars & UI overlays)
-- **Branding header (`240–322px`):** Creator pill + handle badge + scene progress bar
-- **Visual stage (`342–1172px`):** Visual card wrapped in `CameraRig` (`920px` wide with `80px` side margins); text auto-wraps and shrinks via `@remotion/layout-utils`
-- **Captions (`1196–1492px`):** Centered at **70% height (`1344px`)**, synced proportionally across `audioDuration` (`pill`, `minimal`, or `kinetic`)
-- **Bottom 15% (`1632–1920px`):** Empty safe margin (clears Reels/Shorts/TikTok captions & buttons)
+```text
+scripts/studio.mjs           the studio CLI
+scripts/studio/              research, draft (storyboard), compose (on-screen text), preview, review page, doctor
+scripts/studio/scene-catalog.json   what each scene can show and prove (the writer picks from this)
+scripts/qa/                  measure.py, stems.py, check.py, compare.py (+ qa/targets.json)
+voice.py / assets.py / sfx.py      Kokoro voice + timing, ComfyUI FLUX/LTX assets with caching, procedural SFX
+src/                         Remotion scenes and composition
+examples/                    hand-written video.json examples
+```
 
----
+## Contributing & licensing
 
-## `video.json` Schema
+Contributions, bug reports and new scenes are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
-### Top-Level Fields
-
-| Field | Type | Default | Description |
-| --- | --- | --- | --- |
-| `title` | `string` | — | Optional title metadata |
-| `theme` | `"midnight" \| "editorial" \| "neon" \| "emerald" \| "studio-light"` | `"midnight"` | Color & polarity preset |
-| `accent` | `string` | Theme default | Custom hex accent override (e.g. `"#38BDF8"`, `"#F97316"`) |
-| `autoContrast` | `boolean` | `false` | Alternates `dark` / `paper` polarity across scenes when `surface` isn't explicitly set |
-| `pacing` | `"fast" \| "balanced" \| "explainer"` | `"balanced"` | Controls tail padding & camera/entrance speed (`0.08s` on `"fast"`) |
-| `emotion` | `"hyped" \| "crisp" \| "story" \| "suspense" \| "urgent"` | `"crisp"` | Default emotion prompt & TTS parameters (overridable per scene) |
-| `music` | `string \| { track, volume?, duckVolume? }` | — | Optional local BGM file under `public/` with automatic speech ducking |
-| `backdrop` | `"grid" \| "dots" \| "shapes" \| "code" \| "clean"` | Scene-dependent | Global backdrop pattern |
-| `camera` | `"none" \| "push" \| "push-fast" \| "pull" \| "float" \| "punch"` | `"push"` | Subtle continuous stage camera motion |
-| `transition` | `"none" \| "pop" \| "whip-up" \| "whip-left" \| "zoom"` | `"pop"` | Scene entrance choreography |
-| `captionStyle` | `"pill" \| "minimal" \| "kinetic" \| "block"` | `"pill"` | Caption presentation style |
-| `headerStyle` | `"default" \| "glass-tag"` | `"default"` | Creator branding header style |
-| `sfx` | `boolean` | `true` | Enables local procedural UI/transition sound effects (`public/sfx/*.wav`) |
-| `scenes` | `Scene[]` | **Required** | Ordered array of scenes |
-
-### Shared Per-Scene Fields
-- `type` (**required**): `"hook" | "beats" | "split" | "clip" | "stat" | "terminal" | "diff" | "repo" | "flow" | "timeline" | "chat" | "card-shine" | "audio-card" | "logo-draw" | "cta"`
-- `say` (**required**): Spoken narration string (also displayed as captions).
-- Optional overrides: `emotion`, `pauseAfterSec`, `stampAtProgress`, `surface` (`"dark" | "light" | "paper" | "accent"`), `camera`, `transition`, `backdrop`, `sfx` (`boolean`).
-- Inline markup supported in `hook`, `beats`, `stat` labels, and `cta` lines: `*word*` renders in italic `Instrument Serif` (accent color), `**word**` renders bold in accent color.
-
-Do **not** set `seconds` or `audio` manually in `video.json`; `voice.py` writes them into `public/video.resolved.json`.
-
-### Scene Types
-
-1. **`hook`** — Big headline (`style?: "default" | "selection" | "editorial" | "stamp" | "slam"`, `eyebrow?`, `text?`, `subtext?`, `badge?`, `stamp?`)
-2. **`beats`** — Fast micro-cuts inside one voiceover (`beats`, `flipSurface?`)
-3. **`split`** — Animated Before/After wipe slider (`title?`, `beforeLabel?`, `afterLabel?`, `before`, `after`)
-4. **`stat`** — Animated counter or 4-tile sparkline dashboard (`value`, `startValue?`, `label`, `prefix?`, `unit?`, `sublabel?`, `variant?: "bar" | "ring" | "bento"`, `stats?`, `sparkline?`)
-5. **`terminal`** — Typing commands with cursor & animated `%` bars (`title?`, `commands?` / `lines`, `output?`, `pasteBadge?`)
-6. **`diff`** — Code card with strike-through & green line glow (`filename?` / `file`, `lines?` or `removed?` + `added?`)
-7. **`repo`** — File-tree card with sequential cursor clicks (`repo?` / `root`, `branch?`, `highlight?`, `items` / `files` / `tree`)
-8. **`flow`** — Boxes connected with animated `@remotion/paths` arrows (`title?`, `steps` / `nodes` / `boxes`)
-9. **`timeline`** — Multi-track NLE timeline synced with live preview screen (`title?`, `preview?`, `clips`)
-10. **`chat`** — Message/comment cards with cursor like-click & stamp (`title?`, `messages`)
-11. **`card-shine`** — 3D tilted dark metallic badge card with specular light gleam (`eyebrow?`, `value`, `unit?`, `label?`, `handle?`, `badge?`, `caption?`)
-12. **`audio-card`** — Frosted glass live equalizer audio card (`title`, `subtitle?`, `durationLabel?`, `badge?`)
-13. **`logo-draw`** — SVG path stroke trace dissolving into gradient or co-branded NollaFrame lockup (`variant?: "monogram" | "nollaframe"`, `leadTitle?`, `creditPrefix?`, `title`, `subtitle?`)
-14. **`clip`** — Embed any local video/screen recording (`.mp4`, `.mov`, `.mkv`, `.webm`, `.png`) inside `"phone"`, `"window"`, `"split-video"`, or `"card"` layouts (`src`, `compareSrc?`, `layout?`, `startAtSec?`, `endAtSec?`, `callout?`, `playbackRate?`)
-15. **`cta`** — Closing conversion card (`style?: "default" | "liquid-glass" | "dm-funnel"`, `handle?`, `line?`, `sub?`, `badge?`, `buttonText?`, `clickedText?`, `stamp?`, `comment?`, `dm?`)
-16. **Dynamic `16:9` Cloud-OS Launch Suite (`cloud-os`):** `sky-opener` (`aiVideo` photoreal sky, `stickers`), `mascot-orb` (`aiImage` + `orbAiVideo` crystal lens), `spatial-desktop` (`windows[]` with `"video" | "image" | "code" | "daw" | "table" | "browser"` + `wallpaperAiImage`), `notes-highlight`, `dot-orbit`, `customizer-split`, `sky-rail` (`aiVideo` clouds), and `interactive-grid` (`prefix` + upward vertical slot-drum `rollingWords[]`).
-
-### Local AI Media & Dynamic Script CLI (`$0` GPU)
-
-- **Generate any new dynamic video script without editing React:**
-  ```powershell
-  npm run new -- --preset product-launch --title "My App" --brand "NollaFrame" --user "Rehan" --out examples/my-launch.json
-  npm run validate
-  .\make.ps1 -Script examples/my-launch.json -Out out/my-launch.mp4
-  ```
-- **Photoreal Still & Video Prompts in JSON:** Add `aiImage` (`FLUX.2-klein-4B GGUF`) or `aiVideo` (`LTX-Video 0.9.8 FP8` via headless `--lowvram` ComfyUI on `D:\AI-Models\ComfyUI`) on supported scenes or desktop `windows[]`. Assets auto-cache by SHA-256 hash into `public/generated/` (bypass with `-SkipAssets` in `make.ps1`).
-- **Natural Narrator Voice (`Kokoro-82M`):** Set `"tts": "kokoro"` and `"voiceSpeaker": "af_heart"` (plus `"qwen3"` / `"chatterbox"` presets) mastered at `48 kHz` (`-16 LUFS`).
-
-Full worked scripts live in [examples/heyclicky-nollaframe.json](./examples/heyclicky-nollaframe.json), [examples/fast-launch-v4.json](./examples/fast-launch-v4.json), [examples/bugfix-reel.json](./examples/bugfix-reel.json), and [examples/product-launch.json](./examples/product-launch.json).
-
----
-
-## Roadmap (Build in Public)
-
-- **Core Engine (`Done`):** Multi-emotion `voice.py` router (`Kokoro-82M` + `Chatterbox` + `Qwen3-TTS`) & `48 kHz` FFmpeg mastering, stereo `48 kHz` SFX foley, `assets.py` local `FLUX.2` + `LTX-Video` ComfyUI cache, SHA-256 caching, `wav2vec2` forced alignment, `23` scene primitives (with `16:9` & `9:16`), and `@remotion/motion-blur`.
-- **Dynamic CLI Generator (`Done`):** `scripts/new-video.mjs` generates product launches, comparisons, and dev reels cleanly in JSON with zero code edits.
-- **Local UI (`Planned`):** Lightweight `@remotion/player` live visual editor & AI co-pilot.
-
----
-
-## Useful Commands
-
-- **Create a dynamic video script JSON:** `npm run new -- --preset product-launch --title "App" --out examples/app.json`
-- **Validate `video.json` & examples:** `npm run validate`
-- **Build full MP4 (Windows):** `.\make.ps1 -Script examples\heyclicky-nollaframe.json -Out out\heyclicky_nollaframe_16x9.mp4`
-- **Build full MP4 (Linux/macOS):** `./make.sh`
-- **AI visual assets step only:** `.\.venv\Scripts\python.exe assets.py --script examples\heyclicky-nollaframe.json --dry-run`
-- **Voice + SFX step only:** `.\.venv\Scripts\python.exe voice.py`
-- **Regenerate SFX pack only:** `.\.venv\Scripts\python.exe sfx.py`
-- **Lint & TypeScript check:** `npm run lint`
-- **Interactive studio preview:** `npm run dev`
-- **Faster 0.67x draft render:** `npx remotion render Reel out/draft.mp4 --scale=0.67`
-- **Render still frame for QA:** `npx remotion still Reel out/stills/check.png --frame=65`
-
----
-
-## Contributing & Licensing
-
-Contributions, bug reports, and new scene PRs are very welcome! Read [CONTRIBUTING.md](./CONTRIBUTING.md) and our [Code of Conduct](./CODE_OF_CONDUCT.md) before getting started.
-
-- **Pipeline Code:** Released under the [MIT License](./LICENSE).
-- **Third-Party Components:** Powered by [Remotion](https://www.remotion.dev/docs/license) (free for individuals and companies with up to 3 people; review Remotion's license for larger organizations), [Chatterbox TTS](https://github.com/resemble-ai/chatterbox), and open-source `MIT` skills listed in [CREDITS.md](./CREDITS.md).
+- **Pipeline code:** [MIT](./LICENSE).
+- **Remotion** is free for individuals and companies of up to 3 people; larger organizations need a
+  [company license](https://www.remotion.dev/docs/license).
+- **Models** you download (Kokoro, FLUX.2, Qwen) keep their own licenses; check them before commercial use.
+- Reference videos are used only for measuring style; never commit them or their frames.

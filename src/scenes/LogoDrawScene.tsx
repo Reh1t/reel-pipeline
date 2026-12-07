@@ -1,16 +1,15 @@
-import { Audio } from "@remotion/media";
 import { evolvePath } from "@remotion/paths";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   interpolate,
   Sequence,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { ClickySmileMark } from "../components/CloudMascot";
+import { BrandMark } from "../brand";
 import { DotGridCanvas } from "../components/MacOSChrome";
 import { DISPLAY_FONT, INTER_FONT, MONO_FONT, ROUNDED_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
@@ -79,7 +78,7 @@ const NollaFrameOutro: React.FC<{
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const activeStrokeColor = mixHex("#2563EB", "#FFFFFF", colorShift);
+  const activeStrokeColor = mixHex(scene.accent ?? "#2563EB", "#FFFFFF", colorShift);
 
   // Horizontal lockup expansion: gate glides smoothly left while `NollaFrame` slides cleanly into place
   const splitSpring = spring({
@@ -98,6 +97,14 @@ const NollaFrameOutro: React.FC<{
 
   const topEvolved = evolvePath(gateDraw, NOLLAFRAME_TOP_GATE);
   const bottomEvolved = evolvePath(gateDraw, NOLLAFRAME_BOTTOM_GATE);
+
+  // Product mark (scene.markPaths): outlines draw in, then the fill arrives with the colour shift.
+  const markPaths = scene.markPaths?.length ? scene.markPaths : null;
+  const markViewBox = scene.markViewBox ?? "0 0 120 120";
+  const markVbW = Number(markViewBox.split(/\s+/)[2]) || 120;
+  const markEvolved = markPaths ? markPaths.map((d) => evolvePath(gateDraw, d)) : [];
+  const accent = scene.accent ?? "#2563EB";
+  const endBg = scene.endBg ?? "#0F172A";
 
   const stageScale = Math.min(width / 1920, height / 1080);
   const isCompact = width < height;
@@ -121,7 +128,7 @@ const NollaFrameOutro: React.FC<{
         <>
           {hasLeadLockup ? (
             <Sequence from={2} durationInFrames={22} layout="none">
-              <Audio src={staticFile("sfx/sky-chime.wav")} volume={0.68} />
+              <Sfx src={"sfx/sky-chime.wav"} volume={0.68} />
             </Sequence>
           ) : null}
           <Sequence
@@ -129,7 +136,7 @@ const NollaFrameOutro: React.FC<{
             durationInFrames={36}
             layout="none"
           >
-            <Audio src={staticFile("sfx/nollaframe-lockup.wav")} volume={0.82} />
+            <Sfx src={"sfx/nollaframe-lockup.wav"} volume={0.82} />
           </Sequence>
         </>
       ) : null}
@@ -156,7 +163,7 @@ const NollaFrameOutro: React.FC<{
                 fontFamily: DISPLAY_FONT,
               }}
             >
-              <ClickySmileMark size={112} color="#0F172A" strokeWidth={9.2} />
+              <BrandMark size={112} color="#0F172A" strokeWidth={9.2} />
               <div
                 style={{
                   display: "flex",
@@ -196,8 +203,8 @@ const NollaFrameOutro: React.FC<{
                   padding: "10px 22px",
                   borderRadius: 999,
                   backgroundColor: "rgba(255,255,255,0.92)",
-                  border: "1.5px solid rgba(37,99,235,0.22)",
-                  boxShadow: "0 12px 30px rgba(37,99,235,0.10)",
+                  border: `1.5px solid ${hexToRgba(accent, 0.22)}`,
+                  boxShadow: `0 12px 30px ${hexToRgba(accent, 0.1)}`,
                   fontFamily: INTER_FONT,
                   fontSize: Math.round(Math.min(width, height) * 0.026),
                   fontWeight: 600,
@@ -205,10 +212,18 @@ const NollaFrameOutro: React.FC<{
                   color: "#1E293B",
                 }}
               >
-                <svg width="24" height="24" viewBox="0 0 120 120" fill="none">
-                  <path d={NOLLAFRAME_TOP_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
-                  <path d={NOLLAFRAME_BOTTOM_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                {markPaths ? (
+                  <svg width="26" height="24" viewBox={markViewBox} fill="none">
+                    {markPaths.map((d) => (
+                      <path key={d} d={d} fill={accent} />
+                    ))}
+                  </svg>
+                ) : (
+                  <svg width="24" height="24" viewBox="0 0 120 120" fill="none">
+                    <path d={NOLLAFRAME_TOP_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
+                    <path d={NOLLAFRAME_BOTTOM_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
                 <span>{scene.leadSubheading || `Made by ${scene.title || "NollaFrame"}`}</span>
               </div>
             </div>
@@ -222,7 +237,7 @@ const NollaFrameOutro: React.FC<{
           style={{
             position: "absolute",
             inset: 0,
-            backgroundColor: "#0F172A",
+            backgroundColor: endBg,
             clipPath: hasLeadLockup
               ? `inset(${(1 - obsidianReveal) * 50}% 0 ${(1 - obsidianReveal) * 50}% 0)`
               : undefined,
@@ -239,7 +254,7 @@ const NollaFrameOutro: React.FC<{
               position: "absolute",
               inset: 0,
               background:
-                "radial-gradient(circle at 50% 48%, rgba(37,99,235,0.28) 0%, rgba(15,23,42,0) 64%)",
+                `radial-gradient(circle at 50% 48%, ${hexToRgba(accent, 0.28)} 0%, ${hexToRgba(endBg, 0)} 64%)`,
               pointerEvents: "none",
             }}
           />
@@ -257,8 +272,8 @@ const NollaFrameOutro: React.FC<{
               gap: 12,
               padding: "9px 20px",
               borderRadius: 999,
-              backgroundColor: "rgba(37,99,235,0.16)",
-              border: "1px solid rgba(96,165,250,0.34)",
+              backgroundColor: hexToRgba(accent, 0.16),
+              border: `1px solid ${scene.accent ? hexToRgba(accent, 0.34) : "rgba(96,165,250,0.34)"}`,
               fontFamily: MONO_FONT,
               fontSize: isCompact ? 15 : 17,
               fontWeight: 600,
@@ -267,7 +282,7 @@ const NollaFrameOutro: React.FC<{
               textTransform: "uppercase",
             }}
           >
-            {hasLeadLockup ? <ClickySmileMark size={26} color="#60A5FA" strokeWidth={8} /> : null}
+            {hasLeadLockup ? <BrandMark size={26} color={scene.accent ? "#FFFFFF" : "#60A5FA"} strokeWidth={8} /> : null}
             <span>{creditText}</span>
           </div>
 
@@ -282,33 +297,58 @@ const NollaFrameOutro: React.FC<{
             }}
           >
             {/* Synchronized Two-Stroke Kinetic Frame Gate (`120x120` viewBox, strokeWidth 12) */}
-            <svg width="124" height="124" viewBox="0 0 120 120" fill="none">
-              <defs>
-                <filter id="nolla-cobalt-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow dx="0" dy="0" stdDeviation="7" floodColor="#2563EB" floodOpacity="0.55" />
-                </filter>
-              </defs>
-              <g filter="url(#nolla-cobalt-bloom)">
-                <path
-                  d={NOLLAFRAME_TOP_GATE}
-                  stroke={activeStrokeColor}
-                  strokeWidth={12}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeDasharray={topEvolved.strokeDasharray}
-                  strokeDashoffset={topEvolved.strokeDashoffset}
-                />
-                <path
-                  d={NOLLAFRAME_BOTTOM_GATE}
-                  stroke={activeStrokeColor}
-                  strokeWidth={12}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeDasharray={bottomEvolved.strokeDasharray}
-                  strokeDashoffset={bottomEvolved.strokeDashoffset}
-                />
-              </g>
-            </svg>
+            {markPaths ? (
+              <svg width="124" height="124" viewBox={markViewBox} fill="none" overflow="visible">
+                <defs>
+                  <filter id="brand-mark-bloom" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="0" stdDeviation={markVbW * 0.05} floodColor={accent} floodOpacity="0.55" />
+                  </filter>
+                </defs>
+                <g filter="url(#brand-mark-bloom)">
+                  {markPaths.map((d, k) => (
+                    <path
+                      key={d}
+                      d={d}
+                      fill="#FFFFFF"
+                      fillOpacity={colorShift}
+                      stroke={activeStrokeColor}
+                      strokeWidth={markVbW * 0.035}
+                      strokeLinejoin="round"
+                      strokeDasharray={markEvolved[k].strokeDasharray}
+                      strokeDashoffset={markEvolved[k].strokeDashoffset}
+                    />
+                  ))}
+                </g>
+              </svg>
+            ) : (
+              <svg width="124" height="124" viewBox="0 0 120 120" fill="none">
+                <defs>
+                  <filter id="nolla-cobalt-bloom" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="0" stdDeviation="7" floodColor="#2563EB" floodOpacity="0.55" />
+                  </filter>
+                </defs>
+                <g filter="url(#nolla-cobalt-bloom)">
+                  <path
+                    d={NOLLAFRAME_TOP_GATE}
+                    stroke={activeStrokeColor}
+                    strokeWidth={12}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={topEvolved.strokeDasharray}
+                    strokeDashoffset={topEvolved.strokeDashoffset}
+                  />
+                  <path
+                    d={NOLLAFRAME_BOTTOM_GATE}
+                    stroke={activeStrokeColor}
+                    strokeWidth={12}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={bottomEvolved.strokeDasharray}
+                    strokeDashoffset={bottomEvolved.strokeDashoffset}
+                  />
+                </g>
+              </svg>
+            )}
 
             {/* Wordmark sliding cleanly out beside mark */}
             <div
@@ -318,7 +358,7 @@ const NollaFrameOutro: React.FC<{
                 whiteSpace: "nowrap",
                 opacity: lockupReveal,
                 transform: `translateX(${(1 - lockupReveal) * -22}px)`,
-                fontFamily: ROUNDED_FONT,
+                fontFamily: scene.wordmarkFont === "display" ? DISPLAY_FONT : ROUNDED_FONT,
                 fontSize: isCompact ? 64 : 80,
                 fontWeight: 700,
                 letterSpacing: "-0.025em",
@@ -401,7 +441,7 @@ export const LogoDrawScene: React.FC<{
     >
       {sfxEnabled ? (
         <Sequence from={drawEnd} durationInFrames={14} layout="none">
-          <Audio src={staticFile("sfx/chime.wav")} volume={0.18} />
+          <Sfx src={"sfx/chime.wav"} volume={0.18} />
         </Sequence>
       ) : null}
 

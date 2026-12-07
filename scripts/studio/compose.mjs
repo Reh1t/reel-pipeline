@@ -1,0 +1,532 @@
+/**
+ * On-screen content ("screens") for each storyboard scene, made BEFORE the user approves.
+ *
+ * A storyboard scene says what the voice says and what the viewer sees. Its `screen` is the exact
+ * content the scene type will show (titles, labels, numbers, commands, image prompts), written by
+ * the local model from an example of that type plus the research. It lives in storyboard.json, so:
+ *   - the user reads and edits the real on-screen text on the review page;
+ *   - the approval hash covers it (approved = what will be rendered);
+ *   - checkRenderable() runs the same schema and fact checks the renderer needs, so "Approve" stays
+ *     locked until the storyboard can become a valid video.json. Nothing fails after approval.
+ * scene.screenKey records what the screen was made for (scene type + "shows"); if either changes,
+ * the screen is stale and must be recomposed.
+ */
+import { spawnSync } from "node:child_process";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { CATALOG, hasNumber } from "./storyboard.mjs";
+import { loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
+
+const OLLAMA = "http://127.0.0.1:11434";
+export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
+// Canonical scripts first: the first example of each scene type wins.
+const EXAMPLE_ORDER = ["heyclicky-gold.json", "spacefs.json", "supermemory.json", "duolingo.json"];
+
+/** One example scene per type: the gold and test videos, then scene-examples.json for new scenes. */
+export function sceneExamples() {
+  const dir = path.join(ROOT, "examples");
+  // A product's own demo script (spacefs-metaphor-*) is not a neutral shape example.
+  const others = fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !EXAMPLE_ORDER.includes(f) && !f.startsWith("spacefs-metaphor"));
+  const out = {};
+  for (const f of [...EXAMPLE_ORDER, ...others]) {
+    const p = path.join(dir, f);
+    if (!fs.existsSync(p)) continue;
+    for (const s of readJSON(p)?.scenes || []) {
+      if (s?.type && !out[s.type]) {
+        const { say, ...content } = s;
+        out[s.type] = content;
+      }
+    }
+  }
+  const extra = readJSON(path.join(ROOT, "scripts", "studio", "scene-examples.json"), {});
+  for (const [type, s] of Object.entries(extra)) if (!type.startsWith("_") && !out[type]) out[type] = s;
+  return out;
+}
+
+/** Scenes the converter can't make: still "new", unknown, or with no example to follow. */
+export function unbuildable(sb, examples) {
+  const known = new Set(CATALOG.scenes.map((s) => s.id));
+  return (sb.scenes || [])
+    .filter((s) => s.scene === "new" || s.fit === "new" || !known.has(s.scene) || !examples[s.scene])
+    .map((s) => ({ id: s.id, scene: s.scene, need: s.newSceneNeed || "" }));
+}
+
+/** Every AI asset gets a project-unique file name, so two projects never share a cached image. */
+export function renameAssets(value, prefix) {
+  let n = 0;
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!v || typeof v !== "object") return v;
+    const out = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    if (typeof out.outName === "string") out.outName = `${prefix}-${++n}`;
+    return out;
+  };
+  return walk(value);
+}
+
+async function ollama(model, system, prompt) {
+  const res = await fetch(`${OLLAMA}/api/generate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model,
+      system,
+      prompt,
+      stream: false,
+      think: false,
+      format: "json",
+      options: { temperature: 0.3, num_predict: 4000, num_ctx: 16384 },
+    }),
+    signal: AbortSignal.timeout(10 * 60_000),
+  });
+  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
+  const t = ((await res.json()).response || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const m = t.match(/\{[\s\S]*\}/);
+  return JSON.parse(m ? m[0] : t);
+}
+
+const SYSTEM = `You fill in the on-screen content of ONE scene of a product launch video, as JSON.
+
+You get: an EXAMPLE of this scene type from a different product (shape only), the approved VOICE LINE, what the viewer must SEE, what it must PROVE, and FACTS about the product.
+
+Rules:
+1. Return the same keys as the EXAMPLE, with the same value types and similar lengths. Do not add keys. Do not include "say".
+2. Replace ALL of the example's content with content for THIS product and THIS scene: what is on screen must be what SEE describes, so that it proves the VOICE LINE.
+3. Text on screen (names, numbers, commands, labels) must come from FACTS. Never invent numbers, customers or features. If a slot needs a value FACTS doesn't give, use plain words instead of a number.
+4. Never show another company's name, logo or product.
+5. Lists (files, items, lines, branches): about as many entries as the example, each a real item from FACTS.
+6. Code, shell commands, file names and API names: copy them from SOURCE PAGES exactly. Never write code or commands that are not there; if there are none, use plain labels instead.
+7. Short code-like values (kind, variant, mode, style, surface, type, side) are a fixed list: copy them exactly from the EXAMPLE. Never invent a new one.
+8. For image or video prompts (keys like "prompt", "imagePrompt"): describe a visual that fits SEE, in the example's style; never ask for text or logos in an image.
+9. Output JSON only.`;
+
+export function factsText(sb, sources) {
+  const f = sb.findings || {};
+  const lines = [
+    `Product: ${f.oneLiner || ""}`,
+    `Audience: ${f.audience || ""}`,
+    ...(f.features || []).map((x) => `Feature: ${x.name}: ${x.detail}`),
+    ...(f.proofPoints || []).map((x) => `Proof: ${x.claim}`),
+  ];
+  // Every researched page, so real commands and names from the docs are available, not just the home page.
+  const pages = Object.entries(sources)
+    .map(([id, text]) => `[${id}]\n${text.slice(0, id === "P1" ? 2500 : 1600)}`)
+    .join("\n\n");
+  return `${lines.join("\n")}\n\nSOURCE PAGES:\n${pages}`;
+}
+
+// Keys that are not text on screen (art prompts, ids, styling, timing).
+export const NOT_ON_SCREEN = new Set([
+  "type", "say", "prompt", "imagePrompt", "outName", "seed", "steps", "frames", "width", "height", "loopMode", "slowMo",
+  "emotion", "pauseAfterSec", "transition", "camera", "mode", "variant", "color", "icon", "id", "kind", "markPaths",
+  "markViewBox", "wordmarkFont", "endBg", "accent", "dockBg", "src", "surface", "stripColors", "headHues",
+]);
+
+/** Every string the viewer will read in a scene, as [key, text]. */
+export function onScreenText(value, key = "") {
+  if (NOT_ON_SCREEN.has(key)) return [];
+  if (typeof value === "string") return [[key, value]];
+  if (Array.isArray(value)) return value.flatMap((v) => onScreenText(v, key));
+  if (value && typeof value === "object") return Object.entries(value).flatMap(([k, v]) => onScreenText(v, k));
+  return [];
+}
+
+/** Names that belong to the example videos (brands, the author), never to a new product. */
+let foreign;
+export function foreignTerms() {
+  if (!foreign) {
+    const names = new Set(["heyclicky", "clicky", "clickies", "nollaframe", "rehan"]);
+    for (const f of fs.readdirSync(path.join(ROOT, "examples")).filter((x) => x.endsWith(".json"))) {
+      const n = readJSON(path.join(ROOT, "examples", f))?.brand?.name;
+      if (n && n.length > 2) names.add(String(n).toLowerCase());
+    }
+    foreign = [...names];
+  }
+  return foreign;
+}
+
+/** The model sometimes returns UTF-8 punctuation read as Windows-1252 ("â€”" for "—"). */
+const MOJIBAKE = [
+  ["â€”", "—"], ["â€“", "–"], ["â€™", "’"],
+  ["â€œ", "“"], ["â€", "”"], ["Â·", "·"], ["Â ", " "],
+];
+export function cleanText(v) {
+  if (typeof v === "string") return MOJIBAKE.reduce((t, [bad, good]) => t.split(bad).join(good), v);
+  if (Array.isArray(v)) return v.map(cleanText);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanText(x)]));
+  return v;
+}
+
+/**
+ * Fact checks the schema can't do: on-screen text copied from the example (another product's
+ * content), numbers that aren't in the research, and shell commands that aren't in the research.
+ */
+export function factProblems(scene, example, researchText) {
+  const research = researchText.toLowerCase().replace(/,/g, "");
+  const exampleText = new Set(onScreenText(example).map(([, t]) => t.trim().toLowerCase()));
+  const problems = [];
+  for (const [key, text] of onScreenText(scene)) {
+    const t = text.trim();
+    if (t.length > 3 && !commonWord(t) && exampleText.has(t.toLowerCase()) && !research.includes(t.toLowerCase().replace(/,/g, ""))) {
+      problems.push(`"${t}" (${key}) is copied from the example, not about this product`);
+      continue;
+    }
+    for (const term of foreignTerms()) {
+      if (new RegExp(`\\b${term.replace(/[^a-z0-9]/g, ".?")}`, "i").test(t) && !research.includes(term)) {
+        problems.push(`"${t}" (${key}) mentions "${term}", which belongs to another product or person`);
+        break;
+      }
+    }
+    // Numbers that stand alone ("48.6 GB", "10x"), not digits inside names like "dataset_v1.png".
+    for (const m of t.matchAll(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)([kmb])?(?!\d)/gi)) {
+      const n = m[1];
+      const digits = n.replace(/,/g, "");
+      if (m[2] && roundedFromResearch(Number(digits), m[2], research)) continue;
+      if (!hasNumber(research, digits)) problems.push(`"${n}" in "${t}" (${key}) is not in the research`);
+    }
+    // Commands ("$ space mount …") and code lines must come from the docs: their first two words must appear there.
+    const isCommand = /^\$\s+\S/.test(t);
+    const isCode = key === "code" && !/^\s*(>|#|\/\/)/.test(t);
+    if (isCommand || isCode) {
+      const words = t.replace(/^\$\s+/, "").trim().split(/\s+/).slice(0, 2).join(" ").toLowerCase();
+      if (words && !research.includes(words)) problems.push(`code "${t}" is not in the research (use commands from the docs)`);
+    }
+  }
+  return problems;
+}
+
+/** One plain word ("Synced", "Contains") is UI vocabulary, not another product's content. */
+const commonWord = (t) => /^[A-Za-z]+$/.test(t) && t.length < 12;
+
+/** "498k" is sourced when the research has a number that rounds to it (498,213). */
+function roundedFromResearch(n, suffix, research) {
+  const scale = { k: 1e3, m: 1e6, b: 1e9 }[suffix.toLowerCase()];
+  return (research.match(/\d+(?:\.\d+)?/g) || []).some((x) => Math.abs(Number(x) / scale - n) / n < 0.02);
+}
+
+/** Paths of code/command lines that aren't in the research (same rule as factProblems). */
+export function badCodePaths(scene, researchText) {
+  const research = researchText.toLowerCase().replace(/,/g, "");
+  return screenLeaves(scene)
+    .filter(([p, text]) => {
+      const key = p.split(".").filter((x) => !/^\d+$/.test(x)).pop();
+      const t = text.trim();
+      const isCommand = /^\$\s+\S/.test(t);
+      const isCode = key === "code" && !/^\s*(>|#|\/\/)/.test(t);
+      if (!isCommand && !isCode) return false;
+      const words = t.replace(/^\$\s+/, "").trim().split(/\s+/).slice(0, 2).join(" ").toLowerCase();
+      return Boolean(words) && !research.includes(words);
+    })
+    .map(([p]) => p);
+}
+
+/**
+ * Last resort for invented commands: delete the offending line when other lines remain in its list.
+ * (A shorter list of real commands beats a full list with invented ones.) Returns how many were removed.
+ */
+export function dropInventedCode(screen, researchText) {
+  let removed = 0;
+  for (const p of badCodePaths(screen, researchText).reverse()) {
+    const parts = p.split(".");
+    // Walk up to the nearest array element that holds this line.
+    for (let cut = parts.length - 1; cut >= 1; cut--) {
+      if (!/^\d+$/.test(parts[cut])) continue;
+      const list = parts.slice(0, cut).reduce((o, k) => o?.[k], screen);
+      if (Array.isArray(list) && list.length > 1) {
+        list.splice(Number(parts[cut]), 1);
+        removed++;
+      }
+      break;
+    }
+  }
+  return removed;
+}
+
+function sceneMessage(scene, example, facts, brandName, problems) {
+  return [
+    `PRODUCT NAME: ${brandName}`,
+    `EXAMPLE (${scene.scene}, from another video; shape only):\n${JSON.stringify(example)}`,
+    `VOICE LINE (fixed): ${scene.say}`,
+    `SEE: ${scene.shows}`,
+    `PROVE: ${scene.proves}`,
+    `FACTS:\n${facts}`,
+    problems?.length ? `YOUR LAST ANSWER FAILED THESE CHECKS; fix them:\n- ${problems.join("\n- ")}` : "",
+    "Return the scene JSON now.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** Product name: the brand in examples/<slug>.json, else the home page title before any " | " or " - ". */
+export function brandNameOf(slug, dir) {
+  const own = readJSON(path.join(ROOT, "examples", `${slug}.json`))?.brand?.name;
+  if (own) return own;
+  const title = readJSON(path.join(dir, "research", "index.json"))?.sources?.[0]?.title || "";
+  // "Acme | Tagline", "Acme - Tagline", "Acme is the tagline." → "Acme". Too long to be a name → slug.
+  const name = title.split(/\s+[|—–:-]\s+|\s+is\s+|\.\s/)[0].trim();
+  return name && name.split(/\s+/).length <= 3 ? name : slug;
+}
+
+/** The product's brand: its name, plus its own mark when public/brands/<name>/logo-mark.svg exists. */
+export function brandKit(name) {
+  const key = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const rel = `brands/${key}/logo-mark.svg`;
+  const file = path.join(ROOT, "public", rel);
+  if (!key || !fs.existsSync(file)) return { name };
+  const vb = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(fs.readFileSync(file, "utf8"));
+  const aspect = vb ? Math.round((Number(vb[1]) / Number(vb[2])) * 10000) / 10000 : 1.18;
+  return { name, logo: rel, logoAspect: aspect };
+}
+
+export function topLevel(project, sb, brandName) {
+  const slug = project.slug;
+  const own = readJSON(path.join(ROOT, "examples", `${slug}.json`));
+  const story = sb.story || {};
+  const base = own
+    ? (({ scenes, title, ...rest }) => rest)(own)
+    : {
+        aspect: "16:9",
+        aesthetic: "cloud-os",
+        tts: "kokoro",
+        voiceSpeaker: "af_heart",
+        theme: "studio-light",
+        accent: "#2563EB",
+        autoContrast: false,
+        pacing: "balanced",
+        emotion: "crisp",
+        showHeader: false,
+        showCaptions: false,
+        fullBleed: true,
+        backdrop: "clean",
+        camera: "none",
+        transition: "none",
+        sfx: true,
+        voiceLeadSec: 0.25,
+        sfxMix: "under-voice",
+        brand: brandKit(brandName),
+        music: { track: "music/space-120bpm.wav", volume: 0.3, duckVolume: 0.11 },
+      };
+  return { title: `${brandName} — ${story.message || "launch"}`.slice(0, 120), ...base, aspect: story.format || base.aspect };
+}
+
+export function validate(file) {
+  const r = spawnSync(process.execPath, ["scripts/validate-script.mjs", path.relative(ROOT, file)], { cwd: ROOT, encoding: "utf8" });
+  const text = `${r.stdout}\n${r.stderr}`;
+  const errors = text.split("\n").filter((l) => l.trim().startsWith("- ")).map((l) => l.trim().slice(2));
+  return { ok: r.status === 0, errors };
+}
+
+
+/** What a screen was made for. Editing the voice line doesn't stale it; changing the scene or its visual does. */
+export const screenKey = (s) => `${s.scene}|${String(s.shows || "").trim()}`;
+
+/** Short stable id of a screen's content (art prompts included), so a changed prompt never reuses a cached image. */
+export const contentId = (v) => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 6);
+
+/** Narration speed of the default voice (measured on SpaceFS lines: 5 words in 2.1 s ≈ 2.4 words/s). */
+export const WORDS_PER_SEC = 2.5;
+export const estSpeechSec = (say) => (String(say || "").match(/[A-Za-z0-9'’]+/g) || []).length / WORDS_PER_SEC;
+/** Shortest length a scene's fixed timeline works at; a shorter one crashes the renderer (finder-info at 2.7 s did). */
+export const minSecFor = (sceneId) => CATALOG.scenes.find((c) => c.id === sceneId)?.minSec ?? 3.0;
+/** Seconds the scene will run: voice + pause (voice.py), with the pause raised to reach the scene's minimum. */
+export function sceneSeconds(scene, example) {
+  const basePause = Number(scene.pauseAfterSec ?? example?.pauseAfterSec ?? 0);
+  const pause = Math.max(basePause, Math.round((minSecFor(scene.type || scene.scene) - estSpeechSec(scene.say) + 0.2) * 100) / 100);
+  return { pause, seconds: estSpeechSec(scene.say) + pause };
+}
+
+/** The final scene object for the renderer: type, the screen content, the approved voice line, example timing. */
+export function buildScene(slug, s, example) {
+  const timing = Object.fromEntries(TIMING_KEYS.filter((k) => example[k] !== undefined).map((k) => [k, example[k]]));
+  const out = { type: s.scene, ...renameAssets(s.screen, `${slug}-${contentId(s.screen)}`), say: s.say, ...timing };
+  const { pause } = sceneSeconds({ type: s.scene, say: s.say, pauseAfterSec: timing.pauseAfterSec }, example);
+  if (pause > 0) out.pauseAfterSec = pause;
+  if ("showStickers" in out) out.showStickers = false;
+  return out;
+}
+
+/** Strings the viewer reads, with their path inside the screen: [["windows.0.title", "Docs"], …]. */
+export function screenLeaves(value, prefix = "", key = "") {
+  if (NOT_ON_SCREEN.has(key)) return [];
+  if (typeof value === "string") return [[prefix, value]];
+  if (Array.isArray(value)) return value.flatMap((v, i) => screenLeaves(v, prefix ? `${prefix}.${i}` : String(i), key));
+  if (value && typeof value === "object") {
+    return Object.entries(value).flatMap(([k, v]) => screenLeaves(v, prefix ? `${prefix}.${k}` : k, k));
+  }
+  return [];
+}
+
+/** Scenes that can't get a screen: gaps ("new"), unknown, or with no example. Same rule as unbuildable(). */
+function gapReason(s, examples) {
+  const known = new Set(CATALOG.scenes.map((c) => c.id));
+  if (s.scene === "new" || s.fit === "new" || !known.has(s.scene) || !examples[s.scene]) {
+    return `needs a scene we don't have yet${s.newSceneNeed ? ` (${s.newSceneNeed})` : ""}; pick an existing scene or ask for changes`;
+  }
+  return "";
+}
+
+/** The whole script from the scenes whose screens are current. map[j] = index of that scene in the storyboard. */
+export function assemble(project, sb, brandName, examples) {
+  const script = { ...topLevel(project, sb, brandName), scenes: [] };
+  const map = [];
+  sb.scenes.forEach((s, i) => {
+    if (gapReason(s, examples) || !s.screen || s.screenKey !== screenKey(s)) return;
+    script.scenes.push(buildScene(project.slug, s, examples[s.scene]));
+    map.push(i);
+  });
+  polish(script);
+  return { script, map };
+}
+
+/** One look for every generated object: the writer only chooses WHAT the object is, never its material. */
+export const OBJECT_STYLE =
+  "glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow";
+const MATERIAL_WORDS =
+  /\b(made of|metal(lic)?|steel|chrome|silver|gold(en)?|iron|wood(en)?|plastic|rusty|dull|grey|gray|realistic|photo(realistic)?|leather|stone|concrete|icon)\b/gi;
+
+/** The object itself: the first clause of the writer's prompt, minus any material or style words. */
+export function objectSubject(prompt) {
+  const first = String(prompt || "").split(",")[0];
+  const clean = first.replace(MATERIAL_WORDS, " ").replace(/\s+/g, " ").trim().replace(/^a (?=[aeiou])/i, "an ");
+  return clean || "a simple rounded object";
+}
+
+/**
+ * Deterministic finishing rules applied to every assembled script (they never change the approved words):
+ * - pauses depend on position: short between scenes, a held beat only on the last scene;
+ * - an end-card that opens the video is a title (no button) and runs short;
+ * - every object-line object gets the one house style (clay-glass, cut out and trimmed);
+ * - the branch graph is enlarged when it sits among the light metaphor scenes.
+ */
+export function polish(script) {
+  const scenes = script.scenes;
+  const metaphor = scenes.some((s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor");
+  scenes.forEach((s, j) => {
+    const last = j === scenes.length - 1;
+    if (s.type === "end-card" && !last) delete s.cta;
+    if (s.type === "object-line" && s.objectAiImage) {
+      const o = s.objectAiImage;
+      s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
+    }
+    if (s.type === "branch-graph" && metaphor && s.zoom === undefined) s.zoom = 1.12;
+    const speech = estSpeechSec(s.say);
+    const min = s.type === "end-card" && !last ? 2.4 : minSecFor(s.type);
+    const want = last ? Math.max(2.2, Number(s.pauseAfterSec) || 0) : Math.min(0.6, Number(s.pauseAfterSec ?? 0.4));
+    s.pauseAfterSec = Math.round(Math.max(want, min - speech + 0.2) * 100) / 100;
+  });
+  return script;
+}
+
+/**
+ * Can this storyboard become a valid video.json? Returns problems per scene (same order as sb.scenes).
+ * Used by the review page (locks Approve) and by the script step (belt and braces).
+ */
+export function checkRenderable(slug, sb, { sources = loadSources(slug), examples = sceneExamples() } = {}) {
+  const project = loadProject(slug);
+  const dir = projectDir(slug);
+  const perScene = (sb.scenes || []).map(() => []);
+  (sb.scenes || []).forEach((s, i) => {
+    const gap = gapReason(s, examples);
+    if (gap) perScene[i].push(gap);
+    else if (!s.screen) perScene[i].push("on-screen content isn't made yet: press Compose");
+    else if (s.screenKey !== screenKey(s)) perScene[i].push("on-screen content is out of date (the scene or what it shows changed): press Recompose");
+  });
+  const { script, map } = assemble(project, sb, brandNameOf(slug, dir), examples);
+  if (script.scenes.length) {
+    const file = path.join(dir, "video.preview.json");
+    writeJSON(file, script);
+    const v = validate(file);
+    const research = Object.values(sources).join("\n");
+    script.scenes.forEach((scene, j) => {
+      const i = map[j];
+      for (const e of v.errors) if (e.startsWith(`scenes[${j}]`)) perScene[i].push(e.replace(/^scenes\[\d+\]\s*(\([^)]*\))?:?\s*/, "") || e);
+      perScene[i].push(...factProblems(scene, examples[scene.type], research));
+    });
+    const global = v.errors.filter((e) => !e.startsWith("scenes["));
+    if (global.length) perScene[0]?.push(...global.map((e) => `script: ${e}`));
+  }
+  const blockers = perScene.flatMap((list, i) => list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`));
+  return { perScene, blockers, ready: blockers.length === 0 };
+}
+
+async function fillContent(model, s, example, facts, brandName, problems) {
+  const got = await ollama(model, SYSTEM, sceneMessage(s, example, facts, brandName, problems));
+  return fixEnums(cleanText(Object.fromEntries(Object.entries(got).filter(([k]) => k in example && k !== "say" && k !== "type"))), example);
+}
+
+/** Style switches the writer invents ("tone": "clean") fall back to the example's value: a style word is never worth a fix pass. */
+const ENUMS = { tone: ["mist", "sky", "paper"], layout: ["left", "right", "center"], motion: ["float", "swing", "tilt"] };
+export function fixEnums(screen, example) {
+  // Only the light metaphor scenes share these switches (clip's "layout" means something else).
+  if (CATALOG.scenes.find((c) => c.id === example?.type)?.family !== "metaphor") return screen;
+  for (const [key, allowed] of Object.entries(ENUMS)) {
+    if (key in screen && !allowed.includes(screen[key])) {
+      if (allowed.includes(example?.[key])) screen[key] = example[key];
+      else delete screen[key];
+    }
+  }
+  return screen;
+}
+
+/**
+ * Make (or remake) the on-screen content. Default: every scene that has none or a stale one.
+ * `all: true` remakes everything; `only: [indexes]` remakes just those. Reads and writes storyboard.json
+ * (so any earlier approval no longer matches: the user approves again).
+ */
+export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, all = false, log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+  const dir = projectDir(slug);
+  const sbPath = path.join(dir, "storyboard.json");
+  const sb = readJSON(sbPath);
+  if (!sb) throw new Error("No storyboard yet.");
+  const project = loadProject(slug);
+  const sources = loadSources(slug);
+  const examples = sceneExamples();
+  const facts = factsText(sb, sources);
+  const brandName = brandNameOf(slug, dir);
+  const research = Object.values(sources).join("\n");
+
+  const todo = sb.scenes
+    .map((s, i) => i)
+    .filter((i) => !gapReason(sb.scenes[i], examples))
+    .filter((i) => (only ? only.includes(i) : all || !sb.scenes[i].screen || sb.scenes[i].screenKey !== screenKey(sb.scenes[i])));
+  if (!todo.length) {
+    log("[compose] every scene already has current on-screen content");
+    return { composed: [], left: checkRenderable(slug, sb, { sources, examples }).blockers };
+  }
+  for (const i of todo) {
+    const s = sb.scenes[i];
+    log(`[compose] scene ${i + 1}/${sb.scenes.length} ${s.scene} …`);
+    s.screen = await fillContent(model, s, examples[s.scene], facts, brandName);
+    s.screenKey = screenKey(s);
+  }
+  // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
+  const problemsOf = () => {
+    writeJSON(sbPath, sb);
+    return checkRenderable(slug, sb, { sources, examples }).perScene;
+  };
+  let per = problemsOf();
+  for (let pass = 1; pass <= 2; pass++) {
+    const bad = todo.filter((i) => per[i].length);
+    if (!bad.length) break;
+    log(`[compose] ${bad.reduce((n, i) => n + per[i].length, 0)} problem(s) in ${bad.length} scene(s); fix pass ${pass}…`);
+    for (const i of bad) {
+      const s = sb.scenes[i];
+      const before = { screen: s.screen, n: per[i].length };
+      s.screen = await fillContent(model, s, examples[s.scene], facts, brandName, per[i]);
+      // Count everything the approval lock counts (schema + facts), not only the facts.
+      const after = checkRenderable(slug, sb, { sources, examples }).perScene[i].length;
+      if (after >= before.n) s.screen = before.screen; // not better: keep the old one
+    }
+    per = problemsOf();
+  }
+  // Invented commands that survived the retries: drop them. A shorter list of real commands is still true.
+  for (const i of todo) {
+    const n = dropInventedCode(sb.scenes[i].screen, research);
+    if (n) log(`[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`);
+  }
+  writeJSON(sbPath, sb);
+  const result = checkRenderable(slug, sb, { sources, examples });
+  log(`[compose] done: ${todo.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`);
+  return { composed: todo, left: result.blockers };
+}

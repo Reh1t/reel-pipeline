@@ -1,0 +1,172 @@
+/**
+ * Storyboard: the one page the user approves before anything is generated.
+ *
+ *   findings  what the research found (every claim cites research sources: "P1", "P2", …, "REF")
+ *   story     the message, hook, arc and call to action
+ *   scenes    one row per scene: what the voice says, what the screen shows, why that proves it,
+ *             which existing scene can show it (catalog id) or "new" (a gap to build)
+ *
+ * checkStoryboard() returns { errors, warnings, gaps, estSec } and never changes the storyboard.
+ * storyboardHash() fingerprints it; an approval is valid only for the exact hash it approved.
+ */
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { compareToBrief, styleBrief } from "./style.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+export const CATALOG = JSON.parse(fs.readFileSync(path.join(HERE, "scene-catalog.json"), "utf8"));
+const CATALOG_IDS = new Set(CATALOG.scenes.map((s) => s.id));
+const DECORATIVE = new Set(["dot-orbit", "interactive-grid"]);
+
+/** Spoken words per second for the narration voice (Kokoro af_heart at the gold's pace). */
+const WORDS_PER_SEC = 2.6;
+const SCENE_OVERHEAD_SEC = 0.6;
+
+export function skeleton(project) {
+  return {
+    version: 1,
+    project: project?.slug ?? "",
+    draftedBy: "manual",
+    findings: {
+      oneLiner: "",
+      audience: "",
+      problem: "",
+      features: [{ name: "", detail: "", proofShot: "", sources: [] }],
+      proofPoints: [{ claim: "", sources: [] }],
+      tone: "",
+    },
+    story: { message: "", hook: "", arc: [""], cta: "", format: "16:9", targetSec: 40, styleNotes: "" },
+    scenes: [{ id: 1, say: "", shows: "", proves: "", scene: "", fit: "template", newSceneNeed: "" }],
+    openQuestions: [],
+  };
+}
+
+function stable(v) {
+  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
+  if (v && typeof v === "object") {
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stable(v[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(v);
+}
+
+/** Content fingerprint (key order and formatting don't matter; any edit to content does). */
+export function storyboardHash(sb) {
+  return crypto.createHash("sha256").update(stable(sb)).digest("hex").slice(0, 16);
+}
+
+const words = (s) => (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
+/** True when `digits` appears in `text` as a number of its own ("48" matches "48.6 GB", not "248"). */
+export const hasNumber = (text, digits) => {
+  const escaped = digits.replace(/\./g, "\\.");
+  return new RegExp(`(^|[^\\d.])${escaped}(?!\\d)`).test(text);
+};
+export const numbersIn = (s) => (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b|gb|tb|ms)?/gi) || []).map((n) => n.trim());
+
+/**
+ * @param sb       storyboard object
+ * @param sources  { P1: "page text…", REF: "…" } — text the claims may cite
+ * @param ref      reference summary (reference.json) or null
+ */
+export function checkStoryboard(sb, sources = {}, ref = null) {
+  const errors = [];
+  const warnings = [];
+  const gaps = [];
+  const need = (cond, msg) => cond || errors.push(msg);
+
+  need(sb && typeof sb === "object", "storyboard is not an object");
+  if (!sb || typeof sb !== "object") return { errors, warnings, gaps, estSec: 0 };
+  const f = sb.findings || {};
+  const st = sb.story || {};
+  need(f.oneLiner, "findings.oneLiner is empty");
+  need(f.audience, "findings.audience is empty");
+  need(Array.isArray(f.features) && f.features.length > 0, "findings.features is empty");
+  need(st.message, "story.message is empty");
+  need(st.hook, "story.hook is empty");
+  need(st.cta, "story.cta is empty");
+  need(Array.isArray(sb.scenes) && sb.scenes.length > 0, "no scenes");
+
+  const known = new Set(Object.keys(sources));
+  const checkClaim = (label, text, cites) => {
+    const list = Array.isArray(cites) ? cites : [];
+    if (list.length === 0) {
+      warnings.push(`${label}: no source cited`);
+      return;
+    }
+    for (const c of list) if (!known.has(c)) errors.push(`${label}: unknown source "${c}"`);
+    const cited = list.map((c) => String(sources[c] || "")).join("\n").toLowerCase().replace(/,/g, "");
+    for (const n of numbersIn(text)) {
+      const bare = n.toLowerCase().replace(/,/g, "").replace(/\s+/g, "");
+      const digits = bare.match(/\d[\d.]*/)?.[0] ?? bare;
+      if (!hasNumber(cited, digits)) warnings.push(`${label}: number "${n}" not found in cited source(s) ${list.join(", ")}`);
+    }
+  };
+  (f.features || []).forEach((x, i) => {
+    need(x.name, `findings.features[${i}].name is empty`);
+    if (!x.proofShot) warnings.push(`feature "${x.name || i}": no proof shot (what should the viewer see?)`);
+    checkClaim(`feature "${x.name || i}"`, `${x.name} ${x.detail}`, x.sources);
+  });
+  (f.proofPoints || []).forEach((x, i) => checkClaim(`proof point ${i + 1}`, x.claim, x.sources));
+
+  // Voice lines don't cite sources, so every number spoken must appear somewhere in the research.
+  const allText = Object.values(sources).join("\n").toLowerCase().replace(/,/g, "");
+  let estSec = 0;
+  (sb.scenes || []).forEach((s, i) => {
+    const tag = `scene ${s.id ?? i + 1}`;
+    need(s.say, `${tag}: no voice line`);
+    for (const n of numbersIn(s.say)) {
+      const digits = n.replace(/,/g, "").match(/\d[\d.]*/)?.[0];
+      if (digits && Object.keys(sources).length && !hasNumber(allText, digits)) {
+        warnings.push(`${tag}: says "${n}" but no source contains that number (made up?)`);
+      }
+    }
+    need(s.shows, `${tag}: nothing on screen described`);
+    if (!s.proves) warnings.push(`${tag}: doesn't say what the visual proves`);
+    const w = words(s.say);
+    estSec += w / WORDS_PER_SEC + SCENE_OVERHEAD_SEC;
+    if (w > 28) warnings.push(`${tag}: ${w} words is long for one scene (aim for 8–24)`);
+    const fit = s.fit || "template";
+    if (!["template", "adapt", "new"].includes(fit)) errors.push(`${tag}: fit must be template, adapt or new`);
+    if (fit === "new" || !s.scene || s.scene === "new") {
+      gaps.push({ scene: s.id ?? i + 1, need: s.newSceneNeed || s.shows });
+    } else if (!CATALOG_IDS.has(s.scene)) {
+      errors.push(`${tag}: unknown scene "${s.scene}" (use a catalog id or "new")`);
+    } else {
+      const cat = CATALOG.scenes.find((c) => c.id === s.scene);
+      if (cat.family === "reel" && fit === "template") {
+        warnings.push(`${tag}: "${s.scene}" has the older reel look; mark fit "adapt" (needs restyling)`);
+      }
+      if (DECORATIVE.has(s.scene)) {
+        warnings.push(`${tag}: "${s.scene}" is decorative; it can't prove "${(s.proves || s.say).slice(0, 60)}"`);
+      }
+      if (fit === "adapt") gaps.push({ scene: s.id ?? i + 1, need: s.newSceneNeed || `adapt ${s.scene}: ${s.shows}` });
+    }
+  });
+  estSec = Math.round(estSec);
+
+  // Variety: the same scene layout over and over reads as a template, not a story.
+  const counts = {};
+  for (const s of sb.scenes || []) if (s.scene && s.scene !== "new") counts[s.scene] = (counts[s.scene] || 0) + 1;
+  for (const [id, n] of Object.entries(counts)) {
+    const max = id === "object-line" ? 4 : 2;
+    if (n > max) errors.push(`scene "${id}" is used ${n} times (max ${max}): vary the visuals`);
+  }
+  // The product must be named on screen in the first seconds.
+  const first = sb.scenes?.[0]?.scene;
+  const metaphor = (sb.scenes || []).some((s) => CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor");
+  if (metaphor && first && first !== "end-card") warnings.push('scene 1 should be an "end-card" title (product name + tagline) so the product is named at the start');
+
+  const target = Number(st.targetSec) || ref?.duration_sec || 0;
+  if (target && Math.abs(estSec - target) / target > 0.3) {
+    warnings.push(`estimated ${estSec}s of narration vs a ${Math.round(target)}s target`);
+  }
+  // Style the reference asked for: scene count, hook length, words per scene, format.
+  for (const r of compareToBrief(sb, styleBrief(ref), estSec)) {
+    if (!r.ok && r.label !== "Length") warnings.push(`reference style: ${r.label} is ${r.storyboard}, the reference has ${r.reference}`);
+  }
+  return { errors, warnings, gaps, estSec };
+}

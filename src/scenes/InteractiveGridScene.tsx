@@ -1,12 +1,11 @@
-import { Audio } from "@remotion/media";
 import { CameraMotionBlur } from "@remotion/motion-blur";
 import React from "react";
+import { Sfx } from "../audio/mix";
 import {
   Easing,
   interpolate,
   Sequence,
   spring,
-  staticFile,
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
@@ -140,7 +139,7 @@ export const InteractiveGridScene: React.FC<{
               durationInFrames={12}
               layout="none"
             >
-              <Audio src={staticFile(i === 0 ? "sfx/pop.wav" : "sfx/ui-tick.wav")} volume={0.76} />
+              <Sfx src={i === 0 ? "sfx/pop.wav" : "sfx/ui-tick.wav"} volume={0.76} />
             </Sequence>
           ))
         : null}
@@ -166,8 +165,8 @@ export const InteractiveGridScene: React.FC<{
             width: 82,
             padding: "16px 0",
             borderRadius: 42,
-            background: "linear-gradient(180deg, #60A5FA 0%, #3B82F6 100%)",
-            boxShadow: "0 18px 36px rgba(59,130,246,0.24)",
+            background: "linear-gradient(180deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)",
+            boxShadow: "0 18px 36px color-mix(in srgb, var(--ui-500, #3B82F6) 24%, transparent)",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -210,7 +209,7 @@ export const InteractiveGridScene: React.FC<{
               style={{
                 padding: "9px 20px",
                 borderRadius: 999,
-                backgroundColor: i === activeIdx % tabs.length ? "#3B82F6" : "transparent",
+                backgroundColor: i === activeIdx % tabs.length ? "var(--ui-500, #3B82F6)" : "transparent",
                 color: i === activeIdx % tabs.length ? "#FFFFFF" : "#64748B",
                 fontSize: 15,
                 fontWeight: 600,
@@ -240,7 +239,7 @@ export const InteractiveGridScene: React.FC<{
         >
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, fontWeight: 600, color: "#475569" }}>
             <span>{sliderLabel}</span>
-            <span style={{ color: "#2563EB" }}>{sliderValue}</span>
+            <span style={{ color: "var(--ui-600, #2563EB)" }}>{sliderValue}</span>
           </div>
           <div style={{ position: "relative", height: 10, borderRadius: 999, backgroundColor: "#E2E8F0" }}>
             <div
@@ -248,7 +247,7 @@ export const InteractiveGridScene: React.FC<{
                 width: `${Math.min(100, Math.max(15, sliderPct))}%`,
                 height: "100%",
                 borderRadius: 999,
-                backgroundColor: "#3B82F6",
+                backgroundColor: "var(--ui-500, #3B82F6)",
               }}
             />
             <div
@@ -260,7 +259,7 @@ export const InteractiveGridScene: React.FC<{
                 height: 20,
                 borderRadius: "50%",
                 backgroundColor: "#FFFFFF",
-                border: "3px solid #3B82F6",
+                border: "3px solid var(--ui-500, #3B82F6)",
                 transform: "translate(-50%, -50%)",
               }}
             />
@@ -292,7 +291,7 @@ export const InteractiveGridScene: React.FC<{
                 style={{
                   height: 24,
                   borderRadius: 6,
-                  backgroundColor: i === 8 ? "#3B82F6" : "#F1F5F9",
+                  backgroundColor: i === 8 ? "var(--ui-500, #3B82F6)" : "#F1F5F9",
                   color: i === 8 ? "#FFFFFF" : "#64748B",
                   fontSize: 11,
                   fontWeight: 600,
@@ -322,7 +321,7 @@ export const InteractiveGridScene: React.FC<{
             gap: 10,
           }}
         >
-          {["#1D4ED8", "#60A5FA", "#E2E8F0"].map((clr) => (
+          {["var(--ui-700, #1D4ED8)", "var(--ui-400, #60A5FA)", "#E2E8F0"].map((clr) => (
             <div key={clr} style={{ width: 32, height: 32, borderRadius: "50%", backgroundColor: clr }} />
           ))}
         </div>
@@ -345,9 +344,9 @@ export const InteractiveGridScene: React.FC<{
           }}
         >
           {[
-            { offset: 12, w: 120, color: "#93C5FD" },
-            { offset: 54, w: 155, color: "#3B82F6" },
-            { offset: 28, w: 132, color: "#1D4ED8" },
+            { offset: 12, w: 120, color: "var(--ui-300, #93C5FD)" },
+            { offset: 54, w: 155, color: "var(--ui-500, #3B82F6)" },
+            { offset: 28, w: 132, color: "var(--ui-700, #1D4ED8)" },
           ].map((bar, idx) => (
             <div
               key={idx}
@@ -476,7 +475,7 @@ export const InteractiveGridScene: React.FC<{
                                 bottom: 10,
                                 height: 22,
                                 width: `${(idx === activeIdx ? sweepProg : 1) * 100}%`,
-                                backgroundColor: "rgba(59, 130, 246, 0.16)",
+                                backgroundColor: "color-mix(in srgb, var(--ui-500, #3B82F6) 16%, transparent)",
                                 borderRadius: 8,
                                 zIndex: 0,
                               }}
@@ -489,8 +488,8 @@ export const InteractiveGridScene: React.FC<{
                               display: "inline-block",
                               padding: "2px 18px 6px",
                               borderRadius: 14,
-                              backgroundColor: `rgba(59, 130, 246, ${0.14 * (idx === activeIdx ? boxOpen : 1)})`,
-                              border: "2.5px solid #3B82F6",
+                              backgroundColor: `color-mix(in srgb, var(--ui-500, #3B82F6) ${14 * (idx === activeIdx ? boxOpen : 1)}%, transparent)`,
+                              border: "2.5px solid var(--ui-500, #3B82F6)",
                             }}
                           >
                             <span>{word}</span>
@@ -507,7 +506,7 @@ export const InteractiveGridScene: React.FC<{
                                   width: 11,
                                   height: 11,
                                   backgroundColor: "#FFFFFF",
-                                  border: "2.5px solid #3B82F6",
+                                  border: "2.5px solid var(--ui-500, #3B82F6)",
                                   borderRadius: 2,
                                   ...pos,
                                 }}

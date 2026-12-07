@@ -53,4 +53,7 @@ RENDER_ARGS=( "remotion" "render" "Reel" "$OUT" )
 [[ "$DRAFT" -eq 1 ]] && RENDER_ARGS+=( "--scale=0.67" )
 npx "${RENDER_ARGS[@]}"
 
+echo "==> Mastering audio (-14 LUFS, true peak <= -1.5 dBTP)..."
+"$PYTHON_BIN" "${PROJECT_DIR}/scripts/master_audio.py" "$OUT"
+
 echo "Done -> $OUT"
