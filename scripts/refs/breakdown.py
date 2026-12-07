@@ -155,6 +155,11 @@ def audio_stats(video: Path, out: Path) -> dict:
     return res
 
 
+def _block_max(diff: np.ndarray, n: int = 4) -> float:
+    h, w = diff.shape
+    return max(float(diff[r * h // n:(r + 1) * h // n, c * w // n:(c + 1) * w // n].mean()) for r in range(n) for c in range(n))
+
+
 def analyze(video: Path, out: Path, cut: float = 0.28, sheet_fps: float = 0) -> dict:
     """Run the full breakdown; writes sheets + summary.json/.md into `out`, returns the summary."""
     out.mkdir(parents=True, exist_ok=True)
@@ -169,11 +174,14 @@ def analyze(video: Path, out: Path, cut: float = 0.28, sheet_fps: float = 0) -> 
         arrs = [np.asarray(Image.open(f).convert("L"), dtype=np.float32) for f in frames]
         luma = [float(x.mean()) for x in arrs]
         motion = [0.0] + [float(np.abs(arrs[i] - arrs[i - 1]).mean()) for i in range(1, len(arrs))]
+        # Busiest region of a 4x4 grid: a line drawing across one corner of a white frame is motion a viewer
+        # sees, even though it barely moves the whole-frame average.
+        local = [0.0] + [_block_max(np.abs(arrs[i] - arrs[i - 1])) for i in range(1, len(arrs))]
 
-        # static holds: runs where frame-to-frame change is ~zero
+        # static holds: runs where frame-to-frame change is ~zero everywhere
         holds, start = [], None
         for i, m in enumerate(motion + [99]):
-            if m < 0.6:
+            if m < 0.6 and (i >= len(local) or local[i] < 2.4):
                 start = i if start is None else start
             elif start is not None:
                 dur = (i - start) / SAMPLE_FPS

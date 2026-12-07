@@ -33,8 +33,11 @@ export const BranchGraphScene: React.FC<{
   const D = useSceneDurationInFrames();
   const stage = Math.min(width / 1920, height / 1080);
   const f = (x: number) => Math.round(D * x);
-  const zoom = Math.min(1.4, Math.max(1, scene.zoom ?? 1));
+  const baseZoom = Math.min(1.4, Math.max(1, scene.zoom ?? 1));
+  // With a zoom set (metaphor videos), the camera keeps pushing in slowly so the finished graph never sits still.
+  const zoom = scene.zoom !== undefined ? baseZoom * interpolate(frame, [0, D], [1, 1.05], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : baseZoom;
   const accent = "var(--ui-500, #3B82F6)";
+  const alive = scene.zoom !== undefined;
 
   const branches = scene.branches.slice(0, 3); // a 4th lane would collide with the caption
   const y0 = 560;
@@ -117,6 +120,15 @@ export const BranchGraphScene: React.FC<{
             return <circle key={x} cx={x} cy={y0} r={on ? 15 : 0} fill="#FFFFFF" stroke={accent} strokeWidth={7} opacity={i === 0 || on ? 1 : 0} />;
           })}
 
+          {alive && trunkP >= 1
+            ? [0, 0.5].map((off) => {
+                // Data pulses running along the live trunk once it is drawn.
+                const span = x1 - x0;
+                const x = x0 + ((((frame - f(0.3)) * 16) / span + off) % 1) * span;
+                return <circle key={off} cx={x} cy={y0} r={11} fill={accent} opacity={0.9} style={{ filter: "drop-shadow(0 0 10px rgba(59,130,246,0.85))" }} />;
+              })
+            : null}
+
           {branches.map((b, i) => {
             const lane = y0 + LANES[i];
             const color = b.color || BRANCH_COLORS[i % BRANCH_COLORS.length];
@@ -158,8 +170,8 @@ export const BranchGraphScene: React.FC<{
               <clipPath id="rewind-clip">
                 <rect x={x1 + 20 - rewind * (x1 + 40 - rewindTargetX)} y={0} width={x1} height={1080} />
               </clipPath>
-              <path d={rewindPath} stroke="#0F172A" strokeWidth={5} strokeDasharray="14 12" fill="none" opacity={0.85} clipPath="url(#rewind-clip)" />
-              <circle cx={rewindTargetX} cy={y0} r={26 * rewind} fill="none" stroke="#0F172A" strokeWidth={4} opacity={rewind} />
+              <path d={rewindPath} stroke="#0F172A" strokeWidth={5} strokeDasharray="14 12" strokeDashoffset={alive ? -frame * 1.6 : 0} fill="none" opacity={0.85} clipPath="url(#rewind-clip)" />
+              <circle cx={rewindTargetX} cy={y0} r={26 * rewind * (alive ? 1 + 0.12 * Math.sin(frame / 5) : 1)} fill="none" stroke="#0F172A" strokeWidth={4} opacity={rewind} />
             </g>
           ) : null}
         </svg>
