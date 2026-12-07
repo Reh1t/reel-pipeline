@@ -1,45 +1,45 @@
 {
-  "_about": "Shape examples for scenes that no examples/*.json uses yet. Read by videoscript.mjs; say is ignored.",
+  "_about": "Neutral shape examples (fictional brand Acme) for every scene a fresh clone has no example of. Read by compose.mjs; say is ignored.",
   "finder-info": {
     "type": "finder-info",
-    "drive": "SpaceFS",
-    "windowTitle": "SpaceFS",
+    "drive": "Acme Drive",
+    "windowTitle": "Acme Drive",
     "items": [
       {
-        "name": "chromium",
-        "size": "41.86 GB"
+        "name": "Projects",
+        "size": "12.4 GB"
       },
       {
-        "name": "linux",
-        "size": "5.37 GB"
+        "name": "Photos",
+        "size": "3.10 GB"
       },
       {
-        "name": "Media",
-        "size": "3.20 TB"
+        "name": "Archive",
+        "size": "1.05 TB"
       },
       {
-        "name": "Video",
-        "size": "1.20 TB"
+        "name": "Music",
+        "size": "86 GB"
       },
       {
-        "name": "Docs",
-        "size": "248 MB"
+        "name": "Notes",
+        "size": "240 MB"
       },
       {
-        "name": "A003_C001_4K.mov",
-        "size": "48.6 GB",
+        "name": "interview_final.mov",
+        "size": "22.7 GB",
         "kind": "file"
       }
     ],
-    "target": "chromium",
+    "target": "Projects",
     "info": {
-      "size": "41,862,519,304 bytes (41.86 GB)",
-      "onDisk": "Zero bytes on disk",
-      "where": "SpaceFS",
+      "size": "12,402,118,656 bytes (12.4 GB)",
+      "onDisk": "Stored in the cloud",
+      "where": "Acme Drive",
       "extra": [
         [
           "Contains",
-          "498,213 items"
+          "18,240 items"
         ]
       ]
     },
@@ -180,5 +180,178 @@
     "tone": "mist",
     "emotion": "crisp",
     "pauseAfterSec": 0.4
+  },
+  "dot-orbit": {
+    "type": "dot-orbit",
+    "openingText": "Give it a goal",
+    "closingText": "and the whole team works from one plan.",
+    "dotCount": 16,
+    "emotion": "hyped",
+    "pauseAfterSec": 0.36,
+    "transition": "white-flash",
+    "camera": "none"
+  },
+  "customizer-split": {
+    "type": "customizer-split",
+    "leftTitle": "Teams & Spaces",
+    "packFrom": "personal",
+    "packTo": "team spaces",
+    "previewTitle": "Acme Workspace",
+    "navItems": [
+      "Spaces",
+      "Members",
+      "Versions",
+      "API"
+    ],
+    "previewLabels": [
+      "ana · personal",
+      "ana · team"
+    ],
+    "packTiles": {
+      "from": [
+        {
+          "label": "Member 1",
+          "hue": 0
+        },
+        {
+          "label": "Member 2",
+          "hue": 40
+        },
+        {
+          "label": "Member 3",
+          "hue": 90
+        },
+        {
+          "label": "Member 4",
+          "hue": 140
+        },
+        {
+          "label": "Member 5",
+          "hue": 190
+        },
+        {
+          "label": "Member 6",
+          "hue": 240
+        },
+        {
+          "label": "Member 7",
+          "hue": 290
+        },
+        {
+          "label": "Member 8",
+          "hue": 330
+        }
+      ],
+      "to": [
+        {
+          "label": "space-1",
+          "hue": 0
+        },
+        {
+          "label": "space-2",
+          "hue": 40
+        },
+        {
+          "label": "space-3",
+          "hue": 90
+        },
+        {
+          "label": "space-4",
+          "hue": 140
+        },
+        {
+          "label": "space-5",
+          "hue": 190
+        },
+        {
+          "label": "space-6",
+          "hue": 240
+        },
+        {
+          "label": "space-7",
+          "hue": 290
+        },
+        {
+          "label": "space-8",
+          "hue": 330
+        }
+      ]
+    },
+    "headHues": [
+      0,
+      140,
+      240,
+      40,
+      190,
+      290,
+      90,
+      330
+    ],
+    "stripLabel": "Access",
+    "stripColors": [
+      "#3478F6",
+      "#FF8A45",
+      "#22C55E",
+      "#A855F7",
+      "#1D1D1F"
+    ],
+    "aiImage": {
+      "prompt": "cute friendly glossy 3D rounded robot helper head with a dark glass visor face and two soft glowing sapphire eyes, frosted white ceramic shell, centered, dark matte obsidian studio vignette, rim lighting, premium product render, no text",
+      "outName": "example-helper-head",
+      "width": 768,
+      "height": 768,
+      "steps": 6,
+      "seed": 1602
+    },
+    "wallpaperAiImage": {
+      "prompt": "motion-blurred impressionist painting of a soft blue sky with streaked clouds over distant sage hills, film grain, pastel tones, minimal macOS desktop wallpaper, no text",
+      "outName": "example-customizer-wallpaper",
+      "steps": 6,
+      "seed": 1601
+    },
+    "headlineTop": "Fork",
+    "headlineMid": "a branch",
+    "headlineBottom": "for every agent",
+    "emotion": "hyped",
+    "pauseAfterSec": 0.36,
+    "transition": "blur-swipe",
+    "camera": "none"
+  },
+  "sky-rail": {
+    "type": "sky-rail",
+    "aiVideo": {
+      "imagePrompt": "motion-blurred impressionist painting of a wide dusk sky, deep blue fading to warm amber glow at the horizon, long streaked clouds, dark silhouette of soft hills at the bottom, fine film grain, no text",
+      "prompt": "smooth slow lateral camera pan across a painterly dusk sky, streaked clouds drifting calmly, warm amber horizon glow, film grain",
+      "outName": "example-rail-dusk",
+      "steps": 10,
+      "frames": 49,
+      "seed": 1701,
+      "loopMode": "pingpong",
+      "slowMo": 1.6
+    },
+    "items": [
+      {
+        "title": "Ready in a second",
+        "subtitle": "Open any project instantly, wherever you are.",
+        "color": "#3478F6",
+        "icon": "click"
+      },
+      {
+        "title": "Undo anything",
+        "subtitle": "Go back to any earlier version in one step.",
+        "color": "#FF8A45",
+        "icon": "target"
+      },
+      {
+        "title": "Private by default",
+        "subtitle": "Your data is encrypted before it leaves your device.",
+        "color": "#22C55E",
+        "icon": "puzzle"
+      }
+    ],
+    "emotion": "crisp",
+    "pauseAfterSec": 0.42,
+    "transition": "blur-swipe",
+    "camera": "none"
   }
 }
