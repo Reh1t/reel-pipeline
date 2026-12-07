@@ -77,6 +77,11 @@ try {
         New-Item -ItemType Directory -Path $OutDir | Out-Null
     }
 
+    & $VenvPython (Join-Path $ProjectDir "scripts\audio\score.py") $ResolvedJson
+    if ($LASTEXITCODE -ne 0) {
+        throw "score.py failed with exit code $LASTEXITCODE"
+    }
+
     & $VenvPython (Join-Path $ProjectDir "scripts\qa\preflight.py") $ResolvedJson
     if ($LASTEXITCODE -ne 0) {
         throw "Preflight failed: AI assets are unresolved, so the render would use CSS placeholders."

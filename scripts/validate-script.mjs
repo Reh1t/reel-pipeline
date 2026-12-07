@@ -24,6 +24,7 @@ const TRANSITIONS = new Set([
   "zoom",
   "white-flash",
   "orb-zoom",
+  "dissolve",
   "macro-pull",
   "blur-swipe",
 ]);

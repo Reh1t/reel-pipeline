@@ -399,6 +399,24 @@ const SceneVisual: React.FC<{
   }
 };
 
+const DISSOLVE_FRAMES = 10;
+
+/** Fades the entering scene in from a soft blur over the outgoing one. */
+const DissolveLayer: React.FC<{ readonly frames: number; readonly children: React.ReactNode }> = ({ frames, children }) => {
+  const frame = useCurrentFrame();
+  if (frame > frames) return <AbsoluteFill>{children}</AbsoluteFill>;
+  const t = interpolate(frame, [0, frames], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: Easing.inOut(Easing.cubic),
+  });
+  return (
+    <AbsoluteFill style={{ opacity: t, filter: `blur(${(1 - t) * 14}px)`, transform: `scale(${1.03 - 0.03 * t})` }}>
+      {children}
+    </AbsoluteFill>
+  );
+};
+
 const OrbPortalLayer: React.FC<{
   readonly orbLeadFrames: number;
   readonly children: React.ReactNode;
@@ -528,8 +546,25 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
           scene.fullBleed ??
           script.fullBleed ??
           (script.aspect === "16:9" && !showHeader && !showCaptions);
+        // Overlap with the previous scene: orb-zoom opens through a ring, dissolve fades in over it.
         const orbLeadFrames =
-          transition === "orb-zoom" && idx > 0 && startFrame >= 12 ? 12 : 0;
+          transition === "orb-zoom" && idx > 0 && startFrame >= 12
+            ? 12
+            : transition === "dissolve" && idx > 0 && startFrame >= DISSOLVE_FRAMES
+              ? DISSOLVE_FRAMES
+              : 0;
+        const isDissolve = transition === "dissolve" && orbLeadFrames > 0;
+        // A dissolving scene starts early, so its word timings move with it and beats stay on the voice.
+        const visualScene = isDissolve
+          ? {
+              ...scene,
+              wordTimings: scene.wordTimings?.map((w) => ({
+                ...w,
+                start: w.start + orbLeadFrames / REEL_FPS,
+                end: w.end + orbLeadFrames / REEL_FPS,
+              })),
+            }
+          : scene;
         const seqFrom = startFrame - orbLeadFrames;
         const seqDuration = sceneDuration + orbLeadFrames;
 
@@ -542,7 +577,7 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                 <Audio src={staticFile(scene.audio)} />
               </Sequence>
             ) : null}
-            {sfxEnabled && idx > 0 && transition !== "none" ? (
+            {sfxEnabled && idx > 0 && transition !== "none" && transition !== "dissolve" ? (
               (() => {
                 const sfxAsset =
                   transition === "white-flash"
@@ -636,7 +671,7 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                 sceneSeed={idx + 1}
               >
                 <SceneVisual
-                  scene={scene}
+                  scene={visualScene}
                   palette={palette}
                   branding={branding}
                   script={script}
@@ -665,7 +700,9 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
             durationInFrames={seqDuration}
           >
             <SceneDurationContext.Provider value={seqDuration}>
-              {orbLeadFrames > 0 ? (
+              {isDissolve ? (
+                <DissolveLayer frames={orbLeadFrames}>{visualBody}</DissolveLayer>
+              ) : orbLeadFrames > 0 ? (
                 <OrbPortalLayer orbLeadFrames={orbLeadFrames}>
                   {visualBody}
                 </OrbPortalLayer>

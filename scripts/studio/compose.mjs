@@ -389,7 +389,7 @@ export function assemble(project, sb, brandName, examples) {
 
 /** One look for every generated object: the writer only chooses WHAT the object is, never its material. */
 export const OBJECT_STYLE =
-  "glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow";
+  "glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow, no cables or wires, no reflection or glow on the floor";
 const MATERIAL_WORDS =
   /\b(made of|metal(lic)?|steel|chrome|silver|gold(en)?|iron|wood(en)?|plastic|rusty|dull|grey|gray|realistic|photo(realistic)?|leather|stone|concrete|icon)\b/gi;
 
@@ -407,7 +407,8 @@ export function objectSubject(prompt) {
  * - every object-line object gets the one house style (clay-glass, cut out and trimmed);
  * - the branch graph is enlarged when it sits among the light metaphor scenes;
  * - the closing end-card always has a button (the story's call to action when the writer left it out);
- * - neighbours never share a background tone, and object-lines alternate layout and motion.
+ * - neighbours never share a background tone, and object-lines alternate layout and motion;
+ * - in metaphor videos every scene dissolves in over the previous one.
  */
 const TONES = ["mist", "sky", "paper"];
 const LAYOUTS = ["right", "left", "center"];
@@ -419,6 +420,8 @@ export function polish(script, { cta = "" } = {}) {
   const metaphor = scenes.some((s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor");
   let prevTone = "";
   let prevObj = null;
+  // Metaphor videos get music arranged to the story (scripts/audio/score.py) instead of a flat loop.
+  if (metaphor && script.music && typeof script.music === "object") script.music.arrange = true;
   scenes.forEach((s, j) => {
     const last = j === scenes.length - 1;
     if (s.type === "end-card" && !last) delete s.cta;
@@ -439,6 +442,11 @@ export function polish(script, { cta = "" } = {}) {
       s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
     }
     if (s.type === "branch-graph" && metaphor && s.zoom === undefined) s.zoom = 1.12;
+    // Light metaphor scenes flow into each other (no hard cut to an empty frame).
+    if (metaphor) {
+      if (j > 0) s.transition = "dissolve";
+      else delete s.transition;
+    }
     const speech = estSpeechSec(s.say);
     const min = s.type === "end-card" && !last ? 2.4 : minSecFor(s.type);
     const want = last ? Math.max(2.2, Number(s.pauseAfterSec) || 0) : Math.min(0.6, Number(s.pauseAfterSec ?? 0.4));

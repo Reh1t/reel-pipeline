@@ -106,10 +106,11 @@ export const EndCardScene: React.FC<{
           {scene.tagline ? (
             <div
               style={{
-                marginTop: 34,
-                fontFamily: INTER_FONT,
-                fontSize: 44,
-                fontWeight: 500,
+                marginTop: scene.cta ? 34 : 40,
+                fontFamily: scene.cta ? INTER_FONT : DISPLAY_FONT,
+                // An opening title states the promise, so its tagline reads big; a closer leaves room for the button.
+                fontSize: scene.cta ? 44 : 60,
+                fontWeight: scene.cta ? 500 : 600,
                 color: tone.ink,
                 opacity: tag > 0 ? 0.82 : 0,
                 transform: `translateY(${(1 - tag) * 14}px)`,

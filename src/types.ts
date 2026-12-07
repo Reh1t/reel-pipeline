@@ -19,6 +19,7 @@ export type SceneSurface = "dark" | "light" | "paper" | "accent";
 export type CameraMotion = "none" | "push" | "push-fast" | "pull" | "float" | "punch";
 export type SceneTransitionType =
   | "none"
+  | "dissolve"
   | "pop"
   | "whip-up"
   | "whip-left"
@@ -51,6 +52,10 @@ export type MusicConfig =
       track: string;
       volume?: number;
       duckVolume?: number;
+      /** Arrange the bed to the story (scripts/audio/score.py): muffled hook, drop on scene 2, break before the close. */
+      arrange?: boolean;
+      /** Set by score.py: the bed the arranged track was made from. */
+      source?: string;
     };
 
 export type SceneTimingFields = {

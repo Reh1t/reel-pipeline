@@ -5,6 +5,7 @@ import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { WordSwapSceneData } from "../types";
+import { spokenFrame } from "../utils/wordReveal";
 import { LIGHT_TONES } from "./ObjectLineScene";
 
 /** A short lead-in, then one giant word that swaps through 2-4 words in a glass pill. For "X, Y and Z" claims. */
@@ -12,16 +13,27 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 export const WordSwapScene: React.FC<{ readonly scene: WordSwapSceneData; readonly palette: ResolvedPalette; readonly sfxEnabled?: boolean }> = ({ scene, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
   const stage = Math.min(width / 1920, height / 1080);
   const tone = (LIGHT_TONES[scene.tone as keyof typeof LIGHT_TONES] ?? LIGHT_TONES.mist);
   const words = (scene.words ?? []).slice(0, 4);
+  // Each word swaps in when the voice says it (evenly spaced when there's no voice, e.g. previews).
   const span = (D * 0.84) / Math.max(1, words.length);
-  const idx = Math.min(words.length - 1, Math.floor(Math.max(0, frame - D * 0.08) / span));
-  const local = Math.max(0, frame - D * 0.08) - idx * span;
+  const starts: number[] = [];
+  words.forEach((w, i) => {
+    const even = Math.round(D * 0.08 + i * span);
+    const f = spokenFrame(w.split(/\s+/), scene.wordTimings, fps, even, "start", 4);
+    starts.push(Math.max(i ? starts[i - 1] + 8 : 0, f));
+  });
+  let idx = 0;
+  starts.forEach((s, i) => {
+    if (frame >= s) idx = i;
+  });
+  const local = frame - starts[idx];
+  const next = starts[idx + 1] ?? Infinity;
   const inP = interpolate(local, [0, 9], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
-  const outP = idx < words.length - 1 ? interpolate(local, [span - 7, span], [0, 1], clamp) : 0;
+  const outP = idx < words.length - 1 ? interpolate(frame, [next - 7, next], [0, 1], clamp) : 0;
   const lead = interpolate(frame, [0, 12], [0, 1], clamp);
   const push = interpolate(frame, [0, D], [1, 1.07], { easing: Easing.inOut(Easing.quad), ...clamp });
   const breathe = 1 + 0.015 * Math.sin((frame / 30) * 2.2);

@@ -5,7 +5,7 @@ import { DISPLAY_FONT, INTER_FONT, MONO_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { FileMeterSceneData } from "../types";
-import { wordRevealFrames } from "../utils/wordReveal";
+import { spokenFrame, wordRevealFrames } from "../utils/wordReveal";
 import { LIGHT_TONES } from "./ObjectLineScene";
 
 /**
@@ -64,10 +64,14 @@ export const FileMeterScene: React.FC<{ readonly scene: FileMeterSceneData; read
   const em = new Set((scene.emphasis ?? []).map((e) => e.toLowerCase().replace(/[^a-z0-9]/g, "")));
   const push = interpolate(frame, [0, D], [1, 1.06], { easing: Easing.inOut(Easing.quad), ...clamp });
   const cardIn = spring({ frame, fps, config: { damping: 15, stiffness: 120 } });
-  const countStart = Math.round(D * 0.12);
-  const countEnd = Math.max(countStart + 12, Math.round(D * 0.55));
+  // The size counts up from the first frame and lands as the voice says the number; the held value
+  // pops when the voice says it ("Zero").
+  const countStart = 2;
+  const sizeWord = parseAmount(scene.file.size)?.value.toString() ?? "";
+  const countEnd = Math.max(countStart + 12, spokenFrame([sizeWord], scene.wordTimings, fps, Math.round(D * 0.45), "end"));
+  const holdAt = spokenFrame((scene.holdValue ?? "Zero bytes").split(/\s+/).slice(0, 1), scene.wordTimings, fps, countEnd + 6);
   const p = interpolate(frame, [countStart, countEnd], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
-  const holdPop = spring({ frame: frame - countEnd, fps, config: { damping: 10, stiffness: 180, mass: 0.7 } });
+  const holdPop = spring({ frame: frame - holdAt, fps, config: { damping: 10, stiffness: 180, mass: 0.7 } });
   const others = (scene.files ?? []).slice(0, 3);
   const sizeLabel = scene.sizeLabel ?? "Size";
   const holdLabel = scene.holdLabel ?? "On disk";
@@ -80,7 +84,7 @@ export const FileMeterScene: React.FC<{ readonly scene: FileMeterSceneData; read
           <Sequence from={1} durationInFrames={24} layout="none">
             <Sfx src="sfx/ui-tick.wav" volume={0.3} />
           </Sequence>
-          <Sequence from={countEnd} durationInFrames={24} layout="none">
+          <Sequence from={holdAt} durationInFrames={24} layout="none">
             <Sfx src="sfx/pop.wav" volume={0.28} />
           </Sequence>
         </>
@@ -136,7 +140,7 @@ export const FileMeterScene: React.FC<{ readonly scene: FileMeterSceneData; read
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: 32, fontWeight: 600, color: tone.ink, marginBottom: 12 }}>
                 <span style={{ opacity: 0.7 }}>{row.label}</span>
                 {row.hold ? (
-                  <span style={{ padding: "4px 18px", borderRadius: 999, background: holdPop > 0.05 ? tone.accent : "transparent", color: holdPop > 0.05 ? "#fff" : tone.ink, fontWeight: 700, transform: `scale(${1 + 0.12 * Math.min(1, holdPop) * Math.max(0, 1 - (frame - countEnd) / 20)})`, display: "inline-block" }}>{row.value}</span>
+                  <span style={{ padding: "4px 18px", borderRadius: 999, background: holdPop > 0.05 ? tone.accent : "transparent", color: holdPop > 0.05 ? "#fff" : tone.ink, fontWeight: 700, transform: `scale(${1 + 0.12 * Math.min(1, holdPop) * Math.max(0, 1 - (frame - holdAt) / 20)})`, display: "inline-block" }}>{row.value}</span>
                 ) : (
                   <span style={{ fontVariantNumeric: "tabular-nums" }}>{row.value}</span>
                 )}

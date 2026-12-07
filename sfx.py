@@ -419,7 +419,7 @@ _SPACE_BARS = [
 ]
 
 
-def _make_launch_120bpm_bed(bars_spec=None, seed: int = 2027) -> np.ndarray:
+def _make_launch_120bpm_bed(bars_spec=None, seed: int = 2027, stems: bool = False):
     """Modern Apple/Stripe-style warm Rhodes + Moog sub + organic brushed groove (120 BPM, 8.00s loop)."""
     rng = np.random.default_rng(seed)
     bpm = 120.0
@@ -507,6 +507,9 @@ def _make_launch_120bpm_bed(bars_spec=None, seed: int = 2027) -> np.ndarray:
     pad_rev = _stereo_room_reverb(pad * 0.72, wet=0.28)
     bass_st = np.stack([bass, bass], axis=-1) * 0.64
 
+    if stems:
+        # Separate parts for scripts/audio/score.py (arranged per video); the loop mix below is unchanged.
+        return {"pad": pad_rev, "bass": bass_st, "drums": drums_rev, "air": air_st, "loop_sec": dur, "beat_sec": beat_sec}
     mix = pad_rev + bass_st + drums_rev + air_st
     fade = int(SR * 0.025)
     if fade > 0 and n > fade * 4:

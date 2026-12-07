@@ -552,9 +552,19 @@ def _cutout_png(src: Path, trim: bool = False) -> Path:
             keep.append(j)
         obj = np.isin(parts, keep)
     obj = ndimage.binary_fill_holes(obj)
-    alpha = Image.fromarray(np.where(obj, 255, 0).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))
-    im = Image.open(src).convert("RGBA")
-    im.putalpha(alpha)
+    hard = np.asarray(Image.fromarray(np.where(obj, 255, 0).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)), dtype=np.float32) / 255
+    # 4. Soft edge: in a thin band inside the outline, washed-out near-white pixels (the model's glow and
+    #    rim light against the white backdrop) fade out instead of leaving a light halo.
+    band = obj & ~ndimage.binary_erosion(obj, iterations=max(3, int(0.008 * obj.shape[0])))
+    soft = np.clip((246.0 - whiteness) / 46.0, 0.0, 1.0)
+    alpha_f = np.where(band, hard * np.maximum(soft, 0.0), hard)
+    alpha_f = ndimage.gaussian_filter(alpha_f, 0.7)
+    # 5. Decontaminate: remove the white backdrop mixed into semi-transparent edge pixels.
+    a3 = np.clip(alpha_f, 1e-3, 1.0)[..., None]
+    clean = np.clip((rgb - (1.0 - a3) * 255.0) / a3, 0, 255)
+    rgb_out = np.where(alpha_f[..., None] < 0.98, clean, rgb)
+    im = Image.fromarray(np.dstack([rgb_out, alpha_f * 255]).astype(np.uint8), "RGBA")
+    alpha = im.getchannel("A")
     if trim:
         # Crop to the object (spec "trim": true) and centre it on a square canvas with a small margin,
         # so every object fills its slot the same way whatever the model's framing was.

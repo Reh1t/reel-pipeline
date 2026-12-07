@@ -41,3 +41,25 @@ export function wordRevealFrames(
     return v;
   });
 }
+
+/**
+ * The frame the voice says the first of `words` (start, or end with `at: "end"`), so a visual beat lands on
+ * the spoken word. Falls back to `fallback` when there are no timings (previews) or no word matches.
+ */
+export function spokenFrame(
+  words: string[],
+  timings: WordTimingEntry[] | undefined,
+  fps: number,
+  fallback: number,
+  at: "start" | "end" = "start",
+  leadFrames = 2,
+): number {
+  const needles = words.map(clean).filter(Boolean);
+  for (const t of timings ?? []) {
+    const w = clean(t.word);
+    if (needles.some((n) => w === n || (n.length > 3 && w.startsWith(n)))) {
+      return Math.max(0, Math.round((at === "end" ? t.end : t.start) * fps) - leadFrames);
+    }
+  }
+  return fallback;
+}

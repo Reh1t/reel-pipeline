@@ -5,6 +5,7 @@ import { Sfx } from "../audio/mix";
 import { DotGridCanvas } from "../components/MacOSChrome";
 import { INTER_FONT, MONO_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
+import { spokenFrame } from "../utils/wordReveal";
 import type { ResolvedPalette } from "../theme";
 import type { BranchGraphSceneData } from "../types";
 
@@ -29,7 +30,7 @@ export const BranchGraphScene: React.FC<{
   readonly sfxEnabled?: boolean;
 }> = ({ scene, sfxEnabled = true }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
   const stage = Math.min(width / 1920, height / 1080);
   const f = (x: number) => Math.round(D * x);
@@ -52,13 +53,27 @@ export const BranchGraphScene: React.FC<{
   const tBranch = (i: number) => f(0.2) + i * f(0.06);
   const tLand = f(0.6);
   const tCaption = f(0.62);
-  const tRewind = f(0.74);
+  // The rewind starts as the voice says it ("rewind", "revert", "undo", "back"), never so late it can't finish.
+  const tRewind = Math.min(D - f(0.2), Math.max(f(0.45), spokenFrame(["rewind", "revert", "undo", "back", "restore"], scene.wordTimings, fps, f(0.74))));
 
   const rewind = scene.rewindLabel ? interpolate(frame, [tRewind, tRewind + f(0.12)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
   const captionIn = interpolate(frame, [tCaption, tCaption + 10], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.4)) });
   const rewindTargetX = trunkCommits[1];
-  // Rewind arc runs under the lowest lane (y0 + 170 and its label) to the earlier commit.
-  const rewindPath = `M ${x1 - 40} ${y0 + 40} C ${x1 - 160} ${y0 + 380}, ${rewindTargetX - 40} ${y0 + 380}, ${rewindTargetX} ${y0 + 34}`;
+  // Rewind: from the newest commit ("now") back along a curve under the lanes to the earlier commit,
+  // drawn by a playhead so it visibly travels present → past.
+  const headX = trunkCommits[trunkCommits.length - 1];
+  const P = [
+    [headX, y0 + 18],
+    [headX - 140, y0 + 370],
+    [rewindTargetX + 140, y0 + 370],
+    [rewindTargetX, y0 + 18],
+  ];
+  const bez = (t: number) => {
+    const u = 1 - t;
+    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    return [k[0] * P[0][0] + k[1] * P[1][0] + k[2] * P[2][0] + k[3] * P[3][0], k[0] * P[0][1] + k[1] * P[1][1] + k[2] * P[2][1] + k[3] * P[3][1]];
+  };
+  const headIn = scene.rewindLabel ? interpolate(frame, [tRewind - 8, tRewind], [0, 1], clamp) : 0;
 
   return (
     <DotGridCanvas>
@@ -165,13 +180,29 @@ export const BranchGraphScene: React.FC<{
           </foreignObject>
 
           {scene.rewindLabel ? (
-            <g opacity={rewind > 0 ? 1 : 0}>
-              {/* The arrow travels right → left, so reveal it through a clip growing leftwards. */}
-              <clipPath id="rewind-clip">
-                <rect x={x1 + 20 - rewind * (x1 + 40 - rewindTargetX)} y={0} width={x1} height={1080} />
-              </clipPath>
-              <path d={rewindPath} stroke="#0F172A" strokeWidth={5} strokeDasharray="14 12" strokeDashoffset={alive ? -frame * 1.6 : 0} fill="none" opacity={0.85} clipPath="url(#rewind-clip)" />
-              <circle cx={rewindTargetX} cy={y0} r={26 * rewind * (alive ? 1 + 0.12 * Math.sin(frame / 5) : 1)} fill="none" stroke="#0F172A" strokeWidth={4} opacity={rewind} />
+            <g>
+              {/* "now": the newest commit lights up, then the playhead travels back to the earlier one. */}
+              <circle cx={headX} cy={y0} r={26 * headIn} fill="none" stroke="#0F172A" strokeWidth={4} opacity={headIn * (1 - 0.6 * rewind)} />
+              {rewind > 0 ? (
+                <>
+                  <polyline
+                    points={Array.from({ length: 49 }, (_, n) => bez((n / 48) * rewind).join(",")).join(" ")}
+                    stroke="#0F172A"
+                    strokeWidth={5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={alive ? "14 12" : undefined}
+                    strokeDashoffset={alive ? frame * 1.6 : 0}
+                    fill="none"
+                    opacity={0.85}
+                  />
+                  {rewind < 1 ? (
+                    <circle cx={bez(rewind)[0]} cy={bez(rewind)[1]} r={12} fill="#0F172A" style={{ filter: "drop-shadow(0 0 8px rgba(15,23,42,0.45))" }} />
+                  ) : null}
+                </>
+              ) : null}
+              <circle cx={rewindTargetX} cy={y0} r={15} fill="#0F172A" opacity={rewind >= 1 ? 1 : 0} />
+              <circle cx={rewindTargetX} cy={y0} r={26 * (rewind >= 1 ? (alive ? 1 + 0.12 * Math.sin(frame / 5) : 1) : 0)} fill="none" stroke="#0F172A" strokeWidth={4} />
             </g>
           ) : null}
         </svg>
@@ -180,8 +211,8 @@ export const BranchGraphScene: React.FC<{
           <div
             style={{
               position: "absolute",
-              left: (rewindTargetX + x1) / 2 - 260,
-              top: y0 + 314,
+              left: (rewindTargetX + headX) / 2 - 260,
+              top: y0 + 296,
               width: 520,
               textAlign: "center",
               fontSize: 28,
