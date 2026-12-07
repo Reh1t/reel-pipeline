@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { CloudMascotBody, type CloudVariantId } from "../components/CloudMascot";
+import { MascotBody, type MascotPaletteId } from "../components/Mascot";
 import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
 import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
 import { INTER_FONT } from "../fonts";
@@ -90,7 +90,7 @@ export const MascotOrbScene: React.FC<{
         </>
       ) : null}
 
-      {/* Centered Cloud Buddy resting stubby paws over the frosted input capsule */}
+      {/* Centered mascot resting over the frosted input capsule */}
       <div
         style={{
           position: "absolute",
@@ -131,9 +131,9 @@ export const MascotOrbScene: React.FC<{
               }
             />
           ) : (
-            <CloudMascotBody
+            <MascotBody
               width={315}
-              variant={(scene.mascotVariant as CloudVariantId) || "sky"}
+              variant={(scene.mascotVariant as MascotPaletteId) || "sky"}
               frame={frame}
               showPaws
               pawOffsetY={12}
@@ -176,7 +176,7 @@ export const MascotOrbScene: React.FC<{
 
       {/* Dual pointers hovering below prompt rim */}
       <PointerCursor variant="macos" x={macPtrX} y={macPtrY} scale={1.15} />
-      <PointerCursor variant="clicky-blue" x={bluePtrX} y={bluePtrY} scale={1.1} />
+      <PointerCursor variant="accent" x={bluePtrX} y={bluePtrY} scale={1.1} />
 
       {/* 3D liquid glass lens orb portal expansion */}
       {orbActive ? (

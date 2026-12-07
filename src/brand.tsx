@@ -1,19 +1,60 @@
 /**
  * Product brand used by the cloud-os scenes (script.brand). Every field is optional: without a
- * brand the scenes keep the HeyClicky look the gold master was rendered with, so the gold replica
- * gate (scripts/qa/compare.py) stays exact.
+ * brand the scenes show the fictional demo brand "Acme" (a plain "A" stroke mark, a glass-orb
+ * mascot). A real product's look (its mark, its mascot) comes only from its own script, so no
+ * product's artwork lives in tracked code.
  */
 import React, { createContext, useContext } from "react";
 import { staticFile } from "remotion";
-import { ClickySmileMark } from "./components/CloudMascot";
+
+/** A mark drawn as round-capped strokes (no fill), e.g. a monoline logo. */
+export type BrandStrokeMark = {
+  /** SVG viewBox of the paths, e.g. "0 0 120 60". The mark is `size` wide and as tall as the viewBox ratio. */
+  viewBox: string;
+  /** Stroke paths in viewBox units. */
+  paths: string[];
+  /** Stroke width in viewBox units when the caller doesn't set one. Default 8.8. */
+  strokeWidth?: number;
+};
+
+/**
+ * A mascot character drawn from data: a gradient-filled silhouette (palette colours) with a rim
+ * and soft glow, plus optional highlight, blinking eyes, mouth and paws. Without one the scenes
+ * show a plain glass orb.
+ */
+export type BrandMascot = {
+  /** Default "0 0 220 160". */
+  viewBox?: string;
+  /** Height / width. Default 0.72. */
+  aspect?: number;
+  /** Silhouette path (filled with the palette gradient). */
+  body: string;
+  /** Specular highlight ellipse [cx, cy, rx, ry]. */
+  highlight?: [number, number, number, number];
+  /** Eye stroke paths (white); they blink by squashing around eyePivot. */
+  eyes?: string[];
+  /** Blink pivot [x, y]. Default: viewBox centre. */
+  eyePivot?: [number, number];
+  /** Mouth stroke path. */
+  mouth?: string;
+  /** Paw ellipses [cx, cy, rx, ry], shown where a scene asks for paws. */
+  paws?: [number, number, number, number][];
+};
 
 export type Brand = {
-  /** Product name, e.g. "SpaceFS" (Dock label, default sticker name tag). */
+  /** Product name, e.g. "SpaceFS" (Dock label, default sticker name tag, initial mark). */
   name?: string;
+  /** Other names of this brand (nicknames, the studio, the author). The storyboard writer may not
+   *  reuse them for another product unless that product's research has them. Not rendered. */
+  aliases?: string[];
   /** Single-colour SVG mark under public/ (rendered as a mask, so any colour works). */
   logo?: string;
   /** Logo width / height. Default 1.18. */
   logoAspect?: number;
+  /** Stroke-drawn mark, used when there is no logo file. */
+  mark?: BrandStrokeMark;
+  /** Mascot character for mascot-orb, spatial-desktop and customizer-split. Default: glass orb. */
+  mascot?: BrandMascot;
   /** Name-tag sticker text. Default: name in lower case. */
   stickerTag?: string;
   /** Tech-card sticker: [small line, big line]. */
@@ -22,6 +63,16 @@ export type Brand = {
   dockBg?: string;
   /** UI accent for pills, cursors, selections, tabs and sliders (default: the template blue). */
   uiAccent?: string;
+};
+
+/** The demo brand's name, used wherever a scene needs a product name and the script gives none. */
+export const DEMO_BRAND_NAME = "Acme";
+
+/** The demo brand's mark: a plain stroke "A". */
+export const DEMO_STROKE_MARK: BrandStrokeMark = {
+  viewBox: "0 0 120 60",
+  paths: ["M 38 52 L 60 8 L 82 52", "M 47 36 L 73 36"],
+  strokeWidth: 8.8,
 };
 
 function mix(hex: string, to: string, t: number): string {
@@ -54,9 +105,54 @@ export const BrandProvider: React.FC<{ readonly brand?: Brand; readonly children
 
 export const useBrand = (): Brand => useContext(BrandContext);
 
+/** viewBox width / height of a stroke mark. */
+export function viewBoxSize(viewBox: string): [number, number] {
+  const [, , w, h] = viewBox.trim().split(/[\s,]+/).map(Number);
+  return [w || 120, h || 60];
+}
+
+/** A stroke mark drawn `size` wide (height from its viewBox). */
+export const StrokeMark: React.FC<{
+  readonly mark: BrandStrokeMark;
+  readonly size?: number;
+  readonly height?: number;
+  readonly color?: string;
+  readonly strokeWidth?: number;
+  readonly label?: string;
+}> = ({ mark, size = 104, height, color = "#FFFFFF", strokeWidth, label }) => {
+  const [vbW, vbH] = viewBoxSize(mark.viewBox);
+  return (
+    <svg
+      width={size}
+      height={height ?? Math.round((size * vbH) / vbW)}
+      viewBox={mark.viewBox}
+      fill="none"
+      aria-label={label ?? "brand mark"}
+    >
+      {mark.paths.map((d) => (
+        <path
+          key={d}
+          d={d}
+          stroke={color}
+          strokeWidth={strokeWidth ?? mark.strokeWidth ?? 8.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </svg>
+  );
+};
+
+/** The brand's stroke mark, or the demo "A" when the brand has neither a mark nor a name. */
+export function strokeMarkOf(brand: Brand): BrandStrokeMark | null {
+  if (brand.mark?.paths?.length) return brand.mark;
+  return brand.name ? null : DEMO_STROKE_MARK;
+}
+
 /**
- * The product mark. `size` is the width of the HeyClicky smile it replaces (whose height is
- * size / 2); a brand logo gets height size * 0.6 and its own aspect.
+ * The product mark. `size` is the width of a 2:1 stroke mark (whose height is size / 2); a brand
+ * logo gets height size * 0.6 and its own aspect. Order: logo file, stroke mark, the name's
+ * initial, then the demo "A".
  */
 export const BrandMark: React.FC<{
   readonly size?: number;
@@ -65,6 +161,12 @@ export const BrandMark: React.FC<{
 }> = ({ size = 104, color = "#FFFFFF", strokeWidth }) => {
   const brand = useBrand();
   const h = Math.round(size * 0.6);
+  if (!brand.logo) {
+    const stroke = strokeMarkOf(brand);
+    if (stroke) {
+      return <StrokeMark mark={stroke} size={size} color={color} strokeWidth={strokeWidth} label={`${brand.name ?? DEMO_BRAND_NAME} mark`} />;
+    }
+  }
   if (!brand.logo && brand.name) {
     // A product with a name but no logo file gets its initial, never another product's mark.
     return (
@@ -87,9 +189,8 @@ export const BrandMark: React.FC<{
       </div>
     );
   }
-  if (!brand.logo) return <ClickySmileMark size={size} color={color} strokeWidth={strokeWidth} />;
   const w = Math.round(h * (brand.logoAspect ?? 1.18));
-  const url = `url("${staticFile(brand.logo)}")`;
+  const url = `url("${staticFile(brand.logo ?? "")}")`;
   return (
     <div
       aria-label={`${brand.name ?? "brand"} mark`}

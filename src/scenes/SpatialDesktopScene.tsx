@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { CloudMascotBody } from "../components/CloudMascot";
+import { MascotBody } from "../components/Mascot";
 import {
   ChatBubblePill,
   DotGridCanvas,
@@ -277,7 +277,7 @@ const DynamicWindowContent: React.FC<{
         ))}
         {frame >= k1 && frame < k2 ? (
           <PointerCursor
-            variant="clicky-blue"
+            variant="accent"
             x={interpolate(frame, [k1, dawStepClickedFrame], [350, 294], {
               extrapolateLeft: "clamp",
               extrapolateRight: "clamp",
@@ -419,15 +419,15 @@ export const SpatialDesktopScene: React.FC<{
 
   // Resolve active chat texts across the 3 desktop focus beats (dynamic windows OR legacy props)
   const beat1Chat = customWindows?.[0]?.chat ?? {
-    user: scene.dawUserChat || "heyclicky, help me make music on fl studio",
+    user: scene.dawUserChat || "acme, help me make music on fl studio",
     reply: scene.dawReplyChat || "on it!",
   };
   const beat2Chat = customWindows?.[1]?.chat ?? {
-    user: scene.anatomyUserChat || "heyclicky, what's this muscle called?",
+    user: scene.anatomyUserChat || "acme, what's this muscle called?",
     reply: scene.anatomyReplyChat || "on it!",
   };
   const beat3Chat = customWindows?.[2]?.chat ?? {
-    user: scene.sheetsUserChat || "heyclicky, find 10 tiktok creators for my business",
+    user: scene.sheetsUserChat || "acme, find 10 tiktok creators for my business",
     reply: scene.sheetsReplyChat || "on it!",
   };
 
@@ -746,7 +746,7 @@ export const SpatialDesktopScene: React.FC<{
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: "#16A34A" }} />
                   <span style={{ fontSize: 14, fontWeight: 600, color: "#0F172A" }}>
-                    {scene.sheetsTitle || "NollaFrame - Prospect Pipeline"}
+                    {scene.sheetsTitle || "Acme - Prospect Pipeline"}
                   </span>
                 </div>
                 <div
@@ -812,7 +812,7 @@ export const SpatialDesktopScene: React.FC<{
                 }}
               />
             ) : (
-              <CloudMascotBody width={150} variant="sky" frame={frame} showPaws pawOffsetY={6} />
+              <MascotBody width={150} variant="sky" frame={frame} showPaws pawOffsetY={6} />
             )}
           </div>
           <div

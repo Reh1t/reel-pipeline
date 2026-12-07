@@ -73,7 +73,7 @@ export const SkyRailScene: React.FC<{
 
   const items = scene.items.length > 0
     ? scene.items
-    : [{ title: "Remember their purpose", subtitle: "Each Clicky remembers the job you created it to do." }];
+    : [{ title: "Remember their purpose", subtitle: "Each assistant remembers the job you created it to do." }];
 
   const sliceFrames = Math.max(12, Math.floor(durationInFrames / items.length));
   const activeIdx = Math.min(items.length - 1, Math.floor(frame / sliceFrames));

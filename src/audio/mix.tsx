@@ -1,7 +1,7 @@
 /**
  * Optional voice/SFX mix rules (recipe "sound" rules, checked by scripts/qa/measure.py).
  * Both are OFF by default so a script without them renders exactly like the gold master
- * (out/heyclicky_nollaframe_16x9.mp4, verified with scripts/qa/compare.py):
+ * (the approved gold render, verified with scripts/qa/compare.py):
  *  - script.voiceLeadSec: after an audible scene transition the voice starts this long after the
  *    cut, so the transition SFX lands in a gap instead of on the first word (qa: sfx_not_on_words).
  *  - script.sfxMix = "under-voice": every SFX (transition or in-scene) ducks to SFX_DUCK while

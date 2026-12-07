@@ -44,9 +44,9 @@ export const InteractiveGridScene: React.FC<{
   });
 
   // Resolve stationary left prefix + vertically scrolling right-side words cleanly
-  const triplets = scene.triplets ?? ["your apps.", "your workflow.", "your buddy."];
+  const triplets = scene.triplets ?? ["your code.", "your launch.", "your team."];
   const prefix =
-    scene.prefix !== undefined ? scene.prefix.trim() : splitPhrase(triplets[0] || "your apps.").prefix;
+    scene.prefix !== undefined ? scene.prefix.trim() : splitPhrase(triplets[0] || "your code.").prefix;
   const words =
     scene.rollingWords && scene.rollingWords.length > 0
       ? scene.rollingWords
@@ -523,7 +523,7 @@ export const InteractiveGridScene: React.FC<{
 
             {/* Unmasked active interactive pointer layered cleanly over settled word */}
             {(() => {
-              const activeWord = words[activeIdx] || "buddy.";
+              const activeWord = words[activeIdx] || "team.";
               const activeDist = Math.abs(activeIdx - scrollIndex);
               if (activeDist >= 0.38) return null;
               const mode = activeIdx % 3;
@@ -538,7 +538,7 @@ export const InteractiveGridScene: React.FC<{
               const cursorY = mode === 0 ? 118 : mode === 1 ? 108 : 134;
               return (
                 <div style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", zIndex: 12 }}>
-                  <PointerCursor variant="clicky-blue" x={cursorX} y={cursorY} scale={1.0} />
+                  <PointerCursor variant="accent" x={cursorX} y={cursorY} scale={1.0} />
                 </div>
               );
             })()}

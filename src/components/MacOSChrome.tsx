@@ -1,11 +1,11 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
 import { INTER_FONT } from "../fonts";
-import { BrandMark, useBrand } from "../brand";
+import { BrandMark, strokeMarkOf, StrokeMark, useBrand } from "../brand";
 import { CLOUD_OS_TOKENS } from "../theme";
 
 /**
- * Clean studio micro-dot canvas matching HeyClicky's `#FAFAFC` or dark `#070709` surfaces.
+ * Clean studio micro-dot canvas: light `#FAFAFC` or dark `#070709` surface.
  * Optionally overlays crisp `1px` architectural gridlines for Act 8.
  */
 export const DotGridCanvas: React.FC<{
@@ -149,7 +149,7 @@ type DockAppKind =
   | "terminal"
   | "music"
   | "settings"
-  | "clicky";
+  | "brand";
 
 const DOCK_APPS: readonly { kind: DockAppKind; label: string; bg: string }[] = [
   { kind: "finder", label: "Finder", bg: "linear-gradient(180deg, #67C3FF 0%, #1D75F2 100%)" },
@@ -163,7 +163,7 @@ const DOCK_APPS: readonly { kind: DockAppKind; label: string; bg: string }[] = [
   { kind: "terminal", label: "Terminal", bg: "linear-gradient(180deg, #27272A 0%, #09090B 100%)" },
   { kind: "music", label: "Music", bg: "linear-gradient(180deg, #FF5E6C 0%, #E11D48 100%)" },
   { kind: "settings", label: "Settings", bg: "linear-gradient(180deg, #D4DCE6 0%, #7E8A9A 100%)" },
-  { kind: "clicky", label: "HeyClicky", bg: "linear-gradient(180deg, #60A5FA 0%, #2563EB 100%)" },
+  { kind: "brand", label: "Product", bg: "linear-gradient(180deg, #60A5FA 0%, #2563EB 100%)" },
 ];
 
 const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
@@ -276,13 +276,9 @@ const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
           <circle cx="15" cy="15" r="4" fill="#F1F5F9" stroke="#475569" strokeWidth="1.6" />
         </svg>
       );
-    case "clicky":
-      return (
-        <svg width="28" height="16" viewBox="0 0 120 60" fill="none">
-          <path d="M 14 29 L 34 11 L 58 49 L 86 49" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M 74 28 L 91 11 L 108 28" stroke="#FFFFFF" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
+    case "brand":
+      // Drawn by MacOSDock from the brand (logo, stroke mark or initial).
+      return null;
   }
 };
 
@@ -293,6 +289,7 @@ export const MacOSDock: React.FC<{
   readonly scale?: number;
 }> = ({ scale = 1 }) => {
   const brand = useBrand();
+  const dockMark = strokeMarkOf(brand);
   return (
     <div
       style={{
@@ -315,7 +312,7 @@ export const MacOSDock: React.FC<{
             width: 46,
             height: 46,
             borderRadius: 11,
-            background: app.kind === "clicky" && brand.dockBg ? brand.dockBg : app.bg,
+            background: app.kind === "brand" && brand.dockBg ? brand.dockBg : app.bg,
             overflow: "hidden",
             display: "flex",
             alignItems: "center",
@@ -323,10 +320,12 @@ export const MacOSDock: React.FC<{
             boxShadow: "0 5px 12px rgba(15,23,42,0.2), inset 0 1px 0 rgba(255,255,255,0.45)",
           }}
         >
-          {app.kind === "clicky" && brand.logo ? (
-            <BrandMark size={44} color="#FFFFFF" />
-          ) : (
+          {app.kind !== "brand" ? (
             <DockAppGlyph kind={app.kind} />
+          ) : !brand.logo && dockMark ? (
+            <StrokeMark mark={dockMark} size={28} height={16} color="#FFFFFF" strokeWidth={10} />
+          ) : (
+            <BrandMark size={44} color="#FFFFFF" />
           )}
         </div>
       ))}
@@ -350,15 +349,15 @@ export const MacOSDock: React.FC<{
 };
 
 /**
- * High-craft cursor pointer: either crisp black macOS arrow or bright blue Clicky triangle with optional pill tooltip.
+ * High-craft cursor pointer: either crisp black macOS arrow or the accent-blue triangle with optional pill tooltip.
  */
 export const PointerCursor: React.FC<{
-  readonly variant?: "macos" | "clicky-blue";
+  readonly variant?: "macos" | "accent";
   readonly x: number;
   readonly y: number;
   readonly scale?: number;
   readonly attachedPill?: string;
-}> = ({ variant = "clicky-blue", x, y, scale = 1, attachedPill }) => {
+}> = ({ variant = "accent", x, y, scale = 1, attachedPill }) => {
   return (
     <div
       style={{
@@ -390,7 +389,7 @@ export const PointerCursor: React.FC<{
           </defs>
           <path
             d="M 4 4 L 28 14 L 15 18 L 10 29 Z"
-            fill={CLOUD_OS_TOKENS.clickyBlue}
+            fill={CLOUD_OS_TOKENS.cursorBlue}
             style={{ fill: "var(--ui-500, #3B82F6)" }}
             stroke="#FFFFFF"
             strokeWidth="2.2"
@@ -426,7 +425,7 @@ export const PointerCursor: React.FC<{
 };
 
 /**
- * Clean iMessage-style frosted bubble pill for Act 3 user prompt (`user`) or Clicky response (`reply`).
+ * Clean iMessage-style frosted bubble pill for Act 3 user prompt (`user`) or assistant response (`reply`).
  */
 export const ChatBubblePill: React.FC<{
   readonly role: "user" | "reply";

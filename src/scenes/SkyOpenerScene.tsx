@@ -1,6 +1,6 @@
 import React from "react";
 import { Sfx } from "../audio/mix";
-import { BrandMark, useBrand } from "../brand";
+import { BrandMark, DEMO_BRAND_NAME, useBrand } from "../brand";
 import {
   Easing,
   interpolate,
@@ -13,7 +13,7 @@ import {
   computePopScale,
   NostalgiaSticker,
   type NostalgiaStickerKind,
-} from "../components/CloudMascot";
+} from "../components/Mascot";
 import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
 import { MediaBackdrop } from "../components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
@@ -58,9 +58,9 @@ export const SkyOpenerScene: React.FC<{
   const isLockup = scene.mode === "lockup";
   const showStickers = !isLockup && scene.showStickers !== false;
 
-  // Typewriter reveal across the opening beat (`Meet heyclicky|`)
+  // Typewriter reveal across the opening beat (`Meet acme|`)
   const typeEndFrame = Math.max(18, Math.round(durationInFrames * 0.42));
-  const rawTitle = scene.title || "Meet heyclicky";
+  const rawTitle = scene.title || `Meet ${(brand.name || DEMO_BRAND_NAME).toLowerCase()}`;
   const visibleChars = Math.round(
     interpolate(frame, [4, typeEndFrame], [0, rawTitle.length], {
       extrapolateLeft: "clamp",
@@ -100,7 +100,7 @@ export const SkyOpenerScene: React.FC<{
     easing: Easing.inOut(Easing.cubic),
   });
 
-  // Cursor glide + attached blue pill tooltip (`hey, Roshan Studio! (^~^)`)
+  // Cursor glide + attached blue pill tooltip (scene.cursorPill)
   const cursorStart = Math.round(durationInFrames * 0.54);
   const cursorSpring = spring({
     frame: Math.max(0, frame - cursorStart),
@@ -296,7 +296,7 @@ export const SkyOpenerScene: React.FC<{
           })
         : null}
 
-      {/* Centered Clicky logo mark + typewriter headline + Mac subtitle */}
+      {/* Centered brand mark + typewriter headline + Mac subtitle */}
       <div
         style={{
           position: "absolute",
@@ -359,10 +359,10 @@ export const SkyOpenerScene: React.FC<{
         ) : null}
       </div>
 
-      {/* Signature Clicky cursor & interactive blue greeting pill */}
+      {/* Accent cursor & blue greeting pill */}
       {showCursor ? (
         <PointerCursor
-          variant="clicky-blue"
+          variant="accent"
           x={cursorX}
           y={cursorY}
           scale={interpolate(cursorSpring, [0, 1], [0.85, 1.05])}
