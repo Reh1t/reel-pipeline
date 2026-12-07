@@ -348,8 +348,11 @@ export function buildScene(slug, s, example) {
   const { pause } = sceneSeconds({ type: s.scene, say: s.say, pauseAfterSec: timing.pauseAfterSec }, example);
   if (pause > 0) out.pauseAfterSec = pause;
   if ("showStickers" in out) out.showStickers = false;
+  // A voice mood the engine doesn't know ("frustrated") falls back to the script default, never blocks a build.
+  if (out.emotion !== undefined && !VOICE_EMOTIONS.includes(out.emotion)) delete out.emotion;
   return out;
 }
+const VOICE_EMOTIONS = ["hyped", "crisp", "story", "suspense", "urgent"];
 
 /** Strings the viewer reads, with their path inside the screen: [["windows.0.title", "Docs"], …]. */
 export function screenLeaves(value, prefix = "", key = "") {
