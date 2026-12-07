@@ -3,11 +3,13 @@
  *
  * The writer only uses facts from the research sources and cites them; every scene states what is
  * on screen and why that proves the voice line; scenes the template can't show are marked "new"
- * (gaps). The draft is checked (storyboard.mjs) and sent back once to fix errors. The user's
- * change requests (feedback.json) are applied when revising.
+ * (gaps). The draft is checked (storyboard.mjs) and sent back once to fix errors, then a copy
+ * editor tightens the voice lines to the reference's budgets (copyedit.mjs; kept only if the checks
+ * improve). The user's change requests (feedback.json) are applied when revising.
  */
 import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
+import { copyEditPass } from "./copyedit.mjs";
 import { styleBrief, styleText } from "./style.mjs";
 import { CATALOG, checkStoryboard, coreProblems, skeleton } from "./storyboard.mjs";
 import { loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
@@ -15,7 +17,7 @@ import { loadProject, loadReference, loadSources, projectDir, readJSON, writeJSO
 const OLLAMA = "http://127.0.0.1:11434";
 const SOURCE_CHARS = 2600;
 
-async function ollama(model, system, prompt, { numPredict = 6000 } = {}) {
+async function ollama(model, system, prompt, { numPredict = 6000, temperature = 0.4 } = {}) {
   const res = await fetch(`${OLLAMA}/api/generate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -26,7 +28,7 @@ async function ollama(model, system, prompt, { numPredict = 6000 } = {}) {
       stream: false,
       think: false,
       format: "json",
-      options: { temperature: 0.4, num_predict: numPredict, num_ctx: 24576 },
+      options: { temperature, num_predict: numPredict, num_ctx: 24576 },
     }),
     signal: AbortSignal.timeout(15 * 60_000),
   });
@@ -64,6 +66,14 @@ function catalogText(look) {
     .join("\n");
 }
 
+/** The LOOK line of the writer prompt. The type-sky/end-card opener and object-line rhythm exist only in the metaphor family. */
+export function lookRule(look) {
+  if (look === "metaphor") {
+    return `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`;
+  }
+  return `LOOK: "${look}". Use only the catalog scenes above. Name the product on screen in the first scene. Never use the same scene id more than twice, and vary neighbouring scenes so no two look alike.`;
+}
+
 function userMessage(project, sources, ref, feedback, previous, catalogOnly = false, look = "") {
   const src = Object.entries(sources)
     .map(([id, text]) => `[${id}]\n${text.slice(0, SOURCE_CHARS)}`)
@@ -79,9 +89,7 @@ function userMessage(project, sources, ref, feedback, previous, catalogOnly = fa
     feedback
       ? `THE USER'S CHANGE REQUESTS. These override the previous storyboard. Apply every one; the result must visibly differ wherever a request asks for a change:\n${feedback}\n\nAlso return "changesMade": [{"request": "...", "change": "what you changed, quoting the new text"}], one entry per request.`
       : "",
-    look
-      ? `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`
-      : "",
+    look ? lookRule(look) : "",
     catalogOnly
       ? 'CATALOG ONLY: every scene MUST use one catalog id (never "new", never empty). Write each scene\'s "shows" so it is what that catalog scene can really show, and say in "proves" how it backs the voice line.'
       : "",
@@ -116,7 +124,7 @@ function keepScreens(sb, previous) {
   }
 }
 
-export async function draft(slug, { model = "qwen3.5:9b", revise = false, compose = true, catalogOnly = false, look = "", log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+export async function draft(slug, { model = "qwen3.5:9b", revise = false, compose = true, copyEdit = true, catalogOnly = false, look = "", log = (m) => process.stderr.write(`${m}\n`) } = {}) {
   const project = loadProject(slug);
   // The look sticks to the project, so revisions from the review page keep using it.
   if (look && project.look !== look) writeJSON(path.join(projectDir(slug), "project.json"), { ...project, look });
@@ -160,6 +168,21 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
       log(`[draft] WARN: fix pass failed (${err.message}); keeping the first draft`);
     }
   }
+  // Copy edit: tighten the voice lines to the reference's budgets; kept only if the checks improve.
+  let copy = null;
+  if (copyEdit) {
+    copy = await copyEditPass(sb, {
+      sources,
+      ref,
+      feedback,
+      log,
+      llm: (system, prompt) => ollama(model, system, prompt, { numPredict: 3000, temperature: 0.3 }),
+    });
+    if (copy.accepted) {
+      sb = copy.storyboard;
+      check = checkStoryboard(sb, sources, ref);
+    }
+  }
   writeJSON(path.join(dir, "storyboard.json"), sb);
   if (compose) {
     // The on-screen content is part of what the user approves, so it is made now, not after approval.
@@ -171,5 +194,5 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
     sb = readJSON(path.join(dir, "storyboard.json"));
   }
   log(`[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${check.warnings.length} warnings · ${check.gaps.length} gaps`);
-  return { storyboard: sb, check };
+  return { storyboard: sb, check, copy };
 }

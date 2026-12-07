@@ -13,16 +13,13 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyBudget, copyLint, lineSec } from "./copy.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CATALOG = JSON.parse(fs.readFileSync(path.join(HERE, "scene-catalog.json"), "utf8"));
 const CATALOG_IDS = new Set(CATALOG.scenes.map((s) => s.id));
 const DECORATIVE = new Set(["dot-orbit", "interactive-grid"]);
-
-/** Spoken words per second for the narration voice (Kokoro af_heart at the gold's pace). */
-const WORDS_PER_SEC = 2.6;
-const SCENE_OVERHEAD_SEC = 0.6;
 
 export function skeleton(project) {
   return {
@@ -66,6 +63,41 @@ export const hasNumber = (text, digits) => {
   return new RegExp(`(^|[^\\d.])${escaped}(?!\\d)`).test(text);
 };
 export const numbersIn = (s) => (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b|gb|tb|ms)?/gi) || []).map((n) => n.trim());
+
+/** Numbers in a text with the word after them: [{text, digits, unit}] ("48.6 gigabytes" → "48.6", "gigabytes"). */
+export const findNumbers = (s) =>
+  [...String(s || "").matchAll(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g)].map((m) => ({
+    text: m[1],
+    digits: m[1].replace(/,/g, ""),
+    unit: (m[2] || "").toLowerCase(),
+  }));
+
+const UNIT_SCALES = [
+  [/^(k|thousand)$/, [1e3]],
+  [/^(kb|kilobytes?)$/, [1e3, 1024]],
+  [/^(m|mn|million|millions)$/, [1e6]],
+  [/^(mb|megabytes?)$/, [1e6, 1024 ** 2]],
+  [/^(b|bn|billion|billions)$/, [1e9]],
+  [/^(gb|gigabytes?)$/, [1e9, 1024 ** 3]],
+  [/^(tb|terabytes?)$/, [1e12, 1024 ** 4]],
+];
+
+/**
+ * Is this number in the research? Either as written, or as the human-unit rounding of a raw research
+ * number ("48.6 GB" / "48.6 gigabytes" from "48,601,234,688 bytes", "498k" from "498,213").
+ * `research` is lower-cased with commas removed.
+ */
+export function numberSourced({ digits, unit = "" }, research) {
+  if (hasNumber(research, digits)) return true;
+  const scales = UNIT_SCALES.find(([re]) => re.test(unit))?.[1];
+  const n = Number(digits);
+  if (!scales || !n) return false;
+  const half = 0.5 * 10 ** -(digits.split(".")[1] || "").length;
+  return (research.match(/\d+(?:\.\d+)?/g) || []).some((x) => {
+    const v = Number(x);
+    return v >= 1000 && scales.some((sc) => Math.abs(v / sc - n) <= Math.max(half, n * 0.02));
+  });
+}
 
 /**
  * @param sb       storyboard object
@@ -147,16 +179,15 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
   (sb.scenes || []).forEach((s, i) => {
     const tag = `scene ${s.id ?? i + 1}`;
     need(s.say, `${tag}: no voice line`);
-    for (const n of numbersIn(s.say)) {
-      const digits = n.replace(/,/g, "").match(/\d[\d.]*/)?.[0];
-      if (digits && Object.keys(sources).length && !hasNumber(allText, digits)) {
-        warnings.push(`${tag}: says "${n}" but no source contains that number (made up?)`);
+    for (const n of findNumbers(s.say)) {
+      if (Object.keys(sources).length && !numberSourced(n, allText)) {
+        warnings.push(`${tag}: says "${n.text}" but no source contains that number (made up?)`);
       }
     }
     need(s.shows, `${tag}: nothing on screen described`);
     if (!s.proves) warnings.push(`${tag}: doesn't say what the visual proves`);
     const w = words(s.say);
-    estSec += w / WORDS_PER_SEC + SCENE_OVERHEAD_SEC;
+    estSec += lineSec(s.say);
     if (w > 28) warnings.push(`${tag}: ${w} words is long for one scene (aim for 8–24)`);
     const fit = s.fit || "template";
     if (!["template", "adapt", "new"].includes(fit)) errors.push(`${tag}: fit must be template, adapt or new`);
@@ -202,12 +233,13 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
     warnings.push('scene 1 should name the product: a "type-sky" hook question with the product as {chip}, or an "end-card" title');
   }
 
+  // Launch-copy budgets (words per scene, hook, closer, ±15% of the target length) and copy problems.
+  const brief = styleBrief(ref);
   const target = Number(st.targetSec) || ref?.duration_sec || 0;
-  if (target && Math.abs(estSec - target) / target > 0.3) {
-    warnings.push(`estimated ${estSec}s of narration vs a ${Math.round(target)}s target`);
-  }
+  const budget = copyBudget(brief, target, { scenes: (sb.scenes || []).length, cta: st.cta });
+  for (const p of copyLint(sb, budget)) warnings.push(`copy: ${p.message}`);
   // Style the reference asked for: scene count, hook length, words per scene, format.
-  for (const r of compareToBrief(sb, styleBrief(ref), estSec)) {
+  for (const r of compareToBrief(sb, brief, estSec)) {
     if (!r.ok && r.label !== "Length") warnings.push(`reference style: ${r.label} is ${r.storyboard}, the reference has ${r.reference}`);
   }
   return { errors, warnings, gaps, estSec };
