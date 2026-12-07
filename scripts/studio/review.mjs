@@ -119,7 +119,7 @@ export function renderReview(slug) {
         <td>${ed(`scenes.${i}.say`, s.say, "say")}</td>
         <td>${ed(`scenes.${i}.shows`, s.shows)}</td>
         <td>${ed(`scenes.${i}.proves`, s.proves)}</td>
-        <td>${sel(`scenes.${i}.scene`, s.scene || "new", sceneIds)}<br>${sel(`scenes.${i}.fit`, s.fit || "template", ["template", "adapt", "new"])}
+        <td>${sel(`scenes.${i}.scene`, s.scene || "new", sceneIds)}<br>${sel(`scenes.${i}.fit`, s.fit || "template", ["template", "adapt", "new"])}<br>${sel(`scenes.${i}.role`, s.role || "", ["", "hook", "core", "support", "cta"])}
           ${gap ? `<div class="need">${ed(`scenes.${i}.newSceneNeed`, s.newSceneNeed || "")}</div>` : ""}</td>
         <td class="acts"><button onclick="addScene(${i})" title="Add a scene below">＋</button><button onclick="removeScene(${i})" title="Remove">✕</button></td></tr>${screenRow(s, i, ren.perScene[i])}`;
       })
@@ -139,6 +139,7 @@ export function renderReview(slug) {
     </section>
     ${refHtml}
     <section><h2>2 · The story</h2>
+      <div class="kv"><span>Core promise (what the video is about)</span>${ed("story.corePromise", sb.story.corePromise || "", "big")}</div>
       <div class="kv"><span>The one thing to remember</span>${ed("story.message", sb.story.message, "big")}</div>
       <div class="kv"><span>Hook (first 3 seconds)</span>${ed("story.hook", sb.story.hook)}</div>
       <div class="kv"><span>Arc</span><ol>${arc}</ol></div>
