@@ -20,16 +20,19 @@ import { loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from 
 
 const OLLAMA = "http://127.0.0.1:11434";
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
-// Canonical scripts first: the first example of each scene type wins.
-const EXAMPLE_ORDER = ["heyclicky-gold.json", "spacefs.json", "supermemory.json", "duolingo.json"];
+// Canonical scripts first: the first example of each scene type wins. A local gold master
+// (examples/*-gold.json, gitignored) comes before everything else.
+const EXAMPLE_ORDER = ["spacefs.json", "supermemory.json", "duolingo.json"];
 
 /** One example scene per type: the gold and test videos, then scene-examples.json for new scenes. */
 export function sceneExamples() {
   const dir = path.join(ROOT, "examples");
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
+  const first = [...files.filter((f) => f.endsWith("-gold.json")).sort(), ...EXAMPLE_ORDER];
   // A product's own demo script (spacefs-metaphor-*) is not a neutral shape example.
-  const others = fs.readdirSync(dir).filter((f) => f.endsWith(".json") && !EXAMPLE_ORDER.includes(f) && !f.startsWith("spacefs-metaphor"));
+  const others = files.filter((f) => !first.includes(f) && !f.startsWith("spacefs-metaphor"));
   const out = {};
-  for (const f of [...EXAMPLE_ORDER, ...others]) {
+  for (const f of [...first, ...others]) {
     const p = path.join(dir, f);
     if (!fs.existsSync(p)) continue;
     for (const s of readJSON(p)?.scenes || []) {
@@ -119,7 +122,7 @@ export function factsText(sb, sources) {
 // Keys that are not text on screen (art prompts, ids, styling, timing).
 export const NOT_ON_SCREEN = new Set([
   "type", "say", "prompt", "imagePrompt", "outName", "seed", "steps", "frames", "width", "height", "loopMode", "slowMo",
-  "emotion", "pauseAfterSec", "transition", "camera", "mode", "variant", "color", "icon", "id", "kind", "markPaths",
+  "emotion", "pauseAfterSec", "transition", "camera", "mode", "variant", "color", "icon", "id", "kind", "markPaths", "markStrokes",
   "markViewBox", "wordmarkFont", "endBg", "accent", "dockBg", "src", "surface", "stripColors", "headHues",
 ]);
 
@@ -132,14 +135,16 @@ export function onScreenText(value, key = "") {
   return [];
 }
 
-/** Names that belong to the example videos (brands, the author), never to a new product. */
+/** Names that belong to the example videos (brand.name and brand.aliases: brands, studio, author), never to a new product. */
 let foreign;
 export function foreignTerms() {
   if (!foreign) {
-    const names = new Set(["heyclicky", "clicky", "clickies", "nollaframe", "rehan"]);
+    const names = new Set();
     for (const f of fs.readdirSync(path.join(ROOT, "examples")).filter((x) => x.endsWith(".json"))) {
-      const n = readJSON(path.join(ROOT, "examples", f))?.brand?.name;
-      if (n && n.length > 2) names.add(String(n).toLowerCase());
+      const brand = readJSON(path.join(ROOT, "examples", f))?.brand;
+      for (const n of [brand?.name, ...(Array.isArray(brand?.aliases) ? brand.aliases : [])]) {
+        if (typeof n === "string" && n.length > 2) names.add(n.toLowerCase());
+      }
     }
     foreign = [...names];
   }

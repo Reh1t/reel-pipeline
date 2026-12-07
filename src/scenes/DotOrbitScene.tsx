@@ -80,7 +80,7 @@ export const DotOrbitScene: React.FC<{
   const totalDots = Math.min(16, Math.max(8, scene.dotCount ?? 16));
   const orbitRadius = 405;
 
-  // Text switch: openingText ("Give it a goal") -> closingText ("and your Clicky...")
+  // Text switch: openingText ("Give it a goal") -> closingText ("and it gets done...")
   const openOpacity = interpolate(frame, [morphStart - 2, morphStart + 10], [1, 0], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",

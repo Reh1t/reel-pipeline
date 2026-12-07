@@ -268,11 +268,12 @@ test("the storyboard is compared with the reference's style", () => {
 import { cleanText } from "./compose.mjs";
 
 test("names from the example videos or their author are flagged unless the research has them", () => {
-  const scene = { chat: { user: "heyclicky, show the agent", reply: "hello, Rehan!" }, title: "Mounting your drive" };
+  // examples/cloud-os-demo.json: brand "Acme Cloud", aliases "Acme Studio" (its studio) and "Jordan" (its user).
+  const scene = { chat: { user: "Acme Cloud, show the agent", reply: "hello, Jordan!" }, title: "Mounting your drive" };
   const p = factProblems(scene, {}, "mounting a drive");
   assert.equal(p.length, 2, p.join("\n"));
   assert.ok(p.every((x) => x.includes("another product or person")));
-  assert.deepEqual(factProblems({ title: "Rehan's drive" }, {}, "rehan built it"), []);
+  assert.deepEqual(factProblems({ title: "Jordan's drive" }, {}, "jordan built it"), []);
 });
 
 test("model punctuation damage is repaired", () => {

@@ -1,44 +1,9 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
+import { type BrandMascot, useBrand } from "../brand";
 import { INTER_FONT, MONO_FONT } from "../fonts";
 
-/**
- * Minimal geometric eyebrow smiley mark (`^ \_ ^`) rendered in pure SVG.
- * 100% original MIT vector art.
- */
-export const ClickySmileMark: React.FC<{
-  readonly size?: number;
-  readonly color?: string;
-  readonly strokeWidth?: number;
-}> = ({ size = 104, color = "#FFFFFF", strokeWidth = 8.8 }) => {
-  const height = Math.round(size * 0.5);
-  return (
-    <svg
-      width={size}
-      height={height}
-      viewBox="0 0 120 60"
-      fill="none"
-      aria-label="Clicky mark"
-    >
-      <path
-        d="M 14 29 L 34 11 L 58 49 L 86 49"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M 74 28 L 91 11 L 108 28"
-        stroke={color}
-        strokeWidth={strokeWidth}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-};
-
-export type CloudVariantId =
+export type MascotPaletteId =
   | "sky"
   | "peaches"
   | "meadow"
@@ -50,8 +15,8 @@ export type CloudVariantId =
   | "sherbet"
   | "moonbeam";
 
-const CLOUD_PALETTES: Record<
-  CloudVariantId,
+export const MASCOT_PALETTES: Record<
+  MascotPaletteId,
   { top: string; bottom: string; rim: string; cheek: string }
 > = {
   sky: { top: "#8AE0FF", bottom: "#389BFF", rim: "#D9F5FF", cheek: "#A7E9FF" },
@@ -66,12 +31,21 @@ const CLOUD_PALETTES: Record<
   moonbeam: { top: "#CBD5E1", bottom: "#64748B", rim: "#F8FAFC", cheek: "#94A3B8" },
 };
 
+/** The default mascot: a faceless glass orb (palette gradient, rim, highlight). */
+export const GLASS_ORB_MASCOT: BrandMascot = {
+  viewBox: "0 0 220 160",
+  aspect: 0.72,
+  body: "M 48 84 A 62 62 0 1 1 172 84 A 62 62 0 1 1 48 84 Z",
+  highlight: [92, 50, 30, 11],
+};
+
 /**
- * Cute rounded aqua-blue cloud mascot with blinking `^ ^` eyes and optional peeking paws.
+ * The brand's mascot (script.brand.mascot, see src/brand.tsx), or the glass orb. Eyes blink on a
+ * 78-frame cycle; paws appear only when the scene asks and the mascot has them.
  */
-export const CloudMascotBody: React.FC<{
+export const MascotBody: React.FC<{
   readonly width?: number;
-  readonly variant?: CloudVariantId;
+  readonly variant?: MascotPaletteId;
   readonly frame?: number;
   readonly showPaws?: boolean;
   readonly pawOffsetY?: number;
@@ -82,12 +56,16 @@ export const CloudMascotBody: React.FC<{
   showPaws = true,
   pawOffsetY = 0,
 }) => {
-  const height = Math.round(width * 0.72);
-  const colors = CLOUD_PALETTES[variant];
+  const m = useBrand().mascot ?? GLASS_ORB_MASCOT;
+  const viewBox = m.viewBox ?? "0 0 220 160";
+  const [, , vbW, vbH] = viewBox.trim().split(/[\s,]+/).map(Number);
+  const height = Math.round(width * (m.aspect ?? 0.72));
+  const colors = MASCOT_PALETTES[variant] ?? MASCOT_PALETTES.sky;
   const blinkCycle = frame % 78;
   const isBlinking = blinkCycle >= 68 && blinkCycle <= 73;
   const eyeScaleY = isBlinking ? 0.18 : 1;
-  const gradId = `cloud-grad-${variant}-${width}`;
+  const [px, py] = m.eyePivot ?? [(vbW || 220) / 2, (vbH || 160) / 2];
+  const gradId = `mascot-grad-${variant}-${width}`;
 
   return (
     <div
@@ -103,7 +81,7 @@ export const CloudMascotBody: React.FC<{
       <svg
         width={width}
         height={height}
-        viewBox="0 0 220 160"
+        viewBox={viewBox}
         fill="none"
         style={{ overflow: "visible" }}
       >
@@ -118,64 +96,63 @@ export const CloudMascotBody: React.FC<{
           </filter>
         </defs>
 
-        {/* Cloud silhouette */}
+        {/* Silhouette */}
         <path
-          d="M 46 132 C 21 132 6 114 9 91 C 11 73 25 60 44 59 C 52 28 80 12 111 16 C 141 19 164 41 169 68 C 191 70 208 86 208 106 C 208 124 191 134 170 134 Z"
+          d={m.body}
           fill={`url(#${gradId})`}
           stroke={colors.rim}
           strokeWidth={2.5}
           filter={`url(#${gradId}-glow)`}
         />
 
-        {/* Specular forehead cushion highlight */}
-        <ellipse cx="96" cy="40" rx="34" ry="12" fill="rgba(255,255,255,0.28)" />
+        {m.highlight ? (
+          <ellipse
+            cx={m.highlight[0]}
+            cy={m.highlight[1]}
+            rx={m.highlight[2]}
+            ry={m.highlight[3]}
+            fill="rgba(255,255,255,0.28)"
+          />
+        ) : null}
 
-        {/* Expressive happy eyes (^ ^) */}
-        <g transform={`translate(110 82) scale(1 ${eyeScaleY}) translate(-110 -82)`}>
+        {m.eyes?.length ? (
+          <g transform={`translate(${px} ${py}) scale(1 ${eyeScaleY}) translate(${-px} ${-py})`}>
+            {m.eyes.map((d) => (
+              <path
+                key={d}
+                d={d}
+                stroke="#FFFFFF"
+                strokeWidth="5.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+        ) : null}
+        {m.mouth ? (
           <path
-            d="M 74 84 Q 84 72 94 84"
-            stroke="#FFFFFF"
-            strokeWidth="5.2"
+            d={m.mouth}
+            stroke="rgba(255,255,255,0.9)"
+            strokeWidth="4"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <path
-            d="M 126 84 Q 136 72 146 84"
-            stroke="#FFFFFF"
-            strokeWidth="5.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </g>
-        <path
-          d="M 103 94 Q 110 100 117 94"
-          stroke="rgba(255,255,255,0.9)"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        ) : null}
 
-        {/* Gripping cloud paws resting on rim */}
-        {showPaws ? (
+        {showPaws && m.paws?.length ? (
           <g transform={`translate(0 ${pawOffsetY})`}>
-            <ellipse
-              cx="60"
-              cy="132"
-              rx="16"
-              ry="13"
-              fill={colors.top}
-              stroke={colors.rim}
-              strokeWidth="2"
-            />
-            <ellipse
-              cx="160"
-              cy="132"
-              rx="16"
-              ry="13"
-              fill={colors.top}
-              stroke={colors.rim}
-              strokeWidth="2"
-            />
+            {m.paws.map(([cx, cy, rx, ry]) => (
+              <ellipse
+                key={`${cx}-${cy}`}
+                cx={cx}
+                cy={cy}
+                rx={rx}
+                ry={ry}
+                fill={colors.top}
+                stroke={colors.rim}
+                strokeWidth="2"
+              />
+            ))}
           </g>
         ) : null}
       </svg>
@@ -270,11 +247,11 @@ export type NostalgiaStickerKind =
 export const NostalgiaSticker: React.FC<{
   readonly kind: NostalgiaStickerKind;
   readonly spinDeg?: number;
-  /** Name-tag text (default "heyclicky"). */
+  /** Name-tag text (default "acme", the demo brand). */
   readonly tag?: string;
   /** Tech-card lines (default ["WE HAVE", "TECHNOLOGY"]). */
   readonly techCard?: readonly [string, string];
-}> = ({ kind, spinDeg = 0, tag = "heyclicky", techCard = ["WE HAVE", "TECHNOLOGY"] }) => {
+}> = ({ kind, spinDeg = 0, tag = "acme", techCard = ["WE HAVE", "TECHNOLOGY"] }) => {
   switch (kind) {
     case "nametag-blue":
     case "nametag-red": {

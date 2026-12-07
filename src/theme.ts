@@ -28,15 +28,15 @@ export const CLOUD_OS_TOKENS = {
   notesMark: "#FEF08A",
   notesMuted: "#9CA3AF",
   notesInk: "#111827",
-  clickyBlue: "#3B82F6",
-  clickySky: "#60A5FA",
+  cursorBlue: "#3B82F6",
+  cursorSky: "#60A5FA",
   replyPeach: "#FDBA74",
   darkCanvas: "#08090C",
   darkPanel: "#12141A",
-  nollaCobalt: "#2563EB",
-  nollaRoyal: "#1D4ED8",
-  nollaObsidian: "#0F172A",
-  nollaSoftTint: "#EFF4FF",
+  outroCobalt: "#2563EB",
+  outroRoyal: "#1D4ED8",
+  outroObsidian: "#0F172A",
+  outroSoftTint: "#EFF4FF",
 } as const;
 
 // Safe zone boundaries for vertical social UI (top 12% = 230.4px, bottom 15% = 288px)

@@ -25,9 +25,10 @@ import type { LogoDrawSceneData } from "../types";
 const DEFAULT_MONOGRAM_PATH =
   "M 52 166 L 52 34 L 116 34 C 142 34 156 50 156 72 C 156 92 142 106 118 108 L 52 108 M 106 108 L 154 166";
 
-// NollaFrame Brand Kit (`brand-kit/brand-tokens.json`) synchronized Kinetic Frame Gate paths (`120x120`)
-const NOLLAFRAME_TOP_GATE = "M 20 74 L 29.5 36 C 32.2 25.2 41.5 20 53 20 L 85 20";
-const NOLLAFRAME_BOTTOM_GATE = "M 100 46 L 90.5 84 C 87.8 94.8 78.5 100 67 100 L 35 100";
+// Lockup outro default mark: the demo brand's stroke "A" in a 120x120 box. A real studio's mark
+// comes from the script (scene.markStrokes or scene.markPaths), never from tracked code.
+const DEMO_LOCKUP_STROKES = ["M 30 100 L 60 20 L 90 100", "M 42 72 L 78 72"];
+const DEMO_LOCKUP_TITLE = "Acme";
 
 function mixHex(a: string, b: string, t: number): string {
   const c = Math.max(0, Math.min(1, t));
@@ -39,7 +40,7 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${hex}`;
 }
 
-const NollaFrameOutro: React.FC<{
+const LockupOutro: React.FC<{
   readonly scene: LogoDrawSceneData;
   readonly sfxEnabled: boolean;
 }> = ({ scene, sfxEnabled }) => {
@@ -80,7 +81,7 @@ const NollaFrameOutro: React.FC<{
   });
   const activeStrokeColor = mixHex(scene.accent ?? "#2563EB", "#FFFFFF", colorShift);
 
-  // Horizontal lockup expansion: gate glides smoothly left while `NollaFrame` slides cleanly into place
+  // Horizontal lockup expansion: the mark glides left while the wordmark (scene.title) slides into place
   const splitSpring = spring({
     frame: Math.max(0, brandFrame - Math.round(strokeEnd * 0.65)),
     fps,
@@ -95,13 +96,17 @@ const NollaFrameOutro: React.FC<{
   });
   const markScale = interpolate(markSpring, [0, 1], [0.84, 1]);
 
-  const topEvolved = evolvePath(gateDraw, NOLLAFRAME_TOP_GATE);
-  const bottomEvolved = evolvePath(gateDraw, NOLLAFRAME_BOTTOM_GATE);
+  // Stroke mark (scene.markStrokes, else the demo "A"): round-capped lines that draw in.
+  const strokePaths = scene.markStrokes?.length ? scene.markStrokes : DEMO_LOCKUP_STROKES;
+  const strokeEvolved = strokePaths.map((d) => evolvePath(gateDraw, d));
 
   // Product mark (scene.markPaths): outlines draw in, then the fill arrives with the colour shift.
   const markPaths = scene.markPaths?.length ? scene.markPaths : null;
   const markViewBox = scene.markViewBox ?? "0 0 120 120";
   const markVbW = Number(markViewBox.split(/\s+/)[2]) || 120;
+  // Stroke widths and glow are tuned for a 120-wide box and scale with the viewBox.
+  const strokeUnit = markVbW / 120;
+  const title = scene.title || DEMO_LOCKUP_TITLE;
   const markEvolved = markPaths ? markPaths.map((d) => evolvePath(gateDraw, d)) : [];
   const accent = scene.accent ?? "#2563EB";
   const endBg = scene.endBg ?? "#0F172A";
@@ -113,7 +118,7 @@ const NollaFrameOutro: React.FC<{
     scene.eyebrow ||
     (scene.leadTitle
       ? `${scene.leadTitle}  ·  ${scene.creditPrefix || "ANIMATED BY"}`
-      : "ANIMATED BY NOLLAFRAME");
+      : `ANIMATED BY ${title.toUpperCase()}`);
 
   return (
     <div
@@ -136,12 +141,12 @@ const NollaFrameOutro: React.FC<{
             durationInFrames={36}
             layout="none"
           >
-            <Sfx src={"sfx/nollaframe-lockup.wav"} volume={0.82} />
+            <Sfx src={"sfx/lockup-chime.wav"} volume={0.82} />
           </Sequence>
         </>
       ) : null}
 
-      {/* Phase A: Combined `Meet heyclicky|` + Clear `Made by NollaFrame` Subheading */}
+      {/* Phase A: product lead title (`Meet acme|`) + "Made by <title>" subheading */}
       {hasLeadLockup && frame < leadEndFrame + 12 ? (
         <div
           style={{
@@ -188,7 +193,7 @@ const NollaFrameOutro: React.FC<{
                 />
               </div>
 
-              {/* Bold, crystal-clear co-credit subheading right under the big Meet heyclicky heading */}
+              {/* Bold, crystal-clear co-credit subheading right under the big lead title */}
               <div
                 style={{
                   marginTop: 10,
@@ -219,19 +224,20 @@ const NollaFrameOutro: React.FC<{
                     ))}
                   </svg>
                 ) : (
-                  <svg width="24" height="24" viewBox="0 0 120 120" fill="none">
-                    <path d={NOLLAFRAME_TOP_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
-                    <path d={NOLLAFRAME_BOTTOM_GATE} stroke="#2563EB" strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
+                  <svg width="24" height="24" viewBox={markViewBox} fill="none">
+                    {strokePaths.map((d) => (
+                      <path key={d} d={d} stroke="#2563EB" strokeWidth={15 * strokeUnit} strokeLinecap="round" strokeLinejoin="round" />
+                    ))}
                   </svg>
                 )}
-                <span>{scene.leadSubheading || `Made by ${scene.title || "NollaFrame"}`}</span>
+                <span>{scene.leadSubheading || `Made by ${title}`}</span>
               </div>
             </div>
           </DotGridCanvas>
         </div>
       ) : null}
 
-      {/* Phase B: Unified Co-Branded Obsidian End Card (`Meet heyclicky · Animated by NollaFrame`) */}
+      {/* Phase B: Unified co-branded obsidian end card (`Meet acme · Animated by <title>`) */}
       {obsidianReveal > 0 ? (
         <div
           style={{
@@ -259,7 +265,7 @@ const NollaFrameOutro: React.FC<{
             }}
           />
 
-          {/* Co-branded top glass pill tying the product straight into NollaFrame */}
+          {/* Co-branded top glass pill tying the product to the credited studio */}
           <div
             style={{
               opacity: interpolate(brandFrame, [8, 26], [0, 1], {
@@ -296,7 +302,7 @@ const NollaFrameOutro: React.FC<{
               gap: Math.round(28 * lockupReveal),
             }}
           >
-            {/* Synchronized Two-Stroke Kinetic Frame Gate (`120x120` viewBox, strokeWidth 12) */}
+            {/* Filled mark (markPaths) or stroke mark (markStrokes / demo "A"), drawn in sync */}
             {markPaths ? (
               <svg width="124" height="124" viewBox={markViewBox} fill="none" overflow="visible">
                 <defs>
@@ -321,31 +327,25 @@ const NollaFrameOutro: React.FC<{
                 </g>
               </svg>
             ) : (
-              <svg width="124" height="124" viewBox="0 0 120 120" fill="none">
+              <svg width="124" height="124" viewBox={markViewBox} fill="none">
                 <defs>
-                  <filter id="nolla-cobalt-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="7" floodColor="#2563EB" floodOpacity="0.55" />
+                  <filter id="stroke-mark-bloom" x="-30%" y="-30%" width="160%" height="160%">
+                    <feDropShadow dx="0" dy="0" stdDeviation={7 * strokeUnit} floodColor="#2563EB" floodOpacity="0.55" />
                   </filter>
                 </defs>
-                <g filter="url(#nolla-cobalt-bloom)">
-                  <path
-                    d={NOLLAFRAME_TOP_GATE}
-                    stroke={activeStrokeColor}
-                    strokeWidth={12}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={topEvolved.strokeDasharray}
-                    strokeDashoffset={topEvolved.strokeDashoffset}
-                  />
-                  <path
-                    d={NOLLAFRAME_BOTTOM_GATE}
-                    stroke={activeStrokeColor}
-                    strokeWidth={12}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeDasharray={bottomEvolved.strokeDasharray}
-                    strokeDashoffset={bottomEvolved.strokeDashoffset}
-                  />
+                <g filter="url(#stroke-mark-bloom)">
+                  {strokePaths.map((d, k) => (
+                    <path
+                      key={d}
+                      d={d}
+                      stroke={activeStrokeColor}
+                      strokeWidth={12 * strokeUnit}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeDasharray={strokeEvolved[k].strokeDasharray}
+                      strokeDashoffset={strokeEvolved[k].strokeDashoffset}
+                    />
+                  ))}
                 </g>
               </svg>
             )}
@@ -366,7 +366,7 @@ const NollaFrameOutro: React.FC<{
                 lineHeight: 1.0,
               }}
             >
-              {scene.title || "NollaFrame"}
+              {title}
             </div>
           </div>
 
@@ -402,8 +402,8 @@ export const LogoDrawScene: React.FC<{
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  if (scene.variant === "nollaframe") {
-    return <NollaFrameOutro scene={scene} sfxEnabled={sfxEnabled} />;
+  if (scene.variant === "lockup") {
+    return <LockupOutro scene={scene} sfxEnabled={sfxEnabled} />;
   }
 
   const drawEnd = Math.max(20, Math.round(durationInFrames * 0.56));

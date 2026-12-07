@@ -1,5 +1,5 @@
 {
-  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (HeyClicky). 'reel' = the older vertical-reel look: usable only after it is restyled to match.",
+  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (sky opener, desktop windows, mascot, lockup outro). 'reel' = the older vertical-reel look: usable only after it is restyled to match.",
   "scenes": [
     {
       "id": "sky-opener",

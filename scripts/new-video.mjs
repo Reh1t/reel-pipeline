@@ -4,7 +4,7 @@
  * Supports presets: product-launch | dev-reel | comparison
  *
  * Example:
- *   node scripts/new-video.mjs --preset product-launch --title "NollaFrame Studio" --brand "NollaFrame" --user "Rehan" --out examples/my-launch.json
+ *   node scripts/new-video.mjs --preset product-launch --title "Acme Cloud" --brand "Acme Studio" --user "Jordan" --out examples/my-launch.json
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -30,8 +30,8 @@ const args = parseArgs(process.argv.slice(2));
 const preset = String(args.preset || "product-launch");
 const aspect = String(args.aspect || (preset === "product-launch" ? "16:9" : "9:16"));
 const title = String(args.title || "Your Product");
-const brand = String(args.brand || "NollaFrame");
-const user = String(args.user || "Rehan");
+const brand = String(args.brand || "Acme Studio");
+const user = String(args.user || "Jordan");
 const tagline = String(args.tagline || "Animated by");
 const clip = args.clip ? String(args.clip) : "";
 const compareClip = args.compare ? String(args.compare) : "";
@@ -178,7 +178,6 @@ function buildProductLaunch() {
       },
       {
         type: "logo-draw",
-        brand: "nollaframe",
         say: `Meet ${title}, animated by ${brand}.`,
         leadTitle: `Meet ${title}`,
         leadRatio: 0.34,
@@ -228,7 +227,6 @@ function buildComparison() {
       },
       {
         type: "logo-draw",
-        brand: "nollaframe",
         title: brand,
         eyebrow: `${tagline} ${brand.toUpperCase()}`,
         subtitle: `${title} · $0 Local AI`,
@@ -270,7 +268,6 @@ function buildDevReel() {
       },
       {
         type: "logo-draw",
-        brand: "nollaframe",
         title: brand,
         eyebrow: `${tagline} ${brand.toUpperCase()}`,
         subtitle: title,

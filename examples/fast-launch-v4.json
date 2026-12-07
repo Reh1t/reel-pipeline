@@ -123,7 +123,7 @@
       "surface": "dark",
       "transition": "zoom",
       "emotion": "hyped",
-      "handle": "@reh1t_",
+      "handle": "@acme_studio",
       "badge": "SAVE · COMMENT REPO",
       "comment": {
         "author": "alex_dev",
@@ -131,13 +131,13 @@
         "time": "1m"
       },
       "dm": {
-        "sender": "@reh1t_",
+        "sender": "@acme_studio",
         "message": "Here is the code 👇",
         "linkTitle": "Reh1t/reel-pipeline (MIT)",
         "linkSubtitle": "14 motion scenes · 100% local"
       },
       "text": "Save *this* & grab the code",
-      "sub": "Comment \"REPO\" · Link in bio @reh1t_",
+      "sub": "Comment \"REPO\" · Link in bio @acme_studio",
       "say": "Save this reel, comment repo below, and grab the code in my bio."
     }
   ]

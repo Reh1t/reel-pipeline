@@ -239,7 +239,7 @@ export const CardShineScene: React.FC<{
                 color: "rgba(255,255,255,0.85)",
               }}
             >
-              {scene.handle ?? "@reh1t_"}
+              {scene.handle ?? "@acme_studio"}
             </div>
           </div>
         </div>

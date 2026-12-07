@@ -10,12 +10,12 @@ import {
   useVideoConfig,
 } from "remotion";
 import {
-  CloudMascotBody,
-  type CloudVariantId,
+  MascotBody,
+  type MascotPaletteId,
   computePopScale,
   PuffPalHead,
   type PuffPalId,
-} from "../components/CloudMascot";
+} from "../components/Mascot";
 import { DotGridCanvas, MacOSMenuBar, PointerCursor } from "../components/MacOSChrome";
 import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
@@ -23,7 +23,7 @@ import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { CustomizerSplitSceneData } from "../types";
 
-const DREAMY_CLOUDS: readonly { id: CloudVariantId; label: string }[] = [
+const MASCOT_VARIANTS: readonly { id: MascotPaletteId; label: string }[] = [
   { id: "sky", label: "Sky" },
   { id: "peaches", label: "Peaches" },
   { id: "meadow", label: "Meadow" },
@@ -123,7 +123,7 @@ export const CustomizerSplitScene: React.FC<{
 
   const stageScale = Math.min(width / 1920, height / 1080);
 
-  // Product avatars (scene.packTiles + previewImage) replace the built-in HeyClicky mascots.
+  // Product avatars (scene.packTiles + previewImage) replace the built-in mascots and heads.
   const avatarSrc = scene.packTiles || scene.headHues ? scene.previewImage : undefined;
   const fromTiles = avatarSrc && scene.packTiles ? scene.packTiles.from.slice(0, 8) : null;
   const toTiles = avatarSrc && scene.packTiles ? scene.packTiles.to.slice(0, 8) : null;
@@ -173,7 +173,7 @@ export const CustomizerSplitScene: React.FC<{
           <MediaBackdrop imageSrc={scene.wallpaperImage} scale={1.04} />
           <MacOSMenuBar lightText timeText="Mon Jun 10 9:41 AM" />
 
-          {/* Obsidian HeyClicky Preferences Window */}
+          {/* Obsidian preferences window */}
           <div
             style={{
               position: "absolute",
@@ -242,7 +242,7 @@ export const CustomizerSplitScene: React.FC<{
                     <PuffPalHead pal="blue" size={102} />
                   </div>
                 ) : (
-                  <CloudMascotBody width={118} variant="sky" frame={frame} showPaws={false} />
+                  <MascotBody width={118} variant="sky" frame={frame} showPaws={false} />
                 )}
               </div>
               <div style={{ fontSize: 15, fontWeight: 600, color: "#E2E8F0" }}>
@@ -250,7 +250,7 @@ export const CustomizerSplitScene: React.FC<{
                   ? scene.previewLabels[isPuffPals ? 1 : 0]
                   : isPuffPals
                     ? "Blue"
-                    : "Dreamy Sky"}
+                    : "Sky"}
               </div>
               <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
                 {(scene.navItems?.length ? scene.navItems : ["Appearance", "Context Rules", "Shortcuts", "Voice"]).map((nav, i) => (
@@ -290,7 +290,7 @@ export const CustomizerSplitScene: React.FC<{
                     fontWeight: 600,
                   }}
                 >
-                  {scene.packFrom || "Dreamy Cloud"}
+                  {scene.packFrom || "Orbs"}
                 </div>
                 <div
                   style={{
@@ -307,7 +307,7 @@ export const CustomizerSplitScene: React.FC<{
                 </div>
               </div>
 
-              {/* Character Grid Swapping Dreamy Cloud -> Puff Pals */}
+              {/* Character grid swapping the mascot pack -> Puff Pals */}
               {!isPuffPals ? (
                 <div
                   style={{
@@ -335,7 +335,7 @@ export const CustomizerSplitScene: React.FC<{
                           <span style={{ fontSize: 11.5, color: "#CBD5E1" }}>{c.label}</span>
                         </div>
                       ))
-                    : DREAMY_CLOUDS.slice(0, 8).map((c, idx) => (
+                    : MASCOT_VARIANTS.slice(0, 8).map((c, idx) => (
                     <div
                       key={c.id}
                       style={{
@@ -349,7 +349,7 @@ export const CustomizerSplitScene: React.FC<{
                         gap: 8,
                       }}
                     >
-                      <CloudMascotBody width={62} variant={c.id} frame={frame} showPaws={false} />
+                      <MascotBody width={62} variant={c.id} frame={frame} showPaws={false} />
                       <span style={{ fontSize: 11.5, color: "#CBD5E1" }}>{c.label}</span>
                     </div>
                   ))}
@@ -533,7 +533,7 @@ export const CustomizerSplitScene: React.FC<{
                 </span>
               </div>
 
-              {/* Row 3: `own Clickys` */}
+              {/* Row 3: headlineBottom */}
               <div
                 style={{
                   opacity: row3Opacity,

@@ -283,7 +283,8 @@ export type AudioCardSceneData = SceneTimingFields & {
 
 export type LogoDrawSceneData = SceneTimingFields & {
   type: "logo-draw";
-  variant?: "monogram" | "nollaframe";
+  /** "lockup": product lead title, then the credited studio's mark + wordmark (title) on a dark end card. */
+  variant?: "monogram" | "lockup";
   brand?: string;
   leadTitle?: string;
   leadSubheading?: string;
@@ -295,10 +296,13 @@ export type LogoDrawSceneData = SceneTimingFields & {
   svgPath?: string;
   title: string;
   subtitle?: string;
-  /** "nollaframe" variant: the product mark drawn on the end card (outlines draw, then fill).
-   *  Default: the NollaFrame gate strokes. */
+  /** "lockup" variant: filled mark drawn on the end card (outlines draw, then fill).
+   *  Default: markStrokes, else the demo brand's stroke "A". */
   markPaths?: string[];
-  /** viewBox for markPaths, e.g. "0 0 22.5 19". */
+  /** "lockup" variant: stroke-only mark (round caps, drawn in), used when markPaths is not set.
+   *  Stroke width 12 and glow are tuned for a 120-wide viewBox and scale with markViewBox. */
+  markStrokes?: string[];
+  /** viewBox for markPaths / markStrokes, e.g. "0 0 22.5 19". Default "0 0 120 120". */
   markViewBox?: string;
   /** End-card accent (stroke start, glow, pill). Default #2563EB. */
   accent?: string;
@@ -377,6 +381,7 @@ export type SkyOpenerSceneData = SceneTimingFields & {
 export type MascotOrbSceneData = SceneTimingFields & {
   type: "mascot-orb";
   promptText: string;
+  /** Mascot palette (src/components/Mascot.tsx MASCOT_PALETTES), e.g. "sky". The mascot shape is brand.mascot (default: glass orb). */
   mascotVariant?: string;
   orbProgressStart?: number;
   backgroundImage?: string;
@@ -496,7 +501,7 @@ export type CustomizerSplitSceneData = SceneTimingFields & {
   headlineTop: string;
   headlineMid: string;
   headlineBottom: string;
-  /** Product avatars instead of the HeyClicky mascots: each tile/head is previewImage hue-rotated. */
+  /** Product avatars instead of the built-in mascots and heads: each tile/head is previewImage hue-rotated. */
   packTiles?: {
     from: { label: string; hue?: number }[];
     to: { label: string; hue?: number }[];
@@ -710,7 +715,8 @@ export type ResolvedVideoScript = {
   voiceLeadSec?: number;
   /** "under-voice" ducks every SFX under speech; absent/"legacy" = gold behaviour. */
   sfxMix?: "legacy" | "under-voice";
-  /** Product brand for the cloud-os scenes (logo, Dock icon, stickers); see src/brand.tsx. */
+  /** Product brand for the cloud-os scenes (logo or stroke mark, mascot, Dock icon, stickers); see src/brand.tsx.
+   *  Without one the scenes show the fictional demo brand "Acme". */
   brand?: import("./brand").Brand;
   theme?: ThemePresetName;
   accent?: string;

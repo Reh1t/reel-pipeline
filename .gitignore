@@ -41,13 +41,17 @@ docs/
 
 # QA runs (frame sheets, stems, transcripts)
 qa/runs/
+# Gold/control measurements describe real products' videos: local only
+qa/golden/*
+!qa/golden/README.md
 # third-party product brand assets (logos) used for client videos; never commit
 public/brands/*
 
-# Examples made for real products (their names, facts and logos stay local)
-examples/heyclicky-gold.json
-examples/heyclicky-cloud-os.json
-examples/heyclicky-social-launch.json
+# Examples made for real products (their names, facts and logos stay local). Name a local gold
+# master examples/<name>-gold.json and other private scripts examples/<name>.local.json; list any
+# other private file in .git/info/exclude so its name never lands in this file.
+examples/*-gold.json
+examples/*.local.json
 examples/duolingo.json
 examples/supermemory.json
 examples/spacefs*.json
@@ -58,3 +62,6 @@ public/music/score-*.wav
 
 # Agent worktrees (local only)
 .claude/worktrees/
+
+# Your own creator branding (overrides branding.json field by field)
+branding.local.json

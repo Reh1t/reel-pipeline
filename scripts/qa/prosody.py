@@ -25,7 +25,7 @@ def norm_words(text: str) -> list[str]:
 
 
 def script_match(script_text: str, heard_text: str) -> tuple[float, list[str]]:
-    """Share of script words heard, plus the missing chunks. 'hey clicky' counts for 'heyclicky'."""
+    """Share of script words heard, plus the missing chunks. 'acme cloud' counts for 'acmecloud'."""
     ref, hyp = norm_words(script_text), norm_words(heard_text)
     sm = difflib.SequenceMatcher(a=ref, b=hyp, autojunk=False)
     matched, missing = 0, []
@@ -95,9 +95,9 @@ def score_take(wav: Path, transcript: dict, say: str, targets: list[str]) -> dic
 def pick_best(scores: list[dict]) -> int:
     """Most script words heard first, then best stress, then clearest diction.
 
-    A wrong word beats any stress gain: a 0.92-match take that said "A clicky" for "Hey Clicky"
+    A wrong word beats any stress gain: a 0.92-match take that said "Acne Cloud" for "Acme Cloud"
     must lose to a 1.00-match take (2026-12-05). Whisper spelling variants of brand names
-    ("Nola Frame") lower every take of a line equally, so they don't change the ranking.
+    ("Akme Studio") lower every take of a line equally, so they don't change the ranking.
     """
     def key(i: int):
         s = scores[i]

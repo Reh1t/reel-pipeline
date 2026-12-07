@@ -73,6 +73,33 @@ function nonEmptyArray(value) {
   return Array.isArray(value) && value.length > 0;
 }
 
+const isStringArray = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.trim());
+const isNumberTuple = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number");
+
+/** script.brand (src/brand.tsx): optional, but a mark or mascot must be drawable. */
+function brandErrors(brand) {
+  if (brand === undefined) return [];
+  if (!brand || typeof brand !== "object" || Array.isArray(brand)) return ["Top-level 'brand' must be an object."];
+  const errors = [];
+  if (brand.aliases !== undefined && !isStringArray(brand.aliases)) errors.push("brand.aliases must be an array of names.");
+  if (brand.mark !== undefined) {
+    if (typeof brand.mark?.viewBox !== "string" || !isStringArray(brand.mark?.paths)) {
+      errors.push("brand.mark needs 'viewBox' (string) and 'paths' (array of SVG path strings).");
+    }
+  }
+  if (brand.mascot !== undefined) {
+    const m = brand.mascot;
+    if (typeof m?.body !== "string" || !m.body.trim()) errors.push("brand.mascot needs 'body' (SVG path string).");
+    if (m?.eyes !== undefined && !isStringArray(m.eyes)) errors.push("brand.mascot.eyes must be an array of SVG paths.");
+    if (m?.highlight !== undefined && !isNumberTuple(m.highlight, 4)) errors.push("brand.mascot.highlight must be [cx, cy, rx, ry].");
+    if (m?.eyePivot !== undefined && !isNumberTuple(m.eyePivot, 2)) errors.push("brand.mascot.eyePivot must be [x, y].");
+    if (m?.paws !== undefined && !(Array.isArray(m.paws) && m.paws.every((p) => isNumberTuple(p, 4)))) {
+      errors.push("brand.mascot.paws must be a list of [cx, cy, rx, ry].");
+    }
+  }
+  return errors;
+}
+
 function validateScriptFile(filePath) {
   const errors = [];
   let data;
@@ -99,6 +126,7 @@ function validateScriptFile(filePath) {
   if (data.tts !== undefined && !TTS_BACKENDS.has(data.tts)) {
     errors.push(`Invalid tts backend '${data.tts}'.`);
   }
+  errors.push(...brandErrors(data.brand));
   if (data.showHeader !== undefined && typeof data.showHeader !== "boolean") {
     errors.push("Top-level 'showHeader' must be a boolean.");
   }
@@ -296,6 +324,14 @@ function validateScriptFile(filePath) {
       case "sky-opener":
         if (typeof scene.title !== "string" || scene.title.trim().length === 0) {
           errors.push(`${label} (${scene.type}) requires non-empty 'title'.`);
+        }
+        if (scene.type === "logo-draw") {
+          if (scene.variant !== undefined && !["monogram", "lockup"].includes(scene.variant)) {
+            errors.push(`${label}.variant '${scene.variant}' is invalid. Expected "monogram" or "lockup".`);
+          }
+          for (const key of ["markPaths", "markStrokes"]) {
+            if (scene[key] !== undefined && !isStringArray(scene[key])) errors.push(`${label}.${key} must be an array of SVG paths.`);
+          }
         }
         break;
       case "mascot-orb":

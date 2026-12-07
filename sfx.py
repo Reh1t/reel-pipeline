@@ -318,8 +318,8 @@ def _make_sky_chime() -> np.ndarray:
     return _stereo_room_reverb(stereo, wet=0.32)
 
 
-def _make_nollaframe_lockup() -> np.ndarray:
-    """Signature obsidian sub-bloom + magnetic fifth chime triad for NollaFrame outro."""
+def _make_lockup_chime() -> np.ndarray:
+    """Signature obsidian sub-bloom + magnetic fifth chime triad for the logo-draw lockup outro."""
     dur = 0.96
     n = int(SR * dur)
     t = np.linspace(0.0, dur, n, endpoint=False)
@@ -552,7 +552,7 @@ def ensure_sfx_pack(force: bool = False) -> list[Path]:
         "white-flash.wav": _make_white_flash,
         "ui-tick.wav": _make_ui_tick,
         "sky-chime.wav": _make_sky_chime,
-        "nollaframe-lockup.wav": _make_nollaframe_lockup,
+        "lockup-chime.wav": _make_lockup_chime,
     }
     written: list[Path] = []
     for filename, fn in builders.items():

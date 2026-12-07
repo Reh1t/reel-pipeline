@@ -99,5 +99,5 @@ Scene types and their required fields:
   "customizer-split"  — { headlineTop, headlineMid, headlineBottom }
   "sky-rail"          — { items: [{title,body},...] }
   "interactive-grid"  — { rollingWords: string[], prefix?, widgets? }
-  "logo-draw"         — { title, brand?: "nollaframe", eyebrow?, subtitle?, leadTitle?, leadRatio? }
+  "logo-draw"         — { title, variant?: "monogram" | "lockup", eyebrow?, subtitle?, leadTitle?, leadRatio? }
 `.trim();
