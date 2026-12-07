@@ -414,3 +414,169 @@ test("coreProblems: the core promise must come early, get enough narration and r
   assert.deepEqual(coreProblems(good), []);
   assert.deepEqual(coreProblems({ scenes: [{ say: "old storyboard" }] }), []);
 });
+
+// ---- copy budgets, copy lint and the copy-edit gate ----
+import { budgetGap, copyBudget, copyLint, narrationSec, rawNumbers } from "./copy.mjs";
+import { applyCopy, copyEditPass, judgeCopyEdit } from "./copyedit.mjs";
+import { numberSourced } from "./storyboard.mjs";
+
+// The edited, accepted copy of a 36 s launch video: the quality bar.
+const AGENCY = [
+  "Out of disk space. Again?",
+  "Meet SpaceFS. Infinite space on any computer.",
+  "This video is 48.6 gigabytes. On your disk? Zero bytes.",
+  "Your files live in object storage, streamed only when you open them.",
+  "It mounts like a regular drive, so your apps just work.",
+  "Footage, CAD models, datasets. Open terabytes without filling your disk.",
+  "Built for agents too: every machine shares one live drive.",
+  "Fork a drive per agent without copying a file, and rewind any file in time.",
+  "SpaceFS. Infinite space on any computer. Apply for access.",
+];
+const ROLES = ["hook", "core", "core", "core", "core", "support", "support", "support", "cta"];
+const copySb = (lines = AGENCY) => ({
+  ...good(),
+  story: { corePromise: "Infinite space on any computer", message: "m", hook: "h", arc: ["a"], cta: "Apply for access", format: "16:9", targetSec: 36 },
+  scenes: lines.map((say, i) => ({ id: i + 1, role: ROLES[i], say, shows: `shot ${i + 1}`, proves: "p", scene: "tile-line", fit: "template", newSceneNeed: "" })),
+});
+const COPY_SRC = { P1: "Infinite space on any computer. A003_C001_4K.mov: 48,601,234,688 bytes, zero bytes on disk. Object storage, streamed on open. Mounts like a drive. Footage, CAD models, datasets, terabytes. Agents share one live drive. Fork a drive per agent; rewind any file. Apply for access." };
+
+test("copy budget follows the reference's words per scene, with a hard cap and a ±15% window", () => {
+  const b = copyBudget(styleBrief(REF), 36, { scenes: 9, cta: "Apply for access" });
+  assert.equal(b.wordsPerScene, 13); // REF: 101 words over 8 scenes
+  assert.equal(b.maxWords, 16); // 1.6 × 13 = 21, capped
+  assert.equal(b.minSec, 30.6);
+  assert.equal(b.maxSec, 41.4);
+  assert.equal(b.closerMaxWords, 13);
+  const noRef = copyBudget(null, 36, { scenes: 9 });
+  assert.equal(noRef.wordsPerScene, 9); // (36 - 9 × 0.6) × 2.6 / 9
+  assert.equal(noRef.maxWords, 15);
+});
+
+test("copy lint: agency-grade copy is clean", () => {
+  const sb = copySb();
+  assert.deepEqual(copyLint(sb), []);
+  assert.equal(budgetGap(sb, copyBudget(null, 36, { scenes: 9, cta: "Apply for access" })), 0);
+  assert.ok(!checkStoryboard(sb, COPY_SRC).warnings.some((w) => w.startsWith("copy:") || w.includes("48.6")));
+});
+
+test("copy lint: long lines, filler, raw numbers, repeats, a long hook, a closer without the CTA, the length", () => {
+  const sb = copySb([
+    "Are you tired of constantly running out of disk space on your laptop?",
+    "Meet SpaceFS, a powerful filesystem that allows you to seamlessly get infinite space on any computer you own today.",
+    "This video is 48,601,234,688 bytes but zero bytes on your disk.",
+    "Your files live in object storage and stream on demand.",
+    "Zero bytes on your disk, even for terabytes of footage.",
+    "Footage, CAD models, datasets.",
+    "Built for agents too.",
+    "Fork a drive per agent.",
+    "SpaceFS. Infinite space on any computer.",
+  ]);
+  sb.scenes[6].screen = { line: "498213 files", tiles: [{ name: "Built for agents too", note: "x" }] };
+  sb.scenes[5].screen = { line: "Footage, CAD models, datasets." };
+  const kinds = (k) => copyLint(sb).filter((p) => p.kind === k);
+  assert.deepEqual(kinds("hook").map((p) => p.scene), [1]);
+  assert.deepEqual(kinds("long-scene").map((p) => p.scene), [2]);
+  assert.match(kinds("filler")[0].message, /powerful.*that allows you to.*seamlessly/);
+  assert.deepEqual(kinds("raw-number").map((p) => p.scene), [3, 7]);
+  assert.deepEqual(kinds("repeat").map((p) => p.message), ['scene 5: repeats "zero bytes on" from scene 3: one fact, one scene']);
+  assert.ok(kinds("closer").some((p) => p.message.includes("Apply for access")));
+  assert.deepEqual(kinds("screen-echo"), [], "four words or fewer may be shown as spoken");
+  sb.scenes[5].say = "Footage, CAD models and datasets, all open at once.";
+  sb.scenes[5].screen = { line: "Footage, CAD models and datasets, all open at once." };
+  assert.deepEqual(kinds("screen-echo").map((p) => p.scene), [6]);
+  assert.ok(checkStoryboard(sb, COPY_SRC).warnings.some((w) => w.startsWith("copy: scene 2: filler")));
+  const long = copySb(AGENCY.map((l) => `${l} ${l}`));
+  assert.ok(copyLint(long).some((p) => p.kind === "length" && p.message.includes("36 s target")), JSON.stringify(copyLint(long)));
+  assert.ok(narrationSec(long) > 41.4);
+});
+
+test("raw numbers and human units", () => {
+  assert.deepEqual(rawNumbers("48,601,234,688 bytes and 2048 bytes"), ["48,601,234,688 bytes", "2048 bytes"]);
+  assert.deepEqual(rawNumbers("498213 files, 12,000 users, 48.6 GB, 2026"), ["498213"]);
+  const research = "a003_c001_4k.mov: 48601234688 bytes. 498213 items. 41.86 gb";
+  assert.ok(numberSourced({ digits: "48.6", unit: "gigabytes" }, research));
+  assert.ok(numberSourced({ digits: "498", unit: "k" }, research));
+  assert.ok(numberSourced({ digits: "41.86", unit: "gb" }, research));
+  assert.ok(!numberSourced({ digits: "49.6", unit: "gigabytes" }, research));
+  assert.ok(!numberSourced({ digits: "48.6", unit: "seconds" }, research));
+});
+
+const VERBOSE = [
+  "Are you tired of constantly running out of disk space on your laptop?",
+  "Meet SpaceFS, the filesystem that simply gives you infinite space on any computer you own.",
+  "This video is 48,601,234,688 bytes, but it takes up zero bytes on your disk.",
+  "Your files live in object storage and are streamed only when you open them up.",
+  "It mounts like a regular drive, so all of your apps just work like they always have.",
+  "Footage, CAD models and datasets: open terabytes without ever filling up your disk again.",
+  "It is built for agents too, so every machine shares one single live drive.",
+  "Fork a drive per agent without copying a file, and rewind any file back in time.",
+  "SpaceFS. Infinite space on any computer. Apply for access.",
+];
+const reply = (lines) => JSON.stringify({ scenes: lines.map((say, i) => ({ id: i + 1, say })) });
+
+test("copy-edit gate: a tighter, sourced edit is kept", () => {
+  const v = judgeCopyEdit(copySb(VERBOSE), copySb(AGENCY), { sources: COPY_SRC });
+  assert.equal(v.accept, true, v.reasons.join("; "));
+  assert.ok(v.after.words < v.before.words);
+  assert.ok(v.after.lint < v.before.lint);
+});
+
+test("copy-edit gate: invented numbers, a lost core promise, emptied lines or no improvement are rejected", () => {
+  const before = copySb(VERBOSE);
+  const invented = judgeCopyEdit(before, copySb(AGENCY.map((l, i) => (i === 3 ? "Files stream 10x faster from object storage." : l))), { sources: COPY_SRC });
+  assert.equal(invented.accept, false);
+  assert.ok(invented.reasons.some((r) => r.includes("new numbers") && r.includes("10")), invented.reasons.join("; "));
+  const lost = judgeCopyEdit(before, copySb(AGENCY.map((l, i) => (i === 8 ? "Apply for access." : l))), { sources: COPY_SRC });
+  assert.equal(lost.accept, false);
+  assert.ok(lost.reasons.some((r) => r.includes("core-promise")), lost.reasons.join("; "));
+  const same = judgeCopyEdit(before, copySb(VERBOSE), { sources: COPY_SRC });
+  assert.deepEqual(same.reasons, ["no measurable improvement"]);
+  const emptied = judgeCopyEdit(before, copySb(AGENCY.map((l, i) => (i === 4 ? "" : l))), { sources: COPY_SRC });
+  assert.ok(emptied.reasons.some((r) => r.includes("storyboard errors")), emptied.reasons.join("; "));
+});
+
+test("applyCopy changes only voice lines, by id; ids, roles, scenes and screens stay", () => {
+  const sb = copySb(VERBOSE);
+  sb.scenes[2].screen = { line: "Zero bytes", tiles: [{ name: "A003_C001_4K.mov", note: "48.6 GB" }] };
+  sb.scenes[2].screenKey = "k";
+  const out = applyCopy(sb, { scenes: [{ id: 3, say: "48.6 gigabytes. Zero bytes on disk." }, { id: 99, say: "ignored" }, { id: 4, say: "  " }, { id: 5, role: "cta", scene: "end-card", say: "Mounts like a drive." }] });
+  assert.equal(out.scenes[2].say, "48.6 gigabytes. Zero bytes on disk.");
+  assert.equal(out.scenes[3].say, VERBOSE[3], "an empty line keeps the original");
+  assert.equal(out.scenes[4].say, "Mounts like a drive.");
+  assert.equal(out.scenes[4].role, "core");
+  assert.equal(out.scenes[4].scene, "tile-line");
+  assert.deepEqual(out.scenes[2].screen, sb.scenes[2].screen);
+  assert.equal(out.scenes[2].screenKey, "k");
+  assert.equal(out.scenes.length, 9);
+  assert.equal(sb.scenes[2].say, VERBOSE[2], "the input is not changed");
+  assert.throws(() => applyCopy(sb, { lines: [] }), /no scenes/);
+});
+
+test("copyEditPass: calls the editor only when needed and keeps the original when the gate says no", async () => {
+  const calls = [];
+  const llm = (lines) => async (system, prompt) => {
+    calls.push(prompt);
+    return reply(lines);
+  };
+  const kept = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: llm(AGENCY) });
+  assert.equal(kept.accepted, true);
+  assert.deepEqual(kept.storyboard.scenes.map((s) => s.say), AGENCY);
+  assert.equal(calls.length, 1, "clean after one round: no second call");
+  assert.match(calls[0], /48,601,234,688 bytes/);
+  assert.match(calls[0], /PROBLEMS TO FIX/);
+
+  const original = copySb(VERBOSE);
+  const bad = await copyEditPass(original, { sources: COPY_SRC, llm: llm(AGENCY.map((l, i) => (i === 2 ? "This video is 99 gigabytes." : l))) });
+  assert.equal(bad.accepted, false);
+  assert.equal(bad.storyboard, original);
+  assert.ok(bad.rounds[0].reasons.some((r) => r.includes("99")), bad.rounds[0].reasons.join("; "));
+
+  const broken = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: async () => "not json" });
+  assert.equal(broken.accepted, false);
+  assert.match(broken.rounds[0].reasons[0], /edit failed/);
+
+  calls.length = 0;
+  const clean = await copyEditPass(copySb(AGENCY), { sources: COPY_SRC, llm: llm(VERBOSE) });
+  assert.equal(calls.length, 0);
+  assert.equal(clean.accepted, false);
+});
