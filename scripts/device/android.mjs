@@ -88,7 +88,7 @@ function setup() {
   }
   // Filming settings: real keyboard input, host GPU, enough RAM, no frame around the screen.
   const ini = path.join(avdDir(), "config.ini");
-  const want = { "hw.keyboard": "yes", "hw.gpu.enabled": "yes", "hw.gpu.mode": "host", "hw.ramSize": "4096", "showDeviceFrame": "no", "fastboot.forceColdBoot": "no" };
+  const want = { "PlayStore.enabled": "true", "hw.keyboard": "yes", "hw.gpu.enabled": "yes", "hw.gpu.mode": "host", "hw.ramSize": "4096", "showDeviceFrame": "no", "fastboot.forceColdBoot": "no" };
   const lines = fs.readFileSync(ini, "utf8").split(/\r?\n/).filter((l) => l && !(l.split("=")[0].trim() in want));
   fs.writeFileSync(ini, [...lines, ...Object.entries(want).map(([k, v]) => `${k}=${v}`), ""].join("\n"));
   const accel = spawnSync(EMULATOR, ["-accel-check"], { encoding: "utf8" });
