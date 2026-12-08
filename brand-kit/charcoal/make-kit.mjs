@@ -20,7 +20,13 @@ const svg = (w, h, body, bg) =>
 
 // Profile photo: the mark fits the circle crop every platform applies (mark reaches ~53/60 of its box radius).
 const pfp = (bg, fg) => svg(1080, 1080, mark(fg, 540 - 340, 540 - 340, 680), bg);
+// Profile photo with the wordmark under the mark, both inside the circle crop.
+const wordCentered = (color, y, px) =>
+  `<text x="540" y="${y}" text-anchor="middle" fill="${color}" font-family="NF, Nunito, 'Varela Round', 'Arial Rounded MT Bold', sans-serif" font-size="${px}" font-weight="800" letter-spacing="${-px * 0.02}">NollaFrame</text>`;
+const pfpWord = (bg, fg) => svg(1080, 1080, mark(fg, 540 - 180, 262, 360) + wordCentered(fg, 776, 118), bg);
 const files = {
+  "pfp-wordmark-light.svg": pfpWord(C.paper, C.ink),
+  "pfp-wordmark-dark.svg": pfpWord(C.night, C.paper),
   "nollaframe-mark-ink.svg": svg(120, 120, mark(C.ink, 0, 0, 120)),
   "nollaframe-mark-white.svg": svg(120, 120, mark(C.paper, 0, 0, 120)),
   "nollaframe-mark-16px.svg": svg(16, 16, mark(C.ink, 0, 0, 16, 13.5)),
