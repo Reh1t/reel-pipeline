@@ -1,8 +1,9 @@
 # Library
 
 Building blocks any video can reuse: `sfx/`, `music/`, `backgrounds/`, `objects/`, `clips/`.
-Everything here was made by this project (sound in code, images with FLUX.2 klein locally) and is
-MIT-licensed like the rest of the repo. [`library.json`](./library.json) lists every item: what it is,
+Everything here was made by this project: sound in code, images with FLUX.2 klein and clips with
+LTX-Video, all locally. Sound and images are MIT like the rest of the repo; clips follow LTX-Video's
+license (free for individuals and organizations under $10M annual revenue). [`library.json`](./library.json) lists every item: what it is,
 its tags (objects also list `names`, what the object is), how it was made (with the image prompt) and its license.
 
 ```bash

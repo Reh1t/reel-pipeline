@@ -54,7 +54,8 @@ renderer; this release turns it into a local launch-video studio with an approva
 - Community files: issue forms (bug, feature, platform report), PR template, contributing guide, security
   policy, changelog.
 - **Reusable library** (`public/library/`, `node scripts/library.mjs list|add|check`): 16 sound effects and
-  3 music beds synthesized in code, 16 backgrounds and 13 cut-out 3D objects made with FLUX.2 klein, each
+  3 music beds synthesized in code, 16 backgrounds and 13 cut-out 3D objects made with FLUX.2 klein, and
+  12 motion loops made with LTX-Video, each
   listed in `library.json` with how it was made and its license. Compose reuses a library object when the
   storyboard asks for one it has, instead of generating it.
 - **Brand kit** (`scripts/brand/brand-kit.mjs`, `node scripts/studio.mjs brand <slug>`, run once by `start`):

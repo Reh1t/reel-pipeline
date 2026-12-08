@@ -798,6 +798,225 @@
         "by": "pipeline/sfx.py (synthesized in code, no samples)"
       },
       "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "sky-clouds-glide",
+      "kind": "clips",
+      "file": "library/clips/sky-clouds-glide.mp4",
+      "tags": [
+        "sky",
+        "clouds",
+        "blue",
+        "bright",
+        "opener"
+      ],
+      "about": "Slow glide forward through bright white clouds in a blue sky.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "gentle slow camera glide forward through soft luminous sunlit white clouds in bright cerulean blue sky, volumetric daylight rays drifting calmly, smooth cinematic motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "sky-clouds-pan",
+      "kind": "clips",
+      "file": "library/clips/sky-clouds-pan.mp4",
+      "tags": [
+        "sky",
+        "clouds",
+        "golden",
+        "calm",
+        "horizon"
+      ],
+      "about": "Slow sideways pan across a sunlit cloud bank.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "smooth lateral camera pan across sunlit fluffy white clouds floating calmly in bright sapphire sky, dreamy daylight glow"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "painted-sky-drift",
+      "kind": "clips",
+      "file": "library/clips/painted-sky-drift.mp4",
+      "tags": [
+        "painting",
+        "sky",
+        "hills",
+        "motion blur",
+        "calm"
+      ],
+      "about": "Painterly landscape drifting sideways, streaked clouds.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "slow smooth lateral camera drift across a motion-blurred painterly landscape, streaked white clouds gliding gently through a bright blue sky, film grain, calm cinematic motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "painted-dusk-pan",
+      "kind": "clips",
+      "file": "library/clips/painted-dusk-pan.mp4",
+      "tags": [
+        "painting",
+        "dusk",
+        "sunset",
+        "sky",
+        "calm"
+      ],
+      "about": "Painterly dusk sky panning slowly, warm horizon.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "smooth slow lateral camera pan across a painterly dusk sky, streaked clouds drifting calmly, warm amber horizon glow, film grain"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "flower-sky-rise",
+      "kind": "clips",
+      "file": "library/clips/flower-sky-rise.mp4",
+      "tags": [
+        "sky",
+        "flowers",
+        "spring",
+        "fresh",
+        "opener"
+      ],
+      "about": "Camera rises through soft white wildflowers under a blue sky.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "gentle slow camera rise through soft focus white wildflowers swaying in a light breeze under a bright blue sky, drifting clouds, dreamy cinematic motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "flower-sky-pan",
+      "kind": "clips",
+      "file": "library/clips/flower-sky-pan.mp4",
+      "tags": [
+        "sky",
+        "flowers",
+        "breeze",
+        "soft",
+        "calm"
+      ],
+      "about": "Sideways pan past swaying blurred flowers and drifting clouds.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "smooth slow lateral camera pan past softly swaying blurred white flowers under a bright blue sky with drifting clouds, dreamy daylight"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "cartoon-sky-hills",
+      "kind": "clips",
+      "file": "library/clips/cartoon-sky-hills.mp4",
+      "tags": [
+        "sky",
+        "clouds",
+        "hills",
+        "cartoon",
+        "playful"
+      ],
+      "about": "Stylized puffy clouds over bright green hills, gentle drift.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "slow gentle camera drift over bright green rolling hills, puffy white clouds floating across a vivid blue sky, cheerful sunny motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "cartoon-sunset-hills",
+      "kind": "clips",
+      "file": "library/clips/cartoon-sunset-hills.mp4",
+      "tags": [
+        "sunset",
+        "hills",
+        "pink",
+        "golden",
+        "playful"
+      ],
+      "about": "Stylized golden-hour sky over green hills, slow pan.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "smooth slow lateral camera pan across a cheerful golden hour sky with soft clouds drifting over green hills, warm happy light"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "glass-orb-caustics",
+      "kind": "clips",
+      "file": "library/clips/glass-orb-caustics.mp4",
+      "tags": [
+        "orb",
+        "glass",
+        "light",
+        "caustics",
+        "ai",
+        "clean"
+      ],
+      "about": "Crystal orb on white with light caustics swirling inside.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "smooth liquid refraction and luminous azure light caustics swirling slowly inside crystal glass lens orb, subtle glossy highlights, seamless studio motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "glass-orb-galaxy",
+      "kind": "clips",
+      "file": "library/clips/glass-orb-galaxy.mp4",
+      "tags": [
+        "orb",
+        "glass",
+        "galaxy",
+        "particles",
+        "magic"
+      ],
+      "about": "Crystal orb holding a tiny swirling galaxy.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "tiny luminous particles drifting and swirling slowly inside a crystal glass sphere like a miniature galaxy, soft refraction highlights, seamless calm motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "glass-orb-network",
+      "kind": "clips",
+      "file": "library/clips/glass-orb-network.mp4",
+      "tags": [
+        "orb",
+        "glass",
+        "network",
+        "nodes",
+        "connections",
+        "memory"
+      ],
+      "about": "Crystal orb with glowing nodes connecting inside.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "glowing blue nodes pulsing and new thin light threads connecting slowly inside a crystal glass sphere, soft refraction highlights, calm seamless motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
+    },
+    {
+      "id": "glass-orb-sparkle",
+      "kind": "clips",
+      "file": "library/clips/glass-orb-sparkle.mp4",
+      "tags": [
+        "orb",
+        "glass",
+        "sparkles",
+        "green",
+        "gold",
+        "playful"
+      ],
+      "about": "Crystal orb with green and gold sparkles swirling.",
+      "made": {
+        "by": "LTX-Video 0.9.8 2B distilled, local, via pipeline/assets.py (from a FLUX.2 klein still)",
+        "prompt": "bright green and golden sparkles swirling playfully inside a crystal glass sphere, soft refraction highlights, smooth seamless motion"
+      },
+      "license": "Made locally with LTX-Video 0.9.8: its Open Weights License lets individuals and organizations under $10M annual revenue use the output; larger organizations need Lightricks' commercial license"
     }
   ]
 }

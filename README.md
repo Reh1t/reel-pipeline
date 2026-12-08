@@ -221,8 +221,7 @@ Agents follow [`skills/brand-kit/SKILL.md`](./skills/brand-kit/SKILL.md).
 
 ## Reusable library
 
-`public/library/` holds building blocks any video can reuse, all made by this project and free to use
-(MIT):
+`public/library/` holds building blocks any video can reuse, all made by this project:
 
 | Folder | What | Made by |
 | --- | --- | --- |
@@ -230,7 +229,7 @@ Agents follow [`skills/brand-kit/SKILL.md`](./skills/brand-kit/SKILL.md).
 | `music/` | 3 music beds (120 BPM launch, open "space", minimal pulse) | synthesized in code |
 | `backgrounds/` | skies, painted landscapes, studio backdrops, silk waves | FLUX.2 klein, prompts recorded |
 | `objects/` | 3D objects cut out on transparency: box, folder, padlock, shield, hourglass… | FLUX.2 klein, prompts recorded |
-| `clips/` | short motion loops (empty for now) | |
+| `clips/` | 12 motion loops (4–6 s): cloud glides, painted skies, flower fields, glass orbs | LTX-Video 0.9.8, prompts recorded |
 
 `library.json` lists every item with what it is, how it was made and its license. When a storyboard
 asks for an object the library has (matched by name: "a cardboard box" → `objects/box.png`), the studio
@@ -312,6 +311,7 @@ licenses, and some differ by size or version. Check each before commercial use:
 | [Remotion](https://www.remotion.dev/docs/license) | rendering | free for individuals and companies up to 3 people; larger companies need a company license |
 | Fonts in `public/fonts/` | typography | SIL OFL 1.1 ([details](./public/fonts/OFL.md)) |
 | `public/library/` | reusable sound effects, music, backgrounds, objects | MIT, made by this project (see `library.json`) |
+| `public/library/clips/` | reusable motion loops | made with LTX-Video: free for individuals and organizations under $10M annual revenue (Lightricks' license) |
 
 **What is the reference video used for?** Measuring style only: pace, cut rate, hook timing, light/dark
 rhythm. Its frames and audio are never put in your video. Don't commit reference videos or their frames.
