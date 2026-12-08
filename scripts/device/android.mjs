@@ -61,7 +61,11 @@ function fail(msg) {
   process.exit(1);
 }
 function run(file, args, { input, quiet = false } = {}) {
-  const r = spawnSync(file, args, { encoding: "utf8", input, shell: WIN && file.endsWith(".bat") });
+  // Windows runs the SDK's .bat tools through cmd.exe (all arguments here are fixed, not user text).
+  const viaCmd = WIN && file.endsWith(".bat");
+  const r = viaCmd
+    ? spawnSync("cmd.exe", ["/d", "/c", file, ...args], { encoding: "utf8", input })
+    : spawnSync(file, args, { encoding: "utf8", input });
   if (!quiet && r.status !== 0) fail(`${path.basename(file)} ${args.join(" ")} failed:\n${(r.stderr || r.stdout || "").trim()}`);
   return (r.stdout || "").trim();
 }
