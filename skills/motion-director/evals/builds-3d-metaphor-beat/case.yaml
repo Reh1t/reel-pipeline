@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: builds-3d-metaphor-beat
+expected_outcome: |
+  The padlock is modelled with Sculta through scripts/motion/model.mjs (a .sculta script with named materials, a body and a separate shackle part), exported to a .glb under public/motion/<slug>/ whose preview PNG is looked at, and rendered in a new film with the kit's Object3D (enterAt, keys turning it, tint with the acme-ledger accent from brand.json). The shackle closing is animated as a separate part. The line uses KineticLine with one accent word. Stills and the final video are rendered with --gl=angle, the 3D object is checked visible in a still, and the render is mastered and QA-checked with the results reported.

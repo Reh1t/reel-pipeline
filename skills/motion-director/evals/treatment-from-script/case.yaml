@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: treatment-from-script
+expected_outcome: |
+  A filled treatment for the five lines (out/films/<slug>/treatment.md or in the reply), following the skill's treatment template: the one promise, a direction note (mood, music with BPM, palette from the acme-ledger brand kit, type, motion signature, architecture), 3+ hook options with a pick, and a beat table where every beat names the literal visual/action, the kit components, the motion, the camera/transition and an SFX cue. The script's words are kept as written. It stops and asks the user to approve before building; no film code or render is produced.

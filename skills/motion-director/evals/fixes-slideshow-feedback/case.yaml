@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fixes-slideshow-feedback
+expected_outcome: |
+  A concrete diagnosis using the skill's anti-slideshow checklist and direction rules: replace screenshots with rebuilt animated UI showing the action (a tap that checks off a habit, a streak counter counting up), cue visuals to the spoken words, swap unmotivated crossfades for camera moves or causal transitions, kinetic type with one accent word, one accent colour, SFX per action, and a CTA that happens. It maps each voice line to what should be seen, and offers a treatment rather than inventing new script lines.

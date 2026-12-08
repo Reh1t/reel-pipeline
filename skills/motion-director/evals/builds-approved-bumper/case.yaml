@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: builds-approved-bumper
+expected_outcome: |
+  A new film folder src/motion/films/<slug>/ made from the template, using kit components (KineticLine mask + serif-color accent, Surface, Button with pressAt/doneAt, Cursor tap, SfxTrack cues click + lockup-chime, MusicBed with the 120 bpm track, theme from the acme-ledger brand kit), registered in src/motion/films/index.ts. npm run lint passes. Stills are rendered and looked at, then the film is rendered to out/films/<slug>/, mastered, and checked with breakdown.py + check.py against qa/motion-targets.json, with the results reported.

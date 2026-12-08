@@ -1,0 +1,3 @@
+_body = box(1.6, 0.6, 1.3, z0=0) | bevel(vertical, 0.18, segs=4)
+body = _body | mat("body", color=(0.95, 0.95, 0.96), metallic=0.0, roughness=0.45)
+shackle = arc_tube(center=(0, 0, 0), rx=0.7, rz=0.5, start=-90, end=90, r=0.11) | rot(0, -90, 0) | move(0, 0, 1.2) | mat("metal", color=(0.75, 0.77, 0.8), metallic=0.9, roughness=0.25)

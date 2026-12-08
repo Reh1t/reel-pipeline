@@ -49,6 +49,8 @@ Write a `video.json` (schema: `src/types.ts`, examples in `examples/`), then
   (`node scripts/library.mjs list`). Add to it only what any video can reuse, with `library.mjs add`.
 - The product's look comes from its brand kit (`public/brands/<key>/brand.json`); follow
   `skills/brand-kit/SKILL.md` and have the user check `review.png`.
+- A directed motion-design film from a finished script: follow `skills/motion-director/SKILL.md`
+  (kit in `src/motion/kit/`, films in `src/motion/films/`, never the `Reel` composition).
 
 ## Keep out of git
 

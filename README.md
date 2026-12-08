@@ -219,6 +219,10 @@ anything with `--logo`, `--colors` or `--font` (or edit `brand.json`). An app ic
 its plate is removed and the mark kept. Brand fonts that aren't bundled render as the closest bundled font.
 Agents follow [`skills/brand-kit/SKILL.md`](./skills/brand-kit/SKILL.md).
 
+To turn a finished script into a directed motion-design film (kinetic type, rebuilt animated UI, a camera,
+word-synced motion, a full mix), agents follow [`skills/motion-director/SKILL.md`](./skills/motion-director/SKILL.md).
+Films are separate compositions in `src/motion/films/`; `MotionKitSampler` shows the kit.
+
 ## Reusable library
 
 `public/library/` holds building blocks any video can reuse, all made by this project:
@@ -273,7 +277,9 @@ pipeline/                          voice.py (voice + word timing), assets.py (Co
 scripts/brand/                     brand-kit.mjs + pixels.py: the product's logo, colours and fonts
 scripts/library.mjs                list / add / check the reusable library
 scripts/device/                    android.mjs: film an app in the Android Emulator
-skills/                            instructions for coding agents (brand-kit)
+skills/                            instructions for coding agents (brand-kit, motion-director)
+src/motion/                        motion-director kit (type, rebuilt UI, camera, transitions, sound) + directed films
+scripts/motion/                    vo.mjs: voice a film's lines and get word timings
 make.ps1 / make.sh                 voice -> assets -> music -> preflight -> render -> master, for one video.json
 src/                               Remotion scenes and composition
 examples/                          hand-written video.json examples (fictional "Acme" products)

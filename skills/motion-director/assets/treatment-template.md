@@ -1,0 +1,66 @@
+# Treatment: <film title>
+
+**Product:** <name> · **Format:** 9:16 (1080×1920) · **Length:** ~<n> s · **Voice:** <speaker / none>
+**The one promise:** <one sentence the viewer should believe afterwards>
+
+## Story (five lines)
+
+1. **Who** we follow: <…>
+2. **Want and cost today** (one picture that gets worse): <…>
+3. **The turn** (at 20–30 %): <…>
+4. **Steps on the same object** (cause → visible effect): <…> → <…> → <…>
+5. **Payoff** (the opening image, returned changed): <…>
+
+One sentence with "until / then / so": <…>
+
+**Arc:** <hook→payoff / PAS / BAB / how it works / myth buster / list / loop close>
+**Concept:** <form>, because <story fact>. Rejected: <a> (why), <b> (why).
+**Poster frame:** beat <n>, <what the frame shows>
+
+## Direction note
+
+- **Style:** <name from references/styles.md> (<candidate / validated>)
+- **Mood:** <two adjectives>
+- **Music:** <track>, <bpm> BPM, <shape: e.g. filtered intro → drop on the turn → break before close>
+- **Palette:** <paper> / <ink> / accent <hex> (from public/brands/<key>/brand.json)
+- **Type:** <display font> + <accent: serif italic / colour / highlight>
+- **Motion signature:** <the one idea that runs through the film, e.g. "every result grows out of the tapped control">
+- **Architecture:** <A beats / B continuous world / C transitions>
+- **Spectacle beat:** beat <n>, <move> (1.5–2.5 s)
+
+## Hook options
+
+1. <hook> (type: tension / pain / claim / POV / visual / number). Why: <…>
+2. <hook> …
+3. <hook> …
+**Pick:** <n>, because <…>
+
+## Beats
+
+| # | Voice (exact) | On screen (≤ 6 words, *accent*) | Composition | First frame → last frame (what we SEE: the literal noun / action) | Move / components | Camera | Join out (what it carries) | Sound | Sec |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | | | | (frame 0 already moving) → | | | | | |
+| 2 | | | | → | | | | | |
+| 3 | | | | → | | | | | |
+| … | | | | → | | | | | |
+| n | | | lockup | → (lockup born from <object>) | lockup-from-object | | — | music's final hit | |
+
+## Join test
+
+| Join | Carries (the subject, large) or "hard cut on music beat <n>" | Frame covered at the switch? | Ground/mode change and its story reason |
+|---|---|---|---|
+| 1 → 2 | | | |
+
+## Claims check
+
+| Claim in the script | Proof on screen | Source |
+|---|---|---|
+| | | |
+
+## Decision log (append only)
+
+- <date> <what was decided or rejected, and why>
+
+## Open questions for the user
+
+- <anything the script, the product UI or the brand kit didn't answer>

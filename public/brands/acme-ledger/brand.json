@@ -1,0 +1,21 @@
+{
+  "name": "Acme Ledger",
+  "key": "acme-ledger",
+  "logo": "brands/acme-ledger/logo-mark.svg",
+  "logoAspect": 1,
+  "colors": {
+    "accent": { "hex": "#1F8A5B", "from": "demo" },
+    "ink": { "hex": "#13201A", "from": "demo" },
+    "background": { "hex": "#F4F2EC", "from": "demo" },
+    "palette": ["#1F8A5B", "#13201A", "#F4F2EC", "#5E6B64", "#D9E8DF"],
+    "mono": false
+  },
+  "fonts": {
+    "heading": { "name": "Plus Jakarta Sans", "use": "Plus Jakarta Sans" },
+    "body": { "name": "Inter", "use": "Inter" },
+    "found": []
+  },
+  "sources": [],
+  "notes": ["Fictional demo brand (a receipt-scanning bookkeeping app) for examples and skill tests."],
+  "note": "Hand-made demo kit. Real products get theirs from scripts/brand/brand-kit.mjs."
+}

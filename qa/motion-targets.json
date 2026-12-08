@@ -1,0 +1,10 @@
+{
+  "about": "Targets for a directed motion film, checked on scripts/refs/breakdown.py <film.mp4> <dir> -> <dir>/summary.json. python scripts/qa/check.py <dir>/summary.json --targets qa/motion-targets.json",
+  "checks": [
+    { "id": "loudness", "path": "audio.lufs", "op": "between", "value": [-15, -13], "severity": "must", "why": "Platforms normalise to about -14 LUFS; quieter sounds weak, louder gets turned down and squashed." },
+    { "id": "true-peak", "path": "audio.true_peak_dbtp", "op": "<=", "value": -1.0, "severity": "must", "why": "Peaks above -1 dBTP clip after the platform's re-encode." },
+    { "id": "no-dead-air", "path": "static_holds#len", "op": "<=", "value": 1, "severity": "must", "why": "A frame that stops moving for 0.8 s or more reads as a slideshow; only the end card may hold." },
+    { "id": "has-audio", "path": "has_audio", "op": "==", "value": true, "severity": "must", "why": "Motion without sound looks unfinished." },
+    { "id": "length", "path": "duration", "op": "between", "value": [6, 60], "severity": "should", "why": "Social cut-downs: 6-15 s bumpers, 20-40 s launches; past 60 s retention falls off." }
+  ]
+}
