@@ -50,11 +50,11 @@ export const EndCardScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={2} durationInFrames={30} layout="none">
-            <Sfx src="sfx/sky-chime.wav" volume={0.32} />
+            <Sfx src="library/sfx/sky-chime.wav" volume={0.32} />
           </Sequence>
           {scene.cta ? (
             <Sequence from={ctaAt} durationInFrames={14} layout="none">
-              <Sfx src="sfx/pop.wav" volume={0.4} />
+              <Sfx src="library/sfx/pop.wav" volume={0.4} />
             </Sequence>
           ) : null}
         </>

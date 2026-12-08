@@ -16,6 +16,7 @@ import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { findObject } from "./library.mjs";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
 import { loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
 
@@ -270,19 +271,38 @@ export function brandNameOf(slug, dir) {
   return name && name.split(/\s+/).length <= 3 ? name : slug;
 }
 
-/** The product's brand: its name, plus its own mark when public/brands/<name>/logo-mark.svg exists. */
+/**
+ * The product's brand for the video: its name, plus what public/brands/<key>/ holds for it.
+ * brand.json (made by scripts/brand/brand-kit.mjs, checked by a person) gives the logo and the brand
+ * colour; an older hand-placed logo-mark.svg still works. <key> is "acme-ledger" or "acmeledger".
+ */
 export function brandKit(name) {
-  const key = String(name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const rel = `brands/${key}/logo-mark.svg`;
-  const file = path.join(ROOT, "public", rel);
-  if (!key || !fs.existsSync(file)) return { name };
-  const vb = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(fs.readFileSync(file, "utf8"));
-  const aspect = vb ? Math.round((Number(vb[1]) / Number(vb[2])) * 10000) / 10000 : 1.18;
-  return { name, logo: rel, logoAspect: aspect };
+  const lower = String(name || "").toLowerCase();
+  const keys = [...new Set([lower.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), lower.replace(/[^a-z0-9]/g, "")])].filter(Boolean);
+  for (const key of keys) {
+    const kit = readJSON(path.join(ROOT, "public", "brands", key, "brand.json"));
+    if (kit) {
+      const accent = kit.colors?.accent?.hex;
+      return {
+        name,
+        ...(kit.logo && fs.existsSync(path.join(ROOT, "public", kit.logo)) ? { logo: kit.logo, logoAspect: kit.logoAspect ?? 1.18 } : {}),
+        // A monochrome brand has no colour to lend; the scenes keep their own accent.
+        ...(accent && !kit.colors.mono ? { uiAccent: accent } : {}),
+      };
+    }
+    const rel = `brands/${key}/logo-mark.svg`;
+    const file = path.join(ROOT, "public", rel);
+    if (!fs.existsSync(file)) continue;
+    const vb = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(fs.readFileSync(file, "utf8"));
+    const aspect = vb ? Math.round((Number(vb[1]) / Number(vb[2])) * 10000) / 10000 : 1.18;
+    return { name, logo: rel, logoAspect: aspect };
+  }
+  return { name };
 }
 
 export function topLevel(project, sb, brandName) {
   const slug = project.slug;
+  const brand = brandKit(brandName);
   const own = readJSON(path.join(ROOT, "examples", `${slug}.json`));
   const story = sb.story || {};
   const base = own
@@ -293,7 +313,7 @@ export function topLevel(project, sb, brandName) {
         // Voice engine per project: Kokoro (default, fastest) or Chatterbox's built-in voice (more expressive).
         ...(project.voice === "chatterbox" ? { tts: "chatterbox", voicePrompt: "builtin" } : { tts: "kokoro", voiceSpeaker: "af_heart" }),
         theme: "studio-light",
-        accent: "#2563EB",
+        accent: brand.uiAccent || "#2563EB",
         autoContrast: false,
         pacing: "balanced",
         emotion: "crisp",
@@ -306,8 +326,8 @@ export function topLevel(project, sb, brandName) {
         sfx: true,
         voiceLeadSec: 0.25,
         sfxMix: "under-voice",
-        brand: brandKit(brandName),
-        music: { track: "music/space-120bpm.wav", volume: 0.3, duckVolume: 0.11 },
+        brand,
+        music: { track: "library/music/space-120bpm.wav", volume: 0.3, duckVolume: 0.11 },
       };
   return { title: `${brandName} — ${story.message || "launch"}`.slice(0, 120), ...base, aspect: story.format || base.aspect };
 }
@@ -401,7 +421,8 @@ export function objectSubject(prompt) {
  * Deterministic finishing rules applied to every assembled script (they never change the approved words):
  * - pauses depend on position: short between scenes, a held beat only on the last scene;
  * - an end-card that opens the video is a title (no button) and runs short;
- * - every object-line object gets the one house style (clay-glass, cut out and trimmed);
+ * - every object-line object gets the one house style (clay-glass, cut out and trimmed), and an object the
+ *   library already has (public/library/objects, matched by name) is reused instead of generated;
  * - the branch graph is enlarged when it sits among the light metaphor scenes, and plays its rewind
  *   only when its own line talks about going back (a beat the voice never mentions reads as out of sync);
  * - the closing end-card always has a button (the story's call to action when the writer left it out);
@@ -424,7 +445,7 @@ const LAYOUTS = ["right", "left", "center"];
 const MOTIONS = ["float", "swing", "tilt"];
 const pickOther = (list, want, avoid) => (want && want !== avoid && list.includes(want) ? want : list.find((x) => x !== avoid));
 
-export function polish(script, { cta = "", brand = "" } = {}) {
+export function polish(script, { cta = "", brand = "", useLibrary = true } = {}) {
   const scenes = script.scenes;
   const metaphor = scenes.some((s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor");
   let prevTone = "";
@@ -450,7 +471,14 @@ export function polish(script, { cta = "", brand = "" } = {}) {
     }
     if (s.type === "object-line" && s.objectAiImage) {
       const o = s.objectAiImage;
-      s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
+      // The library already has this exact object in the house style: reuse it instead of generating one.
+      const hit = useLibrary && findObject(objectSubject(o.prompt));
+      if (hit) {
+        s.objectImage = hit.file;
+        delete s.objectAiImage;
+      } else {
+        s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
+      }
     }
     if (s.type === "branch-graph" && metaphor && s.zoom === undefined) s.zoom = 1.12;
     if (s.type === "branch-graph" && s.rewindLabel && !REWIND_WORDS.test(String(s.say || ""))) delete s.rewindLabel;

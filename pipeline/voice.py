@@ -33,10 +33,10 @@ from sfx import ensure_music_pack, ensure_sfx_pack
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # repo root (this file lives in pipeline/)
 DEFAULT_INPUT_JSON = BASE_DIR / "video.json"
-DEFAULT_RESOLVED_JSON = BASE_DIR / "public" / "video.resolved.json"
+DEFAULT_RESOLVED_JSON = BASE_DIR / "public" / "build" / "video.resolved.json"
 VOICES_DIR = BASE_DIR / "voices"
 PREPARED_VOICES_DIR = VOICES_DIR / ".prepared"
-AUDIO_DIR = BASE_DIR / "public" / "audio"
+AUDIO_DIR = BASE_DIR / "public" / "build" / "voice"  # this video's voice lines (never published)
 CACHE_JSON = AUDIO_DIR / ".cache.json"
 # Multi-take qwen3 lines: every take + its scores, for listening to the runners-up.
 # Kept out of public/ so takes are not copied into every Remotion bundle.
@@ -98,7 +98,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--resolved-out",
         default=str(DEFAULT_RESOLVED_JSON),
-        help="Output resolved JSON path (default: public/video.resolved.json).",
+        help="Output resolved JSON path (default: public/build/video.resolved.json).",
     )
     parser.add_argument(
         "--scene",
@@ -1242,7 +1242,7 @@ def main(argv: list[str] | None = None) -> int:
         seconds = round(duration + tail_pad, 3)
 
         resolved_scene = dict(scene)
-        resolved_scene["audio"] = f"audio/{filename}"
+        resolved_scene["audio"] = f"build/voice/{filename}"
         resolved_scene["audioDuration"] = round(duration, 3)
         resolved_scene["seconds"] = seconds
         if item.get("wordTimings"):
@@ -1251,7 +1251,7 @@ def main(argv: list[str] | None = None) -> int:
 
         cache[filename] = {
             "hash": item["cache_key"],
-            "audio": f"audio/{filename}",
+            "audio": f"build/voice/{filename}",
             "audioDuration": round(duration, 3),
             "wordTimings": item.get("wordTimings"),
         }

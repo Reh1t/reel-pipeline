@@ -1,6 +1,6 @@
 """Fail before rendering if any AI asset spec has no resolved file.
 
-  python scripts/qa/preflight.py [public/video.resolved.json]
+  python scripts/qa/preflight.py [public/build/video.resolved.json]
 
 Every aiImage / aiVideo / wallpaperAiImage / mascotAiImage / orbAiVideo in the resolved script
 must have its target field (as assets.py binds it) pointing at a file under public/. Without this,
@@ -47,7 +47,7 @@ def walk(node, where: str, problems: list[str]) -> None:
 
 
 def main() -> None:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else PUBLIC / "video.resolved.json"
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else PUBLIC / "build" / "video.resolved.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     problems: list[str] = []
     for i, scene in enumerate(data.get("scenes", [])):

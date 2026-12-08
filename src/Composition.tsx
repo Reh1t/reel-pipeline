@@ -54,6 +54,7 @@ import { SkyOpenerScene } from "./scenes/SkyOpenerScene";
 import { SkyRailScene } from "./scenes/SkyRailScene";
 import { SpatialDesktopScene } from "./scenes/SpatialDesktopScene";
 import { SplitScene } from "./scenes/SplitScene";
+import { libraryPath } from "./assetPath";
 import { StatScene } from "./scenes/StatScene";
 import { TerminalScene } from "./scenes/TerminalScene";
 import { TimelineScene } from "./scenes/TimelineScene";
@@ -91,12 +92,12 @@ function resolveMusicSettings(music: MusicConfig | undefined): {
   if (!music) return null;
   if (typeof music === "string") {
     const trimmed = music.trim();
-    return trimmed ? { track: trimmed, volume: 0.16, duckVolume: 0.045 } : null;
+    return trimmed ? { track: libraryPath(trimmed), volume: 0.16, duckVolume: 0.045 } : null;
   }
   const track = music.track?.trim();
   if (!track) return null;
   return {
-    track,
+    track: libraryPath(track),
     volume: typeof music.volume === "number" ? music.volume : 0.16,
     duckVolume: typeof music.duckVolume === "number" ? music.duckVolume : 0.045,
   };
@@ -156,7 +157,7 @@ export const calculateReelMetadata: CalculateMetadataFunction<ReelProps> = async
 
   if (isPlaceholderScript) {
     try {
-      const response = await fetch(staticFile("video.resolved.json"), {
+      const response = await fetch(staticFile("build/video.resolved.json"), {
         signal: abortSignal,
       });
       if (response.ok) {
@@ -582,16 +583,16 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
               (() => {
                 const sfxAsset =
                   transition === "white-flash"
-                    ? { file: "sfx/white-flash.wav", frames: 22, vol: 0.78, at: 0 }
+                    ? { file: "library/sfx/white-flash.wav", frames: 22, vol: 0.78, at: 0 }
                     : transition === "macro-pull"
-                      ? { file: "sfx/macro-pull.wav", frames: 26, vol: 0.78, at: 0 }
+                      ? { file: "library/sfx/macro-pull.wav", frames: 26, vol: 0.78, at: 0 }
                       : transition === "blur-swipe"
-                        ? { file: "sfx/blur-swipe.wav", frames: 18, vol: 0.82, at: 0 }
+                        ? { file: "library/sfx/blur-swipe.wav", frames: 18, vol: 0.82, at: 0 }
                         : transition === "orb-zoom"
-                          ? { file: "sfx/lens-swell.wav", frames: 28, vol: 0.8, at: 0 }
+                          ? { file: "library/sfx/lens-swell.wav", frames: 28, vol: 0.8, at: 0 }
                           : transition === "pop"
-                            ? { file: "sfx/pop.wav", frames: 14, vol: 0.7, at: orbLeadFrames }
-                            : { file: "sfx/whoosh.wav", frames: 16, vol: 0.76, at: orbLeadFrames };
+                            ? { file: "library/sfx/pop.wav", frames: 14, vol: 0.7, at: orbLeadFrames }
+                            : { file: "library/sfx/whoosh.wav", frames: 16, vol: 0.76, at: orbLeadFrames };
                 return (
                   <Sequence from={sfxAsset.at} durationInFrames={sfxAsset.frames} layout="none">
                     <Audio
@@ -618,7 +619,7 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                     layout="none"
                   >
                     <Audio
-                      src={staticFile(`sfx/${cue.name}.wav`)}
+                      src={staticFile(`library/sfx/${cue.name}.wav`)}
                       volume={
                         underVoice
                           ? (f) =>

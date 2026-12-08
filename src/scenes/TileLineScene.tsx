@@ -45,7 +45,7 @@ export const TileLineScene: React.FC<{
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: tone.bg, fontFamily: INTER_FONT }}>
       {sfxEnabled ? (
         <Sequence from={1} durationInFrames={24} layout="none">
-          <Sfx src="sfx/droplet-pop.wav" volume={0.3} />
+          <Sfx src="library/sfx/droplet-pop.wav" volume={0.3} />
         </Sequence>
       ) : null}
       <div

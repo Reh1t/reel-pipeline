@@ -24,7 +24,7 @@
     "logoAspect": 1.0
   },
   "music": {
-    "track": "music/space-120bpm.wav",
+    "track": "library/music/space-120bpm.wav",
     "volume": 0.3,
     "duckVolume": 0.11
   },

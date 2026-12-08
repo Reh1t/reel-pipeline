@@ -7,6 +7,8 @@
  *                                    (= new + research + draft + review)
  *   node scripts/studio.mjs new      --product <url> [--info] [--idea] [--reference] [--name]
  *   node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
+ *   node scripts/studio.mjs brand    <slug> [--logo f] [--colors "#a,#b"] [--font F] [--images …]   the product's logo,
+ *                                    colours and fonts -> public/brands/<key>/ (start runs it once; check review.png)
  *   node scripts/studio.mjs draft    <slug> [--model qwen3.5:9b] [--revise] [--catalog-only]   (catalog-only: no "new" scenes)
  *   node scripts/studio.mjs preview  <slug> [--scene N]   one still per scene (no voice, no AI images), shown on the review page
  *   node scripts/studio.mjs review   <slug> [--port 4317]     approve / edit / request changes in the browser
@@ -23,7 +25,8 @@
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { composeScreens } from "./studio/compose.mjs";
+import fs from "node:fs";
+import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
@@ -40,6 +43,8 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                                          research + storyboard + stills + review page
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4317)
   node scripts/studio.mjs status   <slug>                where the project is
+  node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …]
+                                                         the product's logo, colours, fonts (check review.png)
   node scripts/studio.mjs draft    <slug> [--revise]     (re)write the storyboard with the local model
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
@@ -146,6 +151,20 @@ function qa(slug) {
   return status ?? 1;
 }
 
+/** scripts/brand/brand-kit.mjs for this project; extra arguments (--logo, --colors…) pass through. */
+function runBrandKit(slug, extra = []) {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "brand", "brand-kit.mjs"), "--project", slug, ...extra], { cwd: ROOT, stdio: "inherit" });
+  return r.status ?? 1;
+}
+
+/** First run only: a kit the user already checked or edited is never overwritten. */
+function brandKitOnce(slug) {
+  const name = brandNameOf(slug, projectDir(slug));
+  const key = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (fs.existsSync(path.join(ROOT, "public", "brands", key, "brand.json"))) return;
+  if (runBrandKit(slug) !== 0) console.error("[brand] kit skipped; run: node scripts/studio.mjs brand " + slug);
+}
+
 async function main() {
   switch (cmd) {
     case "new":
@@ -162,6 +181,7 @@ async function main() {
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;
       await research(p.slug, { maxPages: Number(args.pages) || 4 });
+      brandKitOnce(p.slug);
       await draft(p.slug, { model: args.model || "qwen3.5:9b", catalogOnly: Boolean(args["catalog-only"]), look: args.look || "" });
       try {
         await renderPreviews(p.slug, {});
@@ -177,6 +197,11 @@ async function main() {
       const idx = await research(slug, { maxPages: Number(args.pages) || 4, skipReference: Boolean(args["no-reference"]) });
       console.log(`Sources: ${idx.sources.map((s) => `${s.id} ${s.url || s.title}`).join(" · ")}${idx.reference ? " · reference analyzed" : ""}`);
       return;
+    }
+    case "brand": {
+      const slug = need(slugArg, "<slug>");
+      loadProject(slug);
+      process.exit(runBrandKit(slug, process.argv.slice(4)));
     }
     case "draft": {
       const slug = need(slugArg, "<slug>");

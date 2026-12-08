@@ -140,8 +140,8 @@ need to keep it running. It expects ComfyUI's own venv at `$COMFYUI_DIR/.venv`, 
 | `ltxv-2b-0.9.8-distilled-fp8.safetensors` | `checkpoints/` | motion loops (LTX-Video), only scenes that ask for one |
 | `t5-v1_1-xxl-encoder-Q4_K_M.gguf` | `text_encoders/` | LTX-Video text encoder |
 
-Generated images are cached in `public/generated/` (keyed by their prompt and settings), so rebuilding a
-video doesn't regenerate them.
+Generated images are cached in `public/build/images/` (keyed by their prompt and settings), so rebuilding a
+video doesn't regenerate them. Objects the [library](#reusable-library) already has are never generated.
 
 **Voices.** Kokoro is the default narrator (fast, clear). For a more expressive read, install
 `chatterbox-tts` (MIT) into `.venv` and start the project with `--voice chatterbox`: it uses Chatterbox's
@@ -175,6 +175,7 @@ node scripts/studio.mjs doctor
 node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
 node scripts/studio.mjs new      --product <url> [--info] [--brand] [--idea] [--reference] [--name]     (create only)
 node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
+node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink,#bg"] [--font "Heading,Body"] [--images …]
 node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only] [--model qwen3.5:9b]
 node scripts/studio.mjs compose  <slug> [--scene N] [--all]
 node scripts/studio.mjs preview  <slug> [--scene N]
@@ -201,6 +202,51 @@ npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick 
 
 ---
 
+## Brand kit: the product's look
+
+A video should look like the product it's about. Right after research, `start` builds a brand kit for
+the product in `public/brands/<name>/`: its logo (as a transparent mark), brand colour, ink and background
+colours, and fonts, each with where it came from. Only the product's own site is read.
+
+```bash
+node scripts/studio.mjs brand <slug>                                          # again, for a studio project
+node scripts/brand/brand-kit.mjs --name "Acme" --url https://acme.example      # any product
+node scripts/brand/brand-kit.mjs --name "Acme" --logo icon.png --images out/recordings/*.png   # an app, no site
+```
+
+Open `review.png` in that folder and check it: the logo on light and dark, the colours, the fonts. Fix
+anything with `--logo`, `--colors` or `--font` (or edit `brand.json`). An app icon is fine as `--logo`:
+its plate is removed and the mark kept. Brand fonts that aren't bundled render as the closest bundled font.
+Agents follow [`skills/brand-kit/SKILL.md`](./skills/brand-kit/SKILL.md).
+
+## Reusable library
+
+`public/library/` holds building blocks any video can reuse, all made by this project and free to use
+(MIT):
+
+| Folder | What | Made by |
+| --- | --- | --- |
+| `sfx/` | 16 sound effects: whoosh, pop, click, key, chime, stamp… | synthesized in code (`pipeline/sfx.py`) |
+| `music/` | 3 music beds (120 BPM launch, open "space", minimal pulse) | synthesized in code |
+| `backgrounds/` | skies, painted landscapes, studio backdrops, silk waves | FLUX.2 klein, prompts recorded |
+| `objects/` | 3D objects cut out on transparency: box, folder, padlock, shield, hourglass… | FLUX.2 klein, prompts recorded |
+| `clips/` | short motion loops (empty for now) | |
+
+`library.json` lists every item with what it is, how it was made and its license. When a storyboard
+asks for an object the library has (matched by name: "a cardboard box" → `objects/box.png`), the studio
+uses it instead of generating one. Use any item in a `video.json` by its path, e.g.
+`"objectImage": "library/objects/padlock.png"`.
+
+```bash
+node scripts/library.mjs list [objects]
+node scripts/library.mjs add my-box.png --kind objects --names "box,parcel" --tags "storage" --about "Open box." --license MIT
+node scripts/library.mjs check
+```
+
+Add only what any video could reuse and that you made or may share. One video's voice, product
+screenshots and generated images go to `public/build/`, which is rebuilt for every video and never
+published.
+
 ## Recording a mobile app
 
 For app launch videos, film the real app in the free Android Emulator on this computer:
@@ -225,12 +271,19 @@ scripts/studio/scene-catalog.json  what each scene can show and prove (the write
 scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
 scripts/audio/                     score.py: music arranged to the story
 pipeline/                          voice.py (voice + word timing), assets.py (ComfyUI FLUX/LTX, cached), sfx.py, clips.py
+scripts/brand/                     brand-kit.mjs + pixels.py: the product's logo, colours and fonts
+scripts/library.mjs                list / add / check the reusable library
+scripts/device/                    android.mjs: film an app in the Android Emulator
+skills/                            instructions for coding agents (brand-kit)
 make.ps1 / make.sh                 voice -> assets -> music -> preflight -> render -> master, for one video.json
 src/                               Remotion scenes and composition
 examples/                          hand-written video.json examples (fictional "Acme" products)
 recipes/                           frozen art direction for a look (scene order, slots, timing)
 brand/                             NollaFrame logo, profile photos and the script that makes them
-public/                            fonts, the demo brands' logos, music beds (generated audio/images stay local)
+public/library/                    reusable sound effects, music, backgrounds, objects, clips (+ library.json)
+public/brands/                     brand kits (only the demo and NollaFrame are published)
+public/fonts/                      bundled fonts (OFL)
+public/build/                      one video's voice, images, clips, score and video.resolved.json (never published)
 ```
 
 ---
@@ -258,6 +311,7 @@ licenses, and some differ by size or version. Check each before commercial use:
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | runs FLUX/LTX (separate process, not bundled) | GPL-3.0 |
 | [Remotion](https://www.remotion.dev/docs/license) | rendering | free for individuals and companies up to 3 people; larger companies need a company license |
 | Fonts in `public/fonts/` | typography | SIL OFL 1.1 ([details](./public/fonts/OFL.md)) |
+| `public/library/` | reusable sound effects, music, backgrounds, objects | MIT, made by this project (see `library.json`) |
 
 **What is the reference video used for?** Measuring style only: pace, cut rate, hook timing, light/dark
 rhythm. Its frames and audio are never put in your video. Don't commit reference videos or their frames.

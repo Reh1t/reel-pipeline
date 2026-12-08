@@ -135,13 +135,13 @@ export const CustomizerSplitScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={6} durationInFrames={14} layout="none">
-            <Sfx src={"sfx/droplet-pop.wav"} volume={0.68} />
+            <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={Math.max(0, switchFrame)} durationInFrames={14} layout="none">
-            <Sfx src={"sfx/ui-tick.wav"} volume={0.76} />
+            <Sfx src={"library/sfx/ui-tick.wav"} volume={0.76} />
           </Sequence>
           <Sequence from={Math.round(durationInFrames * 0.4)} durationInFrames={14} layout="none">
-            <Sfx src={"sfx/droplet-pop.wav"} volume={0.7} />
+            <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.7} />
           </Sequence>
         </>
       ) : null}

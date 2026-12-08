@@ -13,7 +13,7 @@ from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # repo root (this file lives in pipeline/)
 PUBLIC_DIR = BASE_DIR / "public"
-CLIPS_DIR = PUBLIC_DIR / "clips"
+CLIPS_DIR = PUBLIC_DIR / "build" / "clips"  # this video's staged clips (never published)
 CACHE_JSON = CLIPS_DIR / ".cache.json"
 
 VIDEO_EXTS = {
@@ -74,7 +74,7 @@ def find_local_media_path(raw_ref: str, script_dir: Path | None = None) -> Path:
         if path.is_file():
             return path.resolve()
     raise FileNotFoundError(
-        f"Clip media file not found: '{raw_ref}'. Place it under public/clips/ or pass a valid relative/absolute path."
+        f"Clip media file not found: '{raw_ref}'. Place it under public/build/clips/ or pass a valid relative/absolute path."
     )
 
 
@@ -114,7 +114,7 @@ def prepare_media_ref(
     script_dir: Path | None = None,
     cache: dict[str, Any] | None = None,
 ) -> str:
-    """Stage/normalize any local video or image into public/clips/ and return a public-relative path."""
+    """Stage/normalize any local video or image into public/build/clips/ and return a public-relative path."""
     ref = raw_ref.strip()
     if not ref or is_remote_url(ref):
         return ref
@@ -180,7 +180,7 @@ def prepare_media_ref(
                 check=True,
             )
         else:
-            print(f"Preparing clip for Remotion playback: {src_path.name} -> public/clips/{dest_name}")
+            print(f"Preparing clip for Remotion playback: {src_path.name} -> public/build/clips/{dest_name}")
             subprocess.run(
                 [
                     "ffmpeg",
@@ -273,9 +273,9 @@ def prepare_scenes_clips(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Stage and normalize local video clips into public/clips/.")
+    parser = argparse.ArgumentParser(description="Stage and normalize local video clips into public/build/clips/.")
     parser.add_argument("--script", default=str(BASE_DIR / "video.json"), help="Input script JSON.")
-    parser.add_argument("--resolved-out", default=str(PUBLIC_DIR / "video.resolved.json"), help="Resolved JSON to patch.")
+    parser.add_argument("--resolved-out", default=str(PUBLIC_DIR / "build" / "video.resolved.json"), help="Resolved JSON to patch.")
     args = parser.parse_args(argv)
 
     script_path = Path(args.script)

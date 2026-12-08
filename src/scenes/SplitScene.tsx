@@ -217,7 +217,7 @@ export const SplitScene: React.FC<{
     >
       {sfxEnabled ? (
         <Sequence from={t1} durationInFrames={8} layout="none">
-          <Audio src={staticFile("sfx/whoosh.wav")} volume={0.16} />
+          <Audio src={staticFile("library/sfx/whoosh.wav")} volume={0.16} />
         </Sequence>
       ) : null}
 

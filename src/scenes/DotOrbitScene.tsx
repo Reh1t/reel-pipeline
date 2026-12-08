@@ -97,10 +97,10 @@ export const DotOrbitScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={Math.max(0, morphStart)} durationInFrames={12} layout="none">
-            <Sfx src={"sfx/ui-tick.wav"} volume={0.74} />
+            <Sfx src={"library/sfx/ui-tick.wav"} volume={0.74} />
           </Sequence>
           <Sequence from={Math.max(0, Math.round((morphStart + morphEnd) * 0.5))} durationInFrames={12} layout="none">
-            <Sfx src={"sfx/ui-tick.wav"} volume={0.68} />
+            <Sfx src={"library/sfx/ui-tick.wav"} volume={0.68} />
           </Sequence>
         </>
       ) : null}

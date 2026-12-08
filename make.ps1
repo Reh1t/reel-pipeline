@@ -27,7 +27,7 @@ try {
         throw "Script file not found at $ScriptPath."
     }
 
-    $ResolvedJson = Join-Path $ProjectDir "public\video.resolved.json"
+    $ResolvedJson = Join-Path $ProjectDir "public\build\video.resolved.json"
 
     if (-not $NoVoice) {
         Write-Host "==> [1/3] Generating voiceover, captions & SFX for $Script..." -ForegroundColor Cyan

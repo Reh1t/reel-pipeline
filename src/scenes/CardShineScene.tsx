@@ -72,7 +72,7 @@ export const CardShineScene: React.FC<{
     >
       {sfxEnabled ? (
         <Sequence from={10} durationInFrames={10} layout="none">
-          <Audio src={staticFile("sfx/whoosh.wav")} volume={0.14} />
+          <Audio src={staticFile("library/sfx/whoosh.wav")} volume={0.14} />
         </Sequence>
       ) : null}
 

@@ -144,7 +144,7 @@ const LockupOutro: React.FC<{
         <>
           {hasLeadLockup ? (
             <Sequence from={2} durationInFrames={22} layout="none">
-              <Sfx src={"sfx/sky-chime.wav"} volume={0.68} />
+              <Sfx src={"library/sfx/sky-chime.wav"} volume={0.68} />
             </Sequence>
           ) : null}
           <Sequence
@@ -152,7 +152,7 @@ const LockupOutro: React.FC<{
             durationInFrames={36}
             layout="none"
           >
-            <Sfx src={"sfx/lockup-chime.wav"} volume={0.82} />
+            <Sfx src={"library/sfx/lockup-chime.wav"} volume={0.82} />
           </Sequence>
         </>
       ) : null}
@@ -452,7 +452,7 @@ export const LogoDrawScene: React.FC<{
     >
       {sfxEnabled ? (
         <Sequence from={drawEnd} durationInFrames={14} layout="none">
-          <Sfx src={"sfx/chime.wav"} volume={0.18} />
+          <Sfx src={"library/sfx/chime.wav"} volume={0.18} />
         </Sequence>
       ) : null}
 

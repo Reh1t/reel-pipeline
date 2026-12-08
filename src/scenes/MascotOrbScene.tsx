@@ -82,10 +82,10 @@ export const MascotOrbScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={3} durationInFrames={14} layout="none">
-            <Sfx src={"sfx/droplet-pop.wav"} volume={0.72} />
+            <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.72} />
           </Sequence>
           <Sequence from={Math.max(0, orbStartFrame - 3)} durationInFrames={26} layout="none">
-            <Sfx src={"sfx/lens-swell.wav"} volume={0.82} />
+            <Sfx src={"library/sfx/lens-swell.wav"} volume={0.82} />
           </Sequence>
         </>
       ) : null}

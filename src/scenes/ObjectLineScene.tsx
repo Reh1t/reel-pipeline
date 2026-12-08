@@ -77,7 +77,7 @@ export const ObjectLineScene: React.FC<{
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: tone.bg, fontFamily: INTER_FONT }}>
       {sfxEnabled ? (
         <Sequence from={1} durationInFrames={24} layout="none">
-          <Sfx src="sfx/lens-swell.wav" volume={0.32} />
+          <Sfx src="library/sfx/lens-swell.wav" volume={0.32} />
         </Sequence>
       ) : null}
       <div

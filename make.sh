@@ -44,7 +44,7 @@ if [[ ! -f "$SCRIPT" ]]; then
   exit 1
 fi
 
-RESOLVED="${PROJECT_DIR}/public/video.resolved.json"
+RESOLVED="${PROJECT_DIR}/public/build/video.resolved.json"
 START=$(date +%s)
 
 if [[ "$NO_VOICE" -eq 0 ]]; then

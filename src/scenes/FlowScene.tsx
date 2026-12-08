@@ -180,7 +180,7 @@ export const FlowScene: React.FC<{
                 durationInFrames={8}
                 layout="none"
               >
-                <Audio src={staticFile("sfx/pop.wav")} volume={0.15} />
+                <Audio src={staticFile("library/sfx/pop.wav")} volume={0.15} />
               </Sequence>
             ) : null,
           )

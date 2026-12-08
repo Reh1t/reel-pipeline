@@ -1,7 +1,7 @@
 """Render voice / sfx / music stems of the current resolved video (audio-only, fast).
 
-Uses Remotion input props, so neither src/ nor public/video.resolved.json is modified.
-  .venv/Scripts/python.exe scripts/qa/stems.py <out_dir> [--resolved public/video.resolved.json]
+Uses Remotion input props, so neither src/ nor public/build/video.resolved.json is modified.
+  .venv/Scripts/python.exe scripts/qa/stems.py <out_dir> [--resolved public/build/video.resolved.json]
 
 Writes <out_dir>/stem-voice.wav, stem-sfx.wav, stem-music.wav (pre-loudnorm, same gain as the mix).
 """
@@ -34,7 +34,7 @@ def variant(script: dict, voice: bool, sfx: bool, music: bool) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("out", type=Path)
-    ap.add_argument("--resolved", type=Path, default=ROOT / "public" / "video.resolved.json")
+    ap.add_argument("--resolved", type=Path, default=ROOT / "public" / "build" / "video.resolved.json")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     script = json.loads(a.resolved.read_text(encoding="utf-8"))

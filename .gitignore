@@ -12,7 +12,7 @@ __pycache__/
 .env
 .env.*
 
-# ---- Voice samples & generated media (never commit voices or renders) --------
+# ---- Voice samples & per-video media (never commit voices or renders) --------
 my_voice.*
 voices/
 *.m4a
@@ -20,12 +20,12 @@ voices/
 *.wav
 *.mp4
 !.github/media/*.mp4
-public/audio/
-public/clips/
-public/generated/
-public/sfx/
-public/music/score-*.wav
-public/video.resolved.json
+# public/build/: one video's voice lines, generated images, staged clips, arranged score and
+# video.resolved.json. Rebuilt for every video, never published.
+public/build/
+# public/library/: the reusable kit (sound effects, music beds, backgrounds, objects, clips). Published.
+!public/library/**/*.wav
+!public/library/**/*.mp4
 
 # ---- Outputs, logs, OS files ------------------------------------------------
 out/
@@ -38,7 +38,7 @@ docs/
 qa/runs/
 qa/golden/*
 !qa/golden/README.md
-brand-kit/
+/brand-kit/
 
 # ---- Coding-agent files (the studio itself never needs them) ----------------
 .agents/

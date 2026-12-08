@@ -74,10 +74,10 @@ export const NotesHighlightScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={3} durationInFrames={16} layout="none">
-            <Sfx src={"sfx/whoosh.wav"} volume={0.62} />
+            <Sfx src={"library/sfx/whoosh.wav"} volume={0.62} />
           </Sequence>
           <Sequence from={Math.max(0, sweepStart - 2)} durationInFrames={22} layout="none">
-            <Sfx src={"sfx/marker-zip.wav"} volume={0.78} />
+            <Sfx src={"library/sfx/marker-zip.wav"} volume={0.78} />
           </Sequence>
         </>
       ) : null}

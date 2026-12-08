@@ -436,22 +436,22 @@ export const SpatialDesktopScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={k1 + 20} durationInFrames={12} layout="none">
-            <Sfx src={"sfx/daw-kick.wav"} volume={0.74} />
+            <Sfx src={"library/sfx/daw-kick.wav"} volume={0.74} />
           </Sequence>
           <Sequence from={k1 + 26} durationInFrames={12} layout="none">
-            <Sfx src={"sfx/droplet-pop.wav"} volume={0.68} />
+            <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={k2} durationInFrames={16} layout="none">
-            <Sfx src={"sfx/whoosh.wav"} volume={0.68} />
+            <Sfx src={"library/sfx/whoosh.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={k2 + 22} durationInFrames={12} layout="none">
-            <Sfx src={"sfx/ui-tick.wav"} volume={0.72} />
+            <Sfx src={"library/sfx/ui-tick.wav"} volume={0.72} />
           </Sequence>
           <Sequence from={k3} durationInFrames={16} layout="none">
-            <Sfx src={"sfx/whoosh.wav"} volume={0.68} />
+            <Sfx src={"library/sfx/whoosh.wav"} volume={0.68} />
           </Sequence>
           <Sequence from={k3 + 18} durationInFrames={22} layout="none">
-            <Sfx src={"sfx/sky-chime.wav"} volume={0.62} />
+            <Sfx src={"library/sfx/sky-chime.wav"} volume={0.62} />
           </Sequence>
         </>
       ) : null}

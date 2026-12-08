@@ -55,7 +55,7 @@ function buildProductLaunch() {
     fullBleed: true,
     sfx: true,
     music: {
-      track: "music/launch-120bpm.wav",
+      track: "library/music/launch-120bpm.wav",
       volume: 0.3,
       duckVolume: 0.11,
     },
@@ -217,7 +217,7 @@ function buildComparison() {
       {
         type: "clip",
         layout: compareClip ? "split-video" : "window",
-        src: clip || "generated/demo.mp4",
+        src: clip || "build/images/demo.mp4",
         compareSrc: compareClip || undefined,
         title: `${title} Showcase`,
         label: "New Build",

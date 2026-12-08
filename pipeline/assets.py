@@ -19,7 +19,7 @@ from typing import Any
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # repo root (this file lives in pipeline/)
 PUBLIC_DIR = BASE_DIR / "public"
-GENERATED_DIR = PUBLIC_DIR / "generated"
+GENERATED_DIR = PUBLIC_DIR / "build" / "images"  # this video's generated images (never published)
 CACHE_JSON = GENERATED_DIR / ".cache.json"
 
 def _find_comfy_dir() -> Path:

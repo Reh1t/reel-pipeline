@@ -82,7 +82,7 @@ export const ChatScene: React.FC<{
               layout="none"
             >
               <Audio
-                src={staticFile(m.stamp ? "sfx/stamp.wav" : "sfx/pop.wav")}
+                src={staticFile(m.stamp ? "library/sfx/stamp.wav" : "library/sfx/pop.wav")}
                 volume={0.18}
               />
             </Sequence>

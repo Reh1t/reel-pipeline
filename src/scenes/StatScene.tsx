@@ -274,7 +274,7 @@ export const StatScene: React.FC<{
       >
         {sfxEnabled ? (
           <Sequence from={countDuration} durationInFrames={10} layout="none">
-            <Audio src={staticFile("sfx/pop.wav")} volume={0.2} />
+            <Audio src={staticFile("library/sfx/pop.wav")} volume={0.2} />
           </Sequence>
         ) : null}
 
@@ -516,7 +516,7 @@ export const StatScene: React.FC<{
     >
       {sfxEnabled ? (
         <Sequence from={countDuration} durationInFrames={10} layout="none">
-          <Audio src={staticFile("sfx/pop.wav")} volume={0.2} />
+          <Audio src={staticFile("library/sfx/pop.wav")} volume={0.2} />
         </Sequence>
       ) : null}
 

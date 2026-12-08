@@ -105,19 +105,19 @@ export const FinderInfoScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={2} durationInFrames={16} layout="none">
-            <Sfx src="sfx/whoosh.wav" volume={0.5} />
+            <Sfx src="library/sfx/whoosh.wav" volume={0.5} />
           </Sequence>
           <Sequence from={tRightClick} durationInFrames={8} layout="none">
-            <Sfx src="sfx/click.wav" volume={0.7} />
+            <Sfx src="library/sfx/click.wav" volume={0.7} />
           </Sequence>
           <Sequence from={tMenuClick} durationInFrames={8} layout="none">
-            <Sfx src="sfx/click.wav" volume={0.7} />
+            <Sfx src="library/sfx/click.wav" volume={0.7} />
           </Sequence>
           <Sequence from={tPanel} durationInFrames={14} layout="none">
-            <Sfx src="sfx/pop.wav" volume={0.6} />
+            <Sfx src="library/sfx/pop.wav" volume={0.6} />
           </Sequence>
           <Sequence from={Math.max(0, tSweep0 - 2)} durationInFrames={22} layout="none">
-            <Sfx src="sfx/marker-zip.wav" volume={0.72} />
+            <Sfx src="library/sfx/marker-zip.wav" volume={0.72} />
           </Sequence>
         </>
       ) : null}

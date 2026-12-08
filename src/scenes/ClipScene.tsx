@@ -151,7 +151,7 @@ export const ClipScene: React.FC<{
       >
         {sfxEnabled ? (
           <Sequence from={4} durationInFrames={8} layout="none">
-            <Audio src={staticFile("sfx/pop.wav")} volume={0.18} />
+            <Audio src={staticFile("library/sfx/pop.wav")} volume={0.18} />
           </Sequence>
         ) : null}
 
@@ -556,7 +556,7 @@ export const ClipScene: React.FC<{
     >
       {sfxEnabled && scene.callout ? (
         <Sequence from={calloutFrame} durationInFrames={8} layout="none">
-          <Audio src={staticFile("sfx/pop.wav")} volume={0.18} />
+          <Audio src={staticFile("library/sfx/pop.wav")} volume={0.18} />
         </Sequence>
       ) : null}
 

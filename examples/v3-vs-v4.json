@@ -7,7 +7,7 @@
   "headerStyle": "glass-tag",
   "sfx": true,
   "music": {
-    "track": "music/minimal-pulse.wav",
+    "track": "library/music/minimal-pulse.wav",
     "volume": 0.16,
     "duckVolume": 0.045
   },

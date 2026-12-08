@@ -21,6 +21,6 @@
 
 ## Hygiene
 - [ ] No cloud models, paid APIs or API keys
-- [ ] No generated media (`*.wav`, `*.mp4`, `out/`, `public/audio/`, `public/generated/`), voice samples, reference-video frames, or real brands' logos and facts committed
+- [ ] No generated media (`*.wav`, `*.mp4`, `out/`, `public/build/`; library additions listed in `library.json` with their license), voice samples, reference-video frames, or real brands' logos and facts committed
 
 ## Screenshots / clips

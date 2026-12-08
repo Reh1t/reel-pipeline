@@ -1,0 +1,803 @@
+{
+  "about": "Reusable building blocks for any video: sound effects, music beds, backgrounds, objects and clips. Everything here was made by this project (code or local models) and is free to use. Per-video files (voice, generated images) live in public/build/ and are never published.",
+  "items": [
+    {
+      "id": "sky-clouds",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/sky-clouds.jpg",
+      "tags": [
+        "sky",
+        "clouds",
+        "blue",
+        "bright",
+        "open",
+        "day"
+      ],
+      "about": "Bright blue sky framed by white clouds; open centre for text.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "vibrant sunlit azure blue summer sky with luminous soft volumetric 3D white cumulus cloud banks along edges, wide open airy blue sky center, apple keynote product backdrop photography, zero text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "sky-clouds-golden",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/sky-clouds-golden.jpg",
+      "tags": [
+        "sky",
+        "clouds",
+        "golden",
+        "sunset",
+        "horizon",
+        "calm"
+      ],
+      "about": "Golden-lit cloud bank on a deep blue sky.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "sweeping serene high-altitude blue sky filled with sunlit golden-white cumulus clouds drifting below soft horizon, cinematic ultra clean photography, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "painted-sky-fields",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/painted-sky-fields.jpg",
+      "tags": [
+        "painting",
+        "sky",
+        "fields",
+        "hills",
+        "blue",
+        "warm"
+      ],
+      "about": "Impressionist painting: blue sky with streaked clouds over fields.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "dreamy motion-blurred impressionist oil painting of a vivid cornflower blue sky with soft streaked white clouds, low sage green rolling hills and ochre fields along the bottom edge, fine film grain, painterly brush texture, wide open bright sky in the center, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "painted-wheat",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/painted-wheat.jpg",
+      "tags": [
+        "painting",
+        "wheat",
+        "fields",
+        "warm",
+        "ochre",
+        "calm"
+      ],
+      "about": "Impressionist painting of wheat fields and soft hills.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "motion-blurred impressionist painting of golden wheat fields and soft hills under a hazy pale sky, warm ochre, sage and dusty blue pastel tones, fine film grain, abstract minimal desktop wallpaper, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "painted-sky-hills",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/painted-sky-hills.jpg",
+      "tags": [
+        "painting",
+        "sky",
+        "hills",
+        "soft",
+        "pale"
+      ],
+      "about": "Soft painted sky with streaked clouds over distant hills.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "motion-blurred impressionist painting of a soft blue sky with streaked clouds over distant sage hills, film grain, pastel tones, minimal macOS desktop wallpaper, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "flower-sky",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/flower-sky.jpg",
+      "tags": [
+        "sky",
+        "flowers",
+        "spring",
+        "bright",
+        "fresh"
+      ],
+      "about": "Blue sky with white wildflowers along the bottom.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "dreamy bright cerulean blue sky with soft white clouds, out-of-focus white wildflowers blooming along the bottom edge, shallow depth of field, airy film photography, wide open clean sky in the center, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "flower-sky-soft",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/flower-sky-soft.jpg",
+      "tags": [
+        "sky",
+        "flowers",
+        "soft",
+        "dreamy",
+        "pastel"
+      ],
+      "about": "Soft-focus sky and blurred white flowers.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "dreamy soft-focus bright blue sky with white clouds, blurred white flowers at the bottom, airy pastel minimal wallpaper, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "soft-hills",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/soft-hills.jpg",
+      "tags": [
+        "hills",
+        "green",
+        "pastel",
+        "friendly",
+        "minimal"
+      ],
+      "about": "Stylized pastel green hills under a pale sky.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "bright cheerful abstract wallpaper of smooth rolling green hills under a sunny pale blue sky, soft stylized 3D render, pastel greens, minimal, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "sunset-hills",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/sunset-hills.jpg",
+      "tags": [
+        "sunset",
+        "hills",
+        "pink",
+        "golden",
+        "warm",
+        "playful"
+      ],
+      "about": "Stylized golden-hour sky with pink clouds over green hills.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "bright cheerful golden hour sky with soft pink and orange clouds over smooth green rolling hills, stylized clean render look, warm and happy, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "studio-pearl-blue",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/studio-pearl-blue.jpg",
+      "tags": [
+        "studio",
+        "backdrop",
+        "pearl",
+        "blue",
+        "clean",
+        "minimal"
+      ],
+      "about": "Seamless pearl and pale-blue studio backdrop with soft bokeh.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "soft ethereal pearl white and pale sky blue seamless infinite cyclorama studio mist bokeh gradient, smooth subtle studio ambient glow, completely clean empty center, zero objects, zero edges, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "studio-pearl-warm",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/studio-pearl-warm.jpg",
+      "tags": [
+        "studio",
+        "backdrop",
+        "pearl",
+        "warm",
+        "neutral",
+        "clean",
+        "minimal"
+      ],
+      "about": "Seamless warm pearl studio backdrop.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "soft warm pearl white and pale sage seamless infinite cyclorama studio mist gradient, gentle film grain, smooth ambient glow, completely clean empty center, zero objects, zero edges, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "studio-mint",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/studio-mint.jpg",
+      "tags": [
+        "studio",
+        "backdrop",
+        "mint",
+        "green",
+        "clean",
+        "minimal"
+      ],
+      "about": "Seamless mint-to-white studio backdrop.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "soft bright pale mint green and white seamless infinite cyclorama studio gradient, smooth ambient glow, completely clean empty center, zero objects, zero edges, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "studio-pale-blue",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/studio-pale-blue.jpg",
+      "tags": [
+        "studio",
+        "backdrop",
+        "blue",
+        "pale",
+        "clean",
+        "minimal"
+      ],
+      "about": "Seamless pale-blue studio mist.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "soft airy pale blue and pearl white seamless infinite cyclorama studio mist gradient, smooth ambient glow, completely clean empty center, zero objects, zero edges, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "silk-wave-blue",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/silk-wave-blue.jpg",
+      "tags": [
+        "silk",
+        "wave",
+        "abstract",
+        "blue",
+        "iridescent",
+        "wallpaper"
+      ],
+      "about": "Blue and pearl iridescent silk wave (desktop wallpaper look).",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "macOS studio sapphire blue and iridescent pearl silk abstract wave wallpaper, crisp soft daylight gradients, minimalist luxury workstation background, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "silk-wave-silver",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/silk-wave-silver.jpg",
+      "tags": [
+        "silk",
+        "wave",
+        "abstract",
+        "silver",
+        "grey",
+        "neutral",
+        "wallpaper"
+      ],
+      "about": "Silver-grey iridescent silk wave; neutral, fits monochrome brands.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "Linux studio slate grey and iridescent pearl silk abstract wave wallpaper, crisp soft daylight gradients, minimalist luxury workstation background, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "coastal-road",
+      "kind": "backgrounds",
+      "file": "library/backgrounds/coastal-road.jpg",
+      "tags": [
+        "road",
+        "coast",
+        "sea",
+        "cliffs",
+        "travel",
+        "cinematic",
+        "photo"
+      ],
+      "about": "Cinematic still: winding coastal road above the sea at golden hour.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "cinematic 4K film still of a winding coastal cliff road above a turquoise sea at golden hour, anamorphic lens, shallow depth of field, rich warm color grade, no people, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "box",
+      "kind": "objects",
+      "file": "library/objects/box.png",
+      "names": [
+        "box",
+        "cardboard box",
+        "package",
+        "parcel",
+        "shoebox"
+      ],
+      "tags": [
+        "box",
+        "cardboard box",
+        "package",
+        "parcel",
+        "shoebox",
+        "delivery",
+        "storage"
+      ],
+      "about": "Open cardboard box full of small items.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "an open cardboard shoebox overflowing with curled paper receipts, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "folder",
+      "kind": "objects",
+      "file": "library/objects/folder.png",
+      "names": [
+        "folder",
+        "file folder"
+      ],
+      "tags": [
+        "folder",
+        "files",
+        "documents",
+        "directory"
+      ],
+      "about": "Frosted blue glass folder.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a single glossy 3D macOS-style file folder icon made of translucent frosted sapphire blue glass, flat rectangular folder with a small tab on the top left edge, soft inner glow and subtle caustics, front three-quarter view, centered, isolated on a pure seamless white background, soft contact shadow, premium product render, no text, no logo"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "folder-open",
+      "kind": "objects",
+      "file": "library/objects/folder-open.png",
+      "names": [
+        "open folder"
+      ],
+      "tags": [
+        "open folder",
+        "file",
+        "upload",
+        "import"
+      ],
+      "about": "Half-open folder with a file sliding in.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a large chunky 3D folder icon half open, with a glowing file sliding in, glossy blue clay-glass 3D render, soft translucent glass and white porcelain, rounded chunky forms, gentle studio lighting, subtle sparkle, centered, floating, on a plain pure white seamless studio background, no text, no letters, no logo"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "hourglass",
+      "kind": "objects",
+      "file": "library/objects/hourglass.png",
+      "names": [
+        "hourglass",
+        "sand timer"
+      ],
+      "tags": [
+        "hourglass",
+        "time",
+        "waiting",
+        "history"
+      ],
+      "about": "Hourglass with pale sand.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "an elegant hourglass with blue glass bulbs and pale sand, small cloud-shaped base, glossy blue clay-glass 3D render, soft translucent glass and white porcelain, rounded chunky forms, gentle studio lighting, subtle sparkle, centered, floating, on a plain pure white seamless studio background, no text, no letters, no logo"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "padlock",
+      "kind": "objects",
+      "file": "library/objects/padlock.png",
+      "names": [
+        "padlock",
+        "lock"
+      ],
+      "tags": [
+        "padlock",
+        "lock",
+        "security",
+        "privacy",
+        "locked"
+      ],
+      "about": "Transparent glass padlock.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a transparent glass padlock floating on a light background, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow, no cables or wires, no reflection or glow on the floor"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "shield",
+      "kind": "objects",
+      "file": "library/objects/shield.png",
+      "names": [
+        "shield"
+      ],
+      "tags": [
+        "shield",
+        "protection",
+        "security",
+        "safe",
+        "vault"
+      ],
+      "about": "Glass shield with a glowing core.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a sleek shield with a glowing vault interior, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered and floating, on a plain pure white seamless studio background, no text, no letters, no logo, no shadow"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "stopwatch",
+      "kind": "objects",
+      "file": "library/objects/stopwatch.png",
+      "names": [
+        "stopwatch",
+        "timer"
+      ],
+      "tags": [
+        "stopwatch",
+        "timer",
+        "speed",
+        "fast"
+      ],
+      "about": "Round stopwatch with a glowing face.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a single round glossy stopwatch, nothing else in frame, no base, no shadow, with a glowing blue face and a small bolt of light, glossy blue clay-glass 3D render, soft translucent glass and white porcelain, rounded chunky forms, gentle studio lighting, subtle sparkle, centered, floating, on a plain pure white seamless studio background, no text, no letters, no logo"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "external-drive",
+      "kind": "objects",
+      "file": "library/objects/external-drive.png",
+      "names": [
+        "external drive",
+        "hard drive",
+        "drive",
+        "disk"
+      ],
+      "tags": [
+        "external drive",
+        "hard drive",
+        "drive",
+        "disk",
+        "storage",
+        "backup"
+      ],
+      "about": "Portable external drive.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a portable external hard drive with a short cable, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "data-cube",
+      "kind": "objects",
+      "file": "library/objects/data-cube.png",
+      "names": [
+        "data cube",
+        "glass cube",
+        "cube"
+      ],
+      "tags": [
+        "cube",
+        "data cube",
+        "memory",
+        "data",
+        "grid"
+      ],
+      "about": "Blue glass cube filled with a grid of lights.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a single glossy 3D translucent sapphire blue glass cube filled with a neat grid of tiny glowing white and blue dots like a data matrix, isometric three-quarter view, centered, isolated on a pure seamless white background, soft contact shadow, premium product render, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "camera",
+      "kind": "objects",
+      "file": "library/objects/camera.png",
+      "names": [
+        "camera"
+      ],
+      "tags": [
+        "camera",
+        "photo",
+        "receipt scan",
+        "snapshot"
+      ],
+      "about": "Glass-and-porcelain camera.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "a compact instant camera, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "branch-tree",
+      "kind": "objects",
+      "file": "library/objects/branch-tree.png",
+      "names": [
+        "branch tree",
+        "branching tree"
+      ],
+      "tags": [
+        "branch tree",
+        "branches",
+        "versions",
+        "tree"
+      ],
+      "about": "Glass tubes branching from one trunk, ending in spheres.",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "three smooth translucent tubes branching from one thick trunk like a tree, ending in small glowing spheres, glossy blue clay-glass 3D render, soft translucent glass and white porcelain, rounded chunky forms, gentle studio lighting, subtle sparkle, centered, floating, on a plain pure white seamless studio background, no text, no letters, no logo"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "glass-orb-dark",
+      "kind": "objects",
+      "file": "library/objects/glass-orb-dark.png",
+      "names": [
+        "glass orb",
+        "orb"
+      ],
+      "tags": [
+        "orb",
+        "glass orb",
+        "spark",
+        "ai",
+        "energy"
+      ],
+      "about": "Glass orb with a glowing blue spark, on black (not cut out).",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "glossy 3D glass orb with a glowing blue spark of light inside, smooth translucent sapphire glass, centered, dark matte obsidian studio vignette, rim lighting, premium product render, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "robot-head-dark",
+      "kind": "objects",
+      "file": "library/objects/robot-head-dark.png",
+      "names": [
+        "robot head",
+        "robot"
+      ],
+      "tags": [
+        "robot",
+        "robot head",
+        "agent",
+        "assistant",
+        "bot"
+      ],
+      "about": "Friendly robot head with glowing eyes, on black (not cut out).",
+      "made": {
+        "by": "FLUX.2 klein 4B (Apache-2.0), local, via pipeline/assets.py",
+        "prompt": "cute friendly glossy 3D robot agent head with a rounded dark glass visor face and two soft glowing sapphire eyes, frosted white ceramic shell, centered, dark matte obsidian studio vignette, rim lighting, premium product render, no text"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "whoosh",
+      "kind": "sfx",
+      "file": "library/sfx/whoosh.wav",
+      "tags": [],
+      "about": "Swish for a scene change or something sliding in.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "blur-swipe",
+      "kind": "sfx",
+      "file": "library/sfx/blur-swipe.wav",
+      "tags": [],
+      "about": "Fast swipe for a blur transition.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "macro-pull",
+      "kind": "sfx",
+      "file": "library/sfx/macro-pull.wav",
+      "tags": [],
+      "about": "Deep pull for a zoom-in transition.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "pop",
+      "kind": "sfx",
+      "file": "library/sfx/pop.wav",
+      "tags": [],
+      "about": "Short pop when an element appears.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "click",
+      "kind": "sfx",
+      "file": "library/sfx/click.wav",
+      "tags": [],
+      "about": "Mouse or button click.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "key",
+      "kind": "sfx",
+      "file": "library/sfx/key.wav",
+      "tags": [],
+      "about": "Single keyboard keystroke (repeat it for typing).",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "stamp",
+      "kind": "sfx",
+      "file": "library/sfx/stamp.wav",
+      "tags": [],
+      "about": "Firm hit for a stamp, badge or confirmation.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "chime",
+      "kind": "sfx",
+      "file": "library/sfx/chime.wav",
+      "tags": [],
+      "about": "Bright chime for success or a call to action.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "droplet-pop",
+      "kind": "sfx",
+      "file": "library/sfx/droplet-pop.wav",
+      "tags": [],
+      "about": "Soft bubbly pop for friendly UI.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "daw-kick",
+      "kind": "sfx",
+      "file": "library/sfx/daw-kick.wav",
+      "tags": [],
+      "about": "Punchy kick for a beat-synced hit.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "marker-zip",
+      "kind": "sfx",
+      "file": "library/sfx/marker-zip.wav",
+      "tags": [],
+      "about": "Highlighter stroke.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "lens-swell",
+      "kind": "sfx",
+      "file": "library/sfx/lens-swell.wav",
+      "tags": [],
+      "about": "Rising swell for a zoom or an orb opening.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "white-flash",
+      "kind": "sfx",
+      "file": "library/sfx/white-flash.wav",
+      "tags": [],
+      "about": "Bright hit for a flash-to-white transition.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "ui-tick",
+      "kind": "sfx",
+      "file": "library/sfx/ui-tick.wav",
+      "tags": [],
+      "about": "Tiny tick for counters and toggles.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "sky-chime",
+      "kind": "sfx",
+      "file": "library/sfx/sky-chime.wav",
+      "tags": [],
+      "about": "Airy shimmer for an opening reveal.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "lockup-chime",
+      "kind": "sfx",
+      "file": "library/sfx/lockup-chime.wav",
+      "tags": [],
+      "about": "Warm chord for the logo lockup at the end.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "launch-120bpm",
+      "kind": "music",
+      "file": "library/music/launch-120bpm.wav",
+      "tags": [],
+      "about": "Upbeat 120 BPM launch bed; loops cleanly.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "space-120bpm",
+      "kind": "music",
+      "file": "library/music/space-120bpm.wav",
+      "tags": [],
+      "about": "Brighter, more open 120 BPM bed; score.py can arrange it to the story.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "minimal-pulse",
+      "kind": "music",
+      "file": "library/music/minimal-pulse.wav",
+      "tags": [],
+      "about": "Quiet minimal pulse for calm or technical videos.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    }
+  ]
+}

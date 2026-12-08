@@ -25,7 +25,7 @@
   "transition": "none",
   "sfx": true,
   "music": {
-   "track": "music/launch-120bpm.wav",
+   "track": "library/music/launch-120bpm.wav",
    "volume": 0.3,
    "duckVolume": 0.11
   },

@@ -171,11 +171,11 @@ export const SkyOpenerScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={2} durationInFrames={30} layout="none">
-            <Sfx src={"sfx/sky-chime.wav"} volume={0.68} />
+            <Sfx src={"library/sfx/sky-chime.wav"} volume={0.68} />
           </Sequence>
           {showCursor ? (
             <Sequence from={cursorStart + 4} durationInFrames={14} layout="none">
-              <Sfx src={"sfx/droplet-pop.wav"} volume={0.76} />
+              <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.76} />
             </Sequence>
           ) : null}
         </>

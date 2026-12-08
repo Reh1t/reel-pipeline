@@ -632,3 +632,55 @@ test("button text is cut at a word and never ends on a dangling word", async () 
   assert.equal(buttonText("Star NollaFrame on GitHub to get started today."), "Star NollaFrame on GitHub");
   assert.equal(buttonText("Apply for access."), "Apply for access");
 });
+
+test("library: every file listed and complete; objects match by what they are, never near misses", async () => {
+  const { checkLibrary, findObject } = await import("./library.mjs");
+  assert.deepEqual(checkLibrary(), []);
+  assert.equal(findObject("a cardboard box")?.id, "box");
+  assert.equal(findObject("two padlocks")?.id, "padlock");
+  assert.equal(findObject("Folders")?.id, "folder");
+  assert.equal(findObject("an external hard drive")?.id, "external-drive");
+  assert.equal(findObject("a box with a rocket bursting out"), null);
+  assert.equal(findObject("data storage"), null); // a theme tag, not what the object is
+  assert.equal(findObject("an alarm clock"), null);
+});
+
+test("polish reuses a library object instead of generating it (and can be told not to)", async () => {
+  const { polish } = await import("./compose.mjs");
+  const scene = () => ({ type: "object-line", say: "Everything lands in one box today.", lines: ["One box"], objectAiImage: { prompt: "a cardboard box, glossy", outName: "x" } });
+  const s = polish({ scenes: [scene()] });
+  assert.equal(s.scenes[0].objectImage, "library/objects/box.png");
+  assert.equal(s.scenes[0].objectAiImage, undefined);
+  const off = polish({ scenes: [scene()] }, { useLibrary: false });
+  assert.equal(off.scenes[0].objectImage, undefined);
+  assert.ok(off.scenes[0].objectAiImage.prompt.startsWith("a cardboard box, "));
+});
+
+test("brand kit: colours, fonts and logo candidates from a page", async () => {
+  const k = await import("../brand/brand-kit.mjs");
+  const css = ":root{--color-primary:#7C3AED;--text:#0F172A} a{color:#2563eb} a:hover{color:#2563eb} body{font-family:'Manrope',system-ui,sans-serif} code{font-family:'Fira Code',monospace} h1{font-family:\"Manrope\"}";
+  const { named, used } = k.cssColors(css);
+  assert.deepEqual(named, [{ hex: "#7C3AED", from: "--color-primary" }]);
+  assert.equal(used[0].hex, "#2563EB");
+  assert.deepEqual(k.cssFonts(css), ["Manrope", "Fira Code"]);
+  assert.equal(k.closestFont("Manrope"), "Plus Jakarta Sans");
+  assert.equal(k.closestFont("Fira Code"), "JetBrains Mono");
+  assert.equal(k.closestFont("Playfair Display"), "Instrument Serif");
+  assert.equal(k.closestFont("Inter"), "Inter");
+
+  const vivid = k.pickColors({ named, used, screens: [{ hex: "#FAFAFA", from: "screens" }] });
+  assert.equal(vivid.accent.hex, "#7C3AED");
+  assert.equal(vivid.background.hex, "#FAFAFA");
+  assert.equal(vivid.mono, false);
+  const mono = k.pickColors({ used: [{ hex: "#111111" }, { hex: "#EDEDED" }] });
+  assert.equal(mono.mono, true);
+  assert.equal(mono.ink.hex, "#111111");
+  assert.equal(k.pickColors({ given: ["#FF5500"], named }).accent.hex, "#FF5500");
+
+  const html = '<head><link rel="apple-touch-icon" href="/apple.png"><link rel="icon" href="/favicon.ico"></head><header><a href="/" class="brand"><svg viewBox="0 0 240 60"><path d="M0 0h10v10z"/></svg></a></header><img class="partner-logo" src="https://other.example/x.png">';
+  const c = k.logoCandidates(html, "https://acme.example/");
+  assert.equal(c[0].kind, "svg");
+  assert.equal(k.svgAspect(c[0].svg), 4);
+  assert.ok(c.some((x) => x.url === "https://acme.example/apple.png"));
+  assert.equal(k.brandKey("Acme Ledger!"), "acme-ledger");
+});

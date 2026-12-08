@@ -41,7 +41,7 @@ export const WordSwapScene: React.FC<{ readonly scene: WordSwapSceneData; readon
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: tone.bg, fontFamily: INTER_FONT }}>
       {sfxEnabled ? (
         <Sequence from={1} durationInFrames={24} layout="none">
-          <Sfx src="sfx/whoosh.wav" volume={0.3} />
+          <Sfx src="library/sfx/whoosh.wav" volume={0.3} />
         </Sequence>
       ) : null}
       <div style={{ position: "absolute", left: (width - 1920 * stage) / 2, top: (height - 1080 * stage) / 2, width: 1920, height: 1080, transform: `scale(${stage}) translate(960px, 540px) scale(${push}) translate(-960px, -540px)`, transformOrigin: "top left", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>

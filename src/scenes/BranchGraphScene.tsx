@@ -80,19 +80,19 @@ export const BranchGraphScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={1} durationInFrames={16} layout="none">
-            <Sfx src="sfx/whoosh.wav" volume={0.3} />
+            <Sfx src="library/sfx/whoosh.wav" volume={0.3} />
           </Sequence>
           {branches.map((b, i) => (
             <Sequence key={b.name} from={tBranch(i)} durationInFrames={12} layout="none">
-              <Sfx src="sfx/ui-tick.wav" volume={0.6} />
+              <Sfx src="library/sfx/ui-tick.wav" volume={0.6} />
             </Sequence>
           ))}
           <Sequence from={tCaption} durationInFrames={14} layout="none">
-            <Sfx src="sfx/pop.wav" volume={0.55} />
+            <Sfx src="library/sfx/pop.wav" volume={0.55} />
           </Sequence>
           {scene.rewindLabel ? (
             <Sequence from={tRewind} durationInFrames={20} layout="none">
-              <Sfx src="sfx/macro-pull.wav" volume={0.05} />
+              <Sfx src="library/sfx/macro-pull.wav" volume={0.05} />
             </Sequence>
           ) : null}
         </>

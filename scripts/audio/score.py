@@ -1,6 +1,6 @@
 """Arrange the music bed to the video's story, from the scene timings in a resolved video script.
 
-    score.py public/video.resolved.json            (writes public/music/score-<hash>.wav, points the script at it)
+    score.py public/build/video.resolved.json      (writes public/build/music/score-<hash>.wav, points the script at it)
 
 Runs only when the script asks for it: "music": {"track": "music/space-120bpm.wav", "arrange": true}.
 The arrangement (all local, procedural, $0):
@@ -85,7 +85,8 @@ def main() -> int:
     if not isinstance(music, dict) or not music.get("arrange"):
         print("[score] music.arrange is off; keeping the looped bed")
         return 0
-    track = str(music.get("source") or music.get("track") or "music/space-120bpm.wav")
+    # Beds live in public/library/music; older scripts say "music/<bed>.wav". Both name the same bed.
+    track = str(music.get("source") or music.get("track") or "music/space-120bpm.wav").removeprefix("library/")
     bed = BEDS.get(track)
     if bed is None:
         print(f"[score] no stems for {track}; keeping the looped bed")
@@ -94,11 +95,11 @@ def main() -> int:
     bounds = [float(np.sum(secs[:i])) for i in range(len(secs))]
     total = float(np.sum(secs))
     key = hashlib.sha1(json.dumps([track, [round(b, 3) for b in bounds], round(total, 3)]).encode()).hexdigest()[:10]
-    out = ROOT / "public" / "music" / f"score-{key}.wav"
+    out = ROOT / "public" / "build" / "music" / f"score-{key}.wav"
     if not out.exists():
         sfx._write_wav(out, arrange(bounds, total, bed), peak=0.78, drive=1.1)
     music["source"] = music.get("source") or track
-    music["track"] = f"music/{out.name}"
+    music["track"] = f"build/music/{out.name}"
     resolved.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"[score] arranged {len(secs)} scenes, {total:.1f}s -> {music['track']} (drop at {bounds[1] if len(bounds) > 1 else 0:.2f}s)")
     return 0

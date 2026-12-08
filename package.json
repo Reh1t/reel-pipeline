@@ -64,7 +64,9 @@
     "test": "node --test scripts/studio/studio.test.mjs",
     "studio": "node scripts/studio.mjs",
     "doctor": "node scripts/studio.mjs doctor",
-    "device": "node scripts/device/android.mjs"
+    "device": "node scripts/device/android.mjs",
+    "library": "node scripts/library.mjs",
+    "brand": "node scripts/brand/brand-kit.mjs"
   },
   "allowScripts": {
     "esbuild": false

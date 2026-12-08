@@ -196,13 +196,13 @@ export const TerminalScene: React.FC<{
       {sfxEnabled
         ? keyTickFrames.map((f) => (
             <Sequence key={`key-${f}`} from={f} durationInFrames={4} layout="none">
-              <Audio src={staticFile("sfx/key.wav")} volume={0.14} />
+              <Audio src={staticFile("library/sfx/key.wav")} volume={0.14} />
             </Sequence>
           ))
         : null}
       {sfxEnabled && hasOutput ? (
         <Sequence from={outputStartFrame} durationInFrames={8} layout="none">
-          <Audio src={staticFile("sfx/pop.wav")} volume={0.18} />
+          <Audio src={staticFile("library/sfx/pop.wav")} volume={0.18} />
         </Sequence>
       ) : null}
 

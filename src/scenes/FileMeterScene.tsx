@@ -82,10 +82,10 @@ export const FileMeterScene: React.FC<{ readonly scene: FileMeterSceneData; read
       {sfxEnabled ? (
         <>
           <Sequence from={1} durationInFrames={24} layout="none">
-            <Sfx src="sfx/ui-tick.wav" volume={0.3} />
+            <Sfx src="library/sfx/ui-tick.wav" volume={0.3} />
           </Sequence>
           <Sequence from={holdAt} durationInFrames={24} layout="none">
-            <Sfx src="sfx/pop.wav" volume={0.28} />
+            <Sfx src="library/sfx/pop.wav" volume={0.28} />
           </Sequence>
         </>
       ) : null}

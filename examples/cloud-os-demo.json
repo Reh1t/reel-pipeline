@@ -21,7 +21,7 @@
     "aliases": ["Acme Studio", "Jordan"]
   },
   "music": {
-    "track": "music/launch-120bpm.wav",
+    "track": "library/music/launch-120bpm.wav",
     "volume": 0.30,
     "duckVolume": 0.11
   },

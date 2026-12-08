@@ -42,11 +42,15 @@ Rules that keep it honest:
 Write a `video.json` (schema: `src/types.ts`, examples in `examples/`), then
 `.\make.ps1 -Script my.json -Out out/my.mp4` (Windows) or `./make.sh --script my.json --out out/my.mp4`.
 
-- Don't set `seconds` or `audio`; `pipeline/voice.py` measures the voice and writes `public/video.resolved.json`.
+- Don't set `seconds` or `audio`; `pipeline/voice.py` measures the voice and writes `public/build/video.resolved.json`.
 - Keep `say` to ~8–24 words per scene and spell out awkward tokens ("Space F S", "S Q L").
-- Never edit `public/video.resolved.json` or `public/audio/*` by hand.
+- Never edit anything in `public/build/` by hand (one video's voice, images, clips, score, resolved JSON).
+- Reuse before generating: `public/library/` has sound effects, music beds, backgrounds and cut-out objects
+  (`node scripts/library.mjs list`). Add to it only what any video can reuse, with `library.mjs add`.
+- The product's look comes from its brand kit (`public/brands/<key>/brand.json`); follow
+  `skills/brand-kit/SKILL.md` and have the user check `review.png`.
 
 ## Keep out of git
 
 Real products' examples and logos (see `.gitignore`), reference videos and their frames, voice
-samples (`my_voice.*`, `voices/`), and everything in `out/`.
+samples (`my_voice.*`, `voices/`), everything in `out/` and `public/build/`, and real products' brand kits.

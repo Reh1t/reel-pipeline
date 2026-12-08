@@ -36,7 +36,7 @@ export const TypeSkyScene: React.FC<{ readonly scene: TypeSkySceneData; readonly
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: "linear-gradient(180deg, #5E9BE0 0%, #A9CDF0 55%, #E8D9C4 100%)", fontFamily: INTER_FONT }}>
       {sfxEnabled ? (
         <Sequence from={1} durationInFrames={30} layout="none">
-          <Sfx src="sfx/sky-chime.wav" volume={0.3} />
+          <Sfx src="library/sfx/sky-chime.wav" volume={0.3} />
         </Sequence>
       ) : null}
       {scene.skyImage ? (

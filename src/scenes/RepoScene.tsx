@@ -279,7 +279,7 @@ export const RepoScene: React.FC<{
       {sfxEnabled && stopFrames.length > 0
         ? stopFrames.map((sf, sIdx) => (
             <Sequence key={sIdx} from={sf} durationInFrames={8} layout="none">
-              <Audio src={staticFile("sfx/click.wav")} volume={0.18} />
+              <Audio src={staticFile("library/sfx/click.wav")} volume={0.18} />
             </Sequence>
           ))
         : null}

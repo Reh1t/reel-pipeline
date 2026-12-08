@@ -139,7 +139,7 @@ export const InteractiveGridScene: React.FC<{
               durationInFrames={12}
               layout="none"
             >
-              <Sfx src={i === 0 ? "sfx/pop.wav" : "sfx/ui-tick.wav"} volume={0.76} />
+              <Sfx src={i === 0 ? "library/sfx/pop.wav" : "library/sfx/ui-tick.wav"} volume={0.76} />
             </Sequence>
           ))
         : null}

@@ -185,10 +185,10 @@ export const CtaScene: React.FC<{
         {sfxEnabled ? (
           <>
             <Sequence from={dmReplyStart} durationInFrames={8} layout="none">
-              <Audio src={staticFile("sfx/pop.wav")} volume={0.2} />
+              <Audio src={staticFile("library/sfx/pop.wav")} volume={0.2} />
             </Sequence>
             <Sequence from={linkStart} durationInFrames={14} layout="none">
-              <Audio src={staticFile("sfx/chime.wav")} volume={0.18} />
+              <Audio src={staticFile("library/sfx/chime.wav")} volume={0.18} />
             </Sequence>
           </>
         ) : null}
@@ -417,10 +417,10 @@ export const CtaScene: React.FC<{
         {sfxEnabled ? (
           <>
             <Sequence from={clickFrame} durationInFrames={8} layout="none">
-              <Audio src={staticFile("sfx/click.wav")} volume={0.22} />
+              <Audio src={staticFile("library/sfx/click.wav")} volume={0.22} />
             </Sequence>
             <Sequence from={clickFrame + 2} durationInFrames={14} layout="none">
-              <Audio src={staticFile("sfx/chime.wav")} volume={0.18} />
+              <Audio src={staticFile("library/sfx/chime.wav")} volume={0.18} />
             </Sequence>
           </>
         ) : null}
@@ -567,10 +567,10 @@ export const CtaScene: React.FC<{
       {sfxEnabled ? (
         <>
           <Sequence from={clickFrame} durationInFrames={8} layout="none">
-            <Audio src={staticFile("sfx/click.wav")} volume={0.22} />
+            <Audio src={staticFile("library/sfx/click.wav")} volume={0.22} />
           </Sequence>
           <Sequence from={clickFrame + 2} durationInFrames={14} layout="none">
-            <Audio src={staticFile("sfx/chime.wav")} volume={0.18} />
+            <Audio src={staticFile("library/sfx/chime.wav")} volume={0.18} />
           </Sequence>
         </>
       ) : null}

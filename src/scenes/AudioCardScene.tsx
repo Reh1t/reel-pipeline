@@ -58,7 +58,7 @@ export const AudioCardScene: React.FC<{
     >
       {sfxEnabled ? (
         <Sequence from={6} durationInFrames={8} layout="none">
-          <Audio src={staticFile("sfx/pop.wav")} volume={0.18} />
+          <Audio src={staticFile("library/sfx/pop.wav")} volume={0.18} />
         </Sequence>
       ) : null}
 

@@ -8,7 +8,7 @@ fixes are all welcome. Please read the [Code of Conduct](./CODE_OF_CONDUCT.md) f
 - **Local and $0 only.** No cloud models, paid APIs or API keys in the pipeline, not even free tiers.
 - **No real brands you don't own.** Examples, tests and demos use made-up products (the convention is
   "Acme"). No third-party logos, footage, or frames from reference videos.
-- **Never commit generated media** (`*.wav`, `*.mp4`, `out/`, `public/audio/`, `public/generated/`) or voice
+- **Never commit generated media** (`*.wav`, `*.mp4`, `out/`, `public/build/`; only `public/library/` holds published media) or voice
   samples (`my_voice.*`, `voices/`). `.gitignore` covers these; keep it that way.
 - **Quality is measured, not claimed.** If a change affects how videos look or sound, say how you checked.
 

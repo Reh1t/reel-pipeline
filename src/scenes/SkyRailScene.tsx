@@ -131,7 +131,7 @@ export const SkyRailScene: React.FC<{
       {sfxEnabled
         ? items.map((_, i) => (
             <Sequence key={i} from={i * sliceFrames} durationInFrames={20} layout="none">
-              <Sfx src={"sfx/sky-chime.wav"} volume={0.62} />
+              <Sfx src={"library/sfx/sky-chime.wav"} volume={0.62} />
             </Sequence>
           ))
         : null}

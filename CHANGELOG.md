@@ -53,11 +53,23 @@ renderer; this release turns it into a local launch-video studio with an approva
   syntax check. A fresh clone can compose every catalog scene from neutral "Acme" examples.
 - Community files: issue forms (bug, feature, platform report), PR template, contributing guide, security
   policy, changelog.
+- **Reusable library** (`public/library/`, `node scripts/library.mjs list|add|check`): 16 sound effects and
+  3 music beds synthesized in code, 16 backgrounds and 13 cut-out 3D objects made with FLUX.2 klein, each
+  listed in `library.json` with how it was made and its license. Compose reuses a library object when the
+  storyboard asks for one it has, instead of generating it.
+- **Brand kit** (`scripts/brand/brand-kit.mjs`, `node scripts/studio.mjs brand <slug>`, run once by `start`):
+  the product's logo (an app icon's plate is removed), brand colours and fonts from its own site or from
+  files you give, with a `review.png` to check. The video takes its logo and accent from the kit.
+  Agent instructions in `skills/brand-kit/SKILL.md`.
+- **Android recording** (`scripts/device/android.mjs`): a Play Store emulator, clean status bar, screen
+  recording and screenshots for app launch videos.
 
 ### Changed
 
 - Repository layout: the Python stages (`voice.py`, `assets.py`, `sfx.py`, `clips.py`) live in `pipeline/`; the
-  NollaFrame brand files in `brand/`.
+  NollaFrame brand files in `brand/`. `public/` is split into `library/` (reusable, published) and `build/`
+  (one video's voice, images, clips, score and `video.resolved.json`; ignored). Scripts that still say
+  `sfx/…` or `music/…` keep working.
 - Removed the legacy one-shot `generate-script.mjs` generator and the third-party coding-agent skills it read
   (`.agents/`); the studio's own local writer replaces both.
 

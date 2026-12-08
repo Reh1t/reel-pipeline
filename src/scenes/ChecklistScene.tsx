@@ -29,7 +29,7 @@ export const ChecklistScene: React.FC<{ readonly scene: ChecklistSceneData; read
     <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: tone.bg, fontFamily: INTER_FONT }}>
       {sfxEnabled ? (
         <Sequence from={1} durationInFrames={24} layout="none">
-          <Sfx src="sfx/ui-tick.wav" volume={0.35} />
+          <Sfx src="library/sfx/ui-tick.wav" volume={0.35} />
         </Sequence>
       ) : null}
       <div style={{ position: "absolute", left: (width - 1920 * stage) / 2, top: (height - 1080 * stage) / 2, width: 1920, height: 1080, transform: `scale(${stage}) translate(960px, 540px) scale(${push}) translate(-960px, -540px)`, transformOrigin: "top left" }}>

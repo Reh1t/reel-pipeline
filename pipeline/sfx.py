@@ -10,8 +10,8 @@ import soundfile as sf
 
 SR = 48000
 BASE_DIR = Path(__file__).resolve().parents[1]  # repo root (this file lives in pipeline/)
-SFX_DIR = BASE_DIR / "public" / "sfx"
-MUSIC_DIR = BASE_DIR / "public" / "music"
+SFX_DIR = BASE_DIR / "public" / "library" / "sfx"
+MUSIC_DIR = BASE_DIR / "public" / "library" / "music"
 
 
 def _stereoize(mono: np.ndarray, spread_ms: float = 7.0, tilt: float = 0.0) -> np.ndarray:

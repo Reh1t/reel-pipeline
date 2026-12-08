@@ -241,7 +241,7 @@ export const BeatsScene: React.FC<{
               >
                 <Audio
                   src={staticFile(
-                    b.item.stamp ? "sfx/stamp.wav" : "sfx/pop.wav",
+                    b.item.stamp ? "library/sfx/stamp.wav" : "library/sfx/pop.wav",
                   )}
                   volume={b.item.stamp ? 0.24 : 0.18}
                 />
