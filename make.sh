@@ -49,7 +49,7 @@ START=$(date +%s)
 
 if [[ "$NO_VOICE" -eq 0 ]]; then
   echo "==> [1/4] Generating voiceover, captions & SFX for $SCRIPT..."
-  VOICE_ARGS=( "${PROJECT_DIR}/voice.py" "--script" "$SCRIPT" )
+  VOICE_ARGS=( "${PROJECT_DIR}/pipeline/voice.py" "--script" "$SCRIPT" )
   [[ -n "$SCENE" ]] && VOICE_ARGS+=( "--scene" "$SCENE" )
   [[ "$FORCE" -eq 1 ]] && VOICE_ARGS+=( "--force" )
   [[ "$NO_ALIGN" -eq 1 ]] && VOICE_ARGS+=( "--no-align" )
@@ -57,12 +57,12 @@ if [[ "$NO_VOICE" -eq 0 ]]; then
 else
   echo "==> [1/4] Skipping voice synthesis (--no-voice), checking local clips..."
   [[ -f "$RESOLVED" ]] || cp "$SCRIPT" "$RESOLVED"
-  "$PYTHON_BIN" "${PROJECT_DIR}/clips.py" "--script" "$SCRIPT" "--resolved-out" "$RESOLVED"
+  "$PYTHON_BIN" "${PROJECT_DIR}/pipeline/clips.py" "--script" "$SCRIPT" "--resolved-out" "$RESOLVED"
 fi
 
 # Always resolve assets: a cache lookup when nothing changed; skipping it leaves CSS placeholders.
 echo "==> [2/4] Generating & caching local AI visual assets (FLUX.2 / LTX-Video)..."
-ASSET_ARGS=( "${PROJECT_DIR}/assets.py" "--script" "$SCRIPT" "--resolved-out" "$RESOLVED" )
+ASSET_ARGS=( "${PROJECT_DIR}/pipeline/assets.py" "--script" "$SCRIPT" "--resolved-out" "$RESOLVED" )
 [[ "$FORCE" -eq 1 ]] && ASSET_ARGS+=( "--force" )
 "$PYTHON_BIN" "${ASSET_ARGS[@]}"
 

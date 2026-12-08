@@ -37,7 +37,7 @@ body:
     id: repro
     attributes:
       label: Command and output
-      description: The exact command you ran and the error output (studio CLI, make.ps1 / make.sh, voice.py, assets.py, npx remotion …).
+      description: The exact command you ran and the error output (studio CLI, make.ps1 / make.sh, pipeline/voice.py, pipeline/assets.py, npx remotion …).
       render: shell
     validations:
       required: true

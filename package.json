@@ -61,11 +61,10 @@
     "lint": "eslint src && tsc",
     "validate": "node scripts/validate-script.mjs",
     "new": "node scripts/new-video.mjs",
-    "generate": "node scripts/generate-script.mjs",
-    "generate:render": "node scripts/generate-script.mjs --render",
     "test": "node --test scripts/studio/studio.test.mjs",
     "studio": "node scripts/studio.mjs",
-    "doctor": "node scripts/studio.mjs doctor"
+    "doctor": "node scripts/studio.mjs doctor",
+    "device": "node scripts/device/android.mjs"
   },
   "allowScripts": {
     "esbuild": false

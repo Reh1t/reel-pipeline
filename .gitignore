@@ -1,4 +1,4 @@
-# Dependencies
+# ---- Dependencies & environments -------------------------------------------
 node_modules/
 dist/
 build/
@@ -8,62 +8,52 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Environment & secrets
+# ---- Secrets ------------------------------------------------------------------
 .env
 .env.*
 
-# Personal voice references & generated media (never commit raw voice samples!)
+# ---- Voice samples & generated media (never commit voices or renders) --------
 my_voice.*
 voices/
 *.m4a
 *.mp3
 *.wav
 *.mp4
-# ...except the README demo (a render of a fictional product, made by this repo)
 !.github/media/*.mp4
 public/audio/
 public/clips/
 public/generated/
 public/sfx/
+public/music/score-*.wav
 public/video.resolved.json
 
-# Rendered outputs & logs
+# ---- Outputs, logs, OS files ------------------------------------------------
 out/
 remotion.log
 .DS_Store
 Thumbs.db
 
-# Local brand kit & design assets
-brand-kit/*
-!brand-kit/charcoal/
-
-# Local planning & strategy docs
+# ---- Local-only work: planning docs, QA runs, design history ----------------
 docs/
-
-# QA runs (frame sheets, stems, transcripts)
 qa/runs/
-# Gold/control measurements describe real products' videos: local only
 qa/golden/*
 !qa/golden/README.md
-# third-party product brand assets (logos) used for client videos; never commit
-public/brands/*
+brand-kit/
 
-# Examples made for real products (their names, facts and logos stay local). Name a local gold
-# master examples/<name>-gold.json and other private scripts examples/<name>.local.json; list any
-# other private file in .git/info/exclude so its name never lands in this file.
-examples/*-gold.json
-examples/*.local.json
-examples/duolingo.json
-examples/supermemory.json
-examples/spacefs*.json
+# ---- Coding-agent files (the studio itself never needs them) ----------------
+.agents/
+.claude/
+skills-lock.json
+
+# ---- Real products' material stays local -------------------------------------
+# Logos under public/brands/ belong to their owners; only our own and the fictional demo are tracked.
+public/brands/*
 !public/brands/acme-ledger/
 !public/brands/nollaframe/
+# Scripts made for real products: name them examples/<name>-gold.json or examples/<name>.local.json
+# (or list them in .git/info/exclude, so their names never land in this file).
+examples/*-gold.json
+examples/*.local.json
 
-# Per-video arranged music (scripts/audio/score.py)
-public/music/score-*.wav
-
-# Agent worktrees (local only)
-.claude/worktrees/
-
-# Your own creator branding (overrides branding.json field by field)
+# ---- Your own creator branding (overrides branding.json field by field) -----
 branding.local.json

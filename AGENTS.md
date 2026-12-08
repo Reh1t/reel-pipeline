@@ -42,7 +42,7 @@ Rules that keep it honest:
 Write a `video.json` (schema: `src/types.ts`, examples in `examples/`), then
 `.\make.ps1 -Script my.json -Out out/my.mp4` (Windows) or `./make.sh --script my.json --out out/my.mp4`.
 
-- Don't set `seconds` or `audio`; `voice.py` measures the voice and writes `public/video.resolved.json`.
+- Don't set `seconds` or `audio`; `pipeline/voice.py` measures the voice and writes `public/video.resolved.json`.
 - Keep `say` to ~8–24 words per scene and spell out awkward tokens ("Space F S", "S Q L").
 - Never edit `public/video.resolved.json` or `public/audio/*` by hand.
 

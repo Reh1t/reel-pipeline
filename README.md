@@ -128,7 +128,7 @@ python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-**ComfyUI models.** `assets.py` starts ComfyUI headless on its own (`--lowvram`, 127.0.0.1); you don't
+**ComfyUI models.** `pipeline/assets.py` starts ComfyUI headless on its own (`--lowvram`, 127.0.0.1); you don't
 need to keep it running. It expects ComfyUI's own venv at `$COMFYUI_DIR/.venv`, the
 [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) custom node, and these files:
 
@@ -147,7 +147,7 @@ video doesn't regenerate them.
 `chatterbox-tts` (MIT) into `.venv` and start the project with `--voice chatterbox`: it uses Chatterbox's
 built-in voice, about twice Kokoro's pitch range in our A/B with the same word clarity. Hand-written
 scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–15 s `my_voice.wav` in the repo
-root (or `voicePrompt`), `voice.py` clones it. Only clone voices you own or have consent to use;
+root (or `voicePrompt`), `pipeline/voice.py` clones it. Only clone voices you own or have consent to use;
 `my_voice.*` and `voices/` are gitignored.
 
 ---
@@ -201,18 +201,36 @@ npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick 
 
 ---
 
+## Recording a mobile app
+
+For app launch videos, film the real app in the free Android Emulator on this computer:
+
+```bash
+node scripts/device/android.mjs setup     # Play Store system image + a Pixel-sized emulator
+node scripts/device/android.mjs start     # first time: sign in to Google Play and install your app
+node scripts/device/android.mjs clean     # clean status bar (9:41, full battery and signal)
+node scripts/device/android.mjs record onboarding   # Enter to stop -> out/recordings/onboarding.mp4
+node scripts/device/android.mjs shot home            # -> out/recordings/home.png
+```
+
+It needs hardware acceleration: on Windows, turn on the "Windows Hypervisor Platform" feature once.
+Only record apps you own or have permission to show.
+
 ## Project layout
 
 ```text
-scripts/studio.mjs                 the studio CLI
-scripts/studio/                    research, draft (storyboard), compose (on-screen text), preview, review page, doctor
+scripts/studio.mjs                 the studio CLI (doctor, start, review, script, build, qa, ...)
+scripts/studio/                    research, draft (storyboard), copy edit, compose (on-screen text), preview, review page
 scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
 scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
-voice.py / assets.py / sfx.py      Kokoro voice + timing, ComfyUI FLUX/LTX assets with caching, procedural SFX
-make.ps1 / make.sh                 voice → assets → music score → preflight → render → master, for one video.json
+scripts/audio/                     score.py: music arranged to the story
+pipeline/                          voice.py (voice + word timing), assets.py (ComfyUI FLUX/LTX, cached), sfx.py, clips.py
+make.ps1 / make.sh                 voice -> assets -> music -> preflight -> render -> master, for one video.json
 src/                               Remotion scenes and composition
-examples/                          hand-written video.json examples
+examples/                          hand-written video.json examples (fictional "Acme" products)
 recipes/                           frozen art direction for a look (scene order, slots, timing)
+brand/                             NollaFrame logo, profile photos and the script that makes them
+public/                            fonts, the demo brands' logos, music beds (generated audio/images stay local)
 ```
 
 ---

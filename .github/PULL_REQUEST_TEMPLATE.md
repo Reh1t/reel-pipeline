@@ -5,7 +5,7 @@
 - [ ] New scene (`src/scenes/` + catalog + example)
 - [ ] Existing scene or look
 - [ ] Studio flow (`scripts/studio*`)
-- [ ] Voice / assets / SFX / mastering (`voice.py`, `assets.py`, `sfx.py`, `make.*`)
+- [ ] Voice / assets / SFX / mastering (`pipeline/*.py`, `make.*`)
 - [ ] QA (`scripts/qa/`, `qa/`)
 - [ ] Bug fix
 - [ ] Docs / examples

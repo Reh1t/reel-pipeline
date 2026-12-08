@@ -56,6 +56,11 @@ renderer; this release turns it into a local launch-video studio with an approva
 
 ### Changed
 
+- Repository layout: the Python stages (`voice.py`, `assets.py`, `sfx.py`, `clips.py`) live in `pipeline/`; the
+  NollaFrame brand files in `brand/`.
+- Removed the legacy one-shot `generate-script.mjs` generator and the third-party coding-agent skills it read
+  (`.agents/`); the studio's own local writer replaces both.
+
 - Default voice is Kokoro instead of Chatterbox; Chatterbox is picked automatically only when it's
   installed and a `my_voice.wav` exists (or when a script sets `"tts": "chatterbox"`).
 - README, AGENTS.md and CONTRIBUTING.md describe the studio flow first; hand-written `video.json` is the
@@ -69,7 +74,7 @@ renderer; this release turns it into a local launch-video studio with an approva
 - The preview step drops stale stills.
 - Ollama responses are streamed, so a slow or shared GPU no longer hits Node's 5-minute header timeout.
 - End-cards always show the product's name; two end-cards in a row are flagged as a story problem.
-- `doctor` checks ComfyUI, ComfyUI-GGUF and the FLUX.2 files; `assets.py` finds ComfyUI via `COMFYUI_DIR`
+- `doctor` checks ComfyUI, ComfyUI-GGUF and the FLUX.2 files; `pipeline/assets.py` finds ComfyUI via `COMFYUI_DIR`
   or the usual install places, with Windows, POSIX and portable Python layouts.
 - Remotion 4.0.549 (fixes the `ws` advisory).
 

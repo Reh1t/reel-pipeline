@@ -32,7 +32,7 @@ try {
     if (-not $NoVoice) {
         Write-Host "==> [1/3] Generating voiceover, captions & SFX for $Script..." -ForegroundColor Cyan
         $VoiceTimer = [System.Diagnostics.Stopwatch]::StartNew()
-        $VoiceArgs = @((Join-Path $ProjectDir "voice.py"), "--script", $ScriptPath)
+        $VoiceArgs = @((Join-Path $ProjectDir "pipeline/voice.py"), "--script", $ScriptPath)
         if ($Scene -gt 0) { $VoiceArgs += @("--scene", "$Scene") }
         if ($Force) { $VoiceArgs += "--force" }
         if ($NoAlign) { $VoiceArgs += "--no-align" }
@@ -49,7 +49,7 @@ try {
         if (-not (Test-Path $ResolvedJson)) {
             Copy-Item $ScriptPath $ResolvedJson -Force
         }
-        & $VenvPython (Join-Path $ProjectDir "clips.py") --script $ScriptPath --resolved-out $ResolvedJson
+        & $VenvPython (Join-Path $ProjectDir "pipeline/clips.py") --script $ScriptPath --resolved-out $ResolvedJson
         if ($LASTEXITCODE -ne 0) {
             throw "clips.py failed with exit code $LASTEXITCODE"
         }
@@ -61,7 +61,7 @@ try {
     if ($true) {
         Write-Host "==> [2/3] Generating & caching local AI visual assets (FLUX.2 / LTX-Video)..." -ForegroundColor Cyan
         $AssetTimer = [System.Diagnostics.Stopwatch]::StartNew()
-        $AssetArgs = @((Join-Path $ProjectDir "assets.py"), "--script", $ScriptPath, "--resolved-out", $ResolvedJson)
+        $AssetArgs = @((Join-Path $ProjectDir "pipeline/assets.py"), "--script", $ScriptPath, "--resolved-out", $ResolvedJson)
         if ($Force) { $AssetArgs += "--force" }
         & $VenvPython @AssetArgs
         if ($LASTEXITCODE -ne 0) {
