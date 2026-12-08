@@ -79,7 +79,7 @@ const LockupOutro: React.FC<{
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const activeStrokeColor = mixHex(scene.accent ?? "#2563EB", "#FFFFFF", colorShift);
+  const activeStrokeColor = mixHex(scene.accent ?? (scene.mono ? "#8A8A8A" : "#2563EB"), "#FFFFFF", colorShift);
 
   // Horizontal lockup expansion: the mark glides left while the wordmark (scene.title) slides into place
   const splitSpring = spring({
@@ -108,8 +108,19 @@ const LockupOutro: React.FC<{
   const strokeUnit = markVbW / 120;
   const title = scene.title || DEMO_LOCKUP_TITLE;
   const markEvolved = markPaths ? markPaths.map((d) => evolvePath(gateDraw, d)) : [];
-  const accent = scene.accent ?? "#2563EB";
-  const endBg = scene.endBg ?? "#0F172A";
+  const mono = scene.mono === true;
+  const accent = scene.accent ?? (mono ? "#FFFFFF" : "#2563EB");
+  const endBg = scene.endBg ?? (mono ? "#141414" : "#0F172A");
+  // Monochrome brands get neutral grays where the default look uses slate (blue-tinted) ones.
+  const ink = mono ? "#111111" : "#0F172A";
+  const leadPillText = mono ? "#2B2B2B" : "#1E293B";
+  const creditColor = mono ? "#BDBDBD" : "#CBD5E1";
+  const subtitleColor = mono ? "#9A9A9A" : "#94A3B8";
+  const pillBorder = scene.accent || mono ? hexToRgba(accent, 0.34) : "rgba(96,165,250,0.34)";
+  const pillMarkColor = scene.accent || mono ? "#FFFFFF" : "#60A5FA";
+  const glowAlpha = mono ? 0.1 : 0.28;
+  const bloomAlpha = mono ? 0.3 : 0.55;
+  const leadMarkStroke = mono ? ink : "#2563EB";
 
   const stageScale = Math.min(width / 1920, height / 1080);
   const isCompact = width < height;
@@ -168,7 +179,7 @@ const LockupOutro: React.FC<{
                 fontFamily: DISPLAY_FONT,
               }}
             >
-              <BrandMark size={112} color="#0F172A" strokeWidth={9.2} />
+              <BrandMark size={112} color={ink} strokeWidth={9.2} />
               <div
                 style={{
                   display: "flex",
@@ -176,7 +187,7 @@ const LockupOutro: React.FC<{
                   fontSize: Math.round(Math.min(width, height) * 0.092),
                   fontWeight: 500,
                   letterSpacing: "-0.048em",
-                  color: "#0F172A",
+                  color: ink,
                 }}
               >
                 <span>{scene.leadTitle}</span>
@@ -187,7 +198,7 @@ const LockupOutro: React.FC<{
                     height: "0.9em",
                     marginLeft: 13,
                     borderRadius: 4,
-                    backgroundColor: "#0F172A",
+                    backgroundColor: ink,
                     opacity: caretOpacity,
                   }}
                 />
@@ -214,7 +225,7 @@ const LockupOutro: React.FC<{
                   fontSize: Math.round(Math.min(width, height) * 0.026),
                   fontWeight: 600,
                   letterSpacing: "-0.02em",
-                  color: "#1E293B",
+                  color: leadPillText,
                 }}
               >
                 {markPaths ? (
@@ -226,7 +237,7 @@ const LockupOutro: React.FC<{
                 ) : (
                   <svg width="24" height="24" viewBox={markViewBox} fill="none">
                     {strokePaths.map((d) => (
-                      <path key={d} d={d} stroke="#2563EB" strokeWidth={15 * strokeUnit} strokeLinecap="round" strokeLinejoin="round" />
+                      <path key={d} d={d} stroke={leadMarkStroke} strokeWidth={15 * strokeUnit} strokeLinecap="round" strokeLinejoin="round" />
                     ))}
                   </svg>
                 )}
@@ -260,7 +271,7 @@ const LockupOutro: React.FC<{
               position: "absolute",
               inset: 0,
               background:
-                `radial-gradient(circle at 50% 48%, ${hexToRgba(accent, 0.28)} 0%, ${hexToRgba(endBg, 0)} 64%)`,
+                `radial-gradient(circle at 50% 48%, ${hexToRgba(accent, glowAlpha)} 0%, ${hexToRgba(endBg, 0)} 64%)`,
               pointerEvents: "none",
             }}
           />
@@ -279,16 +290,16 @@ const LockupOutro: React.FC<{
               padding: "9px 20px",
               borderRadius: 999,
               backgroundColor: hexToRgba(accent, 0.16),
-              border: `1px solid ${scene.accent ? hexToRgba(accent, 0.34) : "rgba(96,165,250,0.34)"}`,
+              border: `1px solid ${pillBorder}`,
               fontFamily: MONO_FONT,
               fontSize: isCompact ? 15 : 17,
               fontWeight: 600,
               letterSpacing: "0.18em",
-              color: "#CBD5E1",
+              color: creditColor,
               textTransform: "uppercase",
             }}
           >
-            {hasLeadLockup ? <BrandMark size={26} color={scene.accent ? "#FFFFFF" : "#60A5FA"} strokeWidth={8} /> : null}
+            {hasLeadLockup ? <BrandMark size={26} color={pillMarkColor} strokeWidth={8} /> : null}
             <span>{creditText}</span>
           </div>
 
@@ -307,7 +318,7 @@ const LockupOutro: React.FC<{
               <svg width="124" height="124" viewBox={markViewBox} fill="none" overflow="visible">
                 <defs>
                   <filter id="brand-mark-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="0" dy="0" stdDeviation={markVbW * 0.05} floodColor={accent} floodOpacity="0.55" />
+                    <feDropShadow dx="0" dy="0" stdDeviation={markVbW * 0.05} floodColor={accent} floodOpacity={bloomAlpha} />
                   </filter>
                 </defs>
                 <g filter="url(#brand-mark-bloom)">
@@ -330,7 +341,7 @@ const LockupOutro: React.FC<{
               <svg width="124" height="124" viewBox={markViewBox} fill="none">
                 <defs>
                   <filter id="stroke-mark-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="0" dy="0" stdDeviation={7 * strokeUnit} floodColor="#2563EB" floodOpacity="0.55" />
+                    <feDropShadow dx="0" dy="0" stdDeviation={7 * strokeUnit} floodColor={accent} floodOpacity={bloomAlpha} />
                   </filter>
                 </defs>
                 <g filter="url(#stroke-mark-bloom)">
@@ -381,7 +392,7 @@ const LockupOutro: React.FC<{
                 fontSize: isCompact ? 20 : 23,
                 fontWeight: 400,
                 letterSpacing: "-0.015em",
-                color: "#94A3B8",
+                color: subtitleColor,
                 textAlign: "center",
               }}
             >

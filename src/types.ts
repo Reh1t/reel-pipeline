@@ -310,6 +310,9 @@ export type LogoDrawSceneData = SceneTimingFields & {
   endBg?: string;
   /** Wordmark font. Default "rounded". */
   wordmarkFont?: "rounded" | "display";
+  /** "lockup" variant: monochrome brand (black / charcoal / grays, white glow, no blue tints).
+   *  Defaults become accent #FFFFFF, endBg #141414, ink #111111. Default false. */
+  mono?: boolean;
 };
 
 export type AiImageSpec =
