@@ -34,7 +34,8 @@ remotion.log
 Thumbs.db
 
 # Local brand kit & design assets
-brand-kit/
+brand-kit/*
+!brand-kit/charcoal/
 
 # Local planning & strategy docs
 docs/
