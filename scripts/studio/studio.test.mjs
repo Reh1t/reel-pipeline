@@ -626,3 +626,9 @@ test("branch-graph rewinds only when its own line talks about going back", async
   assert.equal(mk("Fork a drive per agent. Land the work you want.").rewindLabel, undefined);
   assert.equal(mk("Fork a drive, and rewind any file in time.").rewindLabel, "revert any file");
 });
+
+test("button text is cut at a word and never ends on a dangling word", async () => {
+  const { buttonText } = await import("./compose.mjs");
+  assert.equal(buttonText("Star NollaFrame on GitHub to get started today."), "Star NollaFrame on GitHub");
+  assert.equal(buttonText("Apply for access."), "Apply for access");
+});

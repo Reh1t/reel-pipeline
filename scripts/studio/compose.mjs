@@ -409,6 +409,15 @@ export function objectSubject(prompt) {
  * - neighbours never share a background tone, and object-lines alternate layout and motion;
  * - in metaphor videos every scene dissolves in over the previous one.
  */
+/** A button label: the first sentence, at most 32 characters, cut at a word, never ending on "to"/"and"/"for". */
+export function buttonText(text, max = 32) {
+  let t = String(text).split(/[.!?]/)[0].trim();
+  if (t.length > max) t = t.slice(0, max + 1).replace(/\s+\S*$/, "");
+  const DANGLING = /\s+(to|and|or|for|the|a|an|on|in|with|of|get|your)$/i;
+  while (DANGLING.test(t)) t = t.replace(DANGLING, "");
+  return t.trim();
+}
+
 const TONES = ["mist", "sky", "paper"];
 const REWIND_WORDS = /\b(rewind|revert|undo|restore|roll ?back|go back|back in time|any point in time)/i;
 const LAYOUTS = ["right", "left", "center"];
@@ -426,7 +435,8 @@ export function polish(script, { cta = "", brand = "" } = {}) {
     const last = j === scenes.length - 1;
     if (s.type === "end-card" && brand) s.name = brand;
     if (s.type === "end-card" && !last) delete s.cta;
-    if (s.type === "end-card" && last && !s.cta && cta) s.cta = String(cta).split(/[.!]/)[0].trim().slice(0, 32);
+    if (s.type === "end-card" && last && !s.cta && cta) s.cta = cta;
+    if (s.type === "end-card" && s.cta) s.cta = buttonText(s.cta);
     if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card", "file-meter"].includes(s.type)) {
       s.tone = pickOther(TONES, s.tone, prevTone);
       prevTone = s.tone;
