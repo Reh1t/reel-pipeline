@@ -32,7 +32,8 @@ export function hasAudibleTransition(
 ): boolean {
   const transition = scene.transition ?? script.transition ?? "pop";
   const sfxOn = scene.sfx ?? script.sfx ?? true;
-  return idx > 0 && transition !== "none" && sfxOn;
+  // A dissolve plays no transition SFX, so the voice needs no gap after it.
+  return idx > 0 && transition !== "none" && transition !== "dissolve" && sfxOn;
 }
 
 /** Delay each line after an audible transition (script.voiceLeadSec). Idempotent. */

@@ -619,3 +619,10 @@ test("two end-cards in a row are a story problem", async () => {
   ] };
   assert.ok(cp(sb).some((p) => p.includes("both end-cards")));
 });
+
+test("branch-graph rewinds only when its own line talks about going back", async () => {
+  const { polish } = await import("./compose.mjs");
+  const mk = (say) => polish({ scenes: [{ type: "type-sky", line: "x", say: "x" }, { type: "branch-graph", say, rewindLabel: "revert any file" }] }).scenes[1];
+  assert.equal(mk("Fork a drive per agent. Land the work you want.").rewindLabel, undefined);
+  assert.equal(mk("Fork a drive, and rewind any file in time.").rewindLabel, "revert any file");
+});

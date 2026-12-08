@@ -402,13 +402,15 @@ export function objectSubject(prompt) {
  * - pauses depend on position: short between scenes, a held beat only on the last scene;
  * - an end-card that opens the video is a title (no button) and runs short;
  * - every object-line object gets the one house style (clay-glass, cut out and trimmed);
- * - the branch graph is enlarged when it sits among the light metaphor scenes;
+ * - the branch graph is enlarged when it sits among the light metaphor scenes, and plays its rewind
+ *   only when its own line talks about going back (a beat the voice never mentions reads as out of sync);
  * - the closing end-card always has a button (the story's call to action when the writer left it out);
  * - an end-card always shows the product's name (it is the brand lockup, not a headline);
  * - neighbours never share a background tone, and object-lines alternate layout and motion;
  * - in metaphor videos every scene dissolves in over the previous one.
  */
 const TONES = ["mist", "sky", "paper"];
+const REWIND_WORDS = /\b(rewind|revert|undo|restore|roll ?back|go back|back in time|any point in time)/i;
 const LAYOUTS = ["right", "left", "center"];
 const MOTIONS = ["float", "swing", "tilt"];
 const pickOther = (list, want, avoid) => (want && want !== avoid && list.includes(want) ? want : list.find((x) => x !== avoid));
@@ -441,6 +443,7 @@ export function polish(script, { cta = "", brand = "" } = {}) {
       s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
     }
     if (s.type === "branch-graph" && metaphor && s.zoom === undefined) s.zoom = 1.12;
+    if (s.type === "branch-graph" && s.rewindLabel && !REWIND_WORDS.test(String(s.say || ""))) delete s.rewindLabel;
     // Light metaphor scenes flow into each other (no hard cut to an empty frame).
     if (metaphor) {
       if (j > 0) s.transition = "dissolve";
