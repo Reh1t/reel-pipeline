@@ -451,7 +451,7 @@ export function polish(script, { cta = "", brand = "" } = {}) {
     }
     const speech = estSpeechSec(s.say);
     const min = s.type === "end-card" && !last ? 2.4 : minSecFor(s.type);
-    const want = last ? Math.max(2.2, Number(s.pauseAfterSec) || 0) : Math.min(0.6, Number(s.pauseAfterSec ?? 0.4));
+    const want = last ? Math.max(2.6, Number(s.pauseAfterSec) || 0) : Math.min(0.6, Number(s.pauseAfterSec ?? 0.4));
     s.pauseAfterSec = Math.round(Math.max(want, min - speech + 0.2) * 100) / 100;
   });
   return script;

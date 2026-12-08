@@ -57,6 +57,7 @@ examples/duolingo.json
 examples/supermemory.json
 examples/spacefs*.json
 !public/brands/acme-ledger/
+!public/brands/nollaframe/
 
 # Per-video arranged music (scripts/audio/score.py)
 public/music/score-*.wav
