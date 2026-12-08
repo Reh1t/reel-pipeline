@@ -9,7 +9,7 @@
  */
 import { Audio } from "@remotion/media";
 import React, { createContext, useContext } from "react";
-import { staticFile, useCurrentFrame } from "remotion";
+import { Sequence, staticFile, useCurrentFrame } from "remotion";
 import { REEL_FPS } from "../theme";
 import type { ResolvedScene, ResolvedVideoScript } from "../types";
 
@@ -92,19 +92,37 @@ export const MixProvider: React.FC<{
   );
 };
 
+/**
+ * Inside a dissolve the picture starts early to overlap the previous scene. A scene SFX that would
+ * start in that overlap is held back to the scene's real start (absolute frame `notBefore`), the
+ * timing a cut gives it (under its voice) instead of the short gap right before the first word.
+ * SFX timed later (e.g. on a spoken word) are untouched.
+ */
+const SfxDelayContext = createContext(-1);
+export const SfxDelay: React.FC<{ readonly notBefore: number; readonly children: React.ReactNode }> = ({ notBefore, children }) => (
+  <SfxDelayContext.Provider value={Math.round(notBefore)}>{children}</SfxDelayContext.Provider>
+);
+
 /** A scene sound effect. Use inside a <Sequence> like <Audio>; ducks only in "under-voice" mode. */
 export const Sfx: React.FC<{ readonly src: string; readonly volume: number }> = ({
   src,
   volume,
 }) => {
   const { absFrame, windows, mode } = useContext(MixContext);
+  const notBefore = useContext(SfxDelayContext);
   const local = useCurrentFrame(); // relative to the enclosing Sequence = this SFX's start
-  const absStart = absFrame - local;
-  if (mode !== "under-voice") return <Audio src={staticFile(src)} volume={volume} />;
+  const delay = notBefore >= 0 ? Math.max(0, notBefore - (absFrame - local)) : 0;
+  const absStart = absFrame - local + delay;
+  const audio =
+    mode !== "under-voice" ? (
+      <Audio src={staticFile(src)} volume={volume} />
+    ) : (
+      <Audio src={staticFile(src)} volume={(f) => volume * sfxDuckFactor(absStart + f, windows)} />
+    );
+  if (delay <= 0) return audio;
   return (
-    <Audio
-      src={staticFile(src)}
-      volume={(f) => volume * sfxDuckFactor(absStart + f, windows)}
-    />
+    <Sequence from={delay} layout="none">
+      {audio}
+    </Sequence>
   );
 };

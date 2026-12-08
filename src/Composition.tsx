@@ -12,6 +12,7 @@ import {
 import {
   applyVoiceLead,
   MixProvider,
+  SfxDelay,
   sfxDuckFactor,
   UNDER_VOICE_SFX_TRIM,
   voiceLeadFrames,
@@ -701,7 +702,9 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
           >
             <SceneDurationContext.Provider value={seqDuration}>
               {isDissolve ? (
-                <DissolveLayer frames={orbLeadFrames}>{visualBody}</DissolveLayer>
+                <DissolveLayer frames={orbLeadFrames}>
+                  <SfxDelay notBefore={startFrame}>{visualBody}</SfxDelay>
+                </DissolveLayer>
               ) : orbLeadFrames > 0 ? (
                 <OrbPortalLayer orbLeadFrames={orbLeadFrames}>
                   {visualBody}
