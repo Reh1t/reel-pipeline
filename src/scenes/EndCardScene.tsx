@@ -1,12 +1,16 @@
 import React from "react";
-import { Sequence, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { Sfx } from "../audio/mix";
 import { BrandMark, useBrand } from "../brand";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { EndCardSceneData } from "../types";
-import { LIGHT_TONES } from "./ObjectLineScene";
+import { toneFor } from "./ObjectLineScene";
+
+/** Official badge artwork (not in git: public/brands/stores/ is ignored). Google Play: play.google.com/intl/en_us/badges (PNG, padding trimmed); App Store: developer.apple.com/app-store/marketing/guidelines (SVG). */
+export const STORE_BADGE_FILES = { "google-play": "brands/stores/google-play.png", "app-store": "brands/stores/app-store.svg" } as const;
+const BADGE_ASPECT = { "google-play": 3.357, "app-store": 2.992 } as const;
 
 /**
  * Light end card: the product mark and name arrive on a soft glow, then the tagline, then one call
@@ -24,8 +28,12 @@ export const EndCardScene: React.FC<{
   const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
   const brand = useBrand();
-  const stage = Math.min(width / 1920, height / 1080);
-  const tone = (LIGHT_TONES[scene.tone as keyof typeof LIGHT_TONES] ?? LIGHT_TONES.mist);
+  // Portrait frames get a portrait stage (1080 x 1920) so the card fills a 9:16 frame; landscape is unchanged.
+  const [SW, SH] = height > width ? [1080, 1920] : [1920, 1080];
+  const stage = Math.min(width / SW, height / SH);
+  const tone = toneFor(scene.tone, brand);
+  const wordmark = brand.logoKind === "wordmark" && Boolean(brand.logo);
+  const stores = scene.stores ?? [];
   const name = scene.name || brand.name || "";
   const letters = Array.from(name);
 
@@ -77,11 +85,11 @@ export const EndCardScene: React.FC<{
       <div
         style={{
           position: "absolute",
-          left: (width - 1920 * stage) / 2,
-          top: (height - 1080 * stage) / 2,
-          width: 1920,
-          height: 1080,
-          transform: `scale(${stage}) translate(960px, 540px) scale(${push}) translate(-960px, -540px)`,
+          left: (width - SW * stage) / 2,
+          top: (height - SH * stage) / 2,
+          width: SW,
+          height: SH,
+          transform: `scale(${stage}) translate(${SW / 2}px, ${SH / 2}px) scale(${push}) translate(-${SW / 2}px, -${SH / 2}px)`,
           transformOrigin: "top left",
           display: "flex",
           flexDirection: "column",
@@ -91,8 +99,8 @@ export const EndCardScene: React.FC<{
       >
         <div style={{ transform: `translateY(${drift}px)`, display: "flex", flexDirection: "column", alignItems: "center" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 26, opacity: mark, transform: `scale(${interpolate(mark, [0, 1], [0.9, 1])})` }}>
-            <BrandMark size={150} color={tone.ink} />
-            <div style={{ display: "flex", fontFamily: DISPLAY_FONT, fontWeight: 700, fontSize: 132, letterSpacing: "-0.04em", color: tone.ink, lineHeight: 1 }}>
+            <BrandMark size={wordmark ? 380 : 150} color={tone.ink} />
+            {wordmark ? null : <div style={{ display: "flex", fontFamily: DISPLAY_FONT, fontWeight: 700, fontSize: 132, letterSpacing: "-0.04em", color: tone.ink, lineHeight: 1 }}>
               {letters.map((c, i) => {
                 const p = interpolate(frame, [6 + i * 2, 18 + i * 2], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
                 return (
@@ -101,7 +109,7 @@ export const EndCardScene: React.FC<{
                   </span>
                 );
               })}
-            </div>
+            </div>}
           </div>
           {scene.tagline ? (
             <div
@@ -157,6 +165,13 @@ export const EndCardScene: React.FC<{
                   transform: "skewX(-18deg)",
                 }}
               />
+            </div>
+          ) : null}
+          {stores.length ? (
+            <div style={{ display: "flex", gap: 28, marginTop: 44, opacity: cta, transform: `translateY(${interpolate(cta, [0, 1], [20, 0])}px)` }}>
+              {stores.map((s) => (
+                <Img key={s} src={staticFile(STORE_BADGE_FILES[s])} style={{ height: 92, width: Math.round(92 * BADGE_ASPECT[s]) }} />
+              ))}
             </div>
           ) : null}
           {scene.url ? (

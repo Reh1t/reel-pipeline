@@ -44,7 +44,7 @@ export function slugify(s) {
 }
 
 /** Step 1 — intake. Only the product (URL or info) is required. */
-export function createProject({ product, info = "", idea = "", reference = "", name = "", brand = "", voice = "" }) {
+export function createProject({ product, info = "", idea = "", reference = "", name = "", brand = "", voice = "", footage = "", stores = [] }) {
   if (!product && !info) throw new Error("Give the product: a website URL (--product) or a description (--info).");
   const isUrl = /^https?:\/\//i.test(product || "");
   const slug = slugify(name || (isUrl ? product : info.split(/\s+/).slice(0, 3).join(" ")));
@@ -58,6 +58,8 @@ export function createProject({ product, info = "", idea = "", reference = "", n
     reference: reference || "",
     ...(brand ? { brand } : {}),
     ...(voice ? { voice } : {}),
+    ...(footage ? { footage } : {}),
+    ...(stores.length ? { stores } : {}),
   };
   writeJSON(path.join(dir, "project.json"), project);
   return project;
@@ -163,6 +165,20 @@ export function loadSources(slug) {
     if (fs.existsSync(f)) out[s.id] = fs.readFileSync(f, "utf8");
   }
   return out;
+}
+
+/**
+ * The project's own footage of the product (screen recordings, screenshots), listed in a JSON file
+ * named by project.json "footage": { "items": [{ "id": "F1", "file": "out/…/home.png", "shows": "…" }] }.
+ * The writer may only build product shots from these items; files are copied into public/ by compose.
+ */
+export function loadFootage(slug) {
+  const project = loadProject(slug);
+  if (!project.footage) return [];
+  const list = readJSON(path.resolve(ROOT, project.footage), {});
+  return (list.items || [])
+    .filter((x) => x && x.id && x.file && x.shows)
+    .map((x) => ({ id: String(x.id), file: String(x.file), shows: String(x.shows), abs: path.resolve(ROOT, x.file) }));
 }
 
 export function loadReference(slug) {

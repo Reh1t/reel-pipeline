@@ -535,7 +535,8 @@ export type SkyRailSceneData = SceneTimingFields & {
 };
 
 /** Metaphor Objects template (docs/METAPHOR_OBJECTS_TEMPLATE.md): light backgrounds only. */
-export type LightTone = "mist" | "sky" | "paper";
+/** "brand" uses the brand kit's colours (brand.ink / paper / uiAccent); scenes without them fall back to mist. */
+export type LightTone = "mist" | "sky" | "paper" | "brand";
 
 export type ObjectLineSceneData = SceneTimingFields & {
   type: "object-line";
@@ -629,6 +630,28 @@ export type EndCardSceneData = SceneTimingFields & {
   cta?: string;
   url?: string;
   tone?: LightTone;
+  /** Opt-in: official store badges under the call to action (files in public/brands/stores/). */
+  stores?: StoreBadge[];
+};
+
+export type StoreBadge = "google-play" | "app-store";
+
+/** A real screen recording or screenshot of a mobile app in a neutral phone frame (not an iPhone). */
+export type PhoneScreenSceneData = SceneTimingFields & {
+  type: "phone-screen";
+  /** Video or image under public/ (the studio copies project footage to build/footage/<slug>/). */
+  src: string;
+  /** Short line beside the phone (16:9) or above it (9:16). */
+  headline?: string;
+  sub?: string;
+  /** 16:9 only: which side the phone stands on. Default "right". */
+  side?: "left" | "right";
+  /** Slow push toward one spot of the screen: x, y in 0..1 of the screen, scale up to 1.6. */
+  focus?: { x: number; y: number; scale?: number };
+  /** Small pill over the phone's top corner, e.g. "Airplane mode on". */
+  chip?: string;
+  startAtSec?: number;
+  playbackRate?: number;
 };
 
 export type InteractiveGridWidgets = {
@@ -705,7 +728,8 @@ export type ResolvedScene =
   | ChecklistSceneData
   | WordSwapSceneData
   | TileLineSceneData
-  | ClipSceneData;
+  | ClipSceneData
+  | PhoneScreenSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;

@@ -30,7 +30,7 @@ import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
-import { createProject, loadProject, projectDir, readJSON, research, ROOT, status } from "./studio/project.mjs";
+import { createProject, loadFootage, loadProject, projectDir, readJSON, research, ROOT, status, writeJSON } from "./studio/project.mjs";
 import { serveReview } from "./studio/review.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
@@ -41,6 +41,8 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
                                 [--reference <video file | url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page
+                                [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
+  node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4317)
   node scripts/studio.mjs status   <slug>                where the project is
   node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …]
@@ -165,6 +167,11 @@ function brandKitOnce(slug) {
   if (runBrandKit(slug) !== 0) console.error("[brand] kit skipped; run: node scripts/studio.mjs brand " + slug);
 }
 
+/** "--stores google-play,app-store" -> the known badge ids, in that order. */
+function storesArg(v) {
+  return typeof v === "string" ? v.split(",").map((s) => s.trim()).filter((s) => ["google-play", "app-store"].includes(s)) : [];
+}
+
 async function main() {
   switch (cmd) {
     case "new":
@@ -177,6 +184,8 @@ async function main() {
         name: args.name === true ? "" : args.name || "",
         brand: args.brand === true ? "" : args.brand || "",
         voice: ["kokoro", "chatterbox"].includes(args.voice) ? args.voice : "",
+        footage: args.footage === true ? "" : args.footage || "",
+        stores: storesArg(args.stores),
       });
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;
@@ -190,6 +199,17 @@ async function main() {
       }
       printStatus(p.slug);
       serveReview(p.slug, { port: Number(args.port) || 4317 });
+      return;
+    }
+    case "footage": {
+      // Attach (or replace) the project's footage list and store badges: node scripts/studio.mjs footage <slug> <list.json> [--stores google-play,app-store]
+      const slug = need(slugArg, "<slug>");
+      const file = need(args._[2], "<footage list .json>");
+      const p = loadProject(slug);
+      const next = { ...p, footage: path.relative(ROOT, path.resolve(file)).split(path.sep).join("/") };
+      if (args.stores) next.stores = storesArg(args.stores);
+      writeJSON(path.join(projectDir(slug), "project.json"), next);
+      console.log(`Footage for ${slug}: ${loadFootage(slug).length} item(s) from ${next.footage}${next.stores?.length ? ` · store badges: ${next.stores.join(", ")}` : ""}`);
       return;
     }
     case "research": {

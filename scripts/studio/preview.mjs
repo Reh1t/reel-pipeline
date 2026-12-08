@@ -28,6 +28,8 @@ function sourceStamp() {
     }
   };
   walk(path.join(ROOT, "src"));
+  // The bundle carries a copy of public/: new brand kits, library items or project footage need a rebundle.
+  for (const d of ["brands", "library", path.join("build", "footage")]) if (fs.existsSync(path.join(ROOT, "public", d))) walk(path.join(ROOT, "public", d));
   for (const f of ["branding.json", "branding.local.json"]) {
     if (fs.existsSync(path.join(ROOT, f))) newest = Math.max(newest, fs.statSync(path.join(ROOT, f)).mtimeMs);
   }

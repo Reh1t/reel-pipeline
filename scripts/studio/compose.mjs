@@ -18,7 +18,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { findObject } from "./library.mjs";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
-import { loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
+import { loadFootage, loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
+import { footageProblems } from "./storyboard.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
 // Canonical scripts first: the first example of each scene type wins. A local gold master
@@ -109,7 +110,7 @@ export function factsText(sb, sources) {
 export const NOT_ON_SCREEN = new Set([
   "type", "say", "prompt", "imagePrompt", "outName", "seed", "steps", "frames", "width", "height", "loopMode", "slowMo",
   "emotion", "pauseAfterSec", "transition", "camera", "mode", "variant", "color", "icon", "id", "kind", "markPaths", "markStrokes",
-  "markViewBox", "wordmarkFont", "endBg", "accent", "dockBg", "src", "surface", "stripColors", "headHues",
+  "markViewBox", "wordmarkFont", "endBg", "accent", "dockBg", "src", "surface", "stripColors", "headHues", "side", "stores",
 ]);
 
 /** Every string the viewer will read in a scene, as [key, text]. */
@@ -288,6 +289,10 @@ export function brandKit(name) {
         ...(kit.logo && fs.existsSync(path.join(ROOT, "public", kit.logo)) ? { logo: kit.logo, logoAspect: kit.logoAspect ?? 1.18 } : {}),
         // A monochrome brand has no colour to lend; the scenes keep their own accent.
         ...(accent && !kit.colors.mono ? { uiAccent: accent } : {}),
+        // Used only by scenes asked for tone "brand" and by phone-screen (opt-in).
+        ...(kit.colors?.ink?.hex ? { ink: kit.colors.ink.hex } : {}),
+        ...(kit.colors?.background?.hex ? { paper: kit.colors.background.hex } : {}),
+        ...(kit.logoKind === "wordmark" ? { logoKind: "wordmark" } : {}),
       };
     }
     const rel = `brands/${key}/logo-mark.svg`;
@@ -341,7 +346,7 @@ export function validate(file) {
 
 
 /** What a screen was made for. Editing the voice line doesn't stale it; changing the scene or its visual does. */
-export const screenKey = (s) => `${s.scene}|${String(s.shows || "").trim()}`;
+export const screenKey = (s) => `${s.scene}|${String(s.shows || "").trim()}${s.footage ? `|${s.footage}` : ""}`;
 
 /** Short stable id of a screen's content (art prompts included), so a changed prompt never reuses a cached image. */
 export const contentId = (v) => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 6);
@@ -391,6 +396,32 @@ function gapReason(s, examples) {
   return "";
 }
 
+/**
+ * A footage item as a public/ path the renderer can load: copied to public/build/footage/<slug>/
+ * (never in git) whenever it is missing or older than the original.
+ */
+export function footageSrc(slug, item) {
+  const name = `${item.id.toLowerCase()}-${path.basename(item.file).replace(/[^\w.-]+/g, "-")}`;
+  const rel = `build/footage/${slug}/${name}`;
+  const dest = path.join(ROOT, "public", rel);
+  if (fs.existsSync(item.abs) && (!fs.existsSync(dest) || fs.statSync(dest).mtimeMs < fs.statSync(item.abs).mtimeMs)) {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.copyFileSync(item.abs, dest);
+  }
+  return rel;
+}
+
+/** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
+export function applyAppProject(script, project, brand) {
+  const app = Boolean(project.footage || project.stores?.length);
+  if (!app) return script;
+  const ends = script.scenes.filter((x) => x.type === "end-card");
+  for (const e of ends) if (brand?.ink) e.tone = "brand";
+  const closer = ends.filter((x) => x.cta).at(-1) || (script.scenes.at(-1)?.type === "end-card" ? script.scenes.at(-1) : null);
+  if (closer && project.stores?.length) closer.stores = [...project.stores];
+  return script;
+}
+
 /** The whole script from the scenes whose screens are current. map[j] = index of that scene in the storyboard. */
 export function assemble(project, sb, brandName, examples) {
   const script = { ...topLevel(project, sb, brandName), scenes: [] };
@@ -401,6 +432,14 @@ export function assemble(project, sb, brandName, examples) {
     map.push(i);
   });
   polish(script, { cta: sb.story?.cta, brand: brandName });
+  applyAppProject(script, project, script.brand);
+  // phone-screen shows the footage item the storyboard names (never a path the model wrote).
+  const footage = loadFootage(project.slug);
+  script.scenes.forEach((scene, j) => {
+    if (scene.type !== "phone-screen") return;
+    const item = footage.find((x) => x.id === String(sb.scenes[map[j]].footage || ""));
+    if (item) scene.src = footageSrc(project.slug, item);
+  });
   return { script, map };
 }
 
@@ -523,13 +562,31 @@ export function checkRenderable(slug, sb, { sources = loadSources(slug), example
     const global = v.errors.filter((e) => !e.startsWith("scenes["));
     if (global.length) perScene[0]?.push(...global.map((e) => `script: ${e}`));
   }
+  // Product shots only from the project's own footage, and the files must still be there.
+  const footage = loadFootage(slug);
+  for (const p of footageProblems(sb, footage)) {
+    const n = Number(/^scene (\d+)/.exec(p)?.[1]);
+    const i = sb.scenes.findIndex((s, k) => (s.id ?? k + 1) === n);
+    if (i >= 0) perScene[i].push(p.replace(/^scene \d+: /, ""));
+  }
+  sb.scenes.forEach((s, i) => {
+    const item = s.scene === "phone-screen" && footage.find((x) => x.id === String(s.footage || ""));
+    if (item && !fs.existsSync(item.abs)) perScene[i].push(`footage ${item.id} file is missing: ${item.file}`);
+  });
   const blockers = perScene.flatMap((list, i) => list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`));
   return { perScene, blockers, ready: blockers.length === 0 };
 }
 
-async function fillContent(model, s, example, facts, brandName, problems) {
+async function fillContent(model, s, example, facts, brandName, problems, slug = "") {
   const got = await ollama(model, SYSTEM, sceneMessage(s, example, facts, brandName, problems));
-  return fixEnums(cleanText(Object.fromEntries(Object.entries(got).filter(([k]) => k in example && k !== "say" && k !== "type"))), example);
+  const screen = fixEnums(cleanText(Object.fromEntries(Object.entries(got).filter(([k]) => k in example && k !== "say" && k !== "type"))), example);
+  // The footage file comes from the project's list, never from the model.
+  if (s.scene === "phone-screen" && slug) {
+    const item = loadFootage(slug).find((x) => x.id === String(s.footage || ""));
+    if (item) screen.src = footageSrc(slug, item);
+    else delete screen.src;
+  }
+  return screen;
 }
 
 /** Style switches the writer invents ("tone": "clean") fall back to the example's value: a style word is never worth a fix pass. */
@@ -574,7 +631,7 @@ export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, 
   for (const i of todo) {
     const s = sb.scenes[i];
     log(`[compose] scene ${i + 1}/${sb.scenes.length} ${s.scene} …`);
-    s.screen = await fillContent(model, s, examples[s.scene], facts, brandName);
+    s.screen = await fillContent(model, s, examples[s.scene], facts, brandName, null, slug);
     s.screenKey = screenKey(s);
   }
   // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
@@ -590,7 +647,7 @@ export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, 
     for (const i of bad) {
       const s = sb.scenes[i];
       const before = { screen: s.screen, n: per[i].length };
-      s.screen = await fillContent(model, s, examples[s.scene], facts, brandName, per[i]);
+      s.screen = await fillContent(model, s, examples[s.scene], facts, brandName, per[i], slug);
       // Count everything the approval lock counts (schema + facts), not only the facts.
       const after = checkRenderable(slug, sb, { sources, examples }).perScene[i].length;
       if (after >= before.n) s.screen = before.screen; // not better: keep the old one

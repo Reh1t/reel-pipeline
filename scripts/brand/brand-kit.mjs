@@ -8,7 +8,8 @@
  *   node scripts/brand/brand-kit.mjs --name "Acme" --logo icon.png --images out/recordings/*.png
  *
  * Overrides (win over anything found): --logo <svg|png>, --colors "#accent,#ink,#background",
- * --font "Heading Font[,Body Font]", --images <screens...> (app screens, screenshots).
+ * --font "Heading Font[,Body Font]", --images <screens...> (app screens, screenshots),
+ * --wordmark (the logo spells the product's name: cards show it alone).
  *
  * Writes brand.json, logo.svg or logo.png, and review.png: look at review.png before using the kit.
  * Only the product's own site is contacted (same domain and its subdomains). Use it for products you
@@ -265,7 +266,7 @@ export function pickColors({ given = [], named = [], theme = "", logo = [], used
 }
 
 /** Build the kit. Returns the brand.json object (also written to public/brands/<key>/brand.json). */
-export async function makeBrandKit({ name, url = "", dom = "", logo = "", colors = [], fonts = [], images = [], outDir = "" }) {
+export async function makeBrandKit({ name, url = "", dom = "", logo = "", colors = [], fonts = [], images = [], outDir = "", wordmark = false }) {
   if (!name) throw new Error("--name is required (or --project <slug>)");
   const key = brandKey(name);
   const dir = outDir || path.join(ROOT, "public", "brands", key);
@@ -320,6 +321,8 @@ export async function makeBrandKit({ name, url = "", dom = "", logo = "", colors
     key,
     logo: mark ? `brands/${key}/${mark.file}` : null,
     logoAspect: mark?.aspect ?? null,
+    // The logo already spells the name (a wordmark), so cards show it alone, without the typed name.
+    ...(wordmark && mark ? { logoKind: "wordmark" } : {}),
     colors: picked,
     fonts: {
       heading: { name: heading || "(none found)", use: closestFont(heading) },
@@ -400,7 +403,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   }
   const split = (v) => (typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : []);
   try {
-    const kit = await makeBrandKit({ name, url, dom, logo: typeof opts.logo === "string" ? opts.logo : "", colors: split(opts.colors), fonts: split(opts.font), images: opts.images });
+    const kit = await makeBrandKit({ name, url, dom, logo: typeof opts.logo === "string" ? opts.logo : "", colors: split(opts.colors), fonts: split(opts.font), images: opts.images, wordmark: Boolean(opts.wordmark) });
     const dir = path.join("public", "brands", kit.key);
     console.log(`Brand kit for ${kit.name} -> ${dir}`);
     console.log(`  logo    ${kit.logo ? `${kit.logo} (${kit.sources.logo}${kit.sources.logoKeyed ? ", background removed" : ""})` : "none"}`);

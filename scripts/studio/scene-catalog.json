@@ -1,5 +1,5 @@
 {
-  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (sky opener, desktop windows, mascot, lockup outro). 'reel' = the older vertical-reel look: usable only after it is restyled to match.",
+  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (sky opener, desktop windows, mascot, lockup outro). 'reel' = the older vertical-reel look: usable only after it is restyled to match. 'app' = real footage of a mobile app (the project's FOOTAGE list).",
   "scenes": [
     {
       "id": "sky-opener",
@@ -215,7 +215,7 @@
       "id": "end-card",
       "family": "metaphor",
       "minSec": 3.4,
-      "shows": "A light card with the product mark and name, then the tagline, then (optional) one call-to-action button. Use it as the OPENER (name + tagline, no cta) so the product is named in the first seconds, and again as the last scene (with cta).",
+      "shows": "A light card with the product mark and name, then the tagline, then (optional) one call-to-action button. Use it as the OPENER (name + tagline, no cta) so the product is named in the first seconds, and again as the last scene (with cta). For a mobile app on the stores, the closer can add the official Google Play / App Store badges (set by the project, not by the writer).",
       "proves": "Who the product is (opener) and what to do next (closer).",
       "cannotShow": "Anything other than the name, tagline, one call to action and an optional URL.",
       "slots": [
@@ -313,6 +313,22 @@
         "holdValue",
         "emphasis",
         "tone"
+      ]
+    },
+    {
+      "id": "phone-screen",
+      "family": "app",
+      "minSec": 2.4,
+      "shows": "A real screen recording or screenshot of the product's mobile app, taken from the project's FOOTAGE list, in a neutral phone frame (not an iPhone), with a short headline (and optional sub-line) beside it in 16:9 or above it in 9:16. Optional slow zoom toward one part of the screen and a small pill (e.g. 'Airplane mode on').",
+      "proves": "The real app shows exactly what the voice line says, when one FOOTAGE item shows it.",
+      "cannotShow": "Any screen not in FOOTAGE, people, places, other apps, or anything the footage doesn't show.",
+      "slots": [
+        "footage id (from FOOTAGE)",
+        "headline (max 9 words)",
+        "sub (optional)",
+        "side (left/right)",
+        "focus (where to zoom)",
+        "chip (max 4 words)"
       ]
     }
   ]

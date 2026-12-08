@@ -20,6 +20,24 @@ export const LIGHT_TONES = {
   paper: { bg: "linear-gradient(180deg, #F6F6F4 0%, #E8E8E5 100%)", ink: "#17212B", accent: "#2A6FB0", glow: "rgba(150,170,195,0.35)" },
 } as const;
 
+export type ToneColors = { bg: string; ink: string; accent: string; glow: string };
+
+/** A light tone by name; "brand" builds one from the brand kit (opt-in), else mist. */
+export function toneFor(name: string | undefined, brand?: { ink?: string; paper?: string; uiAccent?: string }): ToneColors {
+  if (name === "brand" && brand?.ink) {
+    const paper = brand.paper || "#F7F7FA";
+    const accent = brand.uiAccent || LIGHT_TONES.mist.accent;
+    return { bg: `linear-gradient(180deg, ${paper} 0%, ${mixHex(paper, accent, 0.1)} 100%)`, ink: brand.ink, accent, glow: `${accent}40` };
+  }
+  return LIGHT_TONES[name as keyof typeof LIGHT_TONES] ?? LIGHT_TONES.mist;
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [x, y] = [p(a), p(b)];
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 export const ObjectLineScene: React.FC<{

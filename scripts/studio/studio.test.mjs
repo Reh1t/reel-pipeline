@@ -684,3 +684,35 @@ test("brand kit: colours, fonts and logo candidates from a page", async () => {
   assert.ok(c.some((x) => x.url === "https://acme.example/apple.png"));
   assert.equal(k.brandKey("Acme Ledger!"), "acme-ledger");
 });
+
+test("mobile apps: phone-screen must name a FOOTAGE id; the writer is told the list; badges go on the closer", async () => {
+  const { footageProblems } = await import("./storyboard.mjs");
+  const { footageText } = await import("./draft.mjs");
+  const { applyAppProject, screenKey } = await import("./compose.mjs");
+  const footage = [{ id: "F1", file: "x/home.png", shows: "Home screen with the next period", abs: "x" }];
+  const sb = { scenes: [{ id: 1, scene: "phone-screen", shows: "home", footage: "F9" }, { id: 2, scene: "type-sky", shows: "a question" }] };
+  assert.equal(footageProblems(sb, footage).length, 1);
+  assert.match(footageProblems(sb, [])[0], /has none/);
+  sb.scenes[0].footage = "F1";
+  assert.deepEqual(footageProblems(sb, footage), []);
+  assert.match(footageText(footage), /F1: Home screen/);
+  assert.equal(footageText([]), "");
+  // A different footage item is a different screen (recomposed), the same one keeps it.
+  assert.notEqual(screenKey({ scene: "phone-screen", shows: "a", footage: "F1" }), screenKey({ scene: "phone-screen", shows: "a", footage: "F2" }));
+  assert.equal(screenKey({ scene: "type-sky", shows: "a" }), "type-sky|a");
+  const script = { scenes: [{ type: "phone-screen" }, { type: "end-card", cta: "Get it free" }] };
+  applyAppProject(script, { footage: "f.json", stores: ["google-play", "app-store"] }, { ink: "#0D164B" });
+  assert.deepEqual(script.scenes[1].stores, ["google-play", "app-store"]);
+  assert.equal(script.scenes[1].tone, "brand");
+  // Not an app project: untouched (the gold path).
+  const plain = { scenes: [{ type: "end-card", cta: "Go" }] };
+  applyAppProject(plain, {}, { ink: "#000" });
+  assert.equal(plain.scenes[0].stores, undefined);
+  assert.equal(plain.scenes[0].tone, undefined);
+});
+
+test("catalog: phone-screen is listed with an example", () => {
+  const entry = CATALOG.scenes.find((s) => s.id === "phone-screen");
+  assert.ok(entry && entry.family === "app" && entry.minSec > 0);
+  assert.equal(sceneExamples()["phone-screen"].type, "phone-screen");
+});

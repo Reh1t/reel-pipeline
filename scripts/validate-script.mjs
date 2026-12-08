@@ -67,7 +67,14 @@ const SCENE_TYPES = new Set([
   "sky-rail",
   "interactive-grid",
   "clip",
+  "phone-screen",
 ]);
+
+/** A local media path (not a URL) must exist under public/. */
+function missingPublic(src) {
+  if (typeof src !== "string" || /^https?:\/\//i.test(src)) return false;
+  return !fs.existsSync(path.join(repoRoot, "public", src.replace(/^\/+/, "")));
+}
 
 function nonEmptyArray(value) {
   return Array.isArray(value) && value.length > 0;
@@ -397,7 +404,12 @@ function validateScriptFile(filePath) {
         if (scene.tiles !== undefined && (!Array.isArray(scene.tiles) || scene.tiles.length > 6 || scene.tiles.some((x) => !x || typeof x.name !== "string" || !x.name.trim()))) errors.push(`${label} (tile-line) 'tiles' must be at most 6 items, each with a 'name'.`);
         break;
       case "end-card":
-        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (end-card) 'tone' must be mist, sky or paper.`);
+        if (scene.tone !== undefined && !["mist", "sky", "paper", "brand"].includes(scene.tone)) errors.push(`${label} (end-card) 'tone' must be mist, sky, paper or brand.`);
+        if (scene.stores !== undefined) {
+          const files = { "google-play": "brands/stores/google-play.png", "app-store": "brands/stores/app-store.svg" };
+          if (!Array.isArray(scene.stores) || scene.stores.some((s) => !files[s])) errors.push(`${label} (end-card) 'stores' must be a list of "google-play" and/or "app-store".`);
+          else for (const s of scene.stores) if (missingPublic(files[s])) errors.push(`${label} (end-card) store badge public/${files[s]} is missing: download the official badge (Google Play badge PNG with its padding trimmed, or Apple's App Store SVG) to that path.`);
+        }
         break;
       case "branch-graph":
         if (scene.zoom !== undefined && (typeof scene.zoom !== "number" || scene.zoom < 1 || scene.zoom > 1.4)) errors.push(`${label} (branch-graph) 'zoom' must be a number from 1 to 1.4.`);
@@ -460,6 +472,14 @@ function validateScriptFile(filePath) {
         ) {
           errors.push(`${label} (clip) invalid layout '${scene.layout}'.`);
         }
+        break;
+      case "phone-screen":
+        if (typeof scene.src !== "string" || !scene.src.trim()) errors.push(`${label} (phone-screen) requires 'src': a screen recording or screenshot under public/.`);
+        else if (missingPublic(scene.src)) errors.push(`${label} (phone-screen) 'src' public/${scene.src} does not exist.`);
+        if (scene.headline !== undefined && (typeof scene.headline !== "string" || scene.headline.split(/\s+/).length > 9)) errors.push(`${label} (phone-screen) 'headline' must be one string of at most 9 words.`);
+        if (scene.side !== undefined && !["left", "right"].includes(scene.side)) errors.push(`${label} (phone-screen) 'side' must be left or right.`);
+        if (scene.focus !== undefined && !(scene.focus && [scene.focus.x, scene.focus.y].every((n) => typeof n === "number" && n >= 0 && n <= 1))) errors.push(`${label} (phone-screen) 'focus' needs x and y between 0 and 1.`);
+        if (scene.chip !== undefined && (typeof scene.chip !== "string" || scene.chip.split(/\s+/).length > 4)) errors.push(`${label} (phone-screen) 'chip' must be at most 4 words.`);
         break;
       default:
         break;

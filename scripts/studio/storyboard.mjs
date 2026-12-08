@@ -253,3 +253,16 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
   }
   return { errors, warnings, gaps, estSec };
 }
+
+/** phone-screen scenes must name one item of the project's FOOTAGE list (the only real shots of the app). */
+export function footageProblems(sb, footage = []) {
+  const ids = new Set(footage.map((f) => f.id));
+  return (sb?.scenes || [])
+    .map((s, i) => ({ s, tag: `scene ${s.id ?? i + 1}` }))
+    .filter(({ s }) => s.scene === "phone-screen")
+    .flatMap(({ s, tag }) => {
+      if (!footage.length) return [`${tag}: "phone-screen" needs real footage of the app, and this project has none (add a footage list)`];
+      if (!ids.has(String(s.footage || ""))) return [`${tag}: set "footage" to one FOOTAGE id that shows ${JSON.stringify(String(s.shows || "").slice(0, 60))} (got ${JSON.stringify(s.footage ?? "")})`];
+      return [];
+    });
+}

@@ -29,6 +29,7 @@ import { BeatsScene } from "./scenes/BeatsScene";
 import { CardShineScene } from "./scenes/CardShineScene";
 import { ChatScene } from "./scenes/ChatScene";
 import { ClipScene } from "./scenes/ClipScene";
+import { PhoneScreenScene } from "./scenes/PhoneScreenScene";
 import { CtaScene } from "./scenes/CtaScene";
 import { CustomizerSplitScene } from "./scenes/CustomizerSplitScene";
 import { DiffScene } from "./scenes/DiffScene";
@@ -398,6 +399,8 @@ const SceneVisual: React.FC<{
       return (
         <ClipScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
       );
+    case "phone-screen":
+      return <PhoneScreenScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
   }
 };
 

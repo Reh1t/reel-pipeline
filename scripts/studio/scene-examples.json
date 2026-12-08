@@ -398,5 +398,20 @@
     "tone": "sky",
     "emotion": "crisp",
     "pauseAfterSec": 0.4
+  },
+  "phone-screen": {
+    "type": "phone-screen",
+    "src": "build/footage/acme/today.png",
+    "headline": "Your whole week in one glance",
+    "sub": "Every plan saved on the phone.",
+    "side": "right",
+    "focus": {
+      "x": 0.5,
+      "y": 0.35,
+      "scale": 1.08
+    },
+    "chip": "Works offline",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
   }
 }

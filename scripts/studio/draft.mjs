@@ -12,8 +12,8 @@ import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { styleBrief, styleText } from "./style.mjs";
-import { CATALOG, checkStoryboard, coreProblems, skeleton } from "./storyboard.mjs";
-import { loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
+import { CATALOG, checkStoryboard, coreProblems, footageProblems, skeleton } from "./storyboard.mjs";
+import { loadFootage, loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
 
 const SOURCE_CHARS = 2600;
 
@@ -37,7 +37,7 @@ Rules:
     "features": [{"name": "", "detail": "", "proofShot": "", "sources": ["P1"]}],
     "proofPoints": [{"claim": "", "sources": ["P1"]}]},
   "story": {"corePromise": "", "message": "", "hook": "", "arc": ["", ""], "cta": "", "format": "16:9", "targetSec": 40, "styleNotes": ""},
-  "scenes": [{"id": 1, "role": "hook|core|support|cta", "say": "", "shows": "", "proves": "", "scene": "", "fit": "template|adapt|new", "newSceneNeed": ""}],
+  "scenes": [{"id": 1, "role": "hook|core|support|cta", "say": "", "shows": "", "proves": "", "scene": "", "fit": "template|adapt|new", "newSceneNeed": "", "footage": ""}],
   "openQuestions": [""]
 }`;
 
@@ -58,7 +58,17 @@ export function lookRule(look) {
   return `LOOK: "${look}". Use only the catalog scenes above. Name the product on screen in the first scene. Never use the same scene id more than twice, and vary neighbouring scenes so no two look alike.`;
 }
 
-function userMessage(project, sources, ref, feedback, previous, catalogOnly = false, look = "") {
+/** The FOOTAGE block of the writer prompt: the only real shots of the product, by id. */
+export function footageText(footage) {
+  if (!footage.length) return "";
+  return [
+    "FOOTAGE (real screen recordings and screenshots of the product's app; the ONLY product shots that exist):",
+    ...footage.map((f) => `- ${f.id}: ${f.shows}`),
+    'Every scene that shows the app is scene "phone-screen" with "footage" set to the ONE id above that shows what the scene needs; write "shows" from that item\'s description. Never describe an app screen, a person, a place or an action that no FOOTAGE item shows: a beat with no footage (a question, a feeling, the closer) uses a text scene from the catalog instead (type-sky, word-swap, checklist, end-card). Leave "footage" empty on other scenes.',
+  ].join("\n");
+}
+
+function userMessage(project, sources, ref, feedback, previous, catalogOnly = false, look = "", footage = []) {
   const src = Object.entries(sources)
     .map(([id, text]) => `[${id}]\n${text.slice(0, SOURCE_CHARS)}`)
     .join("\n\n");
@@ -69,6 +79,7 @@ function userMessage(project, sources, ref, feedback, previous, catalogOnly = fa
     `STYLE BRIEF (from the user's reference video):\n${styleText(styleBrief(ref))}`,
     `CATALOG (existing scenes):\n${catalogText(look)}`,
     `SOURCES:\n${src}`,
+    footageText(footage),
     previous ? `PREVIOUS STORYBOARD (to revise, not to copy):\n${JSON.stringify(previous)}` : "",
     feedback
       ? `THE USER'S CHANGE REQUESTS. These override the previous storyboard. Apply every one; the result must visibly differ wherever a request asks for a change:\n${feedback}\n\nAlso return "changesMade": [{"request": "...", "change": "what you changed, quoting the new text"}], one entry per request.`
@@ -116,12 +127,13 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
   const sources = loadSources(slug);
   if (Object.keys(sources).length === 0) throw new Error("No research yet. Run: node scripts/studio.mjs research " + slug);
   const ref = loadReference(slug);
+  const footage = loadFootage(slug);
   const dir = projectDir(slug);
   const feedback = revise ? readJSON(path.join(dir, "feedback.json"))?.notes || "" : "";
   const previous = revise ? readJSON(path.join(dir, "storyboard.json")) : null;
 
   log(`[draft] ${revise ? "Revising" : "Writing"} the storyboard with ${model} (local)…`);
-  const raw = parse(await ollama(model, SYSTEM, userMessage(project, sources, ref, feedback, previous, catalogOnly, look)));
+  const raw = parse(await ollama(model, SYSTEM, userMessage(project, sources, ref, feedback, previous, catalogOnly, look, footage)));
   if (revise) {
     // What the writer says it changed, per request: shown on the review page, not part of the storyboard.
     const fb = readJSON(path.join(dir, "feedback.json"), {});
@@ -136,11 +148,11 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
   const gapErrors = (x) =>
     catalogOnly || look ?x.scenes.filter((s) => !known.has(s.scene)).map((s) => `scene ${s.id}: pick one catalog scene id; "new" and empty are not allowed in this draft`) : [];
   // A new draft must be built around one promise (old storyboards only get warnings).
-  const storyErrors = (x) => coreProblems(x).map((p) => `${p} (rule 7)`);
+  const storyErrors = (x) => [...coreProblems(x).map((p) => `${p} (rule 7)`), ...footageProblems(x, footage)];
   const problems = [...check.errors, ...gapErrors(sb), ...storyErrors(sb)];
   if (problems.length) {
     log(`[draft] ${problems.length} problem(s); asking the writer to fix them once…`);
-    const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
+    const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look, footage)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
     try {
       const fixed = normalize(parse(await ollama(model, SYSTEM, fix)), slug, model);
       const c2 = checkStoryboard(fixed, sources, ref);

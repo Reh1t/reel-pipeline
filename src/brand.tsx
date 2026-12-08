@@ -63,6 +63,11 @@ export type Brand = {
   dockBg?: string;
   /** UI accent for pills, cursors, selections, tabs and sliders (default: the template blue). */
   uiAccent?: string;
+  /** Opt-in brand colours for the light scenes (tone "brand"): text and background. */
+  ink?: string;
+  paper?: string;
+  /** "wordmark": the logo already spells the name, so cards show it alone instead of mark + typed name. */
+  logoKind?: "mark" | "wordmark";
 };
 
 /** The demo brand's name, used wherever a scene needs a product name and the script gives none. */

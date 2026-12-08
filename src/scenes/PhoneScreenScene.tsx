@@ -1,0 +1,177 @@
+import { Video } from "@remotion/media";
+import React from "react";
+import { Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { Sfx } from "../audio/mix";
+import { useBrand } from "../brand";
+import { DISPLAY_FONT, INTER_FONT } from "../fonts";
+import { useSceneDurationInFrames } from "../sceneContext";
+import type { ResolvedPalette } from "../theme";
+import type { PhoneScreenSceneData } from "../types";
+import { toneFor } from "./ObjectLineScene";
+
+/**
+ * A real recording or screenshot of a mobile app in a neutral phone frame (rounded slab, punch-hole
+ * camera; deliberately not an iPhone). 16:9: the phone stands on one side with the headline beside it.
+ * 9:16: the headline sits above a tall phone. The phone floats and the screen pushes slowly toward
+ * `focus`, so the scene never holds still.
+ */
+
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const IMAGE_RE = /\.(png|jpe?g|webp|gif)(\?.*)?$/i;
+/** Screen shape of the footage (1080 x 2400, a common Android phone). */
+export const PHONE_SCREEN_ASPECT = 1080 / 2400;
+
+const Screen: React.FC<{ readonly src: string; readonly startAtSec?: number; readonly playbackRate?: number }> = ({ src, startAtSec, playbackRate = 1 }) => {
+  const { fps } = useVideoConfig();
+  const url = /^https?:\/\//i.test(src) ? src : staticFile(src.replace(/^\/+/, ""));
+  const style: React.CSSProperties = { width: "100%", height: "100%", objectFit: "cover", display: "block" };
+  if (IMAGE_RE.test(src)) return <Img src={url} style={style} />;
+  return (
+    <Video
+      src={url}
+      muted
+      loop
+      playbackRate={playbackRate}
+      trimBefore={startAtSec && startAtSec > 0 ? Math.round(startAtSec * fps) : undefined}
+      style={style}
+    />
+  );
+};
+
+export const PhoneScreenScene: React.FC<{
+  readonly scene: PhoneScreenSceneData;
+  readonly palette: ResolvedPalette;
+  readonly sfxEnabled?: boolean;
+}> = ({ scene, sfxEnabled = true }) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const D = useSceneDurationInFrames();
+  const brand = useBrand();
+  const tone = toneFor(brand.ink ? "brand" : "mist", brand);
+  const vertical = height > width;
+
+  // Phone size: tall in 9:16 (headline above), most of the height in 16:9 (headline beside).
+  const phoneH = vertical ? Math.round(height * 0.6) : Math.round(height * 0.86);
+  const bezel = Math.round(phoneH * 0.016);
+  const screenH = phoneH - bezel * 2;
+  const screenW = Math.round(screenH * PHONE_SCREEN_ASPECT);
+  const phoneW = screenW + bezel * 2;
+  const radius = Math.round(phoneW * 0.13);
+  const side = scene.side ?? "right";
+  const textW = vertical ? width - 160 : Math.round(width * 0.42);
+  const phoneLeft = vertical ? (width - phoneW) / 2 : side === "right" ? Math.round(width * 0.62 - phoneW / 2) : Math.round(width * 0.3 - phoneW / 2);
+  const phoneTop = vertical ? Math.round(height * 0.29) : Math.round((height - phoneH) / 2);
+  const textLeft = vertical ? 80 : side === "right" ? Math.round(width * 0.08) : Math.round(width * 0.52);
+
+  const enter = spring({ frame: frame - 1, fps, config: { damping: 16, stiffness: 120, mass: 0.9 } });
+  const float = Math.sin((frame / fps) * 1.3) * (vertical ? 7 : 6);
+  const tilt = interpolate(frame, [0, D], [side === "right" ? -1.2 : 1.2, 0], clamp);
+  const f = scene.focus;
+  const zoom = interpolate(frame, [Math.round(D * 0.18), D], [1, Math.min(1.6, Math.max(1, f?.scale ?? 1.06))], { easing: Easing.inOut(Easing.quad), ...clamp });
+  const words = (scene.headline ?? "").split(/\s+/).filter(Boolean);
+  const subIn = interpolate(frame, [8 + words.length * 3, 22 + words.length * 3], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
+  const chip = spring({ frame: frame - 14, fps, config: { damping: 13, stiffness: 160 } });
+  const headSize = vertical ? 76 : Math.round(height * 0.068);
+
+  return (
+    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: tone.bg, fontFamily: INTER_FONT }}>
+      {sfxEnabled ? (
+        <Sequence from={1} durationInFrames={20} layout="none">
+          <Sfx src="library/sfx/blur-swipe.wav" volume={0.22} />
+        </Sequence>
+      ) : null}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background: `radial-gradient(${Math.round(width * 0.5)}px ${Math.round(height * 0.55)}px at ${((phoneLeft + phoneW / 2) / width) * 100}% 62%, ${tone.glow} 0%, rgba(255,255,255,0) 72%)`,
+        }}
+      />
+      {words.length ? (
+        <div
+          style={{
+            position: "absolute",
+            left: textLeft,
+            top: vertical ? Math.round(height * 0.12) : 0,
+            height: vertical ? Math.round(height * 0.15) : height,
+            width: textW,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: vertical ? "flex-end" : "center",
+            alignItems: vertical ? "center" : "flex-start",
+            textAlign: vertical ? "center" : "left",
+          }}
+        >
+          <div style={{ fontFamily: DISPLAY_FONT, fontWeight: 700, fontSize: headSize, lineHeight: 1.08, letterSpacing: "-0.03em", color: tone.ink }}>
+            {words.map((w, i) => {
+              const p = interpolate(frame, [4 + i * 3, 16 + i * 3], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
+              return (
+                <span key={i} style={{ display: "inline-block", marginRight: "0.26em", opacity: p, filter: `blur(${(1 - p) * 8}px)`, transform: `translateY(${(1 - p) * 18}px)` }}>
+                  {w}
+                </span>
+              );
+            })}
+          </div>
+          {scene.sub ? (
+            <div style={{ marginTop: 22, fontSize: Math.round(headSize * 0.42), fontWeight: 500, lineHeight: 1.35, color: tone.ink, opacity: subIn * 0.72, transform: `translateY(${(1 - subIn) * 10}px)` }}>
+              {scene.sub}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      <div
+        style={{
+          position: "absolute",
+          left: phoneLeft,
+          top: phoneTop,
+          width: phoneW,
+          height: phoneH,
+          opacity: interpolate(enter, [0, 1], [0, 1]),
+          transform: `translateY(${interpolate(enter, [0, 1], [70, 0]) + float}px) rotate(${tilt}deg)`,
+        }}
+      >
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: radius,
+            background: "linear-gradient(160deg, #2A2D34 0%, #111317 55%, #1C1F25 100%)",
+            boxShadow: `0 ${Math.round(phoneH * 0.05)}px ${Math.round(phoneH * 0.09)}px rgba(13,22,40,0.28), 0 ${Math.round(phoneH * 0.012)}px ${Math.round(phoneH * 0.02)}px rgba(13,22,40,0.22), inset 0 0 0 2px rgba(255,255,255,0.08)`,
+          }}
+        />
+        {/* Side buttons: power and volume on the right edge. */}
+        <div style={{ position: "absolute", right: -4, top: phoneH * 0.2, width: 5, height: phoneH * 0.08, borderRadius: 3, background: "#1A1D22" }} />
+        <div style={{ position: "absolute", right: -4, top: phoneH * 0.31, width: 5, height: phoneH * 0.13, borderRadius: 3, background: "#1A1D22" }} />
+        <div style={{ position: "absolute", left: bezel, top: bezel, width: screenW, height: screenH, borderRadius: radius - bezel, overflow: "hidden", background: "#000" }}>
+          <div style={{ width: "100%", height: "100%", transform: `scale(${zoom})`, transformOrigin: `${(f?.x ?? 0.5) * 100}% ${(f?.y ?? 0.4) * 100}%` }}>
+            <Screen src={scene.src} startAtSec={scene.startAtSec} playbackRate={scene.playbackRate} />
+          </div>
+          {/* Punch-hole camera, drawn over the status bar. */}
+          <div style={{ position: "absolute", left: "50%", top: Math.round(screenH * 0.014), width: Math.round(screenW * 0.034), height: Math.round(screenW * 0.034), marginLeft: -Math.round(screenW * 0.017), borderRadius: "50%", background: "#0B0C0F", boxShadow: "inset 0 0 0 2px #1F2329" }} />
+        </div>
+        {scene.chip ? (
+          <div
+            style={{
+              position: "absolute",
+              top: Math.round(phoneH * 0.06),
+              [side === "right" || vertical ? "left" : "right"]: -Math.round(phoneW * 0.22),
+              padding: `${Math.round(phoneH * 0.012)}px ${Math.round(phoneH * 0.024)}px`,
+              borderRadius: 999,
+              background: tone.accent,
+              color: "#FFFFFF",
+              fontFamily: DISPLAY_FONT,
+              fontWeight: 700,
+              fontSize: Math.round(phoneH * 0.03),
+              whiteSpace: "nowrap",
+              boxShadow: `0 12px 28px ${tone.accent}55`,
+              opacity: chip,
+              transform: `scale(${interpolate(chip, [0, 1], [0.8, 1])})`,
+            }}
+          >
+            {scene.chip}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+};
