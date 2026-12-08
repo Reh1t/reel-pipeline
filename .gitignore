@@ -55,7 +55,7 @@ examples/*.local.json
 examples/duolingo.json
 examples/supermemory.json
 examples/spacefs*.json
-!public/brands/tally/
+!public/brands/acme-ledger/
 
 # Per-video arranged music (scripts/audio/score.py)
 public/music/score-*.wav

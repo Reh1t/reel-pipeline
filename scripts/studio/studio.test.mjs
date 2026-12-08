@@ -397,8 +397,8 @@ test("brandNameOf: a product given as text is named from its first sentence", as
   const os = await import("node:os");
   const { brandNameOf } = await import("./compose.mjs");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-"));
-  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ product: { url: "", info: "Tally is a local-first expense tracker." } }));
-  assert.equal(brandNameOf("tally-demo", dir), "Tally");
+  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ product: { url: "", info: "Acme Ledger is a local-first expense tracker." } }));
+  assert.equal(brandNameOf("ledger-demo", dir), "Acme Ledger");
   fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ brand: "Northwind", product: { url: "", info: "it tracks things" } }));
   assert.equal(brandNameOf("x", dir), "Northwind");
 });

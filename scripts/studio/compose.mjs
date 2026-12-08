@@ -261,7 +261,7 @@ export function brandNameOf(slug, dir) {
   if (own) return own;
   const project = readJSON(path.join(dir, "project.json"), {});
   if (project.brand) return project.brand;
-  // Facts given as text: "Tally is a local-first expense tracker…" → "Tally".
+  // Facts given as text: "Acme Ledger is a local-first expense tracker…" → "Acme Ledger".
   const lead = /^\s*([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})\s+(?:is|helps|lets|makes|turns)\s/.exec(project.product?.info || "");
   if (lead && !project.product?.url) return lead[1];
   const title = readJSON(path.join(dir, "research", "index.json"))?.sources?.[0]?.title || "";

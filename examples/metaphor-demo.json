@@ -1,5 +1,5 @@
 {
-  "title": "Tally - metaphor look demo (fictional product)",
+  "title": "Acme Ledger - metaphor look demo (fictional product)",
   "aspect": "16:9",
   "aesthetic": "cloud-os",
   "tts": "kokoro",
@@ -19,8 +19,8 @@
   "voiceLeadSec": 0.25,
   "sfxMix": "under-voice",
   "brand": {
-    "name": "Tally",
-    "logo": "brands/tally/logo-mark.svg",
+    "name": "Acme Ledger",
+    "logo": "brands/acme-ledger/logo-mark.svg",
     "logoAspect": 1.0
   },
   "music": {
@@ -31,12 +31,12 @@
   "scenes": [
     {
       "type": "type-sky",
-      "say": "What if Tally did your receipts for you?",
+      "say": "What if Acme Ledger did your receipts for you?",
       "line": "What if {chip} did your receipts for you?",
       "emphasis": [
         "receipts"
       ],
-      "chip": "Tally",
+      "chip": "Acme Ledger",
       "skyAiImage": {
         "prompt": "dreamy impressionist oil painting of a bright cornflower blue sky with soft streaked white clouds, low sage green rolling hills along the bottom edge, fine film grain, painterly brush texture, wide open sky in the centre, no text",
         "outName": "tally-sky",
@@ -50,8 +50,8 @@
     },
     {
       "type": "end-card",
-      "say": "Tally. The expense tracker for freelancers.",
-      "name": "Tally",
+      "say": "Acme Ledger. The expense tracker for freelancers.",
+      "name": "Acme Ledger",
       "tagline": "The expense tracker for freelancers",
       "tone": "mist",
       "pauseAfterSec": 0.4
@@ -83,7 +83,7 @@
     },
     {
       "type": "object-line",
-      "say": "Snap a photo. Tally reads the amount, date and vendor in two seconds.",
+      "say": "Snap a photo. Acme Ledger reads the amount, date and vendor in two seconds.",
       "lines": [
         "Snap it.",
         "Read in two seconds."
@@ -199,7 +199,7 @@
       "emphasis": [
         "one"
       ],
-      "center": "Tally",
+      "center": "Acme Ledger",
       "items": [
         "Phone",
         "Laptop",
@@ -212,10 +212,10 @@
     },
     {
       "type": "end-card",
-      "say": "Try Tally free. Your first fifty receipts every month are on us.",
-      "name": "Tally",
+      "say": "Try Acme Ledger free. Your first fifty receipts every month are on us.",
+      "name": "Acme Ledger",
       "tagline": "Free for 50 receipts a month",
-      "cta": "Try Tally free",
+      "cta": "Try Acme Ledger free",
       "tone": "mist",
       "pauseAfterSec": 2.4
     }
