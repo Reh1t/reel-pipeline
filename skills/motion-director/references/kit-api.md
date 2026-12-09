@@ -45,7 +45,7 @@ import { KineticLine, Surface, Button, Cursor, Camera, Place, Backdrop, EASE, pr
 ## 4. Type
 
 **`<KineticLine>`**: `text` (accent words in `*asterisks*`), `words?` (timings: words land when spoken),
-`start?`, `mode?: "rise" | "blur" | "mask" | "pop"`, `accent?: "serif-color" | "serif" | "color" | "highlight" | "weight"`,
+`start?`, `mode?: "rise" | "blur" | "mask" | "pop" | "ghost"` (ghost: the line sits faint and each word darkens as it is spoken), `accent?: "serif-color" | "serif" | "color" | "highlight" | "weight"`,
 `size?: "hero" | "display" | "title" | "body" | px`, `align?`, `maxWidth?`, `color?`, `weight?`, `exitAt?`, `lineHeight?`, `style?`.
 
 ```tsx

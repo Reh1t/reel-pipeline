@@ -2,6 +2,7 @@
 
 **Product:** <name> · **Format:** 9:16 (1080×1920) · **Length:** ~<n> s · **Voice:** <speaker / none>
 **The one promise:** <one sentence the viewer should believe afterwards>
+**Storyboard:** `storyboard.png` (one frame per beat, step 2b; approved together with this treatment)
 
 ## Story (five lines)
 
@@ -23,7 +24,11 @@ One sentence with "until / then / so": <…>
 - **Mood:** <two adjectives>
 - **Music:** <track>, <bpm> BPM, <shape: e.g. filtered intro → drop on the turn → break before close>
 - **Palette:** <paper> / <ink> / accent <hex> (from public/brands/<key>/brand.json)
-- **Type:** <display font> + <accent: serif italic / colour / highlight>
+- **Type:** <display font> + <accent mode: serif italic / colour / highlight / handwriting / pixel / braces; one per act at most>
+- **Pacing profile:** <standard / dense> (references/qa.md §2)
+- **Colour and objects:** <one accent, one 3D object (default) / a colour world per act and one hero object per beat, because the style says so>
+- **Plates:** <none / which beats use generated plates, and why a rebuild can't carry them> (references/plates.md)
+- **Silence:** <none / a 0.2–0.7 s reset before beat <n>> (references/motion-system.md §10)
 - **Motion signature:** <the one idea that runs through the film, e.g. "every result grows out of the tapped control">
 - **Allowed patterns:** <each familiar look this film keeps on purpose, by name, with its reason: e.g. "serif-italic accent word, because the brand's own type uses it"; "none" is a valid answer>. A mood word ("premium", "agency", "Apple-level") allows nothing; see `references/qa.md` §3b.
 - **Architecture:** <A beats / B continuous world / C transitions>

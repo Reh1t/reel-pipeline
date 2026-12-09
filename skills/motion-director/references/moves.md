@@ -29,6 +29,10 @@ Card shape: **Job** · **Use when** · **Length** (action + holds) · **Energy**
 - **Feel:** big: the hero number is the largest thing on screen (≥ 1.4× `hero`).
 - **Traps:** a made-up number; decimals that flicker; counting so long the viewer waits.
 - **Kit:** `Counter`, `Ring` around it for a share of a whole.
+- **Variant, versus race (candidate):** the same race run twice side by side, ours against the old way or a
+  named alternative, each with its real number (0.05 s against 18.1 s; USD 0.26 against USD 30). Both start
+  together; ours finishes first and lights up in the accent while the other keeps going. Only with sourced
+  numbers for both sides; never mock a competitor's UI. Seen in System Zero and Cobalt.
 
 ### before-after-split
 - **Job:** proof by contrast (old way vs new way).
@@ -84,7 +88,7 @@ Card shape: **Job** · **Use when** · **Length** (action + holds) · **Energy**
 
 ### lockup-from-object
 - **Job:** the ending: name + promise, born from something already on screen.
-- **Length:** ≤ 2.5 s for the lockup; claim + lockup ≤ 1/5 of the film.
+- **Length:** ≤ 2.5 s for the lockup (≤ 3.5 s when a URL or CTA must be read); claim + lockup ≤ 1/5 of the film.
 - **Energy:** low.
 - **Core:** the last object (the pressed button, the ring, the lock) shrinks or morphs into the mark; the wordmark slides out from behind it; the promise and CTA settle under it.
 - **Traps:** a fresh static logo card; a fade to blank.
@@ -116,3 +120,52 @@ Patterns from web motion, translated to film. Build one in a real film before wr
 
 - **window-to-stage:** a small media window (a clip, a screen) is recognised first, then grows to fill the frame while the copy steps aside; the window's content keeps playing as it grows. Trap: cropping the subject at full size.
 - **tilt-to-read:** the product UI enters in perspective (a 15–25° tilt), then straightens to face the viewer and holds long enough to read. Trap: text that is never fully frontal.
+
+From 17 measured social reels (2026-12-09). Each line: what it is · its numbers · its trap · where it was seen.
+
+Type moves:
+- **word-strobe hook:** the first word changes colour, font or ground every 1–2 frames for 0.3–0.5 s, then
+  settles on the real line. A pattern interrupt in frame 0 with no extra copy. Once per film, only in the hook;
+  keep the word itself the same so it stays readable. Taste manifesto.
+- **slot-swap:** one fixed slot (a pill, a menu bar, the end of a sentence) and one word that changes per beat
+  while the rest holds still ("system" → "system one" → "system zero"; Producer → Director → Editor). Each swap
+  on its spoken word or a music beat, 0.6–1.2 s apart, with a roll or type-on of 6–8 f. The slot never moves,
+  so the eye stays put. Trap: more than four swaps, or swaps that are only synonyms. Letter morph, System Zero,
+  HeyClicky, Telelinkbiz.
+- **two-level phrase:** a small line (`body`) sets up, a giant word or two (`hero`, ≥ 3× the size) pays off,
+  built word by word on the voice. Trap: both levels the same weight; the giant word not the accent.
+  Poster reel, Cobalt.
+- **type-behind-subject:** a giant word, cropped by the frame, sits behind a cut-out subject (a person, a 3D
+  object) that covers part of it. Cover only the lower or middle part of the letters so the word stays
+  readable. Poster reel (TRICKS, forming), Telelinkbiz (LEAD / TRANSCRIBED behind a glass pill).
+- **smash-type frame:** 1–2 frames of one giant word filling the frame, on a hard hit, between two calmer
+  shots. Once per film; never the only place a word appears (it can't be read). Poster reel.
+- **inline icon:** an icon or a small object sits inside the sentence in place of, or right after, its word
+  ("Getting an [flower] idea"); it lands with the word (`wordFrame`), at cap height, and may act (bloom, tick).
+  Trap: decoration icons for words that aren't nouns. Lovable, Sophiie, Claude promo, Telelinkbiz.
+- **glyph-morph:** a letter turns into an object or a shape (the "o" lifts off and becomes a dot, then an eye;
+  a play triangle draws and becomes the logo). A shape-handoff that starts in type: keep the shared anchor
+  (centre, size), 12–20 f, `EASE.inOut`. Letter morph, Beliv8, System Zero.
+
+Picture and transition moves:
+- **shutter-bar wipe:** a bar in the ground or accent colour sweeps across in 4–6 f and the next scene is
+  behind it. A crisp "next" without a crossfade. Taste manifesto.
+- **burst-pop:** a flat starburst or ray burst pops behind the subject in 2–4 f on a hit, then the next beat
+  starts from it. Once or twice per film; never a white flash. Taste manifesto, Aptix.
+- **match-on-action:** an action starts in one shot and finishes in the next (a finger moves toward the
+  camera, the cut, the same finger presses the button). The cut sits mid-action, 2–6 f before the word.
+  Taste manifesto.
+- **depth-accumulate:** each new item arrives in front of the last one while the earlier ones recede and blur
+  (king, then a pawn in front, then the next): a list that builds in depth instead of replacing.
+  3–4 items, each on its word. Taste manifesto.
+- **same-object colour swap:** the same object, framing and position, with its colour world changed in one
+  frame on a beat (blue → gold). Change of act without losing the subject. Taste manifesto.
+
+Product moves:
+- **prompt-to-build (AI products):** a prompt types (a person's typing speed, sound on keys), a cursor sends,
+  the UI assembles piece by piece out of the prompt box, then the result is *used* (a click, a value changes).
+  2–3 s per build step. Trap: a generated screen that just appears; a prompt nobody would type. Lovable,
+  Perplexity, Claude promo, Cobalt, System Zero.
+- **feature-fan (lists):** one card per spoken item, each with one icon or object, fanned and tilted; the
+  active card steps forward on its word (~1.1 s each) while the others dim. For more than three features,
+  instead of a bullet list. Trap: more than 6–8 items (a list, not a story); text on the cards. Aptix, Beliv8.

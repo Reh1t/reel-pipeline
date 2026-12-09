@@ -5,8 +5,13 @@ a simple one with a tight mix reads as an agency.
 
 ## 1. Voice
 
-- **Pace:** 140–165 words per minute for social (Kokoro's speed 1.08 default sits there).
+- **Pace:** 2.2–3.2 words per second (130–190 wpm); the voiced pro reels we measured all sit in that band,
+  calm films near 2.2, punchy creator voices near 3.0. Kokoro's speed 1.08 default gives about 2.5.
   Leave 0.15 s before and 0.3–0.4 s after each line (`layoutBeats` defaults) so lines breathe.
+- **Pauses carry something.** Between sentences leave 0.4–0.9 s, and fill each pause with a hit, a cut or a
+  visual change: the pause is where the picture talks. A pause with nothing in it is dead air.
+- **A calm voice over a dense picture** reads as confident; a fast voice over a fast picture reads as frantic.
+  When the cut rate is high (the `dense` profile), slow the voice, don't speed it up.
 - **Tone:** confident and warm, conversational, like telling a friend, not announcing. Avoid the
   "advert voice" (rising, over-excited). Short sentences.
 - **One line per beat.** Long lines force long holds. If a line is over ~12 words, split it into two beats.
@@ -31,6 +36,14 @@ expressive, slower), Chatterbox. All run on this machine.
   Measure an unknown track's BPM with `scripts/refs/breakdown.py` (`audio.tempo_bpm` in summary.json).
   Use only music you have the rights to; never a reference video's track.
 - **Downbeat:** set `MusicBed startFrom` so the track's first downbeat lands at frame 0 (or at the reveal).
+- **Leave the top for the SFX.** Low-pass the bed at about 10–12 kHz (ffmpeg `lowpass=f=11000` when preparing the
+  track) so whooshes, clicks and shimmers own the top octave and stay clear at a low gain. Seen on the Poster reel's
+  spectrogram: the bed stops at ~12 kHz, every whoosh sits above it.
+- **Filter dip before a key line:** sweep the bed's low-pass down to ~1–2 kHz over 0.3–0.5 s just before the line
+  that matters, then open it again on the word. The ear notices the change and leans in.
+- **Silence before a reveal** (two kinds, `motion-system.md` §10): a *drop* of 2–4 frames before a hit, or a
+  *reset* of 0.2–0.7 s of full silence before the payoff (the product's name, the price, Publish). Six of 17 pro
+  reels use the reset. One reset per film; the picture keeps moving through it.
 
 ## 3. Mix levels
 
@@ -73,6 +86,14 @@ Music strategies (pick one in the treatment; with time, render two and let the u
 - **Bookend:** the body track, then a one-bar crossfade into a calmer brand phrase that resolves on the last frame.
 
 Verify the tempo and downbeats yourself (beat tracking on the file, then a look at the waveform around the first downbeats), and set `bpm` and the offset in `layoutBeats`; a track's stated BPM is often wrong.
+
+**Timbre follows the world.** Pick SFX that belong to what is on screen: glitches and bit-crushed ticks for pixel
+and CRT props, paper and soft taps for an editorial film, glassy chimes for glass, wood and cloth for clay. One
+palette per act, so the sound changes when the world does.
+
+**Density.** Count every audible accent (music hits, SFX, hard consonants): the 17 reels we measured sit at
+3.2–4.0 per second (`audio.onsets_per_sec` in the breakdown, checked as `accent-density`). Under 3 the film
+feels empty between words; over 4.5 it gets busy.
 
 Taste: few, short, dry, quiet. The transient (the click's attack) lands on the visual event's frame, not
 near it. A sound that is louder than it is useful, or decorative (a sparkle on every word), reads as cheap.

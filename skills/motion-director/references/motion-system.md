@@ -114,6 +114,15 @@ Don't fade every exit: the next scene covering the old one is cleaner.
 - Words land on their spoken time when there is voice (pass `words`), otherwise on a 3-frame stagger.
 - The accent word: `serif-color` (serif italic in the accent colour: elegant, the default),
   `color`, `highlight` (a highlighter bar sweeps behind it: emphatic), or `weight`.
+- Accents beyond colour (seen in Cobalt, Taste manifesto, Perplexity): a handwritten word, a pixel or dot-matrix
+  word, a word in braces ({tying up}), an outlined giant word. Still **one accent per line**; pick one accent mode
+  per act (or per film) and name it in the treatment, so it reads as a system and not a font sampler. Build them in
+  the film from kit tokens (a `style` on the word) until one is reused, then add it to `KineticLine`.
+- **Ghost captions** (`mode="ghost"`): the whole line sits faint (22 % opacity) from the start and each word
+  darkens as it is spoken. For long voiced lines where the viewer should read ahead (Claude promo, HeyClicky).
+  Pass `words`; without timings it darkens on the stagger.
+- **Two levels**: a small setup line and a giant payoff word (≥ 3× the size) in the same frame read as a poster,
+  not a caption (`moves.md` two-level phrase).
 - Big type is tight (`TRACKING.hero` −0.04em), line-height 1.0–1.1, balanced wrap.
 - Mix scale within a sequence: a hero word alone, then a 4-word line, then a number. Same-size lines in a row read like slides.
 - Type can *be* the transition: the accent word scales up until it fills the frame and becomes the next scene's background colour.
@@ -179,7 +188,12 @@ The join (how beat N becomes beat N+1) is where films look designed or assembled
   the music. Use `beatFrame(n, bpm, fps)` for hits inside a beat (a counter landing, a stamp).
 - **Downbeats for big moments:** the product reveal and the CTA land on a bar's first beat
   (every 4th beat). Put a soft impact or riser there.
-- **Silence is a tool:** cut the music for 2–4 frames right before the reveal; the drop lands harder.
+- **Silence is a tool**, in two sizes. A *drop*: cut the music for 2–4 frames right before a hit; the hit lands
+  harder. A *reset*: 0.2–0.7 s of full silence before the payoff (the name, the number, the press), with the
+  picture still moving (six of 17 pro reels, e.g. 0.47 s before the reveal in the Poster reel, ~0.5 s before
+  Publish in Lovable). One reset per film, written in the treatment's Sound column.
+- **Cuts lead the word.** A cut or an object's arrival lands 2–6 frames before its word, and on the beat grid when
+  the two are close (Taste manifesto). If the word and the beat are more than 4 frames apart, the word wins.
 
 ## 11. Depth, texture, light
 
@@ -192,7 +206,10 @@ light, not filters:
 - Layered shadows on surfaces (the kit's `Surface` has three layers: contact, mid, ambient).
 - Parallax: background elements move at 0.3–0.6× the speed of the foreground during camera moves.
 - Motion blur on fast moves (`@remotion/motion-blur` `CameraMotionBlur` around the fast element only; it multiplies render time).
-- Light and dark rhythm: one or two beats on the dark version of the palette give the film contrast.
+- **Ground rhythm.** In films over 20 s, switch between light and dark grounds every 2–4 beats (six of 17 pro
+  reels; Cobalt keeps 83 s watchable this way). Each switch lands on a join or a hard cut on the music, and the
+  dark stretches carry the turn, a proof or the catch. Under 20 s, one or two dark beats are enough. The
+  rhythm itself is the story reason the join test asks for.
 
 ## 11b. Variety and budgets
 
@@ -206,6 +223,10 @@ light, not filters:
 - **A designed move every 3–4 s** (a 15 s film has ~4, 30 s ~8; see `moves.md`); no move or entrance more than twice.
 - **Emphasis budget:** one accent word per statement, and accent statements in at most a third of the beats.
   When everything is emphasised, nothing is.
+- **Colour and objects per act (style option).** The default is one accent colour and one 3D object per film. A
+  style that says so (mixed-media chapters, clay-metaphor in `styles.md`) may give each act its own colour world
+  and one hero object per beat, from one object family per act. Inside an act the default rules hold; between
+  acts, recurring objects, the type family and the SFX palette keep it one film.
 - **One spectacle beat** in films of 15 s or more: 1.5–2.5 s, still readable (the 3D object, the crash zoom, the card deal).
 - **Never fully still.** No run of more than 15 frames where nothing moves; holds keep a slow drift,
   creep or idle. A hold that has nothing to read is a defect; so is a beat too fast to follow.
@@ -224,7 +245,7 @@ light, not filters:
 | small UI in a big frame | rebuild the one control at 50–80 % width |
 | silent taps | an SFX cue per action |
 
-## 13. Never (unless a validated style says otherwise)
+## 13. Never (unless a style card says otherwise; a candidate style's exception is tried in its sample first)
 
 Screen shake · a white flash · text that fades out while rising · a typing burst faster than a person types ·
 letters spaced wide that pull together · a full stop animated on every line · a faint gradient as the ground ·

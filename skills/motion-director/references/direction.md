@@ -60,6 +60,9 @@ the line without picture. Never open on the logo or the product name: nobody car
 Rules:
 - **Motion in frame 1.** The first frame is already moving (type mid-entrance, camera mid-push). A
   still first frame is a thumbnail, and the thumb keeps scrolling.
+- **Something to read in frame 0.** Type or the subject is already on screen at frame 0, never a blank ground
+  waiting for an entrance (two pro reels lose 1.3–2 s this way). For a music-led film, a word-strobe hook
+  (`moves.md`) fills the first 0.3–0.5 s.
 - **Hook visual = the tension made literal.** "Being tracked" → a cursor of eyes following a dot;
   "drowning in tabs" → tabs multiplying until the frame is full.
 - Resolve the hook within 3–6 s (the product enters as the answer), or the viewer feels baited.
@@ -83,6 +86,11 @@ Pacing: a new beat every 0.8–2.2 s (mean 1.4–2.2 s); the principal picture c
 3 s (a crop, a caption change or a micro-zoom doesn't count as a change). Proportions: hook 1–3 s,
 body 70–80 %, payoff 10–20 %, ending ≤ a fifth of the film. Beats with the same length get roughly the
 same number of spoken words, so the voice doesn't rush one beat and drag the next.
+
+Pick a **pacing profile** in the treatment (`qa.md` §2): `standard` (the numbers above, carried joins) or
+`dense` (a cut about every second on the beat grid, one prop per line, a calm voice or none). Both sit at
+3.2–4.0 audio accents per second. Dense suits manifestos and poster films under ~20 s; longer films stay standard
+and keep attention with ground rhythm (`motion-system.md` §11) instead.
 
 The detailed patterns (seconds for a ~30 s film):
 
@@ -169,7 +177,9 @@ Adjectives are claims; actions and numbers are proof. In order of strength:
 - Name + promise (≤ 5 words) + CTA. The promise repeats the hook's resolution, so the film closes its loop.
 - The **biggest word in the film names the benefit or the product**, never the problem or the input.
 - The lockup lasts at most 2.5 s and grows out of an object already on screen; claim + lockup take at most a
-  fifth of the film, and the claim gets its reading time (words ÷ 3 + 0.5 s).
+  fifth of the film, and the claim gets its reading time (words ÷ 3 + 0.5 s). When a URL, a handle or an offer
+  must be read, the lockup may hold up to 3.5 s (pro end cards hold 2.8–3.7 s), still alive: a slow push or drift,
+  never frozen.
 - The CTA is an **action**: the download button gets pressed, the toggle flips, the product's main
   button turns into "Done ✓". Store badges / URL appear after that and hold ≥ 1.5 s, still alive
   (a slow drift or push), never frozen.
