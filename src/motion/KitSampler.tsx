@@ -22,7 +22,7 @@ import {
   pushUp,
   useFormat,
   zoomThrough,
-} from "./kit";
+} from "../kit/motion";
 
 /**
  * A neutral sampler of every kit component, to check the kit renders (not a product video).

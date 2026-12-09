@@ -6,7 +6,7 @@ import {
   SfxTrack,
   ThemeProvider,
   VoiceTrack,
-} from "../../kit";
+} from "../../../kit/motion";
 import { SCENES } from "./beats";
 import { CUES, FPS, MUSIC, SIZE, THEME, TIMELINE } from "./plan";
 

@@ -321,7 +321,7 @@
       "minSec": 2.4,
       "shows": "A real screen recording or screenshot of the product's mobile app, taken from the project's FOOTAGE list, in a neutral phone frame (not an iPhone), with a short headline (and optional sub-line) beside it in 16:9 or above it in 9:16. Optional slow zoom toward one part of the screen and a small pill (e.g. 'Airplane mode on').",
       "proves": "The real app shows exactly what the voice line says, when one FOOTAGE item shows it.",
-      "cannotShow": "Any screen not in FOOTAGE, people, places, other apps, or anything the footage doesn't show.",
+      "cannotShow": "Any screen not in FOOTAGE, people, places, other apps, or anything the footage doesn't show. The same FOOTAGE item twice.",
       "slots": [
         "footage id (from FOOTAGE)",
         "headline (max 9 words)",
@@ -329,6 +329,11 @@
         "side (left/right)",
         "focus (where to zoom)",
         "chip (max 4 words)"
+      ],
+      "maxUses": 5,
+      "optional": [
+        "chip",
+        "sub"
       ]
     }
   ]

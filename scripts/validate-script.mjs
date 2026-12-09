@@ -379,12 +379,12 @@ function validateScriptFile(filePath) {
         if (scene.items !== undefined && (!Array.isArray(scene.items) || scene.items.length > 6 || scene.items.some((x) => typeof x !== "string" || !x.trim()))) errors.push(`${label} (orb-agents) 'items' must be at most 6 non-empty strings.`);
         break;
       case "checklist":
-        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (checklist) 'tone' must be mist, sky or paper.`);
+        if (scene.tone !== undefined && !["mist", "sky", "paper", "brand"].includes(scene.tone)) errors.push(`${label} (checklist) 'tone' must be mist, sky, paper or brand.`);
         if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 7) errors.push(`${label} (checklist) requires 'line': at most 7 words.`);
         if (!Array.isArray(scene.rows) || scene.rows.length < 2 || scene.rows.length > 5 || scene.rows.some((x) => typeof x !== "string" || !x.trim())) errors.push(`${label} (checklist) 'rows' must be 2 to 5 non-empty strings.`);
         break;
       case "word-swap":
-        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (word-swap) 'tone' must be mist, sky or paper.`);
+        if (scene.tone !== undefined && !["mist", "sky", "paper", "brand"].includes(scene.tone)) errors.push(`${label} (word-swap) 'tone' must be mist, sky, paper or brand.`);
         if (typeof scene.lead !== "string" || !scene.lead.trim()) errors.push(`${label} (word-swap) requires 'lead'.`);
         if (!Array.isArray(scene.words) || scene.words.length < 2 || scene.words.length > 4 || scene.words.some((x) => typeof x !== "string" || !x.trim() || x.length > 14)) errors.push(`${label} (word-swap) 'words' must be 2 to 4 short strings (max 14 characters).`);
         break;

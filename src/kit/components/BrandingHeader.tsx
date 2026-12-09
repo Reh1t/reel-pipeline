@@ -1,5 +1,5 @@
 import React from "react";
-import { INTER_FONT } from "../fonts";
+import { INTER_FONT } from "../../fonts";
 import {
   CONTENT_WIDTH,
   HEADER_HEIGHT,
@@ -7,8 +7,8 @@ import {
   hexToRgba,
   type ResolvedPalette,
   SAFE_SIDE,
-} from "../theme";
-import type { BrandingConfig, HeaderStyle } from "../types";
+} from "../../theme";
+import type { BrandingConfig, HeaderStyle } from "../../types";
 
 export const BrandingHeader: React.FC<{
   readonly branding: BrandingConfig;

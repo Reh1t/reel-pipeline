@@ -16,7 +16,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { TimelineClipObject, TimelineSceneData } from "../types";
-import { fitWrappedText } from "../utils/fitTextBlock";
+import { fitWrappedText } from "../kit/utils/fitTextBlock";
 
 function normalizeClips(raw: TimelineSceneData["clips"]): TimelineClipObject[] {
   return raw.map((c) => (typeof c === "string" ? { label: c } : c));

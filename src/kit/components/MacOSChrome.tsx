@@ -1,8 +1,8 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
-import { INTER_FONT } from "../fonts";
-import { BrandMark, strokeMarkOf, StrokeMark, useBrand } from "../brand";
-import { CLOUD_OS_TOKENS } from "../theme";
+import { INTER_FONT } from "../../fonts";
+import { BrandMark, strokeMarkOf, StrokeMark, useBrand } from "../../brand";
+import { CLOUD_OS_TOKENS } from "../../theme";
 
 /**
  * Clean studio micro-dot canvas: light `#FAFAFC` or dark `#070709` surface.

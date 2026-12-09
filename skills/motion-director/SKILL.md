@@ -9,7 +9,7 @@ You are the director *and* the motion designer. A script comes in; a finished, m
 goes out. The gap between "slideshow" and "agency" is not effort, it is a **system**: a type
 scale, easing curves, timing rules, a component library, a camera, transitions that mean
 something, and sound on every action. That system lives in this repo
-(`src/motion/kit/`) and in these references. Use it every time instead of inventing values.
+(`src/kit/motion/`) and in these references. Use it every time instead of inventing values.
 
 What you do **not** do: write or rewrite the script. The words (spoken and on screen) come from
 the user's script and the product's real UI. You may cut a spoken line down to a short on-screen
@@ -55,7 +55,9 @@ frame, direction note, hook options, then one row per beat:
 
 | # | Voice (exact) | On screen (≤ 6 words, *accent*) | Composition | First frame → last frame (what we SEE) | Move / components | Camera | Join out (what it carries) | Sound | Sec |
 
-and the **join test** (every join: what it carries, or "hard cut on a music beat").
+the **join test** (every join: what it carries, or "hard cut on a music beat"), the **motion spec** (one row per
+key action: element, from → to, label + offset, frames, ease; every row is checked on a strip at step 5) and the
+**Allowed patterns** line (the familiar looks this film keeps on purpose, by name; `references/qa.md` §3b).
 
 Rules that make the difference (details in `references/direction.md` and `references/motion-system.md`):
 
@@ -139,7 +141,8 @@ phone, one accent, nothing touching edges, nothing empty, nothing that looks lik
 
 Then **two motion passes** on a half-size draft (`npx remotion render <Slug>Film out/films/<slug>/draft.mp4 --scale=0.5 --gl=angle`):
 a frame strip of every join and key action (`scripts/motion/strip.py`, see `references/qa.md` §3), fix every pop,
-dead stop, hard start and uncovered switch, re-render, re-strip.
+dead stop, hard start and uncovered switch, check each motion-spec row (start, end, easing family), re-render, re-strip.
+Place every motion at a label plus an offset (`references/motion-system.md` §4b), so a retime is a change to `plan.ts`.
 
 ### 6. Render and mix
 
@@ -163,7 +166,7 @@ Mastering takes the mix to −14 LUFS, true peak ≤ −1.5 dBTP. Mix levels are
 
 The first pair measures pacing, holds and loudness; `qa_video.py` adds the viewer's view: one
 frame per beat, a phone-size sheet (can it be read at 360 px wide?) and the 0–3 s hook sheet
-(the muted-autoplay test). Look at all the sheets, then score the film on the 20-point rubric in
+(the muted-autoplay test). Look at all the sheets, do the tells pass (`references/qa.md` §3b), then score the film on the 20-point rubric in
 `references/qa.md` (any open bug caps it at 14; 17+ to ship, after two polish passes).
 
 If you can start a subagent, get an **independent review**: give a clean-context reviewer only the
@@ -197,7 +200,7 @@ Run it on the treatment *and* on the render. Any "yes" is a defect.
 - `references/kit-api.md`: every kit component with props and examples; the three film architectures; building new components.
 - `references/audio.md`: voice pacing, music choice and BPM, ducking, the SFX map (action → sound), mix levels, mastering.
 - `references/qa.md`: the stills checklist, the measured targets, the scoring rubric, common defects and their fixes.
-- `references/moves.md`: named move recipes (tap-to-result, counter-race, before-after-split, type-to-ui-handoff, push-in, crash-zoom, card-deal, object-hero-turn, lockup-from-object).
+- `references/moves.md`: named move recipes (tap-to-result, counter-race, before-after-split, type-to-ui-handoff, push-in, crash-zoom, card-deal, object-hero-turn, lockup-from-object, scatter-to-order, shape-handoff; two candidates).
 - `references/styles.md`: named looks with their status (candidate until the user approves a film in one).
 - `references/3d.md`: modelling a metaphor object with Sculta and rendering it with `<Object3D>`.
 - `references/footage.md` (candidate): cutting real footage the user supplies (screen recordings, filmed shots, talking heads).
@@ -208,6 +211,14 @@ Related skills in this repo (`.agents/skills/`), for more depth than this skill 
 - `video-director`: engine-agnostic directing method. Its `references/craft.md` (camera, acting, emphasis
   budget), `sound.md` and `quality.md` go deeper on the same principles; its `scripts/qa_video.py` is used at step 7.
 - `remotion-best-practices`, `remotion-markup`, `remotion-render`: Remotion API details.
+
+User-level skills, if installed (ideas only: films stay in Remotion, rendered frame by frame):
+- `reanimate`: capture a reference's motion frame by frame and write its timing as a spec. Use its method to
+  read a reference the user supplies; never clone another brand's film.
+- `gsap-skills:gsap-timeline` / `gsap-core`: the vocabulary of timelines, position parameters, staggers and eases,
+  when translating a web animation the user likes into kit motion. Don't add GSAP to a film: Remotion drives every frame.
+- `genjutsu:cast` / `genjutsu:paint` and `oil-motion`: web interaction and scroll motion. They are for a product's
+  website, not for films.
 - If the user wants the script itself written or improved, that is a separate job for the
   `reel-scriptwriter`, `reel-hook-strategist` or `copywriting` skills (or, in the studio pipeline, the
   local model). Finish that first, then come back here with the finished script.

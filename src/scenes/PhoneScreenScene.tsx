@@ -1,7 +1,7 @@
 import { Video } from "@remotion/media";
 import React from "react";
 import { Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { useBrand } from "../brand";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
@@ -20,6 +20,8 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const IMAGE_RE = /\.(png|jpe?g|webp|gif)(\?.*)?$/i;
 /** Screen shape of the footage (1080 x 2400, a common Android phone). */
 export const PHONE_SCREEN_ASPECT = 1080 / 2400;
+/** 9:16 with captions on: the captions take the headline's place above the phone (below the platforms' top bar). */
+export const PHONE_CAPTION_TOP = 236;
 
 const Screen: React.FC<{ readonly src: string; readonly startAtSec?: number; readonly playbackRate?: number }> = ({ src, startAtSec, playbackRate = 1 }) => {
   const { fps } = useVideoConfig();
@@ -42,7 +44,9 @@ export const PhoneScreenScene: React.FC<{
   readonly scene: PhoneScreenSceneData;
   readonly palette: ResolvedPalette;
   readonly sfxEnabled?: boolean;
-}> = ({ scene, sfxEnabled = true }) => {
+  /** Captions are shown; in 9:16 they replace the headline (the voice line says it). */
+  readonly captionsOn?: boolean;
+}> = ({ scene, sfxEnabled = true, captionsOn = false }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
@@ -68,7 +72,7 @@ export const PhoneScreenScene: React.FC<{
   const tilt = interpolate(frame, [0, D], [side === "right" ? -1.2 : 1.2, 0], clamp);
   const f = scene.focus;
   const zoom = interpolate(frame, [Math.round(D * 0.18), D], [1, Math.min(1.6, Math.max(1, f?.scale ?? 1.06))], { easing: Easing.inOut(Easing.quad), ...clamp });
-  const words = (scene.headline ?? "").split(/\s+/).filter(Boolean);
+  const words = vertical && captionsOn ? [] : (scene.headline ?? "").split(/\s+/).filter(Boolean);
   const subIn = interpolate(frame, [8 + words.length * 3, 22 + words.length * 3], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
   const chip = spring({ frame: frame - 14, fps, config: { damping: 13, stiffness: 160 } });
   const headSize = vertical ? 76 : Math.round(height * 0.068);

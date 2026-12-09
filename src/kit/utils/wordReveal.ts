@@ -1,4 +1,4 @@
-import type { WordTimingEntry } from "../types";
+import type { WordTimingEntry } from "../../types";
 
 const clean = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
 

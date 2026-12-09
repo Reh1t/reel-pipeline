@@ -16,12 +16,12 @@ import {
   sfxDuckFactor,
   UNDER_VOICE_SFX_TRIM,
   voiceLeadFrames,
-} from "./audio/mix";
+} from "./kit/audio/mix";
 import { BrandProvider, uiAccentVars } from "./brand";
-import { BrandingHeader } from "./components/BrandingHeader";
-import { CameraRig } from "./components/CameraRig";
-import { Captions } from "./components/Captions";
-import { ReelBackdrop } from "./components/ReelBackdrop";
+import { BrandingHeader } from "./kit/components/BrandingHeader";
+import { CameraRig } from "./kit/components/CameraRig";
+import { Captions } from "./kit/components/Captions";
+import { ReelBackdrop } from "./kit/components/ReelBackdrop";
 import { waitForFonts } from "./fonts";
 import { SceneDurationContext } from "./sceneContext";
 import { AudioCardScene } from "./scenes/AudioCardScene";
@@ -29,7 +29,7 @@ import { BeatsScene } from "./scenes/BeatsScene";
 import { CardShineScene } from "./scenes/CardShineScene";
 import { ChatScene } from "./scenes/ChatScene";
 import { ClipScene } from "./scenes/ClipScene";
-import { PhoneScreenScene } from "./scenes/PhoneScreenScene";
+import { PHONE_CAPTION_TOP, PhoneScreenScene } from "./scenes/PhoneScreenScene";
 import { CtaScene } from "./scenes/CtaScene";
 import { CustomizerSplitScene } from "./scenes/CustomizerSplitScene";
 import { DiffScene } from "./scenes/DiffScene";
@@ -400,7 +400,7 @@ const SceneVisual: React.FC<{
         <ClipScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
       );
     case "phone-screen":
-      return <PhoneScreenScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return <PhoneScreenScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} captionsOn={script.showCaptions ?? true} />;
   }
 };
 
@@ -692,6 +692,8 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
                 wordTimings={scene.wordTimings}
                 palette={palette}
                 captionStyle={captionStyle}
+                // A vertical phone-screen fills the caption slot: its captions sit above the phone instead.
+                top={scene.type === "phone-screen" && script.aspect === "9:16" ? PHONE_CAPTION_TOP : undefined}
               />
             ) : null}
           </>

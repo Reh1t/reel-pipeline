@@ -1,7 +1,7 @@
 import React from "react";
 import { interpolate, spring } from "remotion";
-import { type BrandMascot, useBrand } from "../brand";
-import { INTER_FONT, MONO_FONT } from "../fonts";
+import { type BrandMascot, useBrand } from "../../brand";
+import { INTER_FONT, MONO_FONT } from "../../fonts";
 
 export type MascotPaletteId =
   | "sky"

@@ -12,7 +12,7 @@ import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { styleBrief, styleText } from "./style.mjs";
-import { CATALOG, checkStoryboard, coreProblems, footageProblems, skeleton } from "./storyboard.mjs";
+import { avoidProblems, CATALOG, checkStoryboard, coreProblems, footageProblems, skeleton } from "./storyboard.mjs";
 import { loadFootage, loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
 
 const SOURCE_CHARS = 2600;
@@ -64,7 +64,7 @@ export function footageText(footage) {
   return [
     "FOOTAGE (real screen recordings and screenshots of the product's app; the ONLY product shots that exist):",
     ...footage.map((f) => `- ${f.id}: ${f.shows}`),
-    'Every scene that shows the app is scene "phone-screen" with "footage" set to the ONE id above that shows what the scene needs; write "shows" from that item\'s description. Never describe an app screen, a person, a place or an action that no FOOTAGE item shows: a beat with no footage (a question, a feeling, the closer) uses a text scene from the catalog instead (type-sky, word-swap, checklist, end-card). Leave "footage" empty on other scenes.',
+    'Every scene that shows the app is scene "phone-screen" with "footage" set to the ONE id above that shows what the scene needs; write "shows" from that item\'s description. Never describe an app screen, a person, a place or an action that no FOOTAGE item shows: a beat with no footage (a question, a feeling, the closer) uses a light text scene from the catalog instead (word-swap, checklist, end-card; no AI images, no sky scenes, no made-up phone screens). Each FOOTAGE item at most once. Leave "footage" empty on other scenes.',
   ].join("\n");
 }
 
@@ -106,6 +106,8 @@ function normalize(sb, slug, model) {
   out.findings = { ...base.findings, ...(sb.findings || {}) };
   out.story = { ...base.story, ...(sb.story || {}) };
   out.scenes = (sb.scenes || []).map((s, i) => ({ ...base.scenes[0], ...s, id: i + 1 }));
+  // A phone-screen with footage is the scene as it exists, not a gap to adapt.
+  for (const s of out.scenes) if (s.scene === "phone-screen" && s.footage && s.fit === "adapt") Object.assign(s, { fit: "template", newSceneNeed: "" });
   out.openQuestions = (sb.openQuestions || []).filter(Boolean);
   return out;
 }
@@ -148,7 +150,8 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
   const gapErrors = (x) =>
     catalogOnly || look ?x.scenes.filter((s) => !known.has(s.scene)).map((s) => `scene ${s.id}: pick one catalog scene id; "new" and empty are not allowed in this draft`) : [];
   // A new draft must be built around one promise (old storyboards only get warnings).
-  const storyErrors = (x) => [...coreProblems(x).map((p) => `${p} (rule 7)`), ...footageProblems(x, footage)];
+  const avoid = Array.isArray(project.avoid) ? project.avoid : [];
+  const storyErrors = (x) => [...coreProblems(x).map((p) => `${p} (rule 7)`), ...footageProblems(x, footage), ...avoidProblems(x, avoid)];
   const problems = [...check.errors, ...gapErrors(sb), ...storyErrors(sb)];
   if (problems.length) {
     log(`[draft] ${problems.length} problem(s); asking the writer to fix them once…`);
@@ -174,6 +177,11 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
       log,
       llm: (system, prompt) => ollama(model, system, prompt, { numPredict: 3000, temperature: 0.3 }),
     });
+    // The editor may not bring back a line the product must never say, or break a footage rule.
+    if (copy.accepted && storyErrors(copy.storyboard).length > storyErrors(sb).length) {
+      log(`[copy] edit dropped: it adds ${storyErrors(copy.storyboard).length - storyErrors(sb).length} story problem(s)`);
+      copy.accepted = false;
+    }
     if (copy.accepted) {
       sb = copy.storyboard;
       check = checkStoryboard(sb, sources, ref);

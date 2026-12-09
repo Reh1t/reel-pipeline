@@ -221,7 +221,7 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
   const counts = {};
   for (const s of sb.scenes || []) if (s.scene && s.scene !== "new") counts[s.scene] = (counts[s.scene] || 0) + 1;
   for (const [id, n] of Object.entries(counts)) {
-    const max = id === "object-line" ? 4 : 2;
+    const max = CATALOG.scenes.find((x) => x.id === id)?.maxUses ?? (id === "object-line" ? 4 : 2);
     if (n > max) errors.push(`scene "${id}" is used ${n} times (max ${max}): vary the visuals`);
   }
   // Scenes used for something they can't mean.
@@ -257,12 +257,36 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
 /** phone-screen scenes must name one item of the project's FOOTAGE list (the only real shots of the app). */
 export function footageProblems(sb, footage = []) {
   const ids = new Set(footage.map((f) => f.id));
+  const used = new Map();
   return (sb?.scenes || [])
     .map((s, i) => ({ s, tag: `scene ${s.id ?? i + 1}` }))
     .filter(({ s }) => s.scene === "phone-screen")
     .flatMap(({ s, tag }) => {
       if (!footage.length) return [`${tag}: "phone-screen" needs real footage of the app, and this project has none (add a footage list)`];
       if (!ids.has(String(s.footage || ""))) return [`${tag}: set "footage" to one FOOTAGE id that shows ${JSON.stringify(String(s.shows || "").slice(0, 60))} (got ${JSON.stringify(s.footage ?? "")})`];
-      return [];
+      const out = [];
+      const id = String(s.footage);
+      if (used.has(id)) out.push(`${tag}: footage ${id} is already shown in scene ${used.get(id)}; pick another FOOTAGE item or a text scene`);
+      else used.set(id, s.id ?? "?");
+      // "shows" may only describe the one item it names.
+      const named = [...new Set(String(s.shows || "").match(/\bF\d+\b/g) || [])].filter((x) => x !== id);
+      if (named.length) out.push(`${tag}: "shows" mentions ${named.join(", ")}, but a phone-screen shows only its own footage (${id})${named.some((x) => !ids.has(x)) ? "; some of those ids aren't in FOOTAGE" : ""}`);
+      return out;
     });
+}
+
+/** project.json "avoid": phrases the product must never say (claims, ad-policy words). Whole words, any case. */
+export function avoidHits(text, avoid = []) {
+  const t = String(text || "");
+  const esc = (p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return avoid.filter((p) => p && new RegExp(`(^|[^\\p{L}])${esc(p)}($|[^\\p{L}])`, "iu").test(t));
+}
+
+/** Voice lines that use an avoided phrase. */
+export function avoidProblems(sb, avoid = []) {
+  if (!avoid.length) return [];
+  return (sb?.scenes || []).flatMap((s, i) => {
+    const hits = avoidHits(s.say, avoid);
+    return hits.length ? [`scene ${s.id ?? i + 1}: the voice line uses ${hits.map((h) => JSON.stringify(h)).join(", ")}, which this product must never say: rephrase`] : [];
+  });
 }

@@ -1,4 +1,4 @@
-# Kit API (`src/motion/kit/`)
+# Kit API (`src/kit/motion/`)
 
 Contents: 1 import · 2 tokens and time · 3 theme and format · 4 type · 5 UI · 6 world ·
 7 transitions · 8 sound · 8b 3D objects · 9 film architectures · 10 new components · 11 checking the kit
@@ -6,7 +6,7 @@ Contents: 1 import · 2 tokens and time · 3 theme and format · 4 type · 5 UI 
 ## 1. Import
 
 ```tsx
-import { KineticLine, Surface, Button, Cursor, Camera, Place, Backdrop, EASE, prog, wordFrame, useFormat, useTheme } from "../../kit";
+import { KineticLine, Surface, Button, Cursor, Camera, Place, Backdrop, EASE, prog, wordFrame, useFormat, useTheme } from "../../../kit/motion"; // from src/motion/films/<slug>/
 ```
 
 `MotionKitSampler` (registered in `src/Root.tsx`) shows every component working:
@@ -158,7 +158,7 @@ When the film needs a product-specific piece (a calendar grid, a chart, a messag
 - 3D: use `Object3D` (see 8b and `3d.md`); for anything it can't do (several objects in one lit scene,
   physics-like motion), write the scene with `@remotion/three` `<ThreeCanvas>` directly, animating only from
   `useCurrentFrame()`, and call `advance()` after async loads.
-- When it is generic, move it into `src/motion/kit/`, export it from `index.ts`, add it to the sampler, and list it here.
+- When it is generic, move it into `src/kit/motion/`, export it from `index.ts`, add it to the sampler, and list it here.
 
 ## 11. Checking the kit
 

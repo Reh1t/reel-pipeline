@@ -68,6 +68,7 @@ writeFileSync(
         text: l.say,
         ...(l.emotion ? { emotion: l.emotion } : {}),
         ...(l.stress ? { stress: l.stress } : {}),
+        ...(l.instruct ? { instruct: l.instruct } : {}),
       })),
     },
     null,

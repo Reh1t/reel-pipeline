@@ -1,5 +1,5 @@
 import React from "react";
-import { INTER_FONT, SERIF_FONT } from "../fonts";
+import { INTER_FONT, SERIF_FONT } from "../../fonts";
 
 export type RichSegment = {
   text: string;

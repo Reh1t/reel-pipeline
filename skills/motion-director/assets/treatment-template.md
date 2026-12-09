@@ -25,6 +25,7 @@ One sentence with "until / then / so": <…>
 - **Palette:** <paper> / <ink> / accent <hex> (from public/brands/<key>/brand.json)
 - **Type:** <display font> + <accent: serif italic / colour / highlight>
 - **Motion signature:** <the one idea that runs through the film, e.g. "every result grows out of the tapped control">
+- **Allowed patterns:** <each familiar look this film keeps on purpose, by name, with its reason: e.g. "serif-italic accent word, because the brand's own type uses it"; "none" is a valid answer>. A mood word ("premium", "agency", "Apple-level") allows nothing; see `references/qa.md` §3b.
 - **Architecture:** <A beats / B continuous world / C transitions>
 - **Spectacle beat:** beat <n>, <move> (1.5–2.5 s)
 
@@ -50,6 +51,16 @@ One sentence with "until / then / so": <…>
 | Join | Carries (the subject, large) or "hard cut on music beat <n>" | Frame covered at the switch? | Ground/mode change and its story reason |
 |---|---|---|---|
 | 1 → 2 | | | |
+
+## Motion spec (the key actions)
+
+One row per key action (the action of each beat, every join, the spectacle). Times are a label plus an
+offset (`B.log + 6`, `word:"offline" − 3`), never a bare frame. Every row becomes a check on its strip in the
+motion passes; a "?" in a row means that beat isn't designed yet.
+
+| # | Element | Property | From → to | At (label + offset) | Frames | Ease / spring | Stagger, overshoot, what stays still |
+|---|---|---|---|---|---|---|---|
+| 1 | | | → | | | | |
 
 ## Claims check
 

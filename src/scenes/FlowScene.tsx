@@ -18,7 +18,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { FlowSceneData, FlowStepObject } from "../types";
-import { fitWrappedText } from "../utils/fitTextBlock";
+import { fitWrappedText } from "../kit/utils/fitTextBlock";
 
 function normalizeFlowSteps(scene: FlowSceneData): FlowStepObject[] {
   const raw = scene.steps ?? scene.nodes ?? scene.boxes ?? [];

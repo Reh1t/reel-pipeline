@@ -1,10 +1,10 @@
 # The motion system
 
-Contents: 1 principles · 2 easing · 3 springs · 4 durations · 5 stagger and choreography ·
+Contents: 1 principles · 2 easing · 3 springs · 4 durations · 4b timing as labels · 5 stagger and choreography ·
 6 entrances and exits · 7 kinetic type · 8 camera · 9 transitions · 9b joins and beat states ·
 10 sync to words and beats · 11 depth, texture, light · 11b variety and budgets · 12 common mistakes · 13 never
 
-All the constants below are in `src/motion/kit/tokens.ts`. Use the tokens, not new numbers: one
+All the constants below are in `src/kit/motion/tokens.ts`. Use the tokens, not new numbers: one
 film, one hand.
 
 ## 1. Principles
@@ -55,10 +55,38 @@ Use a spring when an object has *mass* (cards, objects, a logo); use easing for 
 Rules: nothing important takes longer than 0.8 s to arrive; a camera move between places takes
 0.8–1.5 s; text must be fully readable for at least (words × 0.25 s + 0.5 s) before it leaves.
 
+## 4b. Timing as labels, not numbers
+
+Place every motion the way a GSAP timeline does: at a **label** plus an offset, or relative to the motion
+before it. Labels are beat starts (`B.log`) and word cues (`wordFrame(words, "offline", fps)`), and they live
+only in `plan.ts`. In the film and its parts, every frame is `label ± n`, `prev.start + n` (with the previous
+one) or `prev.end + n` (after it); no bare frame numbers. Each beat's choreography is relative to its own
+start, so the beat moves as a unit.
+
+Why: retiming is normal (a new voice take, a longer line, a music edit). With labels it is a change to
+`plan.ts`; with bare numbers it is a hunt through every file and a missed one becomes a pop. One client film's
+re-voice (2026-12-09) needed about twenty scattered numbers moved by hand.
+
+**Retiming a film built on bare numbers** (faster cut, new voice): keep its frames as *design time* and map
+output time onto it in `plan.ts`. Anchor each voice line's design start, give each segment between anchors
+its line length plus a pad (never below ~0.6× its design length, or actions blur), and wrap the picture in
+`<Freeze frame={warp(frame)}>`. Voice, SFX (`unwarp(cue.frame)`) and music live outside the Freeze, in output time;
+words for `KineticLine` convert to design seconds. Trap: Remotion clamps every frame to the composition's
+length, so a design frame past the output end freezes the picture. Wrap the Freeze in
+`<Sequence from={-K}>` with `K = max(0, ceil(designFrame) − (DURATION − 1))`.
+
 ## 5. Stagger and choreography (`STAGGER`)
 
 Never bring a group in at once. Stagger siblings: letters 1–2 frames, words 3, list items 4, cards 6.
 Order follows reading order or the cause (things ripple *outward from the tap*).
+
+- **From a point:** order a group by distance from the cause (the tap, the ring's centre), or centre-out
+  and edges-in, not always left to right.
+- **Big groups fix the total, not the gap:** above ~8 items, spread the whole group over at most 15 frames
+  (GSAP's `amount`), so 30 dots don't take three times as long as 10. Ease the delays (early items close
+  together, later ones spaced out) so the group reads as one gesture.
+- **Repeats get shorter:** the second time the same motion plays (a second tap, another chip pop), run it
+  at about 0.7× the first, smaller. The viewer has learned it; the first one teaches, the rest confirm.
 
 Choreograph each beat in three layers:
 1. **Lead** (frame 0–8): the container or the camera arrives.
@@ -200,4 +228,5 @@ light, not filters:
 
 Screen shake · a white flash · text that fades out while rising · a typing burst faster than a person types ·
 letters spaced wide that pull together · a full stop animated on every line · a faint gradient as the ground ·
-linear motion · a one-frame pop · a static logo card · a fade to blank at the end · the same entrance three times.
+linear motion · a one-frame pop · a static logo card · a fade to blank at the end · the same entrance three times ·
+scaling from or to 0 (pops start at ≥ 0.6; exits stop shrinking at ≥ 0.9 and fade) · an ease-in on an entrance (it hesitates).

@@ -16,7 +16,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { SplitSceneData, SplitSideContent } from "../types";
-import { fitWrappedText } from "../utils/fitTextBlock";
+import { fitWrappedText } from "../kit/utils/fitTextBlock";
 
 const SplitPanel: React.FC<{
   readonly content: SplitSideContent;

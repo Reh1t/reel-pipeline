@@ -4,7 +4,7 @@ import {
   type Cue,
   type MotionTheme,
   type VoLine,
-} from "../../kit";
+} from "../../../kit/motion";
 
 /**
  * The film's plan: format, beats (from the treatment), timing, sound cues, theme.

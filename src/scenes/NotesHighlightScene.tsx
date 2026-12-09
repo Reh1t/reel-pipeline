@@ -1,5 +1,5 @@
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import {
   Easing,
   interpolate,
@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { DotGridCanvas } from "../components/MacOSChrome";
+import { DotGridCanvas } from "../kit/components/MacOSChrome";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";

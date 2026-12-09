@@ -19,7 +19,7 @@ import path from "node:path";
 import { findObject } from "./library.mjs";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
 import { loadFootage, loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
-import { footageProblems } from "./storyboard.mjs";
+import { avoidHits, footageProblems } from "./storyboard.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
 // Canonical scripts first: the first example of each scene type wins. A local gold master
@@ -334,7 +334,12 @@ export function topLevel(project, sb, brandName) {
         brand,
         music: { track: "library/music/space-120bpm.wav", volume: 0.3, duckVolume: 0.11 },
       };
-  return { title: `${brandName} — ${story.message || "launch"}`.slice(0, 120), ...base, aspect: story.format || base.aspect };
+  // Project opt-ins: captions (true or a caption style) and a music bed from the library.
+  const extra = {
+    ...(project.captions ? { showCaptions: true, captionStyle: project.captions === true ? "minimal" : project.captions } : {}),
+    ...(project.music ? { music: { ...(base.music || {}), track: project.music } } : {}),
+  };
+  return { title: `${brandName} — ${story.message || "launch"}`.slice(0, 120), ...base, ...extra, aspect: story.format || base.aspect };
 }
 
 export function validate(file) {
@@ -416,7 +421,8 @@ export function applyAppProject(script, project, brand) {
   const app = Boolean(project.footage || project.stores?.length);
   if (!app) return script;
   const ends = script.scenes.filter((x) => x.type === "end-card");
-  for (const e of ends) if (brand?.ink) e.tone = "brand";
+  // Light text scenes and closers take the brand's colours (opt-in through the brand kit's ink).
+  if (brand?.ink) for (const x of script.scenes) if (["end-card", "word-swap", "checklist"].includes(x.type)) x.tone = "brand";
   const closer = ends.filter((x) => x.cta).at(-1) || (script.scenes.at(-1)?.type === "end-card" ? script.scenes.at(-1) : null);
   if (closer && project.stores?.length) closer.stores = [...project.stores];
   return script;
@@ -469,9 +475,15 @@ export function objectSubject(prompt) {
  * - neighbours never share a background tone, and object-lines alternate layout and motion;
  * - in metaphor videos every scene dissolves in over the previous one.
  */
-/** A button label: the first sentence, at most 32 characters, cut at a word, never ending on "to"/"and"/"for". */
-export function buttonText(text, max = 32) {
-  let t = String(text).split(/[.!?]/)[0].trim();
+/**
+ * A button label: the first sentence that asks for an action (a sentence that only names the product,
+ * like "Acme: Notes App", is skipped: the logo above already says it), at most `max` characters, cut at a
+ * word, never ending on "to"/"and"/"for".
+ */
+export function buttonText(text, max = 32, brand = "") {
+  const sentences = String(text).split(/[.!?]/).map((x) => x.trim()).filter(Boolean);
+  const namesOnly = (x) => brand && x.toLowerCase().startsWith(brand.toLowerCase()) && x.split(/\s+/).length <= 6;
+  let t = (sentences.find((x) => !namesOnly(x)) || sentences[0] || "").trim();
   if (t.length > max) t = t.slice(0, max + 1).replace(/\s+\S*$/, "");
   const DANGLING = /\s+(to|and|or|for|the|a|an|on|in|with|of|get|your)$/i;
   while (DANGLING.test(t)) t = t.replace(DANGLING, "");
@@ -496,7 +508,13 @@ export function polish(script, { cta = "", brand = "", useLibrary = true } = {})
     if (s.type === "end-card" && brand) s.name = brand;
     if (s.type === "end-card" && !last) delete s.cta;
     if (s.type === "end-card" && last && !s.cta && cta) s.cta = cta;
-    if (s.type === "end-card" && s.cta) s.cta = buttonText(s.cta);
+    if (s.type === "end-card" && s.cta) s.cta = buttonText(s.cta, 40, brand);
+    // The tagline doesn't repeat the button.
+    if (s.type === "end-card" && s.cta && s.tagline) {
+      const key = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const kept = s.tagline.split(/(?<=[.!?])\s+/).filter((x) => key(x) !== key(s.cta));
+      if (kept.length) s.tagline = kept.join(" ").replace(/\.$/, "");
+    }
     if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card", "file-meter"].includes(s.type)) {
       s.tone = pickOther(TONES, s.tone, prevTone);
       prevTone = s.tone;
@@ -573,6 +591,30 @@ export function checkRenderable(slug, sb, { sources = loadSources(slug), example
     const item = s.scene === "phone-screen" && footage.find((x) => x.id === String(s.footage || ""));
     if (item && !fs.existsSync(item.abs)) perScene[i].push(`footage ${item.id} file is missing: ${item.file}`);
   });
+  // On-screen text: no phrase the product must never say, nothing copied word for word from the example,
+  // and no headline that an earlier scene already showed (each scene says its own thing).
+  const avoid = Array.isArray(project.avoid) ? project.avoid : [];
+  const shown = new Map();
+  const norm = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  sb.scenes.forEach((s, i) => {
+    if (!s.screen) return;
+    for (const [key, text] of onScreenText(s.screen)) {
+      if (!["headline", "line", "lead", "title"].includes(key) || text.trim().split(/\s+/).length < 2) continue;
+      const k = norm(text);
+      if (shown.has(k)) perScene[i].push(`'${key}' repeats scene ${shown.get(k)} (${JSON.stringify(text)}): say what this scene shows`);
+      else shown.set(k, sb.scenes[i].id ?? i + 1);
+    }
+    const ex = examples[s.scene] || {};
+    for (const [key, text] of onScreenText(s.screen)) {
+      const hits = avoidHits(text, avoid);
+      if (hits.length) perScene[i].push(`'${key}' says ${hits.map((h) => JSON.stringify(h)).join(", ")}, which this product must never say`);
+    }
+    for (const [key, text] of onScreenText(ex)) {
+      if (text.trim().split(/\s+/).length >= 2 && onScreenText(s.screen).some(([k, t]) => k === key && t.trim().toLowerCase() === text.trim().toLowerCase())) {
+        perScene[i].push(`'${key}' is the example's text (${JSON.stringify(text)}): write it for this scene, or leave it out if it is optional`);
+      }
+    }
+  });
   const blockers = perScene.flatMap((list, i) => list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`));
   return { perScene, blockers, ready: blockers.length === 0 };
 }
@@ -580,6 +622,10 @@ export function checkRenderable(slug, sb, { sources = loadSources(slug), example
 async function fillContent(model, s, example, facts, brandName, problems, slug = "") {
   const got = await ollama(model, SYSTEM, sceneMessage(s, example, facts, brandName, problems));
   const screen = fixEnums(cleanText(Object.fromEntries(Object.entries(got).filter(([k]) => k in example && k !== "say" && k !== "type"))), example);
+  // An optional slot copied word for word from the example says nothing about this scene: leave it out.
+  for (const k of CATALOG.scenes.find((x) => x.id === s.scene)?.optional || []) {
+    if (typeof screen[k] === "string" && typeof example[k] === "string" && screen[k].trim().toLowerCase() === example[k].trim().toLowerCase()) delete screen[k];
+  }
   // The footage file comes from the project's list, never from the model.
   if (s.scene === "phone-screen" && slug) {
     const item = loadFootage(slug).find((x) => x.id === String(s.footage || ""));

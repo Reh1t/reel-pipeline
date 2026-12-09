@@ -10,7 +10,7 @@ import {
   useFormat,
   wordFrame,
   type LaidBeat,
-} from "../../../kit";
+} from "../../../../kit/motion";
 
 /**
  * One component per beat. Each receives its laid-out beat: `beat.voice.words` are the word

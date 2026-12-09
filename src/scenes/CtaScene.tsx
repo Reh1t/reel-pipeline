@@ -18,9 +18,9 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { BrandingConfig, CtaSceneData } from "../types";
-import { fitSingleLineFontSize, fitWrappedText } from "../utils/fitTextBlock";
-import { CursorPointer, StampBadge } from "../components/MotionEffects";
-import { RichText, stripRichMarkers } from "../components/RichText";
+import { fitSingleLineFontSize, fitWrappedText } from "../kit/utils/fitTextBlock";
+import { CursorPointer, StampBadge } from "../kit/components/MotionEffects";
+import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
 export const CtaScene: React.FC<{
   readonly scene: CtaSceneData;

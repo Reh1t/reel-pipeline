@@ -1,6 +1,6 @@
 import { evolvePath } from "@remotion/paths";
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import {
   Easing,
   interpolate,
@@ -10,7 +10,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { BrandMark } from "../brand";
-import { DotGridCanvas } from "../components/MacOSChrome";
+import { DotGridCanvas } from "../kit/components/MacOSChrome";
 import { DISPLAY_FONT, INTER_FONT, MONO_FONT, ROUNDED_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import {

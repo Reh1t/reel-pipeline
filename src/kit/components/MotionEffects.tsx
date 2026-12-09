@@ -1,7 +1,7 @@
 import React from "react";
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { INTER_FONT, MONO_FONT } from "../fonts";
-import { hexToRgba } from "../theme";
+import { INTER_FONT, MONO_FONT } from "../../fonts";
+import { hexToRgba } from "../../theme";
 
 export const SelectionBox: React.FC<{
   readonly children: React.ReactNode;

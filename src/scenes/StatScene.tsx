@@ -17,8 +17,8 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { BentoStatTile, StatSceneData } from "../types";
-import { fitSingleLineFontSize, fitWrappedText } from "../utils/fitTextBlock";
-import { RichText, stripRichMarkers } from "../components/RichText";
+import { fitSingleLineFontSize, fitWrappedText } from "../kit/utils/fitTextBlock";
+import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
 function parseNumericTarget(raw: number | string): {
   target: number;

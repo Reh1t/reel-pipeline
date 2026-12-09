@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { INTER_FONT } from "../fonts";
+import { INTER_FONT } from "../../fonts";
 import {
   CAPTION_MAX_HEIGHT,
   CAPTION_TOP,
@@ -8,8 +8,8 @@ import {
   hexToRgba,
   type ResolvedPalette,
   SAFE_SIDE,
-} from "../theme";
-import type { CaptionStyle, WordTimingEntry } from "../types";
+} from "../../theme";
+import type { CaptionStyle, WordTimingEntry } from "../../types";
 import { fitWrappedText } from "../utils/fitTextBlock";
 
 type WordTiming = {
@@ -113,12 +113,15 @@ export const Captions: React.FC<{
   readonly wordTimings?: WordTimingEntry[];
   readonly palette: ResolvedPalette;
   readonly captionStyle?: CaptionStyle;
+  /** Opt-in: move the caption box (default CAPTION_TOP, the platform-safe slot). */
+  readonly top?: number;
 }> = ({
   text,
   audioDurationSeconds,
   wordTimings,
   palette,
   captionStyle = "pill",
+  top = CAPTION_TOP,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -182,7 +185,7 @@ export const Captions: React.FC<{
     <div
       style={{
         position: "absolute",
-        top: CAPTION_TOP,
+        top,
         left: SAFE_SIDE,
         width: CONTENT_WIDTH,
         height: CAPTION_MAX_HEIGHT, // 1196..1492px -> centered at 1344px (70% of 1920px)

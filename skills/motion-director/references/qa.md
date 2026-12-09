@@ -1,6 +1,6 @@
 # QA: is it agency grade?
 
-Four passes: stills (before the full render), measured (after), motion passes on frame strips, and the rubric (judgement, written down).
+Five passes: stills (before the full render), measured (after), motion passes on frame strips, tells, and the rubric (judgement, written down).
 
 ## 1. Stills checklist (step 5)
 
@@ -50,6 +50,13 @@ Then the viewer's view (from the `video-director` skill):
 The same breakdown tool measures a reference video. To learn from one, run it on the reference (output outside
 the repo) and compare pacing: average shot length, holds, BPM, LUFS. Learn the rhythm, never copy the content.
 
+**Reading a reference's motion.** For each move worth learning, strip it (`strip.py`, output outside the repo)
+and write one row: *trigger → what moves → what it tells the viewer*, then its numbers: first and last frame of
+change, easing family by the midpoint rule (§3), stagger gap, overshoot or not, travel as a share of the
+element's size, and what stays still. Then swap in our subject. The row is the lesson. Neon, glass, particles
+and giant type are surfaces, not ideas. Take the motion's level (timing, easing family, stagger, travel), never
+its copy, colours, assets or layout.
+
 Judge the **rendered file**, not Studio or stills: renders can differ (a frame early at a cut, a missing layer,
 an empty WebGL canvas). Every contact sheet and strip you score comes from the `.mp4`.
 
@@ -61,8 +68,43 @@ The first cut is never the film. Do at least **two motion passes** on a half-siz
    `.venv/Scripts/python.exe scripts/motion/strip.py out/films/<slug>/draft.mp4 qa/runs/<slug>/join-3.jpg --at <s> --len 24 --step 2`
 2. Look at each strip for a pop (something jumps or appears in one frame), a dead stop, a hard start from
    rest, the old scene left around the new one, text cut by a mask, an empty frame at the switch.
-3. Fix, re-render the draft, re-strip. "It passes" is not a reason to stop: rework until each join is one
+3. Check every row of the treatment's **motion spec** on its strip: start and end within 2 frames, the same
+   easing family, overshoot where the row says so, and nothing moving that the row keeps still (or still that
+   should move).
+4. Fix, re-render the draft, re-strip. "It passes" is not a reason to stop: rework until each join is one
    smooth move that carries the subject.
+
+Reading easing on a strip: the curve lives in the middle frames, never judge from the first and last. If
+the element has covered more than half its travel by a third of its duration, it is an ease-out; less than a
+quarter, an ease-in; symmetric, in-out; equal steps, linear. It passes the end and comes back: a spring or back ease.
+
+| Strip shows | Usual cause | Fix |
+|---|---|---|
+| same shape, everything late or early | the label or offset is wrong | move the label in `plan.ts`, not the motion |
+| arrives on time but feels abrupt | ease too strong or duration too short | `EASE.soft` or +4 f |
+| even steps where it should settle | linear or in-out on an entrance | `EASE.out` |
+| a stagger that drags | per-item gap on a big group | fix the total (motion-system §5) |
+
+Change one cause per round and keep each round's strips (`qa/runs/<slug>/pass-N/`), so the report can show
+progress. After five rounds with no progress on a row, stop and report it with its numbers and the reason.
+Never drop a row or loosen a check without saying so.
+
+## 3b. Tells pass (before scoring)
+
+A tell is a familiar look the treatment never asked for: the model's default, not the film's choice. A pattern
+is allowed only when the treatment's **Allowed patterns** line names it. A mood word ("premium", "agency",
+"Apple-level") names nothing. Read the render once against the four families and answer each question:
+
+| Family | The question | Markers seen in our films |
+|---|---|---|
+| Invented information | Does this number, name or status come from the script or the product? | a round stat with no source, a made-up user name or date, a fake progress value |
+| Decorative filler | Does this element carry information, or only texture? | glow blobs, floating dots, a pulse with no cause, grain over a flat ground |
+| Reflex convergence | Did the treatment choose this, or the habit? | a serif-italic accent on every line, every beat centred, the same card for everything |
+| Hollow copy | Is this line true of this product and no other? | "seamless", "effortless", "elevate", "unlock", a CTA said twice |
+
+Report each tell as: the frame or the file and line, then the answer to its question. Fix it if this run made
+it; otherwise list it for the user. Add a new marker only after it has been seen in a real film, never
+deduced.
 
 ## 4. Rubric (20 points, pass or fail each)
 

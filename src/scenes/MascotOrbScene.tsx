@@ -1,5 +1,5 @@
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import {
   Easing,
   Img,
@@ -9,9 +9,9 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { MascotBody, type MascotPaletteId } from "../components/Mascot";
-import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
-import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
+import { MascotBody, type MascotPaletteId } from "../kit/components/Mascot";
+import { DotGridCanvas, PointerCursor } from "../kit/components/MacOSChrome";
+import { MediaBackdrop, resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
 import { INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
