@@ -195,7 +195,12 @@ export const TerminalScene: React.FC<{
     >
       {sfxEnabled
         ? keyTickFrames.map((f) => (
-            <Sequence key={`key-${f}`} from={f} durationInFrames={4} layout="none">
+            <Sequence
+              key={`key-${f}`}
+              from={f}
+              durationInFrames={4}
+              layout="none"
+            >
               <Audio src={staticFile("library/sfx/key.wav")} volume={0.14} />
             </Sequence>
           ))
@@ -311,7 +316,8 @@ export const TerminalScene: React.FC<{
             if (!cmd.visible) return null;
             const showCursorHere =
               !typingFinished &&
-              (cmd.isActive || (idx === activeCmdIndex && typedCharsBudget === 0));
+              (cmd.isActive ||
+                (idx === activeCmdIndex && typedCharsBudget === 0));
 
             return (
               <div
@@ -323,7 +329,9 @@ export const TerminalScene: React.FC<{
                   wordBreak: "break-word",
                 }}
               >
-                <span style={{ color: palette.accent, fontWeight: 700 }}>$ </span>
+                <span style={{ color: palette.accent, fontWeight: 700 }}>
+                  ${" "}
+                </span>
                 <span>{cmd.text}</span>
                 {showCursorHere ? (
                   <span
@@ -331,7 +339,9 @@ export const TerminalScene: React.FC<{
                       display: "inline-block",
                       width: Math.max(10, Math.round(fitted.fontSize * 0.55)),
                       height: Math.round(fitted.fontSize * 1.05),
-                      backgroundColor: cursorVisible ? palette.accent : "transparent",
+                      backgroundColor: cursorVisible
+                        ? palette.accent
+                        : "transparent",
                       verticalAlign: "text-bottom",
                       marginLeft: 3,
                       borderRadius: 2,
@@ -409,7 +419,8 @@ export const TerminalScene: React.FC<{
                         width: `${animatedPct}%`,
                         height: "100%",
                         borderRadius: 999,
-                        backgroundColor: animatedPct >= 100 ? "#22C55E" : palette.accent,
+                        backgroundColor:
+                          animatedPct >= 100 ? "#22C55E" : palette.accent,
                       }}
                     />
                   </div>
@@ -426,7 +437,9 @@ export const TerminalScene: React.FC<{
                   display: "inline-block",
                   width: Math.max(10, Math.round(fitted.fontSize * 0.55)),
                   height: Math.round(fitted.fontSize * 1.05),
-                  backgroundColor: cursorVisible ? palette.accent : "transparent",
+                  backgroundColor: cursorVisible
+                    ? palette.accent
+                    : "transparent",
                   verticalAlign: "text-bottom",
                   borderRadius: 2,
                 }}

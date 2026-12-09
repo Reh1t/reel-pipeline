@@ -82,7 +82,9 @@ export const ChatScene: React.FC<{
               layout="none"
             >
               <Audio
-                src={staticFile(m.stamp ? "library/sfx/stamp.wav" : "library/sfx/pop.wav")}
+                src={staticFile(
+                  m.stamp ? "library/sfx/stamp.wav" : "library/sfx/pop.wav",
+                )}
                 volume={0.18}
               />
             </Sequence>
@@ -208,9 +210,7 @@ export const ChatScene: React.FC<{
                         ? hexToRgba(palette.accent, 0.1)
                         : palette.cardElevated,
                     border: `1.5px solid ${
-                      msg.highlight || isLiked
-                        ? palette.accent
-                        : palette.border
+                      msg.highlight || isLiked ? palette.accent : palette.border
                     }`,
                     display: "flex",
                     flexDirection: "column",

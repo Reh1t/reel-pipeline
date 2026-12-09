@@ -17,7 +17,9 @@ import { copyBudget, copyLint, lineSec } from "./copy.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const CATALOG = JSON.parse(fs.readFileSync(path.join(HERE, "scene-catalog.json"), "utf8"));
+export const CATALOG = JSON.parse(
+  fs.readFileSync(path.join(HERE, "scene-catalog.json"), "utf8"),
+);
 const CATALOG_IDS = new Set(CATALOG.scenes.map((s) => s.id));
 const DECORATIVE = new Set(["dot-orbit", "interactive-grid"]);
 
@@ -34,8 +36,28 @@ export function skeleton(project) {
       proofPoints: [{ claim: "", sources: [] }],
       tone: "",
     },
-    story: { corePromise: "", message: "", hook: "", arc: [""], cta: "", format: "16:9", targetSec: 40, styleNotes: "" },
-    scenes: [{ id: 1, role: "", say: "", shows: "", proves: "", scene: "", fit: "template", newSceneNeed: "" }],
+    story: {
+      corePromise: "",
+      message: "",
+      hook: "",
+      arc: [""],
+      cta: "",
+      format: "16:9",
+      targetSec: 40,
+      styleNotes: "",
+    },
+    scenes: [
+      {
+        id: 1,
+        role: "",
+        say: "",
+        shows: "",
+        proves: "",
+        scene: "",
+        fit: "template",
+        newSceneNeed: "",
+      },
+    ],
     openQuestions: [],
   };
 }
@@ -53,24 +75,51 @@ function stable(v) {
 
 /** Content fingerprint (key order and formatting don't matter; any edit to content does). */
 export function storyboardHash(sb) {
-  return crypto.createHash("sha256").update(stable(sb)).digest("hex").slice(0, 16);
+  return crypto
+    .createHash("sha256")
+    .update(stable(sb))
+    .digest("hex")
+    .slice(0, 16);
 }
 
 const words = (s) => (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
 /** True when `digits` appears in `text` as a number of its own ("48" matches "48.6 GB", not "248"). */
-const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const NUMBER_WORDS = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+];
 export const hasNumber = (text, digits) => {
   const escaped = digits.replace(/\./g, "\\.");
   if (new RegExp(`(^|[^\\d.])${escaped}(?!\\d)`).test(text)) return true;
   // Small numbers are often written out in the research ("zero bytes", "two seconds").
   const word = NUMBER_WORDS[Number(digits)];
-  return Boolean(word) && /^\d+$/.test(digits) && new RegExp(`\\b${word}\\b`, "i").test(text);
+  return (
+    Boolean(word) &&
+    /^\d+$/.test(digits) &&
+    new RegExp(`\\b${word}\\b`, "i").test(text)
+  );
 };
-export const numbersIn = (s) => (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b|gb|tb|ms)?/gi) || []).map((n) => n.trim());
+export const numbersIn = (s) =>
+  (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b|gb|tb|ms)?/gi) || []).map(
+    (n) => n.trim(),
+  );
 
 /** Numbers in a text with the word after them: [{text, digits, unit}] ("48.6 gigabytes" → "48.6", "gigabytes"). */
 export const findNumbers = (s) =>
-  [...String(s || "").matchAll(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g)].map((m) => ({
+  [
+    ...String(s || "").matchAll(
+      /(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g,
+    ),
+  ].map((m) => ({
     text: m[1],
     digits: m[1].replace(/,/g, ""),
     unit: (m[2] || "").toLowerCase(),
@@ -99,7 +148,10 @@ export function numberSourced({ digits, unit = "" }, research) {
   const half = 0.5 * 10 ** -(digits.split(".")[1] || "").length;
   return (research.match(/\d+(?:\.\d+)?/g) || []).some((x) => {
     const v = Number(x);
-    return v >= 1000 && scales.some((sc) => Math.abs(v / sc - n) <= Math.max(half, n * 0.02));
+    return (
+      v >= 1000 &&
+      scales.some((sc) => Math.abs(v / sc - n) <= Math.max(half, n * 0.02))
+    );
   });
 }
 
@@ -117,30 +169,71 @@ export function coreProblems(sb) {
   if (!scenes.some((s) => s.role)) return [];
   const out = [];
   const promise = String(sb.story?.corePromise || "").trim();
-  if (!promise) out.push("story.corePromise is empty: name the one thing that makes this product different");
+  if (!promise)
+    out.push(
+      "story.corePromise is empty: name the one thing that makes this product different",
+    );
   const total = scenes.reduce((n, s) => n + words(s.say), 0) || 1;
   const core = scenes.filter((s) => s.role === "core");
   const share = core.reduce((n, s) => n + words(s.say), 0) / total;
   const first = scenes.findIndex((s) => s.role === "core");
-  if (!core.length) out.push('no scene has role "core": the core promise is never shown');
+  if (!core.length)
+    out.push('no scene has role "core": the core promise is never shown');
   else {
-    if (first > 2) out.push(`the core promise first appears in scene ${first + 1}; bring it into the first three scenes`);
-    if (share < 0.35) out.push(`the core promise gets ${Math.round(share * 100)}% of the narration; give it at least 35% (2-4 scenes that show it)`);
+    if (first > 2)
+      out.push(
+        `the core promise first appears in scene ${first + 1}; bring it into the first three scenes`,
+      );
+    if (share < 0.35)
+      out.push(
+        `the core promise gets ${Math.round(share * 100)}% of the narration; give it at least 35% (2-4 scenes that show it)`,
+      );
   }
   scenes.forEach((s, i) => {
     if (i > 0 && s.scene === "end-card" && scenes[i - 1].scene === "end-card") {
-      out.push(`scenes ${i} and ${i + 1} are both end-cards; use ONE closing end-card whose line repeats the core promise and ends with the call to action`);
+      out.push(
+        `scenes ${i} and ${i + 1} are both end-cards; use ONE closing end-card whose line repeats the core promise and ends with the call to action`,
+      );
     }
   });
-  const key = (t) => new Set((String(t).toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter((w) => !STOP.has(w)));
+  const key = (t) =>
+    new Set(
+      (
+        String(t)
+          .toLowerCase()
+          .match(/[a-z0-9]{4,}/g) || []
+      ).filter((w) => !STOP.has(w)),
+    );
   const last = scenes[scenes.length - 1];
   const promiseWords = key(promise);
-  if (promise && last && ![...key(`${last.say} ${JSON.stringify(last.screen || {})}`)].some((w) => promiseWords.has(w))) {
+  if (
+    promise &&
+    last &&
+    ![...key(`${last.say} ${JSON.stringify(last.screen || {})}`)].some((w) =>
+      promiseWords.has(w),
+    )
+  ) {
     out.push("the closer doesn't repeat the core promise");
   }
   return out;
 }
-const STOP = new Set(["your", "with", "that", "this", "from", "they", "have", "every", "into", "than", "what", "just", "more", "it's", "without"]);
+const STOP = new Set([
+  "your",
+  "with",
+  "that",
+  "this",
+  "from",
+  "they",
+  "have",
+  "every",
+  "into",
+  "than",
+  "what",
+  "just",
+  "more",
+  "it's",
+  "without",
+]);
 
 export function checkStoryboard(sb, sources = {}, ref = null) {
   const errors = [];
@@ -149,12 +242,16 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
   const need = (cond, msg) => cond || errors.push(msg);
 
   need(sb && typeof sb === "object", "storyboard is not an object");
-  if (!sb || typeof sb !== "object") return { errors, warnings, gaps, estSec: 0 };
+  if (!sb || typeof sb !== "object")
+    return { errors, warnings, gaps, estSec: 0 };
   const f = sb.findings || {};
   const st = sb.story || {};
   need(f.oneLiner, "findings.oneLiner is empty");
   need(f.audience, "findings.audience is empty");
-  need(Array.isArray(f.features) && f.features.length > 0, "findings.features is empty");
+  need(
+    Array.isArray(f.features) && f.features.length > 0,
+    "findings.features is empty",
+  );
   need(st.message, "story.message is empty");
   need(st.hook, "story.hook is empty");
   need(st.cta, "story.cta is empty");
@@ -167,89 +264,150 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
       warnings.push(`${label}: no source cited`);
       return;
     }
-    for (const c of list) if (!known.has(c)) errors.push(`${label}: unknown source "${c}"`);
-    const cited = list.map((c) => String(sources[c] || "")).join("\n").toLowerCase().replace(/,/g, "");
+    for (const c of list)
+      if (!known.has(c)) errors.push(`${label}: unknown source "${c}"`);
+    const cited = list
+      .map((c) => String(sources[c] || ""))
+      .join("\n")
+      .toLowerCase()
+      .replace(/,/g, "");
     for (const n of numbersIn(text)) {
       const bare = n.toLowerCase().replace(/,/g, "").replace(/\s+/g, "");
       const digits = bare.match(/\d[\d.]*/)?.[0] ?? bare;
-      if (!hasNumber(cited, digits)) warnings.push(`${label}: number "${n}" not found in cited source(s) ${list.join(", ")}`);
+      if (!hasNumber(cited, digits))
+        warnings.push(
+          `${label}: number "${n}" not found in cited source(s) ${list.join(", ")}`,
+        );
     }
   };
   (f.features || []).forEach((x, i) => {
     need(x.name, `findings.features[${i}].name is empty`);
-    if (!x.proofShot) warnings.push(`feature "${x.name || i}": no proof shot (what should the viewer see?)`);
+    if (!x.proofShot)
+      warnings.push(
+        `feature "${x.name || i}": no proof shot (what should the viewer see?)`,
+      );
     checkClaim(`feature "${x.name || i}"`, `${x.name} ${x.detail}`, x.sources);
   });
-  (f.proofPoints || []).forEach((x, i) => checkClaim(`proof point ${i + 1}`, x.claim, x.sources));
+  (f.proofPoints || []).forEach((x, i) =>
+    checkClaim(`proof point ${i + 1}`, x.claim, x.sources),
+  );
 
   // Voice lines don't cite sources, so every number spoken must appear somewhere in the research.
-  const allText = Object.values(sources).join("\n").toLowerCase().replace(/,/g, "");
+  const allText = Object.values(sources)
+    .join("\n")
+    .toLowerCase()
+    .replace(/,/g, "");
   let estSec = 0;
   (sb.scenes || []).forEach((s, i) => {
     const tag = `scene ${s.id ?? i + 1}`;
     need(s.say, `${tag}: no voice line`);
     for (const n of findNumbers(s.say)) {
       if (Object.keys(sources).length && !numberSourced(n, allText)) {
-        warnings.push(`${tag}: says "${n.text}" but no source contains that number (made up?)`);
+        warnings.push(
+          `${tag}: says "${n.text}" but no source contains that number (made up?)`,
+        );
       }
     }
     need(s.shows, `${tag}: nothing on screen described`);
     if (!s.proves) warnings.push(`${tag}: doesn't say what the visual proves`);
     const w = words(s.say);
     estSec += lineSec(s.say);
-    if (w > 28) warnings.push(`${tag}: ${w} words is long for one scene (aim for 8–24)`);
+    if (w > 28)
+      warnings.push(`${tag}: ${w} words is long for one scene (aim for 8–24)`);
     const fit = s.fit || "template";
-    if (!["template", "adapt", "new"].includes(fit)) errors.push(`${tag}: fit must be template, adapt or new`);
+    if (!["template", "adapt", "new"].includes(fit))
+      errors.push(`${tag}: fit must be template, adapt or new`);
     if (fit === "new" || !s.scene || s.scene === "new") {
       gaps.push({ scene: s.id ?? i + 1, need: s.newSceneNeed || s.shows });
     } else if (!CATALOG_IDS.has(s.scene)) {
-      errors.push(`${tag}: unknown scene "${s.scene}" (use a catalog id or "new")`);
+      errors.push(
+        `${tag}: unknown scene "${s.scene}" (use a catalog id or "new")`,
+      );
     } else {
       const cat = CATALOG.scenes.find((c) => c.id === s.scene);
       if (cat.family === "reel" && fit === "template") {
-        warnings.push(`${tag}: "${s.scene}" has the older reel look; mark fit "adapt" (needs restyling)`);
+        warnings.push(
+          `${tag}: "${s.scene}" has the older reel look; mark fit "adapt" (needs restyling)`,
+        );
       }
       if (DECORATIVE.has(s.scene)) {
-        warnings.push(`${tag}: "${s.scene}" is decorative; it can't prove "${(s.proves || s.say).slice(0, 60)}"`);
+        warnings.push(
+          `${tag}: "${s.scene}" is decorative; it can't prove "${(s.proves || s.say).slice(0, 60)}"`,
+        );
       }
-      if (fit === "adapt") gaps.push({ scene: s.id ?? i + 1, need: s.newSceneNeed || `adapt ${s.scene}: ${s.shows}` });
+      if (fit === "adapt")
+        gaps.push({
+          scene: s.id ?? i + 1,
+          need: s.newSceneNeed || `adapt ${s.scene}: ${s.shows}`,
+        });
     }
   });
   estSec = Math.round(estSec);
 
   // Variety: the same scene layout over and over reads as a template, not a story.
   const counts = {};
-  for (const s of sb.scenes || []) if (s.scene && s.scene !== "new") counts[s.scene] = (counts[s.scene] || 0) + 1;
+  for (const s of sb.scenes || [])
+    if (s.scene && s.scene !== "new")
+      counts[s.scene] = (counts[s.scene] || 0) + 1;
   for (const [id, n] of Object.entries(counts)) {
-    const max = CATALOG.scenes.find((x) => x.id === id)?.maxUses ?? (id === "object-line" ? 4 : 2);
-    if (n > max) errors.push(`scene "${id}" is used ${n} times (max ${max}): vary the visuals`);
+    const max =
+      CATALOG.scenes.find((x) => x.id === id)?.maxUses ??
+      (id === "object-line" ? 4 : 2);
+    if (n > max)
+      errors.push(
+        `scene "${id}" is used ${n} times (max ${max}): vary the visuals`,
+      );
   }
   // Scenes used for something they can't mean.
   (sb.scenes || []).forEach((s, i) => {
     const tag = `scene ${s.id ?? i + 1}`;
-    if (s.scene === "branch-graph" && !/\b(fork|branch|version|revert|rewind|undo|history|roll ?back|copy|copies|merge)/i.test(`${s.say} ${s.shows}`)) {
-      warnings.push(`${tag}: "branch-graph" only proves forks, branches, versions or rewinds; pick another scene for "${String(s.say).slice(0, 50)}"`);
+    if (
+      s.scene === "branch-graph" &&
+      !/\b(fork|branch|version|revert|rewind|undo|history|roll ?back|copy|copies|merge)/i.test(
+        `${s.say} ${s.shows}`,
+      )
+    ) {
+      warnings.push(
+        `${tag}: "branch-graph" only proves forks, branches, versions or rewinds; pick another scene for "${String(s.say).slice(0, 50)}"`,
+      );
     }
-    if (s.scene === "type-sky" && s.screen?.line && !s.screen.line.includes("{chip}") && sb.scenes[i + 1]?.scene !== "end-card") {
-      warnings.push(`${tag}: the hook doesn't name the product; put {chip} in its line or follow it with an end-card title`);
+    if (
+      s.scene === "type-sky" &&
+      s.screen?.line &&
+      !s.screen.line.includes("{chip}") &&
+      sb.scenes[i + 1]?.scene !== "end-card"
+    ) {
+      warnings.push(
+        `${tag}: the hook doesn't name the product; put {chip} in its line or follow it with an end-card title`,
+      );
     }
   });
   for (const p of coreProblems(sb)) warnings.push(p);
   // The product must be named on screen in the first seconds.
   const first = sb.scenes?.[0]?.scene;
-  const metaphor = (sb.scenes || []).some((s) => CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor");
+  const metaphor = (sb.scenes || []).some(
+    (s) => CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor",
+  );
   if (metaphor && first && !["end-card", "type-sky"].includes(first)) {
-    warnings.push('scene 1 should name the product: a "type-sky" hook question with the product as {chip}, or an "end-card" title');
+    warnings.push(
+      'scene 1 should name the product: a "type-sky" hook question with the product as {chip}, or an "end-card" title',
+    );
   }
 
   // Launch-copy budgets (words per scene, hook, closer, ±15% of the target length) and copy problems.
   const brief = styleBrief(ref);
   const target = Number(st.targetSec) || ref?.duration_sec || 0;
-  const budget = copyBudget(brief, target, { scenes: (sb.scenes || []).length, cta: st.cta });
+  const budget = copyBudget(brief, target, {
+    scenes: (sb.scenes || []).length,
+    cta: st.cta,
+  });
   for (const p of copyLint(sb, budget)) warnings.push(`copy: ${p.message}`);
   // Style the reference asked for: scene count, hook length, words per scene, format.
   for (const r of compareToBrief(sb, brief, estSec)) {
-    if (!r.ok && r.label !== "Length") warnings.push(`reference style: ${r.label} is ${r.storyboard}, the reference has ${r.reference}`);
+    if (!r.ok && r.label !== "Length")
+      warnings.push(
+        `reference style: ${r.label} is ${r.storyboard}, the reference has ${r.reference}`,
+      );
   }
   return { errors, warnings, gaps, estSec };
 }
@@ -262,15 +420,29 @@ export function footageProblems(sb, footage = []) {
     .map((s, i) => ({ s, tag: `scene ${s.id ?? i + 1}` }))
     .filter(({ s }) => s.scene === "phone-screen")
     .flatMap(({ s, tag }) => {
-      if (!footage.length) return [`${tag}: "phone-screen" needs real footage of the app, and this project has none (add a footage list)`];
-      if (!ids.has(String(s.footage || ""))) return [`${tag}: set "footage" to one FOOTAGE id that shows ${JSON.stringify(String(s.shows || "").slice(0, 60))} (got ${JSON.stringify(s.footage ?? "")})`];
+      if (!footage.length)
+        return [
+          `${tag}: "phone-screen" needs real footage of the app, and this project has none (add a footage list)`,
+        ];
+      if (!ids.has(String(s.footage || "")))
+        return [
+          `${tag}: set "footage" to one FOOTAGE id that shows ${JSON.stringify(String(s.shows || "").slice(0, 60))} (got ${JSON.stringify(s.footage ?? "")})`,
+        ];
       const out = [];
       const id = String(s.footage);
-      if (used.has(id)) out.push(`${tag}: footage ${id} is already shown in scene ${used.get(id)}; pick another FOOTAGE item or a text scene`);
+      if (used.has(id))
+        out.push(
+          `${tag}: footage ${id} is already shown in scene ${used.get(id)}; pick another FOOTAGE item or a text scene`,
+        );
       else used.set(id, s.id ?? "?");
       // "shows" may only describe the one item it names.
-      const named = [...new Set(String(s.shows || "").match(/\bF\d+\b/g) || [])].filter((x) => x !== id);
-      if (named.length) out.push(`${tag}: "shows" mentions ${named.join(", ")}, but a phone-screen shows only its own footage (${id})${named.some((x) => !ids.has(x)) ? "; some of those ids aren't in FOOTAGE" : ""}`);
+      const named = [
+        ...new Set(String(s.shows || "").match(/\bF\d+\b/g) || []),
+      ].filter((x) => x !== id);
+      if (named.length)
+        out.push(
+          `${tag}: "shows" mentions ${named.join(", ")}, but a phone-screen shows only its own footage (${id})${named.some((x) => !ids.has(x)) ? "; some of those ids aren't in FOOTAGE" : ""}`,
+        );
       return out;
     });
 }
@@ -279,7 +451,9 @@ export function footageProblems(sb, footage = []) {
 export function avoidHits(text, avoid = []) {
   const t = String(text || "");
   const esc = (p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return avoid.filter((p) => p && new RegExp(`(^|[^\\p{L}])${esc(p)}($|[^\\p{L}])`, "iu").test(t));
+  return avoid.filter(
+    (p) => p && new RegExp(`(^|[^\\p{L}])${esc(p)}($|[^\\p{L}])`, "iu").test(t),
+  );
 }
 
 /** Voice lines that use an avoided phrase. */
@@ -287,6 +461,10 @@ export function avoidProblems(sb, avoid = []) {
   if (!avoid.length) return [];
   return (sb?.scenes || []).flatMap((s, i) => {
     const hits = avoidHits(s.say, avoid);
-    return hits.length ? [`scene ${s.id ?? i + 1}: the voice line uses ${hits.map((h) => JSON.stringify(h)).join(", ")}, which this product must never say: rephrase`] : [];
+    return hits.length
+      ? [
+          `scene ${s.id ?? i + 1}: the voice line uses ${hits.map((h) => JSON.stringify(h)).join(", ")}, which this product must never say: rephrase`,
+        ]
+      : [];
   });
 }

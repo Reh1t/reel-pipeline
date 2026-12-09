@@ -1,6 +1,12 @@
 import { getLength } from "@remotion/paths";
 import React from "react";
-import { Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  Sequence,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { Sfx } from "../kit/audio/mix";
 import { DotGridCanvas } from "../kit/components/MacOSChrome";
 import { INTER_FONT, MONO_FONT } from "../fonts";
@@ -21,7 +27,10 @@ const LANES = [-170, 170, -320];
 
 function draw(path: string, progress: number) {
   const len = getLength(path);
-  return { strokeDasharray: `${len} ${len}`, strokeDashoffset: len * (1 - progress) };
+  return {
+    strokeDasharray: `${len} ${len}`,
+    strokeDashoffset: len * (1 - progress),
+  };
 }
 
 export const BranchGraphScene: React.FC<{
@@ -36,7 +45,14 @@ export const BranchGraphScene: React.FC<{
   const f = (x: number) => Math.round(D * x);
   const baseZoom = Math.min(1.4, Math.max(1, scene.zoom ?? 1));
   // With a zoom set (metaphor videos), the camera keeps pushing in slowly so the finished graph never sits still.
-  const zoom = scene.zoom !== undefined ? baseZoom * interpolate(frame, [0, D], [1, 1.05], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : baseZoom;
+  const zoom =
+    scene.zoom !== undefined
+      ? baseZoom *
+        interpolate(frame, [0, D], [1, 1.05], {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        })
+      : baseZoom;
   const accent = "var(--ui-500, #3B82F6)";
   const alive = scene.zoom !== undefined;
 
@@ -47,17 +63,39 @@ export const BranchGraphScene: React.FC<{
   const forkX = 560;
   const landX = 1300;
   const trunk = `M ${x0} ${y0} L ${x1} ${y0}`;
-  const trunkP = interpolate(frame, [f(0.02), f(0.3)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const trunkP = interpolate(frame, [f(0.02), f(0.3)], [0, 1], {
+    ...clamp,
+    easing: Easing.inOut(Easing.cubic),
+  });
   const trunkCommits = [x0 + 40, forkX - 120, forkX, 860, 1100, landX, 1520];
 
   const tBranch = (i: number) => f(0.2) + i * f(0.06);
   const tLand = f(0.6);
   const tCaption = f(0.62);
   // The rewind starts as the voice says it ("rewind", "revert", "undo", "back"), never so late it can't finish.
-  const tRewind = Math.min(D - f(0.2), Math.max(f(0.45), spokenFrame(["rewind", "revert", "undo", "back", "restore"], scene.wordTimings, fps, f(0.74))));
+  const tRewind = Math.min(
+    D - f(0.2),
+    Math.max(
+      f(0.45),
+      spokenFrame(
+        ["rewind", "revert", "undo", "back", "restore"],
+        scene.wordTimings,
+        fps,
+        f(0.74),
+      ),
+    ),
+  );
 
-  const rewind = scene.rewindLabel ? interpolate(frame, [tRewind, tRewind + f(0.12)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
-  const captionIn = interpolate(frame, [tCaption, tCaption + 10], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.4)) });
+  const rewind = scene.rewindLabel
+    ? interpolate(frame, [tRewind, tRewind + f(0.12)], [0, 1], {
+        ...clamp,
+        easing: Easing.inOut(Easing.cubic),
+      })
+    : 0;
+  const captionIn = interpolate(frame, [tCaption, tCaption + 10], [0, 1], {
+    ...clamp,
+    easing: Easing.out(Easing.back(1.4)),
+  });
   const rewindTargetX = trunkCommits[1];
   // Rewind: from the newest commit ("now") back along a curve under the lanes to the earlier commit,
   // drawn by a playhead so it visibly travels present → past.
@@ -71,9 +109,14 @@ export const BranchGraphScene: React.FC<{
   const bez = (t: number) => {
     const u = 1 - t;
     const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-    return [k[0] * P[0][0] + k[1] * P[1][0] + k[2] * P[2][0] + k[3] * P[3][0], k[0] * P[0][1] + k[1] * P[1][1] + k[2] * P[2][1] + k[3] * P[3][1]];
+    return [
+      k[0] * P[0][0] + k[1] * P[1][0] + k[2] * P[2][0] + k[3] * P[3][0],
+      k[0] * P[0][1] + k[1] * P[1][1] + k[2] * P[2][1] + k[3] * P[3][1],
+    ];
   };
-  const headIn = scene.rewindLabel ? interpolate(frame, [tRewind - 8, tRewind], [0, 1], clamp) : 0;
+  const headIn = scene.rewindLabel
+    ? interpolate(frame, [tRewind - 8, tRewind], [0, 1], clamp)
+    : 0;
 
   return (
     <DotGridCanvas>
@@ -83,7 +126,12 @@ export const BranchGraphScene: React.FC<{
             <Sfx src="library/sfx/whoosh.wav" volume={0.3} />
           </Sequence>
           {branches.map((b, i) => (
-            <Sequence key={b.name} from={tBranch(i)} durationInFrames={12} layout="none">
+            <Sequence
+              key={b.name}
+              from={tBranch(i)}
+              durationInFrames={12}
+              layout="none"
+            >
               <Sfx src="library/sfx/ui-tick.wav" volume={0.6} />
             </Sequence>
           ))}
@@ -128,19 +176,54 @@ export const BranchGraphScene: React.FC<{
           </div>
         ) : null}
 
-        <svg width={1920} height={1080} style={{ position: "absolute", inset: 0, overflow: "visible" }}>
-          <path d={trunk} stroke={accent} strokeWidth={10} strokeLinecap="round" fill="none" style={draw(trunk, trunkP)} />
+        <svg
+          width={1920}
+          height={1080}
+          style={{ position: "absolute", inset: 0, overflow: "visible" }}
+        >
+          <path
+            d={trunk}
+            stroke={accent}
+            strokeWidth={10}
+            strokeLinecap="round"
+            fill="none"
+            style={draw(trunk, trunkP)}
+          />
           {trunkCommits.map((x, i) => {
             const on = (x - x0) / (x1 - x0) <= trunkP;
-            return <circle key={x} cx={x} cy={y0} r={on ? 15 : 0} fill="#FFFFFF" stroke={accent} strokeWidth={7} opacity={i === 0 || on ? 1 : 0} />;
+            return (
+              <circle
+                key={x}
+                cx={x}
+                cy={y0}
+                r={on ? 15 : 0}
+                fill="#FFFFFF"
+                stroke={accent}
+                strokeWidth={7}
+                opacity={i === 0 || on ? 1 : 0}
+              />
+            );
           })}
 
           {alive && trunkP >= 1
             ? [0, 0.5].map((off) => {
                 // Data pulses running along the live trunk once it is drawn.
                 const span = x1 - x0;
-                const x = x0 + ((((frame - f(0.3)) * 16) / span + off) % 1) * span;
-                return <circle key={off} cx={x} cy={y0} r={11} fill={accent} opacity={0.9} style={{ filter: "drop-shadow(0 0 10px rgba(59,130,246,0.85))" }} />;
+                const x =
+                  x0 + ((((frame - f(0.3)) * 16) / span + off) % 1) * span;
+                return (
+                  <circle
+                    key={off}
+                    cx={x}
+                    cy={y0}
+                    r={11}
+                    fill={accent}
+                    opacity={0.9}
+                    style={{
+                      filter: "drop-shadow(0 0 10px rgba(59,130,246,0.85))",
+                    }}
+                  />
+                );
               })
             : null}
 
@@ -150,25 +233,95 @@ export const BranchGraphScene: React.FC<{
             const endX = b.land ? landX : x1 - 120;
             const out = `M ${forkX} ${y0} C ${forkX + 90} ${y0}, ${forkX + 70} ${lane}, ${forkX + 190} ${lane} L ${b.land ? landX - 190 : endX} ${lane}`;
             const back = `M ${landX - 190} ${lane} C ${landX - 70} ${lane}, ${landX - 90} ${y0}, ${landX} ${y0}`;
-            const p = interpolate(frame, [tBranch(i), tBranch(i) + f(0.2)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-            const pl = b.land ? interpolate(frame, [tLand + i * 3, tLand + i * 3 + f(0.1)], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) }) : 0;
+            const p = interpolate(
+              frame,
+              [tBranch(i), tBranch(i) + f(0.2)],
+              [0, 1],
+              { ...clamp, easing: Easing.inOut(Easing.cubic) },
+            );
+            const pl = b.land
+              ? interpolate(
+                  frame,
+                  [tLand + i * 3, tLand + i * 3 + f(0.1)],
+                  [0, 1],
+                  { ...clamp, easing: Easing.inOut(Easing.cubic) },
+                )
+              : 0;
             const c1 = forkX + 330;
             const c2 = (b.land ? landX - 190 : endX) - 60;
-            const labelIn = interpolate(frame, [tBranch(i) + 6, tBranch(i) + 14], [0, 1], clamp);
+            const labelIn = interpolate(
+              frame,
+              [tBranch(i) + 6, tBranch(i) + 14],
+              [0, 1],
+              clamp,
+            );
             return (
               <g key={b.name}>
-                <path d={out} stroke={color} strokeWidth={8} strokeLinecap="round" fill="none" style={draw(out, p)} />
-                {b.land ? <path d={back} stroke={color} strokeWidth={8} strokeLinecap="round" fill="none" style={draw(back, pl)} /> : null}
+                <path
+                  d={out}
+                  stroke={color}
+                  strokeWidth={8}
+                  strokeLinecap="round"
+                  fill="none"
+                  style={draw(out, p)}
+                />
+                {b.land ? (
+                  <path
+                    d={back}
+                    stroke={color}
+                    strokeWidth={8}
+                    strokeLinecap="round"
+                    fill="none"
+                    style={draw(back, pl)}
+                  />
+                ) : null}
                 {[c1, c2].map((x, k) => (
-                  <circle key={x} cx={x} cy={lane} r={p > 0.5 + k * 0.4 ? 13 : 0} fill="#FFFFFF" stroke={color} strokeWidth={6} />
+                  <circle
+                    key={x}
+                    cx={x}
+                    cy={lane}
+                    r={p > 0.5 + k * 0.4 ? 13 : 0}
+                    fill="#FFFFFF"
+                    stroke={color}
+                    strokeWidth={6}
+                  />
                 ))}
-                <foreignObject x={forkX + 210} y={lane + (LANES[i] < 0 ? -66 : 18)} width={640} height={54} opacity={labelIn}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 27 }}>
-                    <span style={{ fontFamily: MONO_FONT, fontWeight: 700, color, background: "#FFFFFF", border: `2px solid ${color}`, borderRadius: 999, padding: "3px 14px" }}>
+                <foreignObject
+                  x={forkX + 210}
+                  y={lane + (LANES[i] < 0 ? -66 : 18)}
+                  width={640}
+                  height={54}
+                  opacity={labelIn}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      fontSize: 27,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: MONO_FONT,
+                        fontWeight: 700,
+                        color,
+                        background: "#FFFFFF",
+                        border: `2px solid ${color}`,
+                        borderRadius: 999,
+                        padding: "3px 14px",
+                      }}
+                    >
                       {b.name}
                     </span>
-                    {b.label ? <span style={{ color: "#475569" }}>{b.label}</span> : null}
-                    {b.land && pl > 0.9 ? <span style={{ color: "#16A34A", fontWeight: 700 }}>✓ landed</span> : null}
+                    {b.label ? (
+                      <span style={{ color: "#475569" }}>{b.label}</span>
+                    ) : null}
+                    {b.land && pl > 0.9 ? (
+                      <span style={{ color: "#16A34A", fontWeight: 700 }}>
+                        ✓ landed
+                      </span>
+                    ) : null}
                   </div>
                 </foreignObject>
               </g>
@@ -176,17 +329,36 @@ export const BranchGraphScene: React.FC<{
           })}
 
           <foreignObject x={x0 - 20} y={y0 + 30} width={260} height={44}>
-            <span style={{ fontFamily: MONO_FONT, fontSize: 26, fontWeight: 700, color: "#334155" }}>{scene.trunk || "main"}</span>
+            <span
+              style={{
+                fontFamily: MONO_FONT,
+                fontSize: 26,
+                fontWeight: 700,
+                color: "#334155",
+              }}
+            >
+              {scene.trunk || "main"}
+            </span>
           </foreignObject>
 
           {scene.rewindLabel ? (
             <g>
               {/* "now": the newest commit lights up, then the playhead travels back to the earlier one. */}
-              <circle cx={headX} cy={y0} r={26 * headIn} fill="none" stroke="#0F172A" strokeWidth={4} opacity={headIn * (1 - 0.6 * rewind)} />
+              <circle
+                cx={headX}
+                cy={y0}
+                r={26 * headIn}
+                fill="none"
+                stroke="#0F172A"
+                strokeWidth={4}
+                opacity={headIn * (1 - 0.6 * rewind)}
+              />
               {rewind > 0 ? (
                 <>
                   <polyline
-                    points={Array.from({ length: 49 }, (_, n) => bez((n / 48) * rewind).join(",")).join(" ")}
+                    points={Array.from({ length: 49 }, (_, n) =>
+                      bez((n / 48) * rewind).join(","),
+                    ).join(" ")}
                     stroke="#0F172A"
                     strokeWidth={5}
                     strokeLinecap="round"
@@ -197,12 +369,40 @@ export const BranchGraphScene: React.FC<{
                     opacity={0.85}
                   />
                   {rewind < 1 ? (
-                    <circle cx={bez(rewind)[0]} cy={bez(rewind)[1]} r={12} fill="#0F172A" style={{ filter: "drop-shadow(0 0 8px rgba(15,23,42,0.45))" }} />
+                    <circle
+                      cx={bez(rewind)[0]}
+                      cy={bez(rewind)[1]}
+                      r={12}
+                      fill="#0F172A"
+                      style={{
+                        filter: "drop-shadow(0 0 8px rgba(15,23,42,0.45))",
+                      }}
+                    />
                   ) : null}
                 </>
               ) : null}
-              <circle cx={rewindTargetX} cy={y0} r={15} fill="#0F172A" opacity={rewind >= 1 ? 1 : 0} />
-              <circle cx={rewindTargetX} cy={y0} r={26 * (rewind >= 1 ? (alive ? 1 + 0.12 * Math.sin(frame / 5) : 1) : 0)} fill="none" stroke="#0F172A" strokeWidth={4} />
+              <circle
+                cx={rewindTargetX}
+                cy={y0}
+                r={15}
+                fill="#0F172A"
+                opacity={rewind >= 1 ? 1 : 0}
+              />
+              <circle
+                cx={rewindTargetX}
+                cy={y0}
+                r={
+                  26 *
+                  (rewind >= 1
+                    ? alive
+                      ? 1 + 0.12 * Math.sin(frame / 5)
+                      : 1
+                    : 0)
+                }
+                fill="none"
+                stroke="#0F172A"
+                strokeWidth={4}
+              />
             </g>
           ) : null}
         </svg>

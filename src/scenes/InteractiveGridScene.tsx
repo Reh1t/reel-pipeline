@@ -44,9 +44,15 @@ export const InteractiveGridScene: React.FC<{
   });
 
   // Resolve stationary left prefix + vertically scrolling right-side words cleanly
-  const triplets = scene.triplets ?? ["your code.", "your launch.", "your team."];
+  const triplets = scene.triplets ?? [
+    "your code.",
+    "your launch.",
+    "your team.",
+  ];
   const prefix =
-    scene.prefix !== undefined ? scene.prefix.trim() : splitPhrase(triplets[0] || "your code.").prefix;
+    scene.prefix !== undefined
+      ? scene.prefix.trim()
+      : splitPhrase(triplets[0] || "your code.").prefix;
   const words =
     scene.rollingWords && scene.rollingWords.length > 0
       ? scene.rollingWords
@@ -81,10 +87,15 @@ export const InteractiveGridScene: React.FC<{
       fps,
       config: { damping: 14, stiffness: 230, mass: 0.68 },
     });
-    const clamped = interpolate(frame, [startF, startF + rollDuration], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-    });
+    const clamped = interpolate(
+      frame,
+      [startF, startF + rollDuration],
+      [0, 1],
+      {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      },
+    );
     const delta = 0.25 * clamped + 0.75 * stepSpring;
     scrollIndex += delta;
     if (frame >= startF && frame <= startF + rollDuration) {
@@ -97,7 +108,8 @@ export const InteractiveGridScene: React.FC<{
     if (frame >= beatStarts[i]) activeIdx = i;
   }
   const activeStart = beatStarts[activeIdx];
-  const activeEnd = activeIdx + 1 < count ? beatStarts[activeIdx + 1] : durationInFrames;
+  const activeEnd =
+    activeIdx + 1 < count ? beatStarts[activeIdx + 1] : durationInFrames;
   const localFrame = frame - activeStart;
   const localProgress = localFrame / Math.max(1, activeEnd - activeStart - 1);
 
@@ -120,7 +132,10 @@ export const InteractiveGridScene: React.FC<{
 
   const slotHeight = 192;
   const rowStep = 172;
-  const longestWord = words.reduce((a, b) => (a.length >= b.length ? a : b), "");
+  const longestWord = words.reduce(
+    (a, b) => (a.length >= b.length ? a : b),
+    "",
+  );
   const slotWidth = Math.max(540, Math.min(880, longestWord.length * 64 + 140));
 
   const tabs = scene.widgets?.tabs ?? ["Select", "Layers", "Tune"];
@@ -139,7 +154,12 @@ export const InteractiveGridScene: React.FC<{
               durationInFrames={12}
               layout="none"
             >
-              <Sfx src={i === 0 ? "library/sfx/pop.wav" : "library/sfx/ui-tick.wav"} volume={0.76} />
+              <Sfx
+                src={
+                  i === 0 ? "library/sfx/pop.wav" : "library/sfx/ui-tick.wav"
+                }
+                volume={0.76}
+              />
             </Sequence>
           ))
         : null}
@@ -165,8 +185,10 @@ export const InteractiveGridScene: React.FC<{
             width: 82,
             padding: "16px 0",
             borderRadius: 42,
-            background: "linear-gradient(180deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)",
-            boxShadow: "0 18px 36px color-mix(in srgb, var(--ui-500, #3B82F6) 24%, transparent)",
+            background:
+              "linear-gradient(180deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)",
+            boxShadow:
+              "0 18px 36px color-mix(in srgb, var(--ui-500, #3B82F6) 24%, transparent)",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
@@ -181,7 +203,9 @@ export const InteractiveGridScene: React.FC<{
                 height: 44,
                 borderRadius: 14,
                 backgroundColor:
-                  i === activeIdx % 3 ? "rgba(255,255,255,0.34)" : "rgba(255,255,255,0.14)",
+                  i === activeIdx % 3
+                    ? "rgba(255,255,255,0.34)"
+                    : "rgba(255,255,255,0.14)",
                 border: "1px solid rgba(255,255,255,0.35)",
               }}
             />
@@ -209,7 +233,10 @@ export const InteractiveGridScene: React.FC<{
               style={{
                 padding: "9px 20px",
                 borderRadius: 999,
-                backgroundColor: i === activeIdx % tabs.length ? "var(--ui-500, #3B82F6)" : "transparent",
+                backgroundColor:
+                  i === activeIdx % tabs.length
+                    ? "var(--ui-500, #3B82F6)"
+                    : "transparent",
                 color: i === activeIdx % tabs.length ? "#FFFFFF" : "#64748B",
                 fontSize: 15,
                 fontWeight: 600,
@@ -237,11 +264,28 @@ export const InteractiveGridScene: React.FC<{
             gap: 14,
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13.5, fontWeight: 600, color: "#475569" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              fontSize: 13.5,
+              fontWeight: 600,
+              color: "#475569",
+            }}
+          >
             <span>{sliderLabel}</span>
-            <span style={{ color: "var(--ui-600, #2563EB)" }}>{sliderValue}</span>
+            <span style={{ color: "var(--ui-600, #2563EB)" }}>
+              {sliderValue}
+            </span>
           </div>
-          <div style={{ position: "relative", height: 10, borderRadius: 999, backgroundColor: "#E2E8F0" }}>
+          <div
+            style={{
+              position: "relative",
+              height: 10,
+              borderRadius: 999,
+              backgroundColor: "#E2E8F0",
+            }}
+          >
             <div
               style={{
                 width: `${Math.min(100, Math.max(15, sliderPct))}%`,
@@ -264,7 +308,14 @@ export const InteractiveGridScene: React.FC<{
               }}
             />
           </div>
-          <div style={{ height: 26, borderRadius: 8, backgroundColor: "#F8FAFC", border: "1px solid #E2E8F0" }} />
+          <div
+            style={{
+              height: 26,
+              borderRadius: 8,
+              backgroundColor: "#F8FAFC",
+              border: "1px solid #E2E8F0",
+            }}
+          />
         </div>
 
         {/* 4. Lower-left: Calendar card */}
@@ -281,17 +332,31 @@ export const InteractiveGridScene: React.FC<{
             boxShadow: "0 18px 40px rgba(15,23,42,0.08)",
           }}
         >
-          <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A", marginBottom: 10 }}>
+          <div
+            style={{
+              fontSize: 14,
+              fontWeight: 700,
+              color: "#0F172A",
+              marginBottom: 10,
+            }}
+          >
             {calendarTitle}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 6 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(5, 1fr)",
+              gap: 6,
+            }}
+          >
             {Array.from({ length: 15 }).map((_, i) => (
               <div
                 key={i}
                 style={{
                   height: 24,
                   borderRadius: 6,
-                  backgroundColor: i === 8 ? "var(--ui-500, #3B82F6)" : "#F1F5F9",
+                  backgroundColor:
+                    i === 8 ? "var(--ui-500, #3B82F6)" : "#F1F5F9",
                   color: i === 8 ? "#FFFFFF" : "#64748B",
                   fontSize: 11,
                   fontWeight: 600,
@@ -321,9 +386,19 @@ export const InteractiveGridScene: React.FC<{
             gap: 10,
           }}
         >
-          {["var(--ui-700, #1D4ED8)", "var(--ui-400, #60A5FA)", "#E2E8F0"].map((clr) => (
-            <div key={clr} style={{ width: 32, height: 32, borderRadius: "50%", backgroundColor: clr }} />
-          ))}
+          {["var(--ui-700, #1D4ED8)", "var(--ui-400, #60A5FA)", "#E2E8F0"].map(
+            (clr) => (
+              <div
+                key={clr}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: "50%",
+                  backgroundColor: clr,
+                }}
+              />
+            ),
+          )}
         </div>
 
         {/* 6. Bottom-right: Multi-track blue timeline editor preview */}
@@ -388,7 +463,14 @@ export const InteractiveGridScene: React.FC<{
             color: "#0F172A",
           }}
         >
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 26, position: "relative" }}>
+          <div
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 26,
+              position: "relative",
+            }}
+          >
             {prefix ? (
               <span style={{ flexShrink: 0, lineHeight: 1.05 }}>{prefix}</span>
             ) : null}
@@ -409,16 +491,30 @@ export const InteractiveGridScene: React.FC<{
                   "linear-gradient(180deg, transparent 0%, #000000 12%, #000000 88%, transparent 100%)",
               }}
             >
-              <CameraMotionBlur shutterAngle={rollVelocity > 0.05 ? 160 : 0} samples={rollVelocity > 0.05 ? 4 : 1}>
-                <div style={{ position: "relative", width: "100%", height: slotHeight }}>
+              <CameraMotionBlur
+                shutterAngle={rollVelocity > 0.05 ? 160 : 0}
+                samples={rollVelocity > 0.05 ? 4 : 1}
+              >
+                <div
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    height: slotHeight,
+                  }}
+                >
                   {words.map((word, idx) => {
                     const yOffset = (idx - scrollIndex) * rowStep;
                     const mode = idx % 3;
                     const dist = Math.abs(idx - scrollIndex);
-                    const rowOpacity = interpolate(dist, [0, 0.82, 1.15], [1, 0.35, 0], {
-                      extrapolateLeft: "clamp",
-                      extrapolateRight: "clamp",
-                    });
+                    const rowOpacity = interpolate(
+                      dist,
+                      [0, 0.82, 1.15],
+                      [1, 0.35, 0],
+                      {
+                        extrapolateLeft: "clamp",
+                        extrapolateRight: "clamp",
+                      },
+                    );
                     if (rowOpacity <= 0.01) return null;
 
                     return (
@@ -437,7 +533,12 @@ export const InteractiveGridScene: React.FC<{
                         }}
                       >
                         {mode === 0 ? (
-                          <span style={{ position: "relative", display: "inline-block" }}>
+                          <span
+                            style={{
+                              position: "relative",
+                              display: "inline-block",
+                            }}
+                          >
                             <span
                               style={{
                                 color: "transparent",
@@ -459,7 +560,12 @@ export const InteractiveGridScene: React.FC<{
                             {idx === activeIdx && dist < 0.35 ? null : null}
                           </span>
                         ) : mode === 1 ? (
-                          <span style={{ position: "relative", display: "inline-block" }}>
+                          <span
+                            style={{
+                              position: "relative",
+                              display: "inline-block",
+                            }}
+                          >
                             <span
                               style={{
                                 position: "relative",
@@ -475,7 +581,8 @@ export const InteractiveGridScene: React.FC<{
                                 bottom: 10,
                                 height: 22,
                                 width: `${(idx === activeIdx ? sweepProg : 1) * 100}%`,
-                                backgroundColor: "color-mix(in srgb, var(--ui-500, #3B82F6) 16%, transparent)",
+                                backgroundColor:
+                                  "color-mix(in srgb, var(--ui-500, #3B82F6) 16%, transparent)",
                                 borderRadius: 8,
                                 zIndex: 0,
                               }}
@@ -531,14 +638,35 @@ export const InteractiveGridScene: React.FC<{
               const cursorX =
                 prefixOffset +
                 (mode === 0
-                  ? interpolate(fillProg, [0, 1], [-8, Math.min(340, activeWord.length * 46)])
+                  ? interpolate(
+                      fillProg,
+                      [0, 1],
+                      [-8, Math.min(340, activeWord.length * 46)],
+                    )
                   : mode === 1
-                    ? interpolate(sweepProg, [0, 1], [18, Math.min(460, activeWord.length * 48)])
+                    ? interpolate(
+                        sweepProg,
+                        [0, 1],
+                        [18, Math.min(460, activeWord.length * 48)],
+                      )
                     : Math.min(440, activeWord.length * 50 + 22));
               const cursorY = mode === 0 ? 118 : mode === 1 ? 108 : 134;
               return (
-                <div style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", zIndex: 12 }}>
-                  <PointerCursor variant="accent" x={cursorX} y={cursorY} scale={1.0} />
+                <div
+                  style={{
+                    position: "absolute",
+                    left: 0,
+                    top: 0,
+                    pointerEvents: "none",
+                    zIndex: 12,
+                  }}
+                >
+                  <PointerCursor
+                    variant="accent"
+                    x={cursorX}
+                    y={cursorY}
+                    scale={1.0}
+                  />
                 </div>
               );
             })()}

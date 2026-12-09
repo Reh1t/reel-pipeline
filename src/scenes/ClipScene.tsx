@@ -110,10 +110,15 @@ export const ClipScene: React.FC<{
     fps,
     config: { damping: 14, stiffness: 190 },
   });
-  const calloutOpacity = interpolate(frame, [calloutFrame, calloutFrame + 5], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const calloutOpacity = interpolate(
+    frame,
+    [calloutFrame, calloutFrame + 5],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
 
   const phoneTitleFit = useMemo(
     () =>
@@ -132,7 +137,9 @@ export const ClipScene: React.FC<{
   );
 
   if (layout === "split-video") {
-    const panelHeight = scene.title ? Math.round(STAGE_HEIGHT * 0.77) : Math.round(STAGE_HEIGHT * 0.84);
+    const panelHeight = scene.title
+      ? Math.round(STAGE_HEIGHT * 0.77)
+      : Math.round(STAGE_HEIGHT * 0.84);
     const compareSrc = scene.compareSrc?.trim() || scene.src;
 
     return (
@@ -375,7 +382,9 @@ export const ClipScene: React.FC<{
             style={{
               height: 54,
               padding: "0 20px",
-              backgroundColor: palette.isLight ? "#1E293B" : palette.cardElevated,
+              backgroundColor: palette.isLight
+                ? "#1E293B"
+                : palette.cardElevated,
               borderBottom: "1px solid rgba(255,255,255,0.1)",
               display: "flex",
               alignItems: "center",
@@ -383,9 +392,30 @@ export const ClipScene: React.FC<{
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#EF4444" }} />
-              <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#F59E0B" }} />
-              <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#22C55E" }} />
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  backgroundColor: "#EF4444",
+                }}
+              />
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  backgroundColor: "#F59E0B",
+                }}
+              />
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  backgroundColor: "#22C55E",
+                }}
+              />
             </div>
             <div
               style={{
@@ -433,7 +463,7 @@ export const ClipScene: React.FC<{
           </div>
         </div>
 
-        {(scene.callout || scene.caption) ? (
+        {scene.callout || scene.caption ? (
           <div
             style={{
               opacity: calloutOpacity,
@@ -518,15 +548,26 @@ export const ClipScene: React.FC<{
               {scene.badge}
             </div>
           ) : null}
-          {(scene.title || scene.caption) ? (
-            <div style={{ position: "absolute", bottom: 24, left: 26, right: 26 }}>
+          {scene.title || scene.caption ? (
+            <div
+              style={{ position: "absolute", bottom: 24, left: 26, right: 26 }}
+            >
               {scene.title ? (
-                <div style={{ fontSize: 38, fontWeight: 900, color: "#FFFFFF" }}>
+                <div
+                  style={{ fontSize: 38, fontWeight: 900, color: "#FFFFFF" }}
+                >
                   {scene.title}
                 </div>
               ) : null}
               {scene.caption ? (
-                <div style={{ fontSize: 22, fontWeight: 600, color: "#E2E8F0", marginTop: 4 }}>
+                <div
+                  style={{
+                    fontSize: 22,
+                    fontWeight: 600,
+                    color: "#E2E8F0",
+                    marginTop: 4,
+                  }}
+                >
                   {scene.caption}
                 </div>
               ) : null}
@@ -538,7 +579,9 @@ export const ClipScene: React.FC<{
   }
 
   // Default "phone" layout: vertical 9:16 phone frame + editorial critique column
-  const hasEditorialCol = Boolean(scene.title || scene.callout || scene.caption || scene.label);
+  const hasEditorialCol = Boolean(
+    scene.title || scene.callout || scene.caption || scene.label,
+  );
   const phoneWidth = hasEditorialCol ? 384 : 410;
   const phoneHeight = hasEditorialCol ? 682 : 728;
 
@@ -627,8 +670,22 @@ export const ClipScene: React.FC<{
                 gap: 6,
               }}
             >
-              <span style={{ width: 6, height: 6, borderRadius: "50%", backgroundColor: palette.accent }} />
-              <span style={{ fontFamily: MONO_FONT, fontSize: 10, fontWeight: 700, color: "#E2E8F0" }}>
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  backgroundColor: palette.accent,
+                }}
+              />
+              <span
+                style={{
+                  fontFamily: MONO_FONT,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: "#E2E8F0",
+                }}
+              >
                 {scene.badge ?? "CLIP"}
               </span>
             </div>

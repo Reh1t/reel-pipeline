@@ -1,5 +1,11 @@
 import React, { useMemo } from "react";
-import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { INTER_FONT, MONO_FONT } from "../fonts";
 import {
   CONTENT_WIDTH,
@@ -9,7 +15,11 @@ import {
 } from "../theme";
 import type { HookSceneData } from "../types";
 import { fitWrappedText } from "../kit/utils/fitTextBlock";
-import { CursorPointer, SelectionBox, StampBadge } from "../kit/components/MotionEffects";
+import {
+  CursorPointer,
+  SelectionBox,
+  StampBadge,
+} from "../kit/components/MotionEffects";
 import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
 function splitSlamLines(raw: string): string[] {
@@ -59,7 +69,8 @@ export const HookScene: React.FC<{
   const slamLines = useMemo(() => splitSlamLines(rawHeadline), [rawHeadline]);
   const slamFontSize = useMemo(() => {
     const longest = slamLines.reduce(
-      (max, l) => (stripRichMarkers(l).length > stripRichMarkers(max).length ? l : max),
+      (max, l) =>
+        stripRichMarkers(l).length > stripRichMarkers(max).length ? l : max,
       "",
     );
     return fitWrappedText({
@@ -258,7 +269,10 @@ export const HookScene: React.FC<{
                     extrapolateRight: "clamp",
                   });
               const hasRichMarkers = line.includes("*");
-              const isFinalAccent = !hasRichMarkers && idx === slamLines.length - 1 && slamLines.length > 1;
+              const isFinalAccent =
+                !hasRichMarkers &&
+                idx === slamLines.length - 1 &&
+                slamLines.length > 1;
 
               return (
                 <div
@@ -316,7 +330,11 @@ export const HookScene: React.FC<{
 
         {stamp ? (
           <div style={{ position: "absolute", right: 36, bottom: 44 }}>
-            <StampBadge text={stamp} color={slamAccent} delayFrames={stampDelayFrames} />
+            <StampBadge
+              text={stamp}
+              color={slamAccent}
+              delayFrames={stampDelayFrames}
+            />
           </div>
         ) : null}
       </div>

@@ -48,10 +48,7 @@ export const TimelineScene: React.FC<{
     extrapolateRight: "clamp",
   });
 
-  const activeClipIndex = Math.min(
-    count - 1,
-    Math.floor(playProgress * count),
-  );
+  const activeClipIndex = Math.min(count - 1, Math.floor(playProgress * count));
   const activeClip = clips[activeClipIndex] ?? { label: "Scene" };
 
   const previewHeadline = scene.preview?.trim() || activeClip.label;
@@ -102,7 +99,9 @@ export const TimelineScene: React.FC<{
       {sfxEnabled
         ? clips.map((_, idx) => {
             if (idx === 0) return null;
-            const triggerFrame = Math.round(4 + (idx / count) * (speechFrames - 4));
+            const triggerFrame = Math.round(
+              4 + (idx / count) * (speechFrames - 4),
+            );
             return (
               <Sequence
                 key={`tl-sfx-${idx}`}
@@ -110,7 +109,10 @@ export const TimelineScene: React.FC<{
                 durationInFrames={8}
                 layout="none"
               >
-                <Audio src={staticFile("library/sfx/click.wav")} volume={0.18} />
+                <Audio
+                  src={staticFile("library/sfx/click.wav")}
+                  volume={0.18}
+                />
               </Sequence>
             );
           })
@@ -297,7 +299,9 @@ export const TimelineScene: React.FC<{
                     style={{
                       fontSize: count > 4 ? 17 : 20,
                       fontWeight: 700,
-                      color: isActive ? palette.textPrimary : palette.textSecondary,
+                      color: isActive
+                        ? palette.textPrimary
+                        : palette.textSecondary,
                       whiteSpace: "nowrap",
                       overflow: "hidden",
                       textOverflow: "ellipsis",
@@ -401,7 +405,10 @@ export const TimelineScene: React.FC<{
             }}
           >
             {clips.map((_, idx) => (
-              <div key={idx} style={{ flex: 1, display: "flex", alignItems: "center" }}>
+              <div
+                key={idx}
+                style={{ flex: 1, display: "flex", alignItems: "center" }}
+              >
                 <div
                   style={{
                     width: 44,

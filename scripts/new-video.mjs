@@ -28,7 +28,9 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 const preset = String(args.preset || "product-launch");
-const aspect = String(args.aspect || (preset === "product-launch" ? "16:9" : "9:16"));
+const aspect = String(
+  args.aspect || (preset === "product-launch" ? "16:9" : "9:16"),
+);
 const title = String(args.title || "Your Product");
 const brand = String(args.brand || "Acme Studio");
 const user = String(args.user || "Jordan");
@@ -117,12 +119,16 @@ function buildProductLaunch() {
             focusFrameFrac: 0.22,
             chat: {
               user: "Summarize current sprint progress?",
-              reply: "Zero regressions: build green and render exported cleanly.",
+              reply:
+                "Zero regressions: build green and render exported cleanly.",
             },
             lines: [
               { code: `export const pipeline = "${brand}";`, accent: true },
               { code: `const target = "1920x1080 @ 30fps";` },
-              { code: `await renderLocal({ gpu: "8GB", apiCost: "$0" });`, accent: true },
+              {
+                code: `await renderLocal({ gpu: "8GB", apiCost: "$0" });`,
+                accent: true,
+              },
             ],
           },
           {
@@ -262,7 +268,10 @@ function buildDevReel() {
       {
         type: "terminal",
         title: `${brand} CLI`,
-        commands: [`node scripts/new-video.mjs --title "${title}"`, `npm run make -- ${outRel}`],
+        commands: [
+          `node scripts/new-video.mjs --title "${title}"`,
+          `npm run make -- ${outRel}`,
+        ],
         say: "Generate scenes, AI visuals, and studio voiceover from a single script.",
         transition: "whip-left",
       },
@@ -289,4 +298,6 @@ const payload =
 const outAbs = path.resolve(process.cwd(), outRel);
 fs.mkdirSync(path.dirname(outAbs), { recursive: true });
 fs.writeFileSync(outAbs, JSON.stringify(payload, null, 2) + "\n", "utf8");
-console.log(`Generated ${outRel} (preset=${preset}, aspect=${aspect}, scenes=${payload.scenes.length})`);
+console.log(
+  `Generated ${outRel} (preset=${preset}, aspect=${aspect}, scenes=${payload.scenes.length})`,
+);

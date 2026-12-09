@@ -17,34 +17,126 @@ import {
   MacOSMenuBar,
   PointerCursor,
 } from "../kit/components/MacOSChrome";
-import { MediaBackdrop, resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
+import {
+  MediaBackdrop,
+  resolvePublicOrUrl,
+} from "../kit/components/MediaBackdrop";
 import { MONO_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
-import type { SpatialDesktopSceneData, SpatialDesktopWindowSpec } from "../types";
+import type {
+  SpatialDesktopSceneData,
+  SpatialDesktopWindowSpec,
+} from "../types";
 
-const STEP_LABELS = ["808 Kick", "808 Clap", "808 HiHat", "808 Snare", "FLEX Bass"];
+const STEP_LABELS = [
+  "808 Kick",
+  "808 Clap",
+  "808 HiHat",
+  "808 Snare",
+  "FLEX Bass",
+];
 const CREATOR_ROWS = [
-  { name: "Riley Brown", handle: "@rileybrown.ai", niche: "AI Coding", fit: "98%" },
-  { name: "Sabrina Ramonov", handle: "@sabrinaramonov", niche: "Automation", fit: "96%" },
+  {
+    name: "Riley Brown",
+    handle: "@rileybrown.ai",
+    niche: "AI Coding",
+    fit: "98%",
+  },
+  {
+    name: "Sabrina Ramonov",
+    handle: "@sabrinaramonov",
+    niche: "Automation",
+    fit: "96%",
+  },
   { name: "Jeff Su", handle: "@jeffsu", niche: "Productivity", fit: "95%" },
-  { name: "Thomas Frank", handle: "@thomasjfrank", niche: "Workflows", fit: "94%" },
-  { name: "Liam Ottley", handle: "@liamottley", niche: "AI Agents", fit: "93%" },
-  { name: "Allie K. Miller", handle: "@alliekmiller", niche: "Applied AI", fit: "92%" },
-  { name: "Greg Isenberg", handle: "@gregisenberg", niche: "Startup Demos", fit: "91%" },
+  {
+    name: "Thomas Frank",
+    handle: "@thomasjfrank",
+    niche: "Workflows",
+    fit: "94%",
+  },
+  {
+    name: "Liam Ottley",
+    handle: "@liamottley",
+    niche: "AI Agents",
+    fit: "93%",
+  },
+  {
+    name: "Allie K. Miller",
+    handle: "@alliekmiller",
+    niche: "Applied AI",
+    fit: "92%",
+  },
+  {
+    name: "Greg Isenberg",
+    handle: "@gregisenberg",
+    niche: "Startup Demos",
+    fit: "91%",
+  },
 ];
 
 const WINDOW_SLOTS = [
-  { left: 1150, top: 84, width: 706, height: 406, focusCamX: -790, focusCamY: 210, focusScale: 1.24, chatSide: "left" as const },
-  { left: 64, top: 205, width: 576, height: 420, focusCamX: 860, focusCamY: 125, focusScale: 1.24, chatSide: "right" as const },
-  { left: 420, top: 615, width: 1080, height: 420, focusCamX: -140, focusCamY: -235, focusScale: 1.14, chatSide: "top-right" as const },
+  {
+    left: 1150,
+    top: 84,
+    width: 706,
+    height: 406,
+    focusCamX: -790,
+    focusCamY: 210,
+    focusScale: 1.24,
+    chatSide: "left" as const,
+  },
+  {
+    left: 64,
+    top: 205,
+    width: 576,
+    height: 420,
+    focusCamX: 860,
+    focusCamY: 125,
+    focusScale: 1.24,
+    chatSide: "right" as const,
+  },
+  {
+    left: 420,
+    top: 615,
+    width: 1080,
+    height: 420,
+    focusCamX: -140,
+    focusCamY: -235,
+    focusScale: 1.14,
+    chatSide: "top-right" as const,
+  },
 ] as const;
 
-const TrafficLights: React.FC<{ readonly dark?: boolean }> = ({ dark = false }) => (
+const TrafficLights: React.FC<{ readonly dark?: boolean }> = ({
+  dark = false,
+}) => (
   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-    <span style={{ width: 11, height: 11, borderRadius: "50%", backgroundColor: "#FF5F57" }} />
-    <span style={{ width: 11, height: 11, borderRadius: "50%", backgroundColor: "#FEBC2E" }} />
-    <span style={{ width: 11, height: 11, borderRadius: "50%", backgroundColor: dark ? "#28C840" : "#28C840" }} />
+    <span
+      style={{
+        width: 11,
+        height: 11,
+        borderRadius: "50%",
+        backgroundColor: "#FF5F57",
+      }}
+    />
+    <span
+      style={{
+        width: 11,
+        height: 11,
+        borderRadius: "50%",
+        backgroundColor: "#FEBC2E",
+      }}
+    />
+    <span
+      style={{
+        width: 11,
+        height: 11,
+        borderRadius: "50%",
+        backgroundColor: dark ? "#28C840" : "#28C840",
+      }}
+    />
   </div>
 );
 
@@ -75,7 +167,14 @@ const DynamicWindowContent: React.FC<{
 
   if (win.kind === "video" && win.src) {
     return (
-      <div style={{ position: "relative", flex: 1, backgroundColor: "#0B1120", overflow: "hidden" }}>
+      <div
+        style={{
+          position: "relative",
+          flex: 1,
+          backgroundColor: "#0B1120",
+          overflow: "hidden",
+        }}
+      >
         <Video
           src={resolvePublicOrUrl(win.src)}
           muted
@@ -156,11 +255,19 @@ const DynamicWindowContent: React.FC<{
         }}
       >
         {lines.map((entry, idx) => {
-          const item = typeof entry === "string" ? { code: entry, accent: false } : entry;
+          const item =
+            typeof entry === "string" ? { code: entry, accent: false } : entry;
           return (
             <div key={idx} style={{ display: "flex", gap: 14 }}>
-              <span style={{ color: "#475569", userSelect: "none", width: 22 }}>{idx + 1}</span>
-              <span style={{ color: item.accent ? "var(--ui-400, #60A5FA)" : "#E2E8F0", fontWeight: item.accent ? 600 : 400 }}>
+              <span style={{ color: "#475569", userSelect: "none", width: 22 }}>
+                {idx + 1}
+              </span>
+              <span
+                style={{
+                  color: item.accent ? "var(--ui-400, #60A5FA)" : "#E2E8F0",
+                  fontWeight: item.accent ? 600 : 400,
+                }}
+              >
                 {item.code}
               </span>
             </div>
@@ -184,7 +291,10 @@ const DynamicWindowContent: React.FC<{
         }}
       >
         {STEP_LABELS.map((track, rowIdx) => (
-          <div key={track} style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div
+            key={track}
+            style={{ display: "flex", alignItems: "center", gap: 12 }}
+          >
             <div
               style={{
                 width: 118,
@@ -294,14 +404,27 @@ const DynamicWindowContent: React.FC<{
   }
 
   // Default: "table" / structured sheet view
-  const columns = win.columns ?? ["Metric", "Value", "Channel", "Owner", "Status"];
+  const columns = win.columns ?? [
+    "Metric",
+    "Value",
+    "Channel",
+    "Owner",
+    "Status",
+  ];
   const rows =
     win.rows && win.rows.length > 0
       ? win.rows
       : CREATOR_ROWS.map((r) => [r.name, r.handle, r.niche, r.fit]);
 
   return (
-    <div style={{ flex: 1, backgroundColor: isDark ? "#0F172A" : "#FFFFFF", display: "flex", flexDirection: "column" }}>
+    <div
+      style={{
+        flex: 1,
+        backgroundColor: isDark ? "#0F172A" : "#FFFFFF",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
       {win.toast ? (
         <div
           style={{
@@ -351,9 +474,13 @@ const DynamicWindowContent: React.FC<{
           >
             <span style={{ color: "#94A3B8" }}>{rIdx + 1}</span>
             <span style={{ fontWeight: 500 }}>{row[0] ?? ""}</span>
-            <span style={{ color: "var(--ui-600, #2563EB)" }}>{row[1] ?? ""}</span>
+            <span style={{ color: "var(--ui-600, #2563EB)" }}>
+              {row[1] ?? ""}
+            </span>
             <span style={{ color: "#475569" }}>{row[2] ?? ""}</span>
-            <span style={{ color: "#16A34A", fontWeight: 600 }}>{row[3] ?? ""}</span>
+            <span style={{ color: "#16A34A", fontWeight: 600 }}>
+              {row[3] ?? ""}
+            </span>
           </div>
         ))}
       </div>
@@ -379,19 +506,19 @@ export const SpatialDesktopScene: React.FC<{
     frame,
     [0, k1, k1 + 14, k2 - 6, k2 + 12, k3 - 6, k3 + 12, durationInFrames],
     [0, 0, -790, -790, 860, 860, -140, -140],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: smooth }
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: smooth },
   );
   const camY = interpolate(
     frame,
     [0, k1, k1 + 14, k2 - 6, k2 + 12, k3 - 6, k3 + 12, durationInFrames],
     [0, 0, 210, 210, 125, 125, -235, -235],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: smooth }
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: smooth },
   );
   const camScale = interpolate(
     frame,
     [0, k1, k1 + 14, k2 - 6, k2 + 12, k3 - 6, k3 + 12, durationInFrames],
     [0.98, 1.0, 1.24, 1.24, 1.24, 1.24, 1.14, 1.14],
-    { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: smooth }
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: smooth },
   );
 
   const sequoiaOpacity = interpolate(frame, [k1 - 2, k1 + 14], [1, 0], {
@@ -415,7 +542,8 @@ export const SpatialDesktopScene: React.FC<{
   });
 
   const stageScale = Math.min(width / 1920, height / 1080);
-  const customWindows = scene.windows && scene.windows.length > 0 ? scene.windows : null;
+  const customWindows =
+    scene.windows && scene.windows.length > 0 ? scene.windows : null;
 
   // Resolve active chat texts across the 3 desktop focus beats (dynamic windows OR legacy props)
   const beat1Chat = customWindows?.[0]?.chat ?? {
@@ -427,7 +555,8 @@ export const SpatialDesktopScene: React.FC<{
     reply: scene.anatomyReplyChat || "on it!",
   };
   const beat3Chat = customWindows?.[2]?.chat ?? {
-    user: scene.sheetsUserChat || "acme, find 10 tiktok creators for my business",
+    user:
+      scene.sheetsUserChat || "acme, find 10 tiktok creators for my business",
     reply: scene.sheetsReplyChat || "on it!",
   };
 
@@ -469,7 +598,12 @@ export const SpatialDesktopScene: React.FC<{
       >
         <MediaBackdrop imageSrc={scene.wallpaperImage} scale={1.04} />
         {!scene.wallpaperImage ? (
-          <svg width="100%" height="100%" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+          <svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 1920 1080"
+            preserveAspectRatio="none"
+          >
             <path
               d="M 0 620 C 420 510 880 710 1380 560 C 1640 480 1820 515 1920 545 L 1920 1080 L 0 1080 Z"
               fill="rgba(255,255,255,0.34)"
@@ -518,7 +652,9 @@ export const SpatialDesktopScene: React.FC<{
                     height: slot.height,
                     borderRadius: 18,
                     backgroundColor: isDarkWin ? "#1E222A" : "#FFFFFF",
-                    border: isDarkWin ? "1px solid rgba(255,255,255,0.14)" : "1px solid rgba(15,23,42,0.12)",
+                    border: isDarkWin
+                      ? "1px solid rgba(255,255,255,0.14)"
+                      : "1px solid rgba(15,23,42,0.12)",
                     boxShadow: "0 28px 72px rgba(15,23,42,0.26)",
                     overflow: "hidden",
                     display: "flex",
@@ -529,7 +665,9 @@ export const SpatialDesktopScene: React.FC<{
                     style={{
                       height: 38,
                       backgroundColor: isDarkWin ? "#282D37" : "#F1F5F9",
-                      borderBottom: isDarkWin ? "1px solid #373E4C" : "1px solid #E2E8F0",
+                      borderBottom: isDarkWin
+                        ? "1px solid #373E4C"
+                        : "1px solid #E2E8F0",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
@@ -537,7 +675,9 @@ export const SpatialDesktopScene: React.FC<{
                       flexShrink: 0,
                     }}
                   >
-                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: 10 }}
+                    >
                       <TrafficLights dark={isDarkWin} />
                       <span
                         style={{
@@ -551,7 +691,15 @@ export const SpatialDesktopScene: React.FC<{
                       </span>
                     </div>
                     {win.badge ? (
-                      <span style={{ fontSize: 11.5, fontWeight: 600, color: isDarkWin ? "var(--ui-300, #93C5FD)" : "var(--ui-600, #2563EB)" }}>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          color: isDarkWin
+                            ? "var(--ui-300, #93C5FD)"
+                            : "var(--ui-600, #2563EB)",
+                        }}
+                      >
                         {win.badge}
                       </span>
                     ) : null}
@@ -601,7 +749,14 @@ export const SpatialDesktopScene: React.FC<{
                 }}
               >
                 <TrafficLights />
-                <span style={{ marginLeft: 10, fontSize: 13, fontWeight: 600, color: "#334155" }}>
+                <span
+                  style={{
+                    marginLeft: 10,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: "#334155",
+                  }}
+                >
                   Preview — anatomy_plate_04.png
                 </span>
               </div>
@@ -609,7 +764,8 @@ export const SpatialDesktopScene: React.FC<{
                 style={{
                   position: "relative",
                   height: 404,
-                  background: "linear-gradient(180deg, #FAF6EE 0%, #F3ECE0 100%)",
+                  background:
+                    "linear-gradient(180deg, #FAF6EE 0%, #F3ECE0 100%)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -622,13 +778,44 @@ export const SpatialDesktopScene: React.FC<{
                     stroke="#475569"
                     strokeWidth="2.5"
                   />
-                  <path d="M 212 58 L 222 142" stroke="#64748B" strokeWidth="2.4" strokeLinecap="round" />
-                  <path d="M 238 56 L 226 142" stroke="#64748B" strokeWidth="2.4" strokeLinecap="round" />
-                  <path d="M 140 156 Q 190 138 224 148 Q 260 138 318 156" stroke="#475569" strokeWidth="2.5" strokeLinecap="round" />
-                  <path d="M 134 176 Q 186 178 214 205" stroke="#94A3B8" strokeWidth="1.6" />
-                  <path d="M 122 198 Q 180 202 214 226" stroke="#94A3B8" strokeWidth="1.6" />
-                  <path d="M 326 176 Q 274 178 246 205" stroke="#94A3B8" strokeWidth="1.6" />
-                  <path d="M 338 198 Q 280 202 246 226" stroke="#94A3B8" strokeWidth="1.6" />
+                  <path
+                    d="M 212 58 L 222 142"
+                    stroke="#64748B"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 238 56 L 226 142"
+                    stroke="#64748B"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 140 156 Q 190 138 224 148 Q 260 138 318 156"
+                    stroke="#475569"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 134 176 Q 186 178 214 205"
+                    stroke="#94A3B8"
+                    strokeWidth="1.6"
+                  />
+                  <path
+                    d="M 122 198 Q 180 202 214 226"
+                    stroke="#94A3B8"
+                    strokeWidth="1.6"
+                  />
+                  <path
+                    d="M 326 176 Q 274 178 246 205"
+                    stroke="#94A3B8"
+                    strokeWidth="1.6"
+                  />
+                  <path
+                    d="M 338 198 Q 280 202 246 226"
+                    stroke="#94A3B8"
+                    strokeWidth="1.6"
+                  />
                   <line
                     x1="202"
                     y1="96"
@@ -683,7 +870,9 @@ export const SpatialDesktopScene: React.FC<{
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <span style={{ color: "#FB923C", fontWeight: 700 }}>{scene.dawTitle || "FL Studio"}</span>
+                  <span style={{ color: "#FB923C", fontWeight: 700 }}>
+                    {scene.dawTitle || "FL Studio"}
+                  </span>
                   <span style={{ color: "#94A3B8" }}>Pattern 1</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -744,8 +933,17 @@ export const SpatialDesktopScene: React.FC<{
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ width: 14, height: 14, borderRadius: 3, backgroundColor: "#16A34A" }} />
-                  <span style={{ fontSize: 14, fontWeight: 600, color: "#0F172A" }}>
+                  <span
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: 3,
+                      backgroundColor: "#16A34A",
+                    }}
+                  />
+                  <span
+                    style={{ fontSize: 14, fontWeight: 600, color: "#0F172A" }}
+                  >
                     {scene.sheetsTitle || "Acme - Prospect Pipeline"}
                   </span>
                 </div>
@@ -767,7 +965,9 @@ export const SpatialDesktopScene: React.FC<{
                 win={{
                   kind: "table",
                   columns: ["Creator", "Handle", "Focus", "Fit"],
-                  toast: scene.sheetsToast || "Your creator prospect Google Sheet is ready and open in Chrome",
+                  toast:
+                    scene.sheetsToast ||
+                    "Your creator prospect Google Sheet is ready and open in Chrome",
                 }}
                 frame={frame}
                 dawStepActive={dawStepActive}
@@ -808,11 +1008,18 @@ export const SpatialDesktopScene: React.FC<{
                   width: 170,
                   height: 128,
                   objectFit: "contain",
-                  filter: "drop-shadow(0 12px 22px color-mix(in srgb, var(--ui-600, #2563EB) 22%, transparent))",
+                  filter:
+                    "drop-shadow(0 12px 22px color-mix(in srgb, var(--ui-600, #2563EB) 22%, transparent))",
                 }}
               />
             ) : (
-              <MascotBody width={150} variant="sky" frame={frame} showPaws pawOffsetY={6} />
+              <MascotBody
+                width={150}
+                variant="sky"
+                frame={frame}
+                showPaws
+                pawOffsetY={6}
+              />
             )}
           </div>
           <div
@@ -820,7 +1027,8 @@ export const SpatialDesktopScene: React.FC<{
               padding: "16px 30px",
               borderRadius: 999,
               backgroundColor: "rgba(224,242,254,0.92)",
-              border: "1.5px solid color-mix(in srgb, var(--ui-400, #60A5FA) 45%, transparent)",
+              border:
+                "1.5px solid color-mix(in srgb, var(--ui-400, #60A5FA) 45%, transparent)",
               boxShadow: "0 16px 38px rgba(15,23,42,0.18)",
               fontSize: 20,
               fontWeight: 500,

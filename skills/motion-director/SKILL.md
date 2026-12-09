@@ -182,12 +182,12 @@ frame width so it still reads, and use only the user's own hook line. The film i
 ### 7. QA, then report
 
 ```
-.venv/Scripts/python.exe scripts/refs/breakdown.py out/films/<slug>/<slug>.mp4 qa/runs/<slug>
-.venv/Scripts/python.exe scripts/qa/check.py qa/runs/<slug>/summary.json --targets qa/motion-targets.json --profile <standard|dense>
+.venv/Scripts/python.exe scripts/refs/breakdown.py out/films/<slug>/<slug>.mp4 out/qa/runs/<slug>
+.venv/Scripts/python.exe scripts/qa/check.py out/qa/runs/<slug>/summary.json --targets qa/motion-targets.json --profile <standard|dense>
 ```
 
 ```
-.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py out/films/<slug>/<slug>.mp4 --out qa/runs/<slug>/viewer --times <beat starts in s, comma-separated>
+.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py out/films/<slug>/<slug>.mp4 --out out/qa/runs/<slug>/viewer --times <beat starts in s, comma-separated>
 ```
 
 The first pair measures pacing, holds and loudness; `qa_video.py` adds the viewer's view: one

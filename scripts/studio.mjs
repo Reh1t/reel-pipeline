@@ -30,7 +30,17 @@ import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
-import { createProject, loadFootage, loadProject, projectDir, readJSON, research, ROOT, status, writeJSON } from "./studio/project.mjs";
+import {
+  createProject,
+  loadFootage,
+  loadProject,
+  projectDir,
+  readJSON,
+  research,
+  ROOT,
+  status,
+  writeJSON,
+} from "./studio/project.mjs";
 import { serveReview } from "./studio/review.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
@@ -102,37 +112,52 @@ function build(slug) {
   const sb = readJSON(path.join(dir, "storyboard.json"));
   const approval = readJSON(path.join(dir, "approval.json"));
   if (!sb || !approval) {
-    console.error(`Not approved. Review and approve the storyboard first:\n  node scripts/studio.mjs review ${slug}`);
+    console.error(
+      `Not approved. Review and approve the storyboard first:\n  node scripts/studio.mjs review ${slug}`,
+    );
     process.exit(3);
   }
   const hash = storyboardHash(sb);
   if (approval.hash !== hash) {
-    console.error(`The storyboard changed after it was approved (${approval.hash} → ${hash}). Approve it again:\n  node scripts/studio.mjs review ${slug}`);
+    console.error(
+      `The storyboard changed after it was approved (${approval.hash} → ${hash}). Approve it again:\n  node scripts/studio.mjs review ${slug}`,
+    );
     process.exit(3);
   }
   const meta = readJSON(path.join(dir, "video.meta.json"));
   if (!readJSON(path.join(dir, "video.json")) || !meta) {
-    console.error(`Storyboard approved ✓. The video script hasn't been made from it yet. Run: node scripts/studio.mjs script ${slug}`);
+    console.error(
+      `Storyboard approved ✓. The video script hasn't been made from it yet. Run: node scripts/studio.mjs script ${slug}`,
+    );
     process.exit(4);
   }
   if (meta.storyboardHash !== hash) {
-    console.error(`video.json was made from another storyboard (${meta.storyboardHash}), not the approved one (${hash}).`);
+    console.error(
+      `video.json was made from another storyboard (${meta.storyboardHash}), not the approved one (${hash}).`,
+    );
     process.exit(3);
   }
   const video = readJSON(path.join(dir, "video.json"));
   const changed = sb.scenes.filter((s, i) => video.scenes?.[i]?.say !== s.say);
   if (video.scenes?.length !== sb.scenes.length || changed.length) {
-    console.error(`video.json's voice lines differ from the approved storyboard (scenes ${changed.map((s) => s.id).join(", ") || "count"}). Run: node scripts/studio.mjs script ${slug}`);
+    console.error(
+      `video.json's voice lines differ from the approved storyboard (scenes ${changed.map((s) => s.id).join(", ") || "count"}). Run: node scripts/studio.mjs script ${slug}`,
+    );
     process.exit(3);
   }
   if (meta.valid === false) {
     const list = meta.problems.map((p) => `  - ${p}`).join("\n");
-    console.error(`video.json still has problems:\n${list}\nFix them in video.json or run: node scripts/studio.mjs script ${slug}`);
+    console.error(
+      `video.json still has problems:\n${list}\nFix them in video.json or run: node scripts/studio.mjs script ${slug}`,
+    );
     process.exit(4);
   }
   const out = path.join(dir, `${slug}.mp4`);
   const script = path.relative(ROOT, path.join(dir, "video.json"));
-  const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], { cwd: ROOT, stdio: "inherit" });
+  const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
   if (r.status !== 0) process.exit(r.status ?? 1);
   if (!args["no-qa"]) process.exit(qa(slug));
 }
@@ -140,34 +165,75 @@ function build(slug) {
 /** Full QA of the built video: voice/SFX/music stems, then measure + the pass/warn/fail checks (qa/targets.json). */
 function qa(slug) {
   const dir = projectDir(slug);
-  const py = process.platform === "win32" ? path.join(ROOT, ".venv", "Scripts", "python.exe") : path.join(ROOT, ".venv", "bin", "python");
+  const py =
+    process.platform === "win32"
+      ? path.join(ROOT, ".venv", "Scripts", "python.exe")
+      : path.join(ROOT, ".venv", "bin", "python");
   const qaDir = path.join(dir, "qa");
-  const run = (argv) => spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] }).status;
+  const run = (argv) =>
+    spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
+      .status;
   console.log("==> QA: stems, measurements, checks");
-  if (run([path.join("scripts", "qa", "stems.py"), path.join(qaDir, "stems")]) !== 0) console.warn("QA: stems failed; SFX checks will be skipped");
-  run([path.join("scripts", "qa", "measure.py"), path.join(dir, `${slug}.mp4`), qaDir, "--script", path.join(dir, "video.json"), "--stems", path.join(qaDir, "stems")]);
-  const status = run([path.join("scripts", "qa", "check.py"), path.join(qaDir, "metrics.json")]);
+  if (
+    run([path.join("scripts", "qa", "stems.py"), path.join(qaDir, "stems")]) !==
+    0
+  )
+    console.warn("QA: stems failed; SFX checks will be skipped");
+  run([
+    path.join("scripts", "qa", "measure.py"),
+    path.join(dir, `${slug}.mp4`),
+    qaDir,
+    "--script",
+    path.join(dir, "video.json"),
+    "--stems",
+    path.join(qaDir, "stems"),
+  ]);
+  const status = run([
+    path.join("scripts", "qa", "check.py"),
+    path.join(qaDir, "metrics.json"),
+  ]);
   console.log(`QA report: ${path.join(qaDir, "report.md")}`);
   return status ?? 1;
 }
 
 /** scripts/brand/brand-kit.mjs for this project; extra arguments (--logo, --colors…) pass through. */
 function runBrandKit(slug, extra = []) {
-  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "brand", "brand-kit.mjs"), "--project", slug, ...extra], { cwd: ROOT, stdio: "inherit" });
+  const r = spawnSync(
+    process.execPath,
+    [
+      path.join(ROOT, "scripts", "brand", "brand-kit.mjs"),
+      "--project",
+      slug,
+      ...extra,
+    ],
+    { cwd: ROOT, stdio: "inherit" },
+  );
   return r.status ?? 1;
 }
 
 /** First run only: a kit the user already checked or edited is never overwritten. */
 function brandKitOnce(slug) {
   const name = brandNameOf(slug, projectDir(slug));
-  const key = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  if (fs.existsSync(path.join(ROOT, "public", "brands", key, "brand.json"))) return;
-  if (runBrandKit(slug) !== 0) console.error("[brand] kit skipped; run: node scripts/studio.mjs brand " + slug);
+  const key = String(name)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  if (fs.existsSync(path.join(ROOT, "public", "brands", key, "brand.json")))
+    return;
+  if (runBrandKit(slug) !== 0)
+    console.error(
+      "[brand] kit skipped; run: node scripts/studio.mjs brand " + slug,
+    );
 }
 
 /** "--stores google-play,app-store" -> the known badge ids, in that order. */
 function storesArg(v) {
-  return typeof v === "string" ? v.split(",").map((s) => s.trim()).filter((s) => ["google-play", "app-store"].includes(s)) : [];
+  return typeof v === "string"
+    ? v
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => ["google-play", "app-store"].includes(s))
+    : [];
 }
 
 async function main() {
@@ -189,11 +255,17 @@ async function main() {
       if (cmd === "new") return;
       await research(p.slug, { maxPages: Number(args.pages) || 4 });
       brandKitOnce(p.slug);
-      await draft(p.slug, { model: args.model || "qwen3.5:9b", catalogOnly: Boolean(args["catalog-only"]), look: args.look || "" });
+      await draft(p.slug, {
+        model: args.model || "qwen3.5:9b",
+        catalogOnly: Boolean(args["catalog-only"]),
+        look: args.look || "",
+      });
       try {
         await renderPreviews(p.slug, {});
       } catch (err) {
-        console.error(`[preview] skipped: ${err.message} (press "Render preview stills" on the review page)`);
+        console.error(
+          `[preview] skipped: ${err.message} (press "Render preview stills" on the review page)`,
+        );
       }
       printStatus(p.slug);
       serveReview(p.slug, { port: Number(args.port) || 4317 });
@@ -204,10 +276,18 @@ async function main() {
       const slug = need(slugArg, "<slug>");
       const file = need(args._[2], "<footage list .json>");
       const p = loadProject(slug);
-      const next = { ...p, footage: path.relative(ROOT, path.resolve(file)).split(path.sep).join("/") };
+      const next = {
+        ...p,
+        footage: path
+          .relative(ROOT, path.resolve(file))
+          .split(path.sep)
+          .join("/"),
+      };
       if (args.stores) next.stores = storesArg(args.stores);
       writeJSON(path.join(projectDir(slug), "project.json"), next);
-      console.log(`Footage for ${slug}: ${loadFootage(slug).length} item(s) from ${next.footage}${next.stores?.length ? ` · store badges: ${next.stores.join(", ")}` : ""}`);
+      console.log(
+        `Footage for ${slug}: ${loadFootage(slug).length} item(s) from ${next.footage}${next.stores?.length ? ` · store badges: ${next.stores.join(", ")}` : ""}`,
+      );
       return;
     }
     case "avoid": {
@@ -215,15 +295,29 @@ async function main() {
       // Checked in every voice line and on-screen text; with no phrases it prints the current list.
       const slug = need(slugArg, "<slug>");
       const p = loadProject(slug);
-      const phrases = args._.slice(2).map(String).map((s) => s.trim()).filter(Boolean);
-      if (phrases.length) writeJSON(path.join(projectDir(slug), "project.json"), { ...p, avoid: phrases });
-      console.log(`Never say (${slug}): ${(phrases.length ? phrases : p.avoid || []).map((x) => JSON.stringify(x)).join(", ") || "(none)"}`);
+      const phrases = args._.slice(2)
+        .map(String)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (phrases.length)
+        writeJSON(path.join(projectDir(slug), "project.json"), {
+          ...p,
+          avoid: phrases,
+        });
+      console.log(
+        `Never say (${slug}): ${(phrases.length ? phrases : p.avoid || []).map((x) => JSON.stringify(x)).join(", ") || "(none)"}`,
+      );
       return;
     }
     case "research": {
       const slug = need(slugArg, "<slug>");
-      const idx = await research(slug, { maxPages: Number(args.pages) || 4, skipReference: Boolean(args["no-reference"]) });
-      console.log(`Sources: ${idx.sources.map((s) => `${s.id} ${s.url || s.title}`).join(" · ")}${idx.reference ? " · reference analyzed" : ""}`);
+      const idx = await research(slug, {
+        maxPages: Number(args.pages) || 4,
+        skipReference: Boolean(args["no-reference"]),
+      });
+      console.log(
+        `Sources: ${idx.sources.map((s) => `${s.id} ${s.url || s.title}`).join(" · ")}${idx.reference ? " · reference analyzed" : ""}`,
+      );
       return;
     }
     case "brand": {
@@ -233,19 +327,38 @@ async function main() {
     }
     case "draft": {
       const slug = need(slugArg, "<slug>");
-      await draft(slug, { model: args.model || "qwen3.5:9b", revise: Boolean(args.revise), catalogOnly: Boolean(args["catalog-only"]), look: args.look || "" });
+      await draft(slug, {
+        model: args.model || "qwen3.5:9b",
+        revise: Boolean(args.revise),
+        catalogOnly: Boolean(args["catalog-only"]),
+        look: args.look || "",
+      });
       return;
     }
     case "compose": {
       const slug = need(slugArg, "<slug>");
-      const only = args.scene && args.scene !== true ? [Number(args.scene) - 1] : null;
-      const r = await composeScreens(slug, { model: args.model || "qwen3.5:9b", only, all: Boolean(args.all) });
-      if (r.left.length) console.error(["Still to fix on the review page:", ...r.left.map((p) => `  - ${p}`)].join("\n"));
+      const only =
+        args.scene && args.scene !== true ? [Number(args.scene) - 1] : null;
+      const r = await composeScreens(slug, {
+        model: args.model || "qwen3.5:9b",
+        only,
+        all: Boolean(args.all),
+      });
+      if (r.left.length)
+        console.error(
+          [
+            "Still to fix on the review page:",
+            ...r.left.map((p) => `  - ${p}`),
+          ].join("\n"),
+        );
       return;
     }
     case "preview": {
       const slug = need(slugArg, "<slug>");
-      await renderPreviews(slug, { only: args.scene && args.scene !== true ? [Number(args.scene) - 1] : null });
+      await renderPreviews(slug, {
+        only:
+          args.scene && args.scene !== true ? [Number(args.scene) - 1] : null,
+      });
       return;
     }
     case "review":
@@ -275,7 +388,8 @@ async function main() {
     case "qa":
       process.exit(qa(need(slugArg, "<slug>")));
     default:
-      if (cmd) console.error(`Unknown command "${cmd}".
+      if (cmd)
+        console.error(`Unknown command "${cmd}".
 `);
       console.log(USAGE);
       process.exit(cmd ? 2 : 0);

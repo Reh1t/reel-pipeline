@@ -18,7 +18,10 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { BrandingConfig, CtaSceneData } from "../types";
-import { fitSingleLineFontSize, fitWrappedText } from "../kit/utils/fitTextBlock";
+import {
+  fitSingleLineFontSize,
+  fitWrappedText,
+} from "../kit/utils/fitTextBlock";
 import { CursorPointer, StampBadge } from "../kit/components/MotionEffects";
 import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
@@ -32,12 +35,7 @@ export const CtaScene: React.FC<{
   const { fps, durationInFrames } = useVideoConfig();
 
   const handle = (scene.handle ?? branding.handle ?? "@yourhandle").trim();
-  const line = (
-    scene.line ??
-    scene.text ??
-    scene.tagline ??
-    scene.say
-  ).trim();
+  const line = (scene.line ?? scene.text ?? scene.tagline ?? scene.say).trim();
   const sub = (scene.sub ?? scene.subtext)?.trim();
   const badge = scene.badge?.trim();
   const buttonText = (scene.buttonText ?? "+ Follow").trim();
@@ -102,7 +100,10 @@ export const CtaScene: React.FC<{
     easing: Easing.bezier(0.16, 1, 0.3, 1),
   });
 
-  const clickFrame = Math.min(34, Math.max(14, Math.round(durationInFrames * 0.36)));
+  const clickFrame = Math.min(
+    34,
+    Math.max(14, Math.round(durationInFrames * 0.36)),
+  );
   const isClicked = frame >= clickFrame;
   const btnScale = isClicked
     ? 1 + Math.sin(Math.min(1, (frame - clickFrame) / 8) * Math.PI) * 0.08
@@ -146,11 +147,16 @@ export const CtaScene: React.FC<{
     const linkSub = scene.dm?.linkSubtitle ?? "github.com/Reh1t/reel-pipeline";
 
     const arrowStart = 12;
-    const arrowProgress = interpolate(frame, [arrowStart, arrowStart + 14], [0, 1], {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: Easing.bezier(0.16, 1, 0.3, 1),
-    });
+    const arrowProgress = interpolate(
+      frame,
+      [arrowStart, arrowStart + 14],
+      [0, 1],
+      {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+        easing: Easing.bezier(0.16, 1, 0.3, 1),
+      },
+    );
     const dmReplyStart = 20;
     const dmSpring = spring({
       frame: Math.max(0, frame - dmReplyStart),
@@ -268,7 +274,12 @@ export const CtaScene: React.FC<{
           </div>
 
           {/* Animated connector */}
-          <svg width={76} height={58} viewBox="0 0 76 58" style={{ flexShrink: 0 }}>
+          <svg
+            width={76}
+            height={58}
+            viewBox="0 0 76 58"
+            style={{ flexShrink: 0 }}
+          >
             <path
               d={arrowSvgPath}
               fill="none"
@@ -431,7 +442,8 @@ export const CtaScene: React.FC<{
             width: "92%",
             height: Math.round(STAGE_HEIGHT * 0.72),
             borderRadius: 34,
-            background: "linear-gradient(135deg, #1E1B4B 0%, #312E81 45%, #7C2D12 100%)",
+            background:
+              "linear-gradient(135deg, #1E1B4B 0%, #312E81 45%, #7C2D12 100%)",
             border: "1.5px solid rgba(255,255,255,0.22)",
             boxShadow: "0 28px 72px rgba(0, 0, 0, 0.48)",
             display: "flex",

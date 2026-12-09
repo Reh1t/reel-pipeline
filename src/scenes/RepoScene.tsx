@@ -59,7 +59,8 @@ function normalizeRepoItems(scene: RepoSceneData): NormalizedRepoItem[] {
     const withoutTrailing = isDir ? cleaned.slice(0, -1) : cleaned;
     const parts = withoutTrailing.split("/").filter(Boolean);
     const parentPrefix = parts.slice(0, -1).join("/");
-    const hasParentDir = parentPrefix.length > 0 && declaredDirs.has(parentPrefix);
+    const hasParentDir =
+      parentPrefix.length > 0 && declaredDirs.has(parentPrefix);
     const depth = hasParentDir ? Math.max(0, parts.length - 1) : 0;
     const leaf = parts[parts.length - 1] ?? cleaned;
     const displayBase = hasParentDir ? leaf : withoutTrailing;
@@ -78,10 +79,10 @@ function normalizeRepoItems(scene: RepoSceneData): NormalizedRepoItem[] {
   });
 }
 
-const FolderIcon: React.FC<{ readonly color: string; readonly size: number }> = ({
-  color,
-  size,
-}) => (
+const FolderIcon: React.FC<{
+  readonly color: string;
+  readonly size: number;
+}> = ({ color, size }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <path
       d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4.17a2.5 2.5 0 0 1 1.77.73l1.06 1.06c.33.33.77.51 1.24.51H18.5A2.5 2.5 0 0 1 21 8.8v8.7A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5v-11Z"
@@ -141,7 +142,12 @@ export const RepoScene: React.FC<{
         const indent = Math.min(item.depth, 5) * 28;
         const labelMaxW = Math.max(
           160,
-          CONTENT_WIDTH - 96 - indent - size - 16 - (item.note ? noteMaxW + 24 : 0),
+          CONTENT_WIDTH -
+            96 -
+            indent -
+            size -
+            16 -
+            (item.note ? noteMaxW + 24 : 0),
         );
         const labelW = measureText({
           text: item.label || " ",
@@ -380,7 +386,8 @@ export const RepoScene: React.FC<{
             });
 
             const hlPosition = highlightIndices.indexOf(idx);
-            const itemClickFrame = hlPosition >= 0 ? (stopFrames[hlPosition] ?? 16) : 16;
+            const itemClickFrame =
+              hlPosition >= 0 ? (stopFrames[hlPosition] ?? 16) : 16;
             const activeHighlight = item.highlight && frame >= itemClickFrame;
 
             return (
@@ -420,7 +427,9 @@ export const RepoScene: React.FC<{
                     ) : (
                       <FileIcon
                         color={
-                          item.highlight ? palette.accent : palette.textSecondary
+                          item.highlight
+                            ? palette.accent
+                            : palette.textSecondary
                         }
                         size={fontSize}
                       />
@@ -453,7 +462,9 @@ export const RepoScene: React.FC<{
                       fontSize: Math.max(13, fontSize - 5),
                       lineHeight: 1.3,
                       fontWeight: 600,
-                      color: item.highlight ? palette.accent : palette.textMuted,
+                      color: item.highlight
+                        ? palette.accent
+                        : palette.textMuted,
                       backgroundColor: palette.border,
                       padding: "4px 10px",
                       borderRadius: 8,

@@ -85,8 +85,12 @@ const SplitPanel: React.FC<{
           style={{
             padding: "8px 16px",
             borderRadius: 999,
-            backgroundColor: isBefore ? "rgba(15,23,42,0.08)" : hexToRgba(accent, 0.2),
-            border: isBefore ? "1px solid rgba(15,23,42,0.14)" : `1px solid ${hexToRgba(accent, 0.55)}`,
+            backgroundColor: isBefore
+              ? "rgba(15,23,42,0.08)"
+              : hexToRgba(accent, 0.2),
+            border: isBefore
+              ? "1px solid rgba(15,23,42,0.14)"
+              : `1px solid ${hexToRgba(accent, 0.55)}`,
             color: isBefore ? "#475569" : accent,
             fontFamily: MONO_FONT,
             fontSize: 18,
@@ -129,7 +133,14 @@ const SplitPanel: React.FC<{
       ) : null}
 
       {content.lines && content.lines.length > 0 ? (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, width: "100%" }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+            width: "100%",
+          }}
+        >
           {content.lines.slice(0, 4).map((line, idx) => (
             <div
               key={idx}
@@ -186,16 +197,11 @@ export const SplitScene: React.FC<{
   const t2 = Math.max(t1 + 16, Math.round(durationInFrames * 0.62));
   const t3 = Math.max(t2 + 10, durationInFrames - 6);
 
-  const splitPct = interpolate(
-    frame,
-    [0, t1, t2, t3],
-    [22, 16, 86, 72],
-    {
-      extrapolateLeft: "clamp",
-      extrapolateRight: "clamp",
-      easing: Easing.bezier(0.22, 1, 0.36, 1),
-    },
-  );
+  const splitPct = interpolate(frame, [0, t1, t2, t3], [22, 16, 86, 72], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+    easing: Easing.bezier(0.22, 1, 0.36, 1),
+  });
 
   const beforeLabel = (scene.beforeLabel ?? "BEFORE").trim();
   const afterLabel = (scene.afterLabel ?? "AFTER").trim();
@@ -249,7 +255,11 @@ export const SplitScene: React.FC<{
       >
         {/* Base BEFORE layer */}
         <div style={{ position: "absolute", inset: 0 }}>
-          <SplitPanel content={scene.before} variant="before" accent={palette.accent} />
+          <SplitPanel
+            content={scene.before}
+            variant="before"
+            accent={palette.accent}
+          />
         </div>
 
         {/* Clipped AFTER layer wiping smoothly across */}
@@ -260,7 +270,11 @@ export const SplitScene: React.FC<{
             clipPath: `inset(0 ${(100 - splitPct).toFixed(2)}% 0 0)`,
           }}
         >
-          <SplitPanel content={scene.after} variant="after" accent={palette.accent} />
+          <SplitPanel
+            content={scene.after}
+            variant="after"
+            accent={palette.accent}
+          />
         </div>
 
         {/* Corner AFTER / BEFORE tags */}

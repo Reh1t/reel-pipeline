@@ -9,11 +9,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { INTER_FONT, MONO_FONT } from "../fonts";
-import {
-  hexToRgba,
-  type ResolvedPalette,
-  STAGE_HEIGHT,
-} from "../theme";
+import { hexToRgba, type ResolvedPalette, STAGE_HEIGHT } from "../theme";
 import type { AudioCardSceneData } from "../types";
 
 export const AudioCardScene: React.FC<{
@@ -31,10 +27,15 @@ export const AudioCardScene: React.FC<{
     config: { damping: 14, stiffness: 170 },
   });
 
-  const progress = interpolate(frame, [4, Math.max(20, durationInFrames - 6)], [0.06, 0.94], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
+  const progress = interpolate(
+    frame,
+    [4, Math.max(20, durationInFrames - 6)],
+    [0.06, 0.94],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
 
   const barCount = 16;
   const barValues = Array.from({ length: barCount }).map((_, idx) => {
@@ -69,7 +70,8 @@ export const AudioCardScene: React.FC<{
           maxHeight: STAGE_HEIGHT - 36,
           height: Math.round(STAGE_HEIGHT * 0.62),
           borderRadius: 34,
-          background: "linear-gradient(135deg, #1E1B4B 0%, #312E81 48%, #701A75 100%)",
+          background:
+            "linear-gradient(135deg, #1E1B4B 0%, #312E81 48%, #701A75 100%)",
           border: "1.5px solid rgba(255,255,255,0.22)",
           boxShadow: "0 28px 72px rgba(0,0,0,0.48)",
           display: "flex",
@@ -116,9 +118,11 @@ export const AudioCardScene: React.FC<{
             width: "90%",
             borderRadius: 28,
             padding: "30px 32px",
-            background: "linear-gradient(145deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08))",
+            background:
+              "linear-gradient(145deg, rgba(255,255,255,0.22), rgba(255,255,255,0.08))",
             border: "1.5px solid rgba(255,255,255,0.36)",
-            boxShadow: "0 24px 60px rgba(0,0,0,0.36), inset 0 1.5px 3px rgba(255,255,255,0.5)",
+            boxShadow:
+              "0 24px 60px rgba(0,0,0,0.36), inset 0 1.5px 3px rgba(255,255,255,0.5)",
             backdropFilter: "blur(24px)",
             display: "flex",
             flexDirection: "column",
@@ -207,7 +211,14 @@ export const AudioCardScene: React.FC<{
               gap: 20,
             }}
           >
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 14 }}>
+            <div
+              style={{
+                flex: 1,
+                display: "flex",
+                flexDirection: "column",
+                gap: 14,
+              }}
+            >
               <div
                 style={{
                   height: 68,
@@ -223,7 +234,10 @@ export const AudioCardScene: React.FC<{
                       flex: 1,
                       height: h,
                       borderRadius: 999,
-                      backgroundColor: idx / barCount <= progress ? "#FFFFFF" : "rgba(255,255,255,0.38)",
+                      backgroundColor:
+                        idx / barCount <= progress
+                          ? "#FFFFFF"
+                          : "rgba(255,255,255,0.38)",
                     }}
                   />
                 ))}
@@ -284,8 +298,22 @@ export const AudioCardScene: React.FC<{
                 flexShrink: 0,
               }}
             >
-              <div style={{ width: 6, height: 22, borderRadius: 3, backgroundColor: "#0F172A" }} />
-              <div style={{ width: 6, height: 22, borderRadius: 3, backgroundColor: "#0F172A" }} />
+              <div
+                style={{
+                  width: 6,
+                  height: 22,
+                  borderRadius: 3,
+                  backgroundColor: "#0F172A",
+                }}
+              />
+              <div
+                style={{
+                  width: 6,
+                  height: 22,
+                  borderRadius: 3,
+                  backgroundColor: "#0F172A",
+                }}
+              />
             </div>
           </div>
         </div>

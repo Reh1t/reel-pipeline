@@ -93,7 +93,9 @@ function resolveMusicSettings(music: MusicConfig | undefined): {
   if (!music) return null;
   if (typeof music === "string") {
     const trimmed = music.trim();
-    return trimmed ? { track: libraryPath(trimmed), volume: 0.16, duckVolume: 0.045 } : null;
+    return trimmed
+      ? { track: libraryPath(trimmed), volume: 0.16, duckVolume: 0.045 }
+      : null;
   }
   const track = music.track?.trim();
   if (!track) return null;
@@ -143,10 +145,9 @@ function secondsToFrames(seconds: number): number {
   return Math.max(1, Math.round(safeSeconds * REEL_FPS));
 }
 
-export const calculateReelMetadata: CalculateMetadataFunction<ReelProps> = async ({
-  props,
-  abortSignal,
-}) => {
+export const calculateReelMetadata: CalculateMetadataFunction<
+  ReelProps
+> = async ({ props, abortSignal }) => {
   await waitForFonts();
 
   let script: ResolvedVideoScript = props.script;
@@ -163,7 +164,11 @@ export const calculateReelMetadata: CalculateMetadataFunction<ReelProps> = async
       });
       if (response.ok) {
         const parsed = (await response.json()) as ResolvedVideoScript;
-        if (parsed && Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
+        if (
+          parsed &&
+          Array.isArray(parsed.scenes) &&
+          parsed.scenes.length > 0
+        ) {
           script = parsed;
         }
       }
@@ -344,25 +349,77 @@ const SceneVisual: React.FC<{
         />
       );
     case "finder-info":
-      return <FinderInfoScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <FinderInfoScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "branch-graph":
-      return <BranchGraphScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <BranchGraphScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "object-line":
-      return <ObjectLineScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <ObjectLineScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "orb-agents":
-      return <OrbAgentsScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <OrbAgentsScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "checklist":
-      return <ChecklistScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <ChecklistScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "word-swap":
-      return <WordSwapScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <WordSwapScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "file-meter":
-      return <FileMeterScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <FileMeterScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "type-sky":
-      return <TypeSkyScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <TypeSkyScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
+      );
     case "tile-line":
-      return <TileLineScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <TileLineScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "end-card":
-      return <EndCardScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />;
+      return (
+        <EndCardScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
+      );
     case "dot-orbit":
       return (
         <DotOrbitScene
@@ -381,11 +438,7 @@ const SceneVisual: React.FC<{
       );
     case "sky-rail":
       return (
-        <SkyRailScene
-          scene={scene}
-          palette={palette}
-          sfxEnabled={sfxEnabled}
-        />
+        <SkyRailScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
       );
     case "interactive-grid":
       return (
@@ -400,14 +453,24 @@ const SceneVisual: React.FC<{
         <ClipScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
       );
     case "phone-screen":
-      return <PhoneScreenScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} captionsOn={script.showCaptions ?? true} />;
+      return (
+        <PhoneScreenScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+          captionsOn={script.showCaptions ?? true}
+        />
+      );
   }
 };
 
 const DISSOLVE_FRAMES = 10;
 
 /** Fades the entering scene in from a soft blur over the outgoing one. */
-const DissolveLayer: React.FC<{ readonly frames: number; readonly children: React.ReactNode }> = ({ frames, children }) => {
+const DissolveLayer: React.FC<{
+  readonly frames: number;
+  readonly children: React.ReactNode;
+}> = ({ frames, children }) => {
   const frame = useCurrentFrame();
   if (frame > frames) return <AbsoluteFill>{children}</AbsoluteFill>;
   const t = interpolate(frame, [0, frames], [0, 1], {
@@ -416,7 +479,13 @@ const DissolveLayer: React.FC<{ readonly frames: number; readonly children: Reac
     easing: Easing.inOut(Easing.cubic),
   });
   return (
-    <AbsoluteFill style={{ opacity: t, filter: `blur(${(1 - t) * 14}px)`, transform: `scale(${1.03 - 0.03 * t})` }}>
+    <AbsoluteFill
+      style={{
+        opacity: t,
+        filter: `blur(${(1 - t) * 14}px)`,
+        transform: `scale(${1.03 - 0.03 * t})`,
+      }}
+    >
       {children}
     </AbsoluteFill>
   );
@@ -500,7 +569,10 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
     const lead = voiceLeadFrames(scene); // 0 unless script.voiceLeadSec
     speechWindows.push({
       startFrame: startFrame + lead,
-      endFrame: Math.min(startFrame + sceneDuration, startFrame + lead + speechFrames),
+      endFrame: Math.min(
+        startFrame + sceneDuration,
+        startFrame + lead + speechFrames,
+      ),
     });
   });
 
@@ -511,219 +583,281 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
 
   return (
     <BrandProvider brand={script.brand}>
-    <MixProvider windows={speechWindows} mode={sfxMix}>
-    <AbsoluteFill style={{ backgroundColor: THEME.background, ...uiAccentVars(script.brand) }}>
-      {musicSettings ? (
-        <Audio
-          loop
-          loopVolumeCurveBehavior="extend"
-          src={staticFile(musicSettings.track)}
-          volume={(f) =>
-            computeDuckedMusicVolume(
-              f,
-              totalFrames,
-              speechWindows,
-              musicSettings.volume,
-              musicSettings.duckVolume,
-            )
-          }
-        />
-      ) : null}
+      <MixProvider windows={speechWindows} mode={sfxMix}>
+        <AbsoluteFill
+          style={{
+            backgroundColor: THEME.background,
+            ...uiAccentVars(script.brand),
+          }}
+        >
+          {musicSettings ? (
+            <Audio
+              loop
+              loopVolumeCurveBehavior="extend"
+              src={staticFile(musicSettings.track)}
+              volume={(f) =>
+                computeDuckedMusicVolume(
+                  f,
+                  totalFrames,
+                  speechWindows,
+                  musicSettings.volume,
+                  musicSettings.duckVolume,
+                )
+              }
+            />
+          ) : null}
 
-      {timelineItems.map(({ scene, idx, startFrame, sceneDuration }) => {
-        const surface = resolveAutoContrastSurface(
-          scene,
-          idx,
-          script.autoContrast,
-        );
-        const palette = resolvePalette({
-          theme: script.theme,
-          accent: script.accent,
-          surface,
-        });
-        const backdropStyle =
-          scene.backdrop ?? script.backdrop ?? defaultBackdropForScene(scene);
-        const defaultCamera = pacing === "fast" ? "push-fast" : "push";
-        const camera = scene.camera ?? script.camera ?? defaultCamera;
-        const transition = scene.transition ?? script.transition ?? "pop";
-        const sfxEnabled = scene.sfx ?? globalSfx;
-        const isFullBleed =
-          scene.fullBleed ??
-          script.fullBleed ??
-          (script.aspect === "16:9" && !showHeader && !showCaptions);
-        // Overlap with the previous scene: orb-zoom opens through a ring, dissolve fades in over it.
-        const orbLeadFrames =
-          transition === "orb-zoom" && idx > 0 && startFrame >= 12
-            ? 12
-            : transition === "dissolve" && idx > 0 && startFrame >= DISSOLVE_FRAMES
-              ? DISSOLVE_FRAMES
-              : 0;
-        const isDissolve = transition === "dissolve" && orbLeadFrames > 0;
-        // A dissolving scene starts early, so its word timings move with it and beats stay on the voice.
-        const visualScene = isDissolve
-          ? {
-              ...scene,
-              wordTimings: scene.wordTimings?.map((w) => ({
-                ...w,
-                start: w.start + orbLeadFrames / REEL_FPS,
-                end: w.end + orbLeadFrames / REEL_FPS,
-              })),
-            }
-          : scene;
-        const seqFrom = startFrame - orbLeadFrames;
-        const seqDuration = sceneDuration + orbLeadFrames;
+          {timelineItems.map(({ scene, idx, startFrame, sceneDuration }) => {
+            const surface = resolveAutoContrastSurface(
+              scene,
+              idx,
+              script.autoContrast,
+            );
+            const palette = resolvePalette({
+              theme: script.theme,
+              accent: script.accent,
+              surface,
+            });
+            const backdropStyle =
+              scene.backdrop ??
+              script.backdrop ??
+              defaultBackdropForScene(scene);
+            const defaultCamera = pacing === "fast" ? "push-fast" : "push";
+            const camera = scene.camera ?? script.camera ?? defaultCamera;
+            const transition = scene.transition ?? script.transition ?? "pop";
+            const sfxEnabled = scene.sfx ?? globalSfx;
+            const isFullBleed =
+              scene.fullBleed ??
+              script.fullBleed ??
+              (script.aspect === "16:9" && !showHeader && !showCaptions);
+            // Overlap with the previous scene: orb-zoom opens through a ring, dissolve fades in over it.
+            const orbLeadFrames =
+              transition === "orb-zoom" && idx > 0 && startFrame >= 12
+                ? 12
+                : transition === "dissolve" &&
+                    idx > 0 &&
+                    startFrame >= DISSOLVE_FRAMES
+                  ? DISSOLVE_FRAMES
+                  : 0;
+            const isDissolve = transition === "dissolve" && orbLeadFrames > 0;
+            // A dissolving scene starts early, so its word timings move with it and beats stay on the voice.
+            const visualScene = isDissolve
+              ? {
+                  ...scene,
+                  wordTimings: scene.wordTimings?.map((w) => ({
+                    ...w,
+                    start: w.start + orbLeadFrames / REEL_FPS,
+                    end: w.end + orbLeadFrames / REEL_FPS,
+                  })),
+                }
+              : scene;
+            const seqFrom = startFrame - orbLeadFrames;
+            const seqDuration = sceneDuration + orbLeadFrames;
 
-        const visualBody = (
-          <>
-            <ReelBackdrop palette={palette} backdropStyle={backdropStyle} />
+            const visualBody = (
+              <>
+                <ReelBackdrop palette={palette} backdropStyle={backdropStyle} />
 
-            {scene.audio ? (
-              <Sequence from={orbLeadFrames + voiceLeadFrames(scene)} layout="none">
-                <Audio src={staticFile(scene.audio)} />
-              </Sequence>
-            ) : null}
-            {sfxEnabled && idx > 0 && transition !== "none" && transition !== "dissolve" ? (
-              (() => {
-                const sfxAsset =
-                  transition === "white-flash"
-                    ? { file: "library/sfx/white-flash.wav", frames: 22, vol: 0.78, at: 0 }
-                    : transition === "macro-pull"
-                      ? { file: "library/sfx/macro-pull.wav", frames: 26, vol: 0.78, at: 0 }
-                      : transition === "blur-swipe"
-                        ? { file: "library/sfx/blur-swipe.wav", frames: 18, vol: 0.82, at: 0 }
-                        : transition === "orb-zoom"
-                          ? { file: "library/sfx/lens-swell.wav", frames: 28, vol: 0.8, at: 0 }
-                          : transition === "pop"
-                            ? { file: "library/sfx/pop.wav", frames: 14, vol: 0.7, at: orbLeadFrames }
-                            : { file: "library/sfx/whoosh.wav", frames: 16, vol: 0.76, at: orbLeadFrames };
-                return (
-                  <Sequence from={sfxAsset.at} durationInFrames={sfxAsset.frames} layout="none">
-                    <Audio
-                      src={staticFile(sfxAsset.file)}
-                      volume={
-                        underVoice
-                          ? (f) =>
-                              sfxAsset.vol *
-                              UNDER_VOICE_SFX_TRIM *
-                              sfxDuckFactor(seqFrom + sfxAsset.at + f, speechWindows)
-                          : sfxAsset.vol
-                      }
-                    />
-                  </Sequence>
-                );
-              })()
-            ) : null}
-            {sfxEnabled && scene.sfxCues
-              ? scene.sfxCues.map((cue, cueIdx) => (
+                {scene.audio ? (
                   <Sequence
-                    key={`cue-${cueIdx}-${cue.name}`}
-                    from={orbLeadFrames + Math.max(0, Math.round(cue.atSec * REEL_FPS))}
-                    durationInFrames={32}
+                    from={orbLeadFrames + voiceLeadFrames(scene)}
                     layout="none"
                   >
-                    <Audio
-                      src={staticFile(`library/sfx/${cue.name}.wav`)}
-                      volume={
-                        underVoice
-                          ? (f) =>
-                              (cue.volume ?? 0.72) *
-                              sfxDuckFactor(
-                                seqFrom +
-                                  orbLeadFrames +
-                                  Math.max(0, Math.round(cue.atSec * REEL_FPS)) +
-                                  f,
-                                speechWindows,
-                              )
-                          : (cue.volume ?? 0.72)
-                      }
-                    />
+                    <Audio src={staticFile(scene.audio)} />
                   </Sequence>
-                ))
-              : null}
+                ) : null}
+                {sfxEnabled &&
+                idx > 0 &&
+                transition !== "none" &&
+                transition !== "dissolve"
+                  ? (() => {
+                      const sfxAsset =
+                        transition === "white-flash"
+                          ? {
+                              file: "library/sfx/white-flash.wav",
+                              frames: 22,
+                              vol: 0.78,
+                              at: 0,
+                            }
+                          : transition === "macro-pull"
+                            ? {
+                                file: "library/sfx/macro-pull.wav",
+                                frames: 26,
+                                vol: 0.78,
+                                at: 0,
+                              }
+                            : transition === "blur-swipe"
+                              ? {
+                                  file: "library/sfx/blur-swipe.wav",
+                                  frames: 18,
+                                  vol: 0.82,
+                                  at: 0,
+                                }
+                              : transition === "orb-zoom"
+                                ? {
+                                    file: "library/sfx/lens-swell.wav",
+                                    frames: 28,
+                                    vol: 0.8,
+                                    at: 0,
+                                  }
+                                : transition === "pop"
+                                  ? {
+                                      file: "library/sfx/pop.wav",
+                                      frames: 14,
+                                      vol: 0.7,
+                                      at: orbLeadFrames,
+                                    }
+                                  : {
+                                      file: "library/sfx/whoosh.wav",
+                                      frames: 16,
+                                      vol: 0.76,
+                                      at: orbLeadFrames,
+                                    };
+                      return (
+                        <Sequence
+                          from={sfxAsset.at}
+                          durationInFrames={sfxAsset.frames}
+                          layout="none"
+                        >
+                          <Audio
+                            src={staticFile(sfxAsset.file)}
+                            volume={
+                              underVoice
+                                ? (f) =>
+                                    sfxAsset.vol *
+                                    UNDER_VOICE_SFX_TRIM *
+                                    sfxDuckFactor(
+                                      seqFrom + sfxAsset.at + f,
+                                      speechWindows,
+                                    )
+                                : sfxAsset.vol
+                            }
+                          />
+                        </Sequence>
+                      );
+                    })()
+                  : null}
+                {sfxEnabled && scene.sfxCues
+                  ? scene.sfxCues.map((cue, cueIdx) => (
+                      <Sequence
+                        key={`cue-${cueIdx}-${cue.name}`}
+                        from={
+                          orbLeadFrames +
+                          Math.max(0, Math.round(cue.atSec * REEL_FPS))
+                        }
+                        durationInFrames={32}
+                        layout="none"
+                      >
+                        <Audio
+                          src={staticFile(`library/sfx/${cue.name}.wav`)}
+                          volume={
+                            underVoice
+                              ? (f) =>
+                                  (cue.volume ?? 0.72) *
+                                  sfxDuckFactor(
+                                    seqFrom +
+                                      orbLeadFrames +
+                                      Math.max(
+                                        0,
+                                        Math.round(cue.atSec * REEL_FPS),
+                                      ) +
+                                      f,
+                                    speechWindows,
+                                  )
+                              : (cue.volume ?? 0.72)
+                          }
+                        />
+                      </Sequence>
+                    ))
+                  : null}
 
-            {showHeader ? (
-              <BrandingHeader
-                branding={branding}
-                palette={palette}
-                sceneIndex={idx}
-                totalScenes={scenes.length}
-                headerStyle={script.headerStyle}
-              />
-            ) : null}
+                {showHeader ? (
+                  <BrandingHeader
+                    branding={branding}
+                    palette={palette}
+                    sceneIndex={idx}
+                    totalScenes={scenes.length}
+                    headerStyle={script.headerStyle}
+                  />
+                ) : null}
 
-            <div
-              style={
-                isFullBleed
-                  ? {
-                      position: "absolute",
-                      inset: 0,
-                      overflow: "hidden",
+                <div
+                  style={
+                    isFullBleed
+                      ? {
+                          position: "absolute",
+                          inset: 0,
+                          overflow: "hidden",
+                        }
+                      : {
+                          position: "absolute",
+                          top: STAGE_TOP,
+                          left: SAFE_SIDE,
+                          width: CONTENT_WIDTH,
+                          height: STAGE_HEIGHT,
+                          overflow: "hidden",
+                        }
+                  }
+                >
+                  <CameraRig
+                    camera={camera}
+                    enterTransition={transition}
+                    pacing={pacing}
+                    sceneSeed={idx + 1}
+                  >
+                    <SceneVisual
+                      scene={visualScene}
+                      palette={palette}
+                      branding={branding}
+                      script={script}
+                      sfxEnabled={sfxEnabled}
+                    />
+                  </CameraRig>
+                </div>
+
+                {showCaptions ? (
+                  <Captions
+                    text={scene.say}
+                    audioDurationSeconds={scene.audioDuration}
+                    wordTimings={scene.wordTimings}
+                    palette={palette}
+                    captionStyle={captionStyle}
+                    // A vertical phone-screen fills the caption slot: its captions sit above the phone instead.
+                    top={
+                      scene.type === "phone-screen" && script.aspect === "9:16"
+                        ? PHONE_CAPTION_TOP
+                        : undefined
                     }
-                  : {
-                      position: "absolute",
-                      top: STAGE_TOP,
-                      left: SAFE_SIDE,
-                      width: CONTENT_WIDTH,
-                      height: STAGE_HEIGHT,
-                      overflow: "hidden",
-                    }
-              }
-            >
-              <CameraRig
-                camera={camera}
-                enterTransition={transition}
-                pacing={pacing}
-                sceneSeed={idx + 1}
+                  />
+                ) : null}
+              </>
+            );
+
+            return (
+              <Sequence
+                key={`${idx}-${scene.type}`}
+                name={`Scene ${idx + 1} (${scene.type})`}
+                from={seqFrom}
+                durationInFrames={seqDuration}
               >
-                <SceneVisual
-                  scene={visualScene}
-                  palette={palette}
-                  branding={branding}
-                  script={script}
-                  sfxEnabled={sfxEnabled}
-                />
-              </CameraRig>
-            </div>
-
-            {showCaptions ? (
-              <Captions
-                text={scene.say}
-                audioDurationSeconds={scene.audioDuration}
-                wordTimings={scene.wordTimings}
-                palette={palette}
-                captionStyle={captionStyle}
-                // A vertical phone-screen fills the caption slot: its captions sit above the phone instead.
-                top={scene.type === "phone-screen" && script.aspect === "9:16" ? PHONE_CAPTION_TOP : undefined}
-              />
-            ) : null}
-          </>
-        );
-
-        return (
-          <Sequence
-            key={`${idx}-${scene.type}`}
-            name={`Scene ${idx + 1} (${scene.type})`}
-            from={seqFrom}
-            durationInFrames={seqDuration}
-          >
-            <SceneDurationContext.Provider value={seqDuration}>
-              {isDissolve ? (
-                <DissolveLayer frames={orbLeadFrames}>
-                  <SfxDelay notBefore={startFrame}>{visualBody}</SfxDelay>
-                </DissolveLayer>
-              ) : orbLeadFrames > 0 ? (
-                <OrbPortalLayer orbLeadFrames={orbLeadFrames}>
-                  {visualBody}
-                </OrbPortalLayer>
-              ) : (
-                visualBody
-              )}
-            </SceneDurationContext.Provider>
-          </Sequence>
-        );
-      })}
-    </AbsoluteFill>
-    </MixProvider>
+                <SceneDurationContext.Provider value={seqDuration}>
+                  {isDissolve ? (
+                    <DissolveLayer frames={orbLeadFrames}>
+                      <SfxDelay notBefore={startFrame}>{visualBody}</SfxDelay>
+                    </DissolveLayer>
+                  ) : orbLeadFrames > 0 ? (
+                    <OrbPortalLayer orbLeadFrames={orbLeadFrames}>
+                      {visualBody}
+                    </OrbPortalLayer>
+                  ) : (
+                    visualBody
+                  )}
+                </SceneDurationContext.Provider>
+              </Sequence>
+            );
+          })}
+        </AbsoluteFill>
+      </MixProvider>
     </BrandProvider>
   );
 };

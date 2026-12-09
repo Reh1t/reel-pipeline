@@ -81,10 +81,17 @@ export const DEMO_STROKE_MARK: BrandStrokeMark = {
 };
 
 function mix(hex: string, to: string, t: number): string {
-  const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const p = (h: string) =>
+    [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const a = p(hex);
   const b = p(to);
-  return `#${a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, "0")).join("")}`;
+  return `#${a
+    .map((v, i) =>
+      Math.round(v + (b[i] - v) * t)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 /** CSS variables --ui-50..--ui-700 from brand.uiAccent; empty (template blues) without one. */
@@ -103,16 +110,21 @@ export function uiAccentVars(brand?: Brand): React.CSSProperties {
 
 const BrandContext = createContext<Brand>({});
 
-export const BrandProvider: React.FC<{ readonly brand?: Brand; readonly children: React.ReactNode }> = ({
-  brand,
-  children,
-}) => <BrandContext.Provider value={brand ?? {}}>{children}</BrandContext.Provider>;
+export const BrandProvider: React.FC<{
+  readonly brand?: Brand;
+  readonly children: React.ReactNode;
+}> = ({ brand, children }) => (
+  <BrandContext.Provider value={brand ?? {}}>{children}</BrandContext.Provider>
+);
 
 export const useBrand = (): Brand => useContext(BrandContext);
 
 /** viewBox width / height of a stroke mark. */
 export function viewBoxSize(viewBox: string): [number, number] {
-  const [, , w, h] = viewBox.trim().split(/[\s,]+/).map(Number);
+  const [, , w, h] = viewBox
+    .trim()
+    .split(/[\s,]+/)
+    .map(Number);
   return [w || 120, h || 60];
 }
 
@@ -169,7 +181,15 @@ export const BrandMark: React.FC<{
   if (!brand.logo) {
     const stroke = strokeMarkOf(brand);
     if (stroke) {
-      return <StrokeMark mark={stroke} size={size} color={color} strokeWidth={strokeWidth} label={`${brand.name ?? DEMO_BRAND_NAME} mark`} />;
+      return (
+        <StrokeMark
+          mark={stroke}
+          size={size}
+          color={color}
+          strokeWidth={strokeWidth}
+          label={`${brand.name ?? DEMO_BRAND_NAME} mark`}
+        />
+      );
     }
   }
   if (!brand.logo && brand.name) {

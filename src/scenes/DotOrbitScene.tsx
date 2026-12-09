@@ -19,7 +19,10 @@ const GOOGLE_DOT_COLORS = ["#4285F4", "#EA4335", "#FBBC05", "#34A853"] as const;
  * Generates initial `4x4` right-angle bracket coordinates (`┏ ┓ ┗ ┛`) inside a `1920x1080` stage,
  * then pairs every dot smoothly to an equidistant circular ring orbit.
  */
-function buildBracketPositions(cx: number, cy: number): readonly { x: number; y: number }[] {
+function buildBracketPositions(
+  cx: number,
+  cy: number,
+): readonly { x: number; y: number }[] {
   const halfW = 365;
   const halfH = 195;
   const step = 42;
@@ -70,36 +73,62 @@ export const DotOrbitScene: React.FC<{
   });
 
   // Continuous gentle orbital rotation after ring forms
-  const spinAngle = interpolate(frame, [morphStart, durationInFrames - 1], [0, 0.95], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.quad),
-  });
+  const spinAngle = interpolate(
+    frame,
+    [morphStart, durationInFrames - 1],
+    [0, 0.95],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.out(Easing.quad),
+    },
+  );
 
   const brackets = buildBracketPositions(cx, cy);
   const totalDots = Math.min(16, Math.max(8, scene.dotCount ?? 16));
   const orbitRadius = 405;
 
   // Text switch: openingText ("Give it a goal") -> closingText ("and it gets done...")
-  const openOpacity = interpolate(frame, [morphStart - 2, morphStart + 10], [1, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const closeReveal = interpolate(frame, [morphStart + 6, morphEnd + 16], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
-  const closingWords = (scene.closingText || "").trim().split(/\s+/).filter(Boolean);
+  const openOpacity = interpolate(
+    frame,
+    [morphStart - 2, morphStart + 10],
+    [1, 0],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
+  const closeReveal = interpolate(
+    frame,
+    [morphStart + 6, morphEnd + 16],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.out(Easing.cubic),
+    },
+  );
+  const closingWords = (scene.closingText || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
 
   return (
     <DotGridCanvas>
       {sfxEnabled ? (
         <>
-          <Sequence from={Math.max(0, morphStart)} durationInFrames={12} layout="none">
+          <Sequence
+            from={Math.max(0, morphStart)}
+            durationInFrames={12}
+            layout="none"
+          >
             <Sfx src={"library/sfx/ui-tick.wav"} volume={0.74} />
           </Sequence>
-          <Sequence from={Math.max(0, Math.round((morphStart + morphEnd) * 0.5))} durationInFrames={12} layout="none">
+          <Sequence
+            from={Math.max(0, Math.round((morphStart + morphEnd) * 0.5))}
+            durationInFrames={12}
+            layout="none"
+          >
             <Sfx src={"library/sfx/ui-tick.wav"} volume={0.68} />
           </Sequence>
         </>
@@ -190,7 +219,7 @@ export const DotOrbitScene: React.FC<{
               closeReveal,
               [threshold * 0.72, threshold * 0.72 + 0.28],
               [0, 1],
-              { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+              { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
             );
             return (
               <span

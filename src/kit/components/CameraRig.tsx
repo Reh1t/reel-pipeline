@@ -1,8 +1,18 @@
 import { noise2D } from "@remotion/noise";
 import React from "react";
-import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { useSceneDurationInFrames } from "../../sceneContext";
-import type { CameraMotion, PacingPreset, SceneTransitionType } from "../../types";
+import type {
+  CameraMotion,
+  PacingPreset,
+  SceneTransitionType,
+} from "../../types";
 
 type TransitionTransform = {
   scale: number;
@@ -39,7 +49,11 @@ function computeTransitionTransform(
     return { scale: 1, x: (1 - enterSpring) * (isFast ? 160 : 136), y: 0 };
   }
   if (enterTransition === "zoom") {
-    return { scale: (isFast ? 1.22 : 1.18) - enterSpring * (isFast ? 0.22 : 0.18), x: 0, y: 0 };
+    return {
+      scale: (isFast ? 1.22 : 1.18) - enterSpring * (isFast ? 0.22 : 0.18),
+      x: 0,
+      y: 0,
+    };
   }
   if (enterTransition === "white-flash") {
     return { scale: 1.05 - enterSpring * 0.05, x: 0, y: 0 };
@@ -90,10 +104,20 @@ export const CameraRig: React.FC<{
   const isFast = pacing === "fast";
 
   const curr = computeTransitionTransform(frame, fps, enterTransition, isFast);
-  const prev = computeTransitionTransform(Math.max(0, frame - 1), fps, enterTransition, isFast);
+  const prev = computeTransitionTransform(
+    Math.max(0, frame - 1),
+    fps,
+    enterTransition,
+    isFast,
+  );
 
   // True 1D directional shutter blur driven by per-frame velocity (zero blur once settled)
-  const vx = frame > 0 ? Math.abs(curr.x - prev.x) : enterTransition === "whip-left" ? 28 : 0;
+  const vx =
+    frame > 0
+      ? Math.abs(curr.x - prev.x)
+      : enterTransition === "whip-left"
+        ? 28
+        : 0;
   const vy =
     frame > 0
       ? Math.abs(curr.y - prev.y)
@@ -206,10 +230,16 @@ export const CameraRig: React.FC<{
       }}
     >
       {useDirectionalBlur ? (
-        <svg width="0" height="0" style={{ position: "absolute", pointerEvents: "none" }}>
+        <svg
+          width="0"
+          height="0"
+          style={{ position: "absolute", pointerEvents: "none" }}
+        >
           <defs>
             <filter id={filterId} x="-15%" y="-15%" width="130%" height="130%">
-              <feGaussianBlur stdDeviation={`${blurX.toFixed(2)} ${blurY.toFixed(2)}`} />
+              <feGaussianBlur
+                stdDeviation={`${blurX.toFixed(2)} ${blurY.toFixed(2)}`}
+              />
             </filter>
           </defs>
         </svg>

@@ -15,11 +15,7 @@ import { EASE, STAGGER, at30 } from "./tokens";
 /** "ghost": the whole line is laid out faint from the start and each word darkens as it is spoken. */
 export type KineticMode = "rise" | "blur" | "mask" | "pop" | "ghost";
 export type AccentStyle =
-  | "color"
-  | "serif"
-  | "serif-color"
-  | "highlight"
-  | "weight";
+  "color" | "serif" | "serif-color" | "highlight" | "weight";
 
 type Token = { text: string; accent: boolean };
 

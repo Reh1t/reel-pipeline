@@ -4,5 +4,8 @@
  * those still resolve to the library copy.
  */
 export function libraryPath(file: string): string {
-  return file.trim().replace(/^\/+/, "").replace(/^(sfx|music)\//, "library/$1/");
+  return file
+    .trim()
+    .replace(/^\/+/, "")
+    .replace(/^(sfx|music)\//, "library/$1/");
 }

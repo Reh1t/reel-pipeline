@@ -10,5 +10,7 @@ export const SceneDurationContext = React.createContext<number | null>(null);
 export function useSceneDurationInFrames(): number {
   const { durationInFrames } = useVideoConfig();
   const sceneDuration = useContext(SceneDurationContext);
-  return sceneDuration !== null && sceneDuration > 0 ? sceneDuration : durationInFrames;
+  return sceneDuration !== null && sceneDuration > 0
+    ? sceneDuration
+    : durationInFrames;
 }

@@ -32,10 +32,22 @@ const DEMO_LOCKUP_TITLE = "Acme";
 
 function mixHex(a: string, b: string, t: number): string {
   const c = Math.max(0, Math.min(1, t));
-  const pa = [parseInt(a.slice(1, 3), 16), parseInt(a.slice(3, 5), 16), parseInt(a.slice(5, 7), 16)];
-  const pb = [parseInt(b.slice(1, 3), 16), parseInt(b.slice(3, 5), 16), parseInt(b.slice(5, 7), 16)];
+  const pa = [
+    parseInt(a.slice(1, 3), 16),
+    parseInt(a.slice(3, 5), 16),
+    parseInt(a.slice(5, 7), 16),
+  ];
+  const pb = [
+    parseInt(b.slice(1, 3), 16),
+    parseInt(b.slice(3, 5), 16),
+    parseInt(b.slice(5, 7), 16),
+  ];
   const hex = pa
-    .map((v, i) => Math.round(v + (pb[i] - v) * c).toString(16).padStart(2, "0"))
+    .map((v, i) =>
+      Math.round(v + (pb[i] - v) * c)
+        .toString(16)
+        .padStart(2, "0"),
+    )
     .join("");
   return `#${hex}`;
 }
@@ -75,11 +87,20 @@ const LockupOutro: React.FC<{
   });
 
   // Color shifts cleanly from Flagship Cobalt (#2563EB) into crisp Studio White (#FFFFFF) as gate completes
-  const colorShift = interpolate(brandFrame, [strokeEnd - 10, strokeEnd + 14], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const activeStrokeColor = mixHex(scene.accent ?? (scene.mono ? "#8A8A8A" : "#2563EB"), "#FFFFFF", colorShift);
+  const colorShift = interpolate(
+    brandFrame,
+    [strokeEnd - 10, strokeEnd + 14],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
+  const activeStrokeColor = mixHex(
+    scene.accent ?? (scene.mono ? "#8A8A8A" : "#2563EB"),
+    "#FFFFFF",
+    colorShift,
+  );
 
   // Horizontal lockup expansion: the mark glides left while the wordmark (scene.title) slides into place
   const splitSpring = spring({
@@ -97,7 +118,9 @@ const LockupOutro: React.FC<{
   const markScale = interpolate(markSpring, [0, 1], [0.84, 1]);
 
   // Stroke mark (scene.markStrokes, else the demo "A"): round-capped lines that draw in.
-  const strokePaths = scene.markStrokes?.length ? scene.markStrokes : DEMO_LOCKUP_STROKES;
+  const strokePaths = scene.markStrokes?.length
+    ? scene.markStrokes
+    : DEMO_LOCKUP_STROKES;
   const strokeEvolved = strokePaths.map((d) => evolvePath(gateDraw, d));
 
   // Product mark (scene.markPaths): outlines draw in, then the fill arrives with the colour shift.
@@ -107,7 +130,9 @@ const LockupOutro: React.FC<{
   // Stroke widths and glow are tuned for a 120-wide box and scale with the viewBox.
   const strokeUnit = markVbW / 120;
   const title = scene.title || DEMO_LOCKUP_TITLE;
-  const markEvolved = markPaths ? markPaths.map((d) => evolvePath(gateDraw, d)) : [];
+  const markEvolved = markPaths
+    ? markPaths.map((d) => evolvePath(gateDraw, d))
+    : [];
   const mono = scene.mono === true;
   const accent = scene.accent ?? (mono ? "#FFFFFF" : "#2563EB");
   const endBg = scene.endBg ?? (mono ? "#141414" : "#0F172A");
@@ -116,7 +141,8 @@ const LockupOutro: React.FC<{
   const leadPillText = mono ? "#2B2B2B" : "#1E293B";
   const creditColor = mono ? "#BDBDBD" : "#CBD5E1";
   const subtitleColor = mono ? "#9A9A9A" : "#94A3B8";
-  const pillBorder = scene.accent || mono ? hexToRgba(accent, 0.34) : "rgba(96,165,250,0.34)";
+  const pillBorder =
+    scene.accent || mono ? hexToRgba(accent, 0.34) : "rgba(96,165,250,0.34)";
   const pillMarkColor = scene.accent || mono ? "#FFFFFF" : "#60A5FA";
   const glowAlpha = mono ? 0.1 : 0.28;
   const bloomAlpha = mono ? 0.3 : 0.55;
@@ -237,7 +263,14 @@ const LockupOutro: React.FC<{
                 ) : (
                   <svg width="24" height="24" viewBox={markViewBox} fill="none">
                     {strokePaths.map((d) => (
-                      <path key={d} d={d} stroke={leadMarkStroke} strokeWidth={15 * strokeUnit} strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        key={d}
+                        d={d}
+                        stroke={leadMarkStroke}
+                        strokeWidth={15 * strokeUnit}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     ))}
                   </svg>
                 )}
@@ -270,8 +303,7 @@ const LockupOutro: React.FC<{
             style={{
               position: "absolute",
               inset: 0,
-              background:
-                `radial-gradient(circle at 50% 48%, ${hexToRgba(accent, glowAlpha)} 0%, ${hexToRgba(endBg, 0)} 64%)`,
+              background: `radial-gradient(circle at 50% 48%, ${hexToRgba(accent, glowAlpha)} 0%, ${hexToRgba(endBg, 0)} 64%)`,
               pointerEvents: "none",
             }}
           />
@@ -299,7 +331,9 @@ const LockupOutro: React.FC<{
               textTransform: "uppercase",
             }}
           >
-            {hasLeadLockup ? <BrandMark size={26} color={pillMarkColor} strokeWidth={8} /> : null}
+            {hasLeadLockup ? (
+              <BrandMark size={26} color={pillMarkColor} strokeWidth={8} />
+            ) : null}
             <span>{creditText}</span>
           </div>
 
@@ -315,10 +349,28 @@ const LockupOutro: React.FC<{
           >
             {/* Filled mark (markPaths) or stroke mark (markStrokes / demo "A"), drawn in sync */}
             {markPaths ? (
-              <svg width="124" height="124" viewBox={markViewBox} fill="none" overflow="visible">
+              <svg
+                width="124"
+                height="124"
+                viewBox={markViewBox}
+                fill="none"
+                overflow="visible"
+              >
                 <defs>
-                  <filter id="brand-mark-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="0" dy="0" stdDeviation={markVbW * 0.05} floodColor={accent} floodOpacity={bloomAlpha} />
+                  <filter
+                    id="brand-mark-bloom"
+                    x="-30%"
+                    y="-30%"
+                    width="160%"
+                    height="160%"
+                  >
+                    <feDropShadow
+                      dx="0"
+                      dy="0"
+                      stdDeviation={markVbW * 0.05}
+                      floodColor={accent}
+                      floodOpacity={bloomAlpha}
+                    />
                   </filter>
                 </defs>
                 <g filter="url(#brand-mark-bloom)">
@@ -340,8 +392,20 @@ const LockupOutro: React.FC<{
             ) : (
               <svg width="124" height="124" viewBox={markViewBox} fill="none">
                 <defs>
-                  <filter id="stroke-mark-bloom" x="-30%" y="-30%" width="160%" height="160%">
-                    <feDropShadow dx="0" dy="0" stdDeviation={7 * strokeUnit} floodColor={accent} floodOpacity={bloomAlpha} />
+                  <filter
+                    id="stroke-mark-bloom"
+                    x="-30%"
+                    y="-30%"
+                    width="160%"
+                    height="160%"
+                  >
+                    <feDropShadow
+                      dx="0"
+                      dy="0"
+                      stdDeviation={7 * strokeUnit}
+                      floodColor={accent}
+                      floodOpacity={bloomAlpha}
+                    />
                   </filter>
                 </defs>
                 <g filter="url(#stroke-mark-bloom)">
@@ -369,7 +433,10 @@ const LockupOutro: React.FC<{
                 whiteSpace: "nowrap",
                 opacity: lockupReveal,
                 transform: `translateX(${(1 - lockupReveal) * -22}px)`,
-                fontFamily: scene.wordmarkFont === "display" ? DISPLAY_FONT : ROUNDED_FONT,
+                fontFamily:
+                  scene.wordmarkFont === "display"
+                    ? DISPLAY_FONT
+                    : ROUNDED_FONT,
                 fontSize: isCompact ? 64 : 80,
                 fontWeight: 700,
                 letterSpacing: "-0.025em",

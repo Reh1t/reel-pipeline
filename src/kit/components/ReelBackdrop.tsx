@@ -86,7 +86,12 @@ export const ReelBackdrop: React.FC<{
               opacity: palette.isLight ? 0.22 : 0.16,
             }}
           >
-            <Rect width={46} height={46} cornerRadius={10} fill={palette.accent} />
+            <Rect
+              width={46}
+              height={46}
+              cornerRadius={10}
+              fill={palette.accent}
+            />
           </div>
           <div
             style={{

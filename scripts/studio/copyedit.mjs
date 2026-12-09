@@ -11,8 +11,19 @@
  * id and only `say` is replaced. The model call is injected (`llm`), so the gate is unit-tested.
  */
 import { cleanText } from "./compose.mjs";
-import { budgetGap, copyBudget, copyLint, narrationSec, words } from "./copy.mjs";
-import { checkStoryboard, coreProblems, findNumbers, numberSourced } from "./storyboard.mjs";
+import {
+  budgetGap,
+  copyBudget,
+  copyLint,
+  narrationSec,
+  words,
+} from "./copy.mjs";
+import {
+  checkStoryboard,
+  coreProblems,
+  findNumbers,
+  numberSourced,
+} from "./storyboard.mjs";
 import { styleBrief } from "./style.mjs";
 
 const FACT_CHARS = 2000;
@@ -43,18 +54,29 @@ Output JSON only: {"scenes": [{"id": 1, "say": "..."}]}, one entry per scene, sa
 
 /** Budgets for this storyboard: the reference's style brief + the story's target length. */
 export function budgetFor(sb, ref) {
-  return copyBudget(styleBrief(ref), Number(sb?.story?.targetSec) || ref?.duration_sec || 0, {
-    scenes: (sb?.scenes || []).length,
-    cta: sb?.story?.cta,
-  });
+  return copyBudget(
+    styleBrief(ref),
+    Number(sb?.story?.targetSec) || ref?.duration_sec || 0,
+    {
+      scenes: (sb?.scenes || []).length,
+      cta: sb?.story?.cta,
+    },
+  );
 }
 
 /** Spoken numbers the research doesn't contain (as written or as a human-unit rounding). */
 export function unsourcedNumbers(sb, sources = {}) {
   if (!Object.keys(sources).length) return [];
-  const research = Object.values(sources).join("\n").toLowerCase().replace(/,/g, "");
+  const research = Object.values(sources)
+    .join("\n")
+    .toLowerCase()
+    .replace(/,/g, "");
   const said = (sb?.scenes || []).flatMap((s) => findNumbers(s.say));
-  return [...new Set(said.filter((n) => !numberSourced(n, research)).map((n) => n.digits))];
+  return [
+    ...new Set(
+      said.filter((n) => !numberSourced(n, research)).map((n) => n.digits),
+    ),
+  ];
 }
 
 /** What the gate measures. */
@@ -85,13 +107,25 @@ export function judgeCopyEdit(original, edited, ctx = {}) {
   const before = copyMetrics(original, ctx);
   const after = copyMetrics(edited, ctx);
   const reasons = [];
-  if (after.errors > before.errors) reasons.push(`storyboard errors went up (${before.errors} → ${after.errors})`);
-  if (after.core > before.core) reasons.push(`core-promise problems went up (${before.core} → ${after.core})`);
-  if (after.gap > before.gap) reasons.push(`further from the budget (${before.gap} → ${after.gap} words over)`);
-  if (after.lint > before.lint) reasons.push(`more copy problems (${before.lint} → ${after.lint})`);
+  if (after.errors > before.errors)
+    reasons.push(
+      `storyboard errors went up (${before.errors} → ${after.errors})`,
+    );
+  if (after.core > before.core)
+    reasons.push(
+      `core-promise problems went up (${before.core} → ${after.core})`,
+    );
+  if (after.gap > before.gap)
+    reasons.push(
+      `further from the budget (${before.gap} → ${after.gap} words over)`,
+    );
+  if (after.lint > before.lint)
+    reasons.push(`more copy problems (${before.lint} → ${after.lint})`);
   const added = after.unsourced.filter((n) => !before.unsourced.includes(n));
-  if (added.length) reasons.push(`new numbers not in the research: ${added.join(", ")}`);
-  if (!reasons.length && after.gap === before.gap && after.lint === before.lint) reasons.push("no measurable improvement");
+  if (added.length)
+    reasons.push(`new numbers not in the research: ${added.join(", ")}`);
+  if (!reasons.length && after.gap === before.gap && after.lint === before.lint)
+    reasons.push("no measurable improvement");
   return { accept: reasons.length === 0, reasons, before, after };
 }
 
@@ -100,14 +134,21 @@ export function applyCopy(sb, edit) {
   const out = structuredClone(sb);
   const lines = Array.isArray(edit) ? edit : edit?.scenes;
   if (!Array.isArray(lines)) throw new Error("the editor returned no scenes");
-  const byId = new Map(lines.filter((l) => l && typeof l.say === "string" && l.say.trim()).map((l) => [Number(l.id), cleanText(l.say.trim())]));
-  for (const s of out.scenes) if (byId.has(Number(s.id))) s.say = byId.get(Number(s.id));
+  const byId = new Map(
+    lines
+      .filter((l) => l && typeof l.say === "string" && l.say.trim())
+      .map((l) => [Number(l.id), cleanText(l.say.trim())]),
+  );
+  for (const s of out.scenes)
+    if (byId.has(Number(s.id))) s.say = byId.get(Number(s.id));
   return out;
 }
 
 export function parseJSON(raw) {
   if (raw && typeof raw === "object") return raw;
-  const t = String(raw || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const t = String(raw || "")
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .trim();
   const m = t.match(/[[{][\s\S]*[\]}]/);
   return JSON.parse(m ? m[0] : t);
 }
@@ -119,26 +160,43 @@ function factsFor(sb, sources) {
     ...(f.features || []).map((x) => `Feature: ${x.name}: ${x.detail}`),
     ...(f.proofPoints || []).map((x) => `Proof: ${x.claim}`),
   ];
-  const pages = Object.entries(sources).map(([id, text]) => `[${id}]\n${String(text).slice(0, FACT_CHARS)}`);
+  const pages = Object.entries(sources).map(
+    ([id, text]) => `[${id}]\n${String(text).slice(0, FACT_CHARS)}`,
+  );
   return `${lines.join("\n")}\n\n${pages.join("\n\n")}`;
 }
 
 /** What the editor is told when its last edit failed the gate: why, its rejected lines, and what was wrong in them. */
 export function rejectionText(failure) {
   if (!failure) return "";
-  const lines = failure.lines ? `\nYour rejected lines (keep what was good, fix what is listed):\n${JSON.stringify(failure.lines, null, 1)}` : "";
-  const found = failure.found?.length ? `\nProblems found in your rejected lines:\n- ${failure.found.join("\n- ")}` : "";
+  const lines = failure.lines
+    ? `\nYour rejected lines (keep what was good, fix what is listed):\n${JSON.stringify(failure.lines, null, 1)}`
+    : "";
+  const found = failure.found?.length
+    ? `\nProblems found in your rejected lines:\n- ${failure.found.join("\n- ")}`
+    : "";
   return `YOUR LAST EDIT WAS REJECTED because:\n- ${failure.reasons.join("\n- ")}${lines}${found}\nEvery number must be one the FACTS contain (only its units may change). Keep the core scenes carrying the core promise, and the closer repeating it.`;
 }
 
-export function editorMessage(sb, { sources = {}, budget, problems = [], feedback = "", rejected = null }) {
+export function editorMessage(
+  sb,
+  { sources = {}, budget, problems = [], feedback = "", rejected = null },
+) {
   const st = sb.story || {};
-  const scenes = (sb.scenes || []).map((s) => ({ id: s.id, role: s.role || "", shows: s.shows || "", say: s.say, words: words(s.say) }));
+  const scenes = (sb.scenes || []).map((s) => ({
+    id: s.id,
+    role: s.role || "",
+    shows: s.shows || "",
+    say: s.say,
+    words: words(s.say),
+  }));
   return [
     `CORE PROMISE: ${st.corePromise || st.message || ""}`,
     `CALL TO ACTION: ${st.cta || ""}`,
     `BUDGET: ${scenes.length} lines; about ${budget.wordsPerScene} words per line, never more than ${budget.maxWords}; hook at most ${budget.hookMaxWords} words; closer at most ${budget.closerMaxWords} words including the call to action; about ${budget.totalWords} words in total (${Math.round(budget.minSec)}–${Math.round(budget.maxSec)} s of narration). Now: ${scenes.reduce((n, s) => n + s.words, 0)} words, about ${narrationSec(sb)} s.`,
-    feedback ? `THE USER'S CHANGE REQUESTS (already applied; keep them applied):\n${feedback}` : "",
+    feedback
+      ? `THE USER'S CHANGE REQUESTS (already applied; keep them applied):\n${feedback}`
+      : "",
     `FACTS:\n${factsFor(sb, sources)}`,
     `CURRENT LINES:\n${JSON.stringify(scenes, null, 1)}`,
     problems.length ? `PROBLEMS TO FIX:\n- ${problems.join("\n- ")}` : "",
@@ -155,31 +213,65 @@ export function editorMessage(sb, { sources = {}, budget, problems = [], feedbac
  * Returns the storyboard to keep (the original when no edit passed) and every attempt's verdict.
  * @param llm async (system, prompt) => model text (or parsed object)
  */
-export async function copyEditPass(sb, { sources = {}, ref = null, llm, log = () => {}, rounds = 2, retries = 1, feedback = "" } = {}) {
+export async function copyEditPass(
+  sb,
+  {
+    sources = {},
+    ref = null,
+    llm,
+    log = () => {},
+    rounds = 2,
+    retries = 1,
+    feedback = "",
+  } = {},
+) {
   let best = sb;
   let retriesLeft = retries;
   let rejected = null;
   const history = [];
-  for (let r = 1; r <= rounds; ) {
+  for (let r = 1; r <= rounds;) {
     const budget = budgetFor(best, ref);
     const lint = copyLint(best, budget);
     if (!lint.length) {
-      if (r === 1 && !history.length) log("[copy] the lines are within budget; no copy edit needed");
+      if (r === 1 && !history.length)
+        log("[copy] the lines are within budget; no copy edit needed");
       break;
     }
     const problems = [...lint.map((p) => p.message), ...coreProblems(best)];
-    log(`[copy] ${rejected ? "retry" : `round ${r}`}: ${lint.length} copy problem(s), ${narrationSec(best)} s for a ${budget.targetSec} s target; asking the editor…`);
+    log(
+      `[copy] ${rejected ? "retry" : `round ${r}`}: ${lint.length} copy problem(s), ${narrationSec(best)} s for a ${budget.targetSec} s target; asking the editor…`,
+    );
     let edited;
     try {
-      edited = applyCopy(best, parseJSON(await llm(EDITOR_SYSTEM, editorMessage(best, { sources, budget, problems, feedback, rejected }))));
+      edited = applyCopy(
+        best,
+        parseJSON(
+          await llm(
+            EDITOR_SYSTEM,
+            editorMessage(best, {
+              sources,
+              budget,
+              problems,
+              feedback,
+              rejected,
+            }),
+          ),
+        ),
+      );
     } catch (err) {
       history.push({ accept: false, reasons: [`edit failed: ${err.message}`] });
       if (retriesLeft-- > 0) {
         log(`[copy] the edit failed (${err.message}); retrying once`);
-        rejected = { reasons: [`your answer could not be used (${err.message}); return JSON {"scenes": [{"id": 1, "say": "..."}]}`] };
+        rejected = {
+          reasons: [
+            `your answer could not be used (${err.message}); return JSON {"scenes": [{"id": 1, "say": "..."}]}`,
+          ],
+        };
         continue;
       }
-      log(`[copy] WARN: the copy edit failed (${err.message}); keeping the lines as they are`);
+      log(
+        `[copy] WARN: the copy edit failed (${err.message}); keeping the lines as they are`,
+      );
       break;
     }
     const verdict = judgeCopyEdit(best, edited, { sources, ref });
@@ -187,21 +279,35 @@ export async function copyEditPass(sb, { sources = {}, ref = null, llm, log = ()
     const { before: a, after: b } = verdict;
     if (!verdict.accept) {
       if (retriesLeft-- > 0) {
-        log(`[copy] edit rejected (${verdict.reasons.join("; ")}); retrying once with the failures`);
+        log(
+          `[copy] edit rejected (${verdict.reasons.join("; ")}); retrying once with the failures`,
+        );
         rejected = {
           reasons: verdict.reasons,
           lines: edited.scenes.map((s) => ({ id: s.id, say: s.say })),
-          found: [...b.errorList, ...b.coreList, ...b.problems, ...b.unsourced.map((n) => `"${n}" is not in the FACTS`)],
+          found: [
+            ...b.errorList,
+            ...b.coreList,
+            ...b.problems,
+            ...b.unsourced.map((n) => `"${n}" is not in the FACTS`),
+          ],
         };
         continue;
       }
       log(`[copy] kept the previous lines: ${verdict.reasons.join("; ")}`);
       break;
     }
-    log(`[copy] kept the edit: ${a.words} → ${b.words} words, ~${a.estSec} → ~${b.estSec} s, ${a.lint} → ${b.lint} copy problem(s)`);
+    log(
+      `[copy] kept the edit: ${a.words} → ${b.words} words, ~${a.estSec} → ~${b.estSec} s, ${a.lint} → ${b.lint} copy problem(s)`,
+    );
     best = edited;
     rejected = null;
     r++;
   }
-  return { storyboard: best, original: sb, accepted: best !== sb, rounds: history };
+  return {
+    storyboard: best,
+    original: sb,
+    accepted: best !== sb,
+    rounds: history,
+  };
 }

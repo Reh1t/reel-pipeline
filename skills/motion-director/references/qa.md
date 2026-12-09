@@ -22,8 +22,8 @@ Put them in one contact sheet and look at the sequence: do neighbouring beats di
 ## 2. Measured (step 7)
 
 ```
-.venv/Scripts/python.exe scripts/refs/breakdown.py out/films/<slug>/<slug>.mp4 qa/runs/<slug>
-.venv/Scripts/python.exe scripts/qa/check.py qa/runs/<slug>/summary.json --targets qa/motion-targets.json --profile <standard|dense>
+.venv/Scripts/python.exe scripts/refs/breakdown.py out/films/<slug>/<slug>.mp4 out/qa/runs/<slug>
+.venv/Scripts/python.exe scripts/qa/check.py out/qa/runs/<slug>/summary.json --targets qa/motion-targets.json --profile <standard|dense>
 ```
 
 | Check | Target | Why |
@@ -42,14 +42,14 @@ picture, one prop per line (mixed-media chapters, editorial-poster). Accent dens
 dense film gets its accents from cuts, the standard one from actions and SFX. A continuous-world film has few
 detected cuts by design, so judge its pace on rubric point 16, not on `avg_shot_sec`.
 
-Also look at `qa/runs/<slug>/contact.jpg` (the whole film at a glance) and the `motion_10hz` curve in
+Also look at `out/qa/runs/<slug>/contact.jpg` (the whole film at a glance) and the `motion_10hz` curve in
 summary.json: motion should pulse (peaks on actions and transitions, low but non-zero during holds),
 not sit flat or spike randomly.
 
 Then the viewer's view (from the `video-director` skill):
 
 ```
-.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py out/films/<slug>/<slug>.mp4 --out qa/runs/<slug>/viewer --times 0,2.5,5.5
+.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py out/films/<slug>/<slug>.mp4 --out out/qa/runs/<slug>/viewer --times 0,2.5,5.5
 ```
 
 - `hook_sheet.jpg` (0–3 s every 0.5 s, phone size): with no sound, is the tension clear by 1.5 s? Is frame 0
@@ -66,8 +66,8 @@ Then the viewer's view (from the `video-director` skill):
 Social platforms re-encode at about 1 Mbps. Simulate it and look at the phone sheet again:
 
 ```
-ffmpeg -i out/films/<slug>/<slug>.mp4 -c:v libx264 -b:v 1M -maxrate 1M -bufsize 2M -c:a copy qa/runs/<slug>/ig.mp4
-.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py qa/runs/<slug>/ig.mp4 --out qa/runs/<slug>/ig
+ffmpeg -i out/films/<slug>/<slug>.mp4 -c:v libx264 -b:v 1M -maxrate 1M -bufsize 2M -c:a copy out/qa/runs/<slug>/ig.mp4
+.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py out/qa/runs/<slug>/ig.mp4 --out out/qa/runs/<slug>/ig
 ```
 
 Small text furniture (page numbers, labels, tiny captions), thin lines, grain and screenshots die first. Anything
@@ -95,7 +95,7 @@ an empty WebGL canvas). Every contact sheet and strip you score comes from the `
 The first cut is never the film. Do at least **two motion passes** on a half-size render:
 
 1. For every join and every key action, make a strip of consecutive frames:
-   `.venv/Scripts/python.exe scripts/motion/strip.py out/films/<slug>/draft.mp4 qa/runs/<slug>/join-3.jpg --at <s> --len 24 --step 2`
+   `.venv/Scripts/python.exe scripts/motion/strip.py out/films/<slug>/draft.mp4 out/qa/runs/<slug>/join-3.jpg --at <s> --len 24 --step 2`
 2. Look at each strip for a pop (something jumps or appears in one frame), a dead stop, a hard start from
    rest, the old scene left around the new one, text cut by a mask, an empty frame at the switch.
 3. Check every row of the treatment's **motion spec** on its strip: start and end within 2 frames, the same
@@ -115,7 +115,7 @@ quarter, an ease-in; symmetric, in-out; equal steps, linear. It passes the end a
 | even steps where it should settle | linear or in-out on an entrance | `EASE.out` |
 | a stagger that drags | per-item gap on a big group | fix the total (motion-system §5) |
 
-Change one cause per round and keep each round's strips (`qa/runs/<slug>/pass-N/`), so the report can show
+Change one cause per round and keep each round's strips (`out/qa/runs/<slug>/pass-N/`), so the report can show
 progress. After five rounds with no progress on a row, stop and report it with its numbers and the reason.
 Never drop a row or loosen a check without saying so.
 

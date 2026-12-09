@@ -18,7 +18,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { findObject } from "./library.mjs";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
-import { loadFootage, loadProject, loadSources, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
+import {
+  loadFootage,
+  loadProject,
+  loadSources,
+  projectDir,
+  readJSON,
+  ROOT,
+  writeJSON,
+} from "./project.mjs";
 import { avoidHits, footageProblems } from "./storyboard.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
@@ -30,9 +38,14 @@ const EXAMPLE_ORDER = ["spacefs.json", "supermemory.json", "duolingo.json"];
 export function sceneExamples() {
   const dir = path.join(ROOT, "examples");
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".json"));
-  const first = [...files.filter((f) => f.endsWith("-gold.json")).sort(), ...EXAMPLE_ORDER];
+  const first = [
+    ...files.filter((f) => f.endsWith("-gold.json")).sort(),
+    ...EXAMPLE_ORDER,
+  ];
   // A product's own demo script (spacefs-metaphor-*) is not a neutral shape example.
-  const others = files.filter((f) => !first.includes(f) && !f.startsWith("spacefs-metaphor"));
+  const others = files.filter(
+    (f) => !first.includes(f) && !f.startsWith("spacefs-metaphor"),
+  );
   const out = {};
   for (const f of [...first, ...others]) {
     const p = path.join(dir, f);
@@ -44,8 +57,12 @@ export function sceneExamples() {
       }
     }
   }
-  const extra = readJSON(path.join(ROOT, "scripts", "studio", "scene-examples.json"), {});
-  for (const [type, s] of Object.entries(extra)) if (!type.startsWith("_") && !out[type]) out[type] = s;
+  const extra = readJSON(
+    path.join(ROOT, "scripts", "studio", "scene-examples.json"),
+    {},
+  );
+  for (const [type, s] of Object.entries(extra))
+    if (!type.startsWith("_") && !out[type]) out[type] = s;
   return out;
 }
 
@@ -53,7 +70,13 @@ export function sceneExamples() {
 export function unbuildable(sb, examples) {
   const known = new Set(CATALOG.scenes.map((s) => s.id));
   return (sb.scenes || [])
-    .filter((s) => s.scene === "new" || s.fit === "new" || !known.has(s.scene) || !examples[s.scene])
+    .filter(
+      (s) =>
+        s.scene === "new" ||
+        s.fit === "new" ||
+        !known.has(s.scene) ||
+        !examples[s.scene],
+    )
     .map((s) => ({ id: s.id, scene: s.scene, need: s.newSceneNeed || "" }));
 }
 
@@ -63,7 +86,9 @@ export function renameAssets(value, prefix) {
   const walk = (v) => {
     if (Array.isArray(v)) return v.map(walk);
     if (!v || typeof v !== "object") return v;
-    const out = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+    const out = Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [k, walk(x)]),
+    );
     if (typeof out.outName === "string") out.outName = `${prefix}-${++n}`;
     return out;
   };
@@ -71,7 +96,11 @@ export function renameAssets(value, prefix) {
 }
 
 async function ollama(model, system, prompt) {
-  const t = await generate(model, system, prompt, { temperature: 0.3, numPredict: 4000, numCtx: 16384 });
+  const t = await generate(model, system, prompt, {
+    temperature: 0.3,
+    numPredict: 4000,
+    numCtx: 16384,
+  });
   const m = t.match(/{[sS]*}/);
   return JSON.parse(m ? m[0] : t);
 }
@@ -108,9 +137,41 @@ export function factsText(sb, sources) {
 
 // Keys that are not text on screen (art prompts, ids, styling, timing).
 export const NOT_ON_SCREEN = new Set([
-  "type", "say", "prompt", "imagePrompt", "outName", "seed", "steps", "frames", "width", "height", "loopMode", "slowMo",
-  "emotion", "pauseAfterSec", "transition", "camera", "mode", "variant", "color", "icon", "id", "kind", "markPaths", "markStrokes",
-  "markViewBox", "wordmarkFont", "endBg", "accent", "dockBg", "src", "surface", "stripColors", "headHues", "side", "stores",
+  "type",
+  "say",
+  "prompt",
+  "imagePrompt",
+  "outName",
+  "seed",
+  "steps",
+  "frames",
+  "width",
+  "height",
+  "loopMode",
+  "slowMo",
+  "emotion",
+  "pauseAfterSec",
+  "transition",
+  "camera",
+  "mode",
+  "variant",
+  "color",
+  "icon",
+  "id",
+  "kind",
+  "markPaths",
+  "markStrokes",
+  "markViewBox",
+  "wordmarkFont",
+  "endBg",
+  "accent",
+  "dockBg",
+  "src",
+  "surface",
+  "stripColors",
+  "headHues",
+  "side",
+  "stores",
 ]);
 
 /** Every string the viewer will read in a scene, as [key, text]. */
@@ -118,7 +179,8 @@ export function onScreenText(value, key = "") {
   if (NOT_ON_SCREEN.has(key)) return [];
   if (typeof value === "string") return [[key, value]];
   if (Array.isArray(value)) return value.flatMap((v) => onScreenText(v, key));
-  if (value && typeof value === "object") return Object.entries(value).flatMap(([k, v]) => onScreenText(v, k));
+  if (value && typeof value === "object")
+    return Object.entries(value).flatMap(([k, v]) => onScreenText(v, k));
   return [];
 }
 
@@ -127,9 +189,14 @@ let foreign;
 export function foreignTerms() {
   if (!foreign) {
     const names = new Set();
-    for (const f of fs.readdirSync(path.join(ROOT, "examples")).filter((x) => x.endsWith(".json"))) {
+    for (const f of fs
+      .readdirSync(path.join(ROOT, "examples"))
+      .filter((x) => x.endsWith(".json"))) {
       const brand = readJSON(path.join(ROOT, "examples", f))?.brand;
-      for (const n of [brand?.name, ...(Array.isArray(brand?.aliases) ? brand.aliases : [])]) {
+      for (const n of [
+        brand?.name,
+        ...(Array.isArray(brand?.aliases) ? brand.aliases : []),
+      ]) {
         if (typeof n === "string" && n.length > 2) names.add(n.toLowerCase());
       }
     }
@@ -140,13 +207,22 @@ export function foreignTerms() {
 
 /** The model sometimes returns UTF-8 punctuation read as Windows-1252 ("â€”" for "—"). */
 const MOJIBAKE = [
-  ["â€”", "—"], ["â€“", "–"], ["â€™", "’"],
-  ["â€œ", "“"], ["â€", "”"], ["Â·", "·"], ["Â ", " "],
+  ["â€”", "—"],
+  ["â€“", "–"],
+  ["â€™", "’"],
+  ["â€œ", "“"],
+  ["â€", "”"],
+  ["Â·", "·"],
+  ["Â ", " "],
 ];
 export function cleanText(v) {
-  if (typeof v === "string") return MOJIBAKE.reduce((t, [bad, good]) => t.split(bad).join(good), v);
+  if (typeof v === "string")
+    return MOJIBAKE.reduce((t, [bad, good]) => t.split(bad).join(good), v);
   if (Array.isArray(v)) return v.map(cleanText);
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cleanText(x)]));
+  if (v && typeof v === "object")
+    return Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [k, cleanText(x)]),
+    );
   return v;
 }
 
@@ -157,39 +233,75 @@ export function cleanText(v) {
 export function factProblems(scene, example, researchText) {
   const research = researchText.toLowerCase().replace(/,/g, "");
   // Words this product's own voice line and research use (rough stems: "copied" ~ "copying").
-  const stem = (w) => w.replace(/(ies|ied)$/, "y").replace(/(ing|ed|es|s)$/, "").slice(0, 5);
-  const ownWords = new Set(`${scene.say || ""} ${research}`.toLowerCase().match(/[a-z]{3,}/g)?.map(stem) || []);
+  const stem = (w) =>
+    w
+      .replace(/(ies|ied)$/, "y")
+      .replace(/(ing|ed|es|s)$/, "")
+      .slice(0, 5);
+  const ownWords = new Set(
+    `${scene.say || ""} ${research}`
+      .toLowerCase()
+      .match(/[a-z]{3,}/g)
+      ?.map(stem) || [],
+  );
   const backed = (t) => {
     const ws = t.toLowerCase().match(/[a-z]{3,}/g) || [];
     return ws.length > 0 && ws.every((w) => ownWords.has(stem(w)));
   };
-  const exampleText = new Set(onScreenText(example).map(([, t]) => t.trim().toLowerCase()));
+  const exampleText = new Set(
+    onScreenText(example).map(([, t]) => t.trim().toLowerCase()),
+  );
   const problems = [];
   for (const [key, text] of onScreenText(scene)) {
     const t = text.trim();
-    if (t.length > 3 && !commonWord(t) && exampleText.has(t.toLowerCase()) && !research.includes(t.toLowerCase().replace(/,/g, "")) && !backed(t)) {
-      problems.push(`"${t}" (${key}) is copied from the example, not about this product`);
+    if (
+      t.length > 3 &&
+      !commonWord(t) &&
+      exampleText.has(t.toLowerCase()) &&
+      !research.includes(t.toLowerCase().replace(/,/g, "")) &&
+      !backed(t)
+    ) {
+      problems.push(
+        `"${t}" (${key}) is copied from the example, not about this product`,
+      );
       continue;
     }
     for (const term of foreignTerms()) {
-      if (new RegExp(`\\b${term.replace(/[^a-z0-9]/g, ".?")}`, "i").test(t) && !research.includes(term)) {
-        problems.push(`"${t}" (${key}) mentions "${term}", which belongs to another product or person`);
+      if (
+        new RegExp(`\\b${term.replace(/[^a-z0-9]/g, ".?")}`, "i").test(t) &&
+        !research.includes(term)
+      ) {
+        problems.push(
+          `"${t}" (${key}) mentions "${term}", which belongs to another product or person`,
+        );
         break;
       }
     }
     // Numbers that stand alone ("48.6 GB", "10x"), not digits inside names like "dataset_v1.png" or "agent-2".
-    for (const m of t.matchAll(/(?<![\w.-])(\d[\d,]*(?:\.\d+)?)([kmb])?(?!\d)/gi)) {
+    for (const m of t.matchAll(
+      /(?<![\w.-])(\d[\d,]*(?:\.\d+)?)([kmb])?(?!\d)/gi,
+    )) {
       const n = m[1];
       const digits = n.replace(/,/g, "");
       if (m[2] && roundedFromResearch(Number(digits), m[2], research)) continue;
-      if (!hasNumber(research, digits)) problems.push(`"${n}" in "${t}" (${key}) is not in the research`);
+      if (!hasNumber(research, digits))
+        problems.push(`"${n}" in "${t}" (${key}) is not in the research`);
     }
     // Commands ("$ space mount …") and code lines must come from the docs: their first two words must appear there.
     const isCommand = /^\$\s+\S/.test(t);
     const isCode = key === "code" && !/^\s*(>|#|\/\/)/.test(t);
     if (isCommand || isCode) {
-      const words = t.replace(/^\$\s+/, "").trim().split(/\s+/).slice(0, 2).join(" ").toLowerCase();
-      if (words && !research.includes(words)) problems.push(`code "${t}" is not in the research (use commands from the docs)`);
+      const words = t
+        .replace(/^\$\s+/, "")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .join(" ")
+        .toLowerCase();
+      if (words && !research.includes(words))
+        problems.push(
+          `code "${t}" is not in the research (use commands from the docs)`,
+        );
     }
   }
   return problems;
@@ -201,7 +313,9 @@ const commonWord = (t) => /^[A-Za-z]+$/.test(t) && t.length < 12;
 /** "498k" is sourced when the research has a number that rounds to it (498,213). */
 function roundedFromResearch(n, suffix, research) {
   const scale = { k: 1e3, m: 1e6, b: 1e9 }[suffix.toLowerCase()];
-  return (research.match(/\d+(?:\.\d+)?/g) || []).some((x) => Math.abs(Number(x) / scale - n) / n < 0.02);
+  return (research.match(/\d+(?:\.\d+)?/g) || []).some(
+    (x) => Math.abs(Number(x) / scale - n) / n < 0.02,
+  );
 }
 
 /** Paths of code/command lines that aren't in the research (same rule as factProblems). */
@@ -209,12 +323,21 @@ export function badCodePaths(scene, researchText) {
   const research = researchText.toLowerCase().replace(/,/g, "");
   return screenLeaves(scene)
     .filter(([p, text]) => {
-      const key = p.split(".").filter((x) => !/^\d+$/.test(x)).pop();
+      const key = p
+        .split(".")
+        .filter((x) => !/^\d+$/.test(x))
+        .pop();
       const t = text.trim();
       const isCommand = /^\$\s+\S/.test(t);
       const isCode = key === "code" && !/^\s*(>|#|\/\/)/.test(t);
       if (!isCommand && !isCode) return false;
-      const words = t.replace(/^\$\s+/, "").trim().split(/\s+/).slice(0, 2).join(" ").toLowerCase();
+      const words = t
+        .replace(/^\$\s+/, "")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .join(" ")
+        .toLowerCase();
       return Boolean(words) && !research.includes(words);
     })
     .map(([p]) => p);
@@ -250,7 +373,9 @@ function sceneMessage(scene, example, facts, brandName, problems) {
     `SEE: ${scene.shows}`,
     `PROVE: ${scene.proves}`,
     `FACTS:\n${facts}`,
-    problems?.length ? `YOUR LAST ANSWER FAILED THESE CHECKS; fix them:\n- ${problems.join("\n- ")}` : "",
+    problems?.length
+      ? `YOUR LAST ANSWER FAILED THESE CHECKS; fix them:\n- ${problems.join("\n- ")}`
+      : "",
     "Return the scene JSON now.",
   ]
     .filter(Boolean)
@@ -259,14 +384,20 @@ function sceneMessage(scene, example, facts, brandName, problems) {
 
 /** Product name: the brand in examples/<slug>.json, else the home page title before any " | " or " - ". */
 export function brandNameOf(slug, dir) {
-  const own = readJSON(path.join(ROOT, "examples", `${slug}.json`))?.brand?.name;
+  const own = readJSON(path.join(ROOT, "examples", `${slug}.json`))?.brand
+    ?.name;
   if (own) return own;
   const project = readJSON(path.join(dir, "project.json"), {});
   if (project.brand) return project.brand;
   // Facts given as text: "Acme Ledger is a local-first expense tracker…" → "Acme Ledger".
-  const lead = /^\s*([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})\s+(?:is|helps|lets|makes|turns)\s/.exec(project.product?.info || "");
+  const lead =
+    /^\s*([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})\s+(?:is|helps|lets|makes|turns)\s/.exec(
+      project.product?.info || "",
+    );
   if (lead && !project.product?.url) return lead[1];
-  const title = readJSON(path.join(dir, "research", "index.json"))?.sources?.[0]?.title || "";
+  const title =
+    readJSON(path.join(dir, "research", "index.json"))?.sources?.[0]?.title ||
+    "";
   // "Acme | Tagline", "Acme - Tagline", "Acme is the tagline." → "Acme". Too long to be a name → slug.
   const name = title.split(/\s+[|—–:-]\s+|\s+is\s+|\.\s/)[0].trim();
   return name && name.split(/\s+/).length <= 3 ? name : slug;
@@ -279,27 +410,42 @@ export function brandNameOf(slug, dir) {
  */
 export function brandKit(name) {
   const lower = String(name || "").toLowerCase();
-  const keys = [...new Set([lower.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), lower.replace(/[^a-z0-9]/g, "")])].filter(Boolean);
+  const keys = [
+    ...new Set([
+      lower.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+      lower.replace(/[^a-z0-9]/g, ""),
+    ]),
+  ].filter(Boolean);
   for (const key of keys) {
-    const kit = readJSON(path.join(ROOT, "public", "brands", key, "brand.json"));
+    const kit = readJSON(
+      path.join(ROOT, "public", "brands", key, "brand.json"),
+    );
     if (kit) {
       const accent = kit.colors?.accent?.hex;
       return {
         name,
-        ...(kit.logo && fs.existsSync(path.join(ROOT, "public", kit.logo)) ? { logo: kit.logo, logoAspect: kit.logoAspect ?? 1.18 } : {}),
+        ...(kit.logo && fs.existsSync(path.join(ROOT, "public", kit.logo))
+          ? { logo: kit.logo, logoAspect: kit.logoAspect ?? 1.18 }
+          : {}),
         // A monochrome brand has no colour to lend; the scenes keep their own accent.
         ...(accent && !kit.colors.mono ? { uiAccent: accent } : {}),
         // Used only by scenes asked for tone "brand" and by phone-screen (opt-in).
         ...(kit.colors?.ink?.hex ? { ink: kit.colors.ink.hex } : {}),
-        ...(kit.colors?.background?.hex ? { paper: kit.colors.background.hex } : {}),
+        ...(kit.colors?.background?.hex
+          ? { paper: kit.colors.background.hex }
+          : {}),
         ...(kit.logoKind === "wordmark" ? { logoKind: "wordmark" } : {}),
       };
     }
     const rel = `brands/${key}/logo-mark.svg`;
     const file = path.join(ROOT, "public", rel);
     if (!fs.existsSync(file)) continue;
-    const vb = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(fs.readFileSync(file, "utf8"));
-    const aspect = vb ? Math.round((Number(vb[1]) / Number(vb[2])) * 10000) / 10000 : 1.18;
+    const vb = /viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/.exec(
+      fs.readFileSync(file, "utf8"),
+    );
+    const aspect = vb
+      ? Math.round((Number(vb[1]) / Number(vb[2])) * 10000) / 10000
+      : 1.18;
     return { name, logo: rel, logoAspect: aspect };
   }
   return { name };
@@ -316,7 +462,9 @@ export function topLevel(project, sb, brandName) {
         aspect: "16:9",
         aesthetic: "cloud-os",
         // Voice engine per project: Kokoro (default, fastest) or Chatterbox's built-in voice (more expressive).
-        ...(project.voice === "chatterbox" ? { tts: "chatterbox", voicePrompt: "builtin" } : { tts: "kokoro", voiceSpeaker: "af_heart" }),
+        ...(project.voice === "chatterbox"
+          ? { tts: "chatterbox", voicePrompt: "builtin" }
+          : { tts: "kokoro", voiceSpeaker: "af_heart" }),
         theme: "studio-light",
         accent: brand.uiAccent || "#2563EB",
         autoContrast: false,
@@ -332,51 +480,98 @@ export function topLevel(project, sb, brandName) {
         voiceLeadSec: 0.25,
         sfxMix: "under-voice",
         brand,
-        music: { track: "library/music/space-120bpm.wav", volume: 0.3, duckVolume: 0.11 },
+        music: {
+          track: "library/music/space-120bpm.wav",
+          volume: 0.3,
+          duckVolume: 0.11,
+        },
       };
   // Project opt-ins: captions (true or a caption style) and a music bed from the library.
   const extra = {
-    ...(project.captions ? { showCaptions: true, captionStyle: project.captions === true ? "minimal" : project.captions } : {}),
-    ...(project.music ? { music: { ...(base.music || {}), track: project.music } } : {}),
+    ...(project.captions
+      ? {
+          showCaptions: true,
+          captionStyle:
+            project.captions === true ? "minimal" : project.captions,
+        }
+      : {}),
+    ...(project.music
+      ? { music: { ...(base.music || {}), track: project.music } }
+      : {}),
   };
-  return { title: `${brandName} — ${story.message || "launch"}`.slice(0, 120), ...base, ...extra, aspect: story.format || base.aspect };
+  return {
+    title: `${brandName} — ${story.message || "launch"}`.slice(0, 120),
+    ...base,
+    ...extra,
+    aspect: story.format || base.aspect,
+  };
 }
 
 export function validate(file) {
-  const r = spawnSync(process.execPath, ["scripts/validate-script.mjs", path.relative(ROOT, file)], { cwd: ROOT, encoding: "utf8" });
+  const r = spawnSync(
+    process.execPath,
+    ["scripts/validate-script.mjs", path.relative(ROOT, file)],
+    { cwd: ROOT, encoding: "utf8" },
+  );
   const text = `${r.stdout}\n${r.stderr}`;
-  const errors = text.split("\n").filter((l) => l.trim().startsWith("- ")).map((l) => l.trim().slice(2));
+  const errors = text
+    .split("\n")
+    .filter((l) => l.trim().startsWith("- "))
+    .map((l) => l.trim().slice(2));
   return { ok: r.status === 0, errors };
 }
 
-
 /** What a screen was made for. Editing the voice line doesn't stale it; changing the scene or its visual does. */
-export const screenKey = (s) => `${s.scene}|${String(s.shows || "").trim()}${s.footage ? `|${s.footage}` : ""}`;
+export const screenKey = (s) =>
+  `${s.scene}|${String(s.shows || "").trim()}${s.footage ? `|${s.footage}` : ""}`;
 
 /** Short stable id of a screen's content (art prompts included), so a changed prompt never reuses a cached image. */
-export const contentId = (v) => crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 6);
+export const contentId = (v) =>
+  crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 6);
 
 /** Narration speed of the default voice (measured on SpaceFS lines: 5 words in 2.1 s ≈ 2.4 words/s). */
 export const WORDS_PER_SEC = 2.5;
-export const estSpeechSec = (say) => (String(say || "").match(/[A-Za-z0-9'’]+/g) || []).length / WORDS_PER_SEC;
+export const estSpeechSec = (say) =>
+  (String(say || "").match(/[A-Za-z0-9'’]+/g) || []).length / WORDS_PER_SEC;
 /** Shortest length a scene's fixed timeline works at; a shorter one crashes the renderer (finder-info at 2.7 s did). */
-export const minSecFor = (sceneId) => CATALOG.scenes.find((c) => c.id === sceneId)?.minSec ?? 3.0;
+export const minSecFor = (sceneId) =>
+  CATALOG.scenes.find((c) => c.id === sceneId)?.minSec ?? 3.0;
 /** Seconds the scene will run: voice + pause (voice.py), with the pause raised to reach the scene's minimum. */
 export function sceneSeconds(scene, example) {
   const basePause = Number(scene.pauseAfterSec ?? example?.pauseAfterSec ?? 0);
-  const pause = Math.max(basePause, Math.round((minSecFor(scene.type || scene.scene) - estSpeechSec(scene.say) + 0.2) * 100) / 100);
+  const pause = Math.max(
+    basePause,
+    Math.round(
+      (minSecFor(scene.type || scene.scene) - estSpeechSec(scene.say) + 0.2) *
+        100,
+    ) / 100,
+  );
   return { pause, seconds: estSpeechSec(scene.say) + pause };
 }
 
 /** The final scene object for the renderer: type, the screen content, the approved voice line, example timing. */
 export function buildScene(slug, s, example) {
-  const timing = Object.fromEntries(TIMING_KEYS.filter((k) => example[k] !== undefined).map((k) => [k, example[k]]));
-  const out = { type: s.scene, ...renameAssets(s.screen, `${slug}-${contentId(s.screen)}`), say: s.say, ...timing };
-  const { pause } = sceneSeconds({ type: s.scene, say: s.say, pauseAfterSec: timing.pauseAfterSec }, example);
+  const timing = Object.fromEntries(
+    TIMING_KEYS.filter((k) => example[k] !== undefined).map((k) => [
+      k,
+      example[k],
+    ]),
+  );
+  const out = {
+    type: s.scene,
+    ...renameAssets(s.screen, `${slug}-${contentId(s.screen)}`),
+    say: s.say,
+    ...timing,
+  };
+  const { pause } = sceneSeconds(
+    { type: s.scene, say: s.say, pauseAfterSec: timing.pauseAfterSec },
+    example,
+  );
   if (pause > 0) out.pauseAfterSec = pause;
   if ("showStickers" in out) out.showStickers = false;
   // A voice mood the engine doesn't know ("frustrated") falls back to the script default, never blocks a build.
-  if (out.emotion !== undefined && !VOICE_EMOTIONS.includes(out.emotion)) delete out.emotion;
+  if (out.emotion !== undefined && !VOICE_EMOTIONS.includes(out.emotion))
+    delete out.emotion;
   return out;
 }
 const VOICE_EMOTIONS = ["hyped", "crisp", "story", "suspense", "urgent"];
@@ -385,9 +580,14 @@ const VOICE_EMOTIONS = ["hyped", "crisp", "story", "suspense", "urgent"];
 export function screenLeaves(value, prefix = "", key = "") {
   if (NOT_ON_SCREEN.has(key)) return [];
   if (typeof value === "string") return [[prefix, value]];
-  if (Array.isArray(value)) return value.flatMap((v, i) => screenLeaves(v, prefix ? `${prefix}.${i}` : String(i), key));
+  if (Array.isArray(value))
+    return value.flatMap((v, i) =>
+      screenLeaves(v, prefix ? `${prefix}.${i}` : String(i), key),
+    );
   if (value && typeof value === "object") {
-    return Object.entries(value).flatMap(([k, v]) => screenLeaves(v, prefix ? `${prefix}.${k}` : k, k));
+    return Object.entries(value).flatMap(([k, v]) =>
+      screenLeaves(v, prefix ? `${prefix}.${k}` : k, k),
+    );
   }
   return [];
 }
@@ -395,7 +595,12 @@ export function screenLeaves(value, prefix = "", key = "") {
 /** Scenes that can't get a screen: gaps ("new"), unknown, or with no example. Same rule as unbuildable(). */
 function gapReason(s, examples) {
   const known = new Set(CATALOG.scenes.map((c) => c.id));
-  if (s.scene === "new" || s.fit === "new" || !known.has(s.scene) || !examples[s.scene]) {
+  if (
+    s.scene === "new" ||
+    s.fit === "new" ||
+    !known.has(s.scene) ||
+    !examples[s.scene]
+  ) {
     return `needs a scene we don't have yet${s.newSceneNeed ? ` (${s.newSceneNeed})` : ""}; pick an existing scene or ask for changes`;
   }
   return "";
@@ -409,7 +614,11 @@ export function footageSrc(slug, item) {
   const name = `${item.id.toLowerCase()}-${path.basename(item.file).replace(/[^\w.-]+/g, "-")}`;
   const rel = `build/footage/${slug}/${name}`;
   const dest = path.join(ROOT, "public", rel);
-  if (fs.existsSync(item.abs) && (!fs.existsSync(dest) || fs.statSync(dest).mtimeMs < fs.statSync(item.abs).mtimeMs)) {
+  if (
+    fs.existsSync(item.abs) &&
+    (!fs.existsSync(dest) ||
+      fs.statSync(dest).mtimeMs < fs.statSync(item.abs).mtimeMs)
+  ) {
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(item.abs, dest);
   }
@@ -422,8 +631,13 @@ export function applyAppProject(script, project, brand) {
   if (!app) return script;
   const ends = script.scenes.filter((x) => x.type === "end-card");
   // Light text scenes and closers take the brand's colours (opt-in through the brand kit's ink).
-  if (brand?.ink) for (const x of script.scenes) if (["end-card", "word-swap", "checklist"].includes(x.type)) x.tone = "brand";
-  const closer = ends.filter((x) => x.cta).at(-1) || (script.scenes.at(-1)?.type === "end-card" ? script.scenes.at(-1) : null);
+  if (brand?.ink)
+    for (const x of script.scenes)
+      if (["end-card", "word-swap", "checklist"].includes(x.type))
+        x.tone = "brand";
+  const closer =
+    ends.filter((x) => x.cta).at(-1) ||
+    (script.scenes.at(-1)?.type === "end-card" ? script.scenes.at(-1) : null);
   if (closer && project.stores?.length) closer.stores = [...project.stores];
   return script;
 }
@@ -433,7 +647,8 @@ export function assemble(project, sb, brandName, examples) {
   const script = { ...topLevel(project, sb, brandName), scenes: [] };
   const map = [];
   sb.scenes.forEach((s, i) => {
-    if (gapReason(s, examples) || !s.screen || s.screenKey !== screenKey(s)) return;
+    if (gapReason(s, examples) || !s.screen || s.screenKey !== screenKey(s))
+      return;
     script.scenes.push(buildScene(project.slug, s, examples[s.scene]));
     map.push(i);
   });
@@ -443,7 +658,9 @@ export function assemble(project, sb, brandName, examples) {
   const footage = loadFootage(project.slug);
   script.scenes.forEach((scene, j) => {
     if (scene.type !== "phone-screen") return;
-    const item = footage.find((x) => x.id === String(sb.scenes[map[j]].footage || ""));
+    const item = footage.find(
+      (x) => x.id === String(sb.scenes[map[j]].footage || ""),
+    );
     if (item) scene.src = footageSrc(project.slug, item);
   });
   return { script, map };
@@ -458,7 +675,11 @@ const MATERIAL_WORDS =
 /** The object itself: the first clause of the writer's prompt, minus any material or style words. */
 export function objectSubject(prompt) {
   const first = String(prompt || "").split(",")[0];
-  const clean = first.replace(MATERIAL_WORDS, " ").replace(/\s+/g, " ").trim().replace(/^a (?=[aeiou])/i, "an ");
+  const clean = first
+    .replace(MATERIAL_WORDS, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^a (?=[aeiou])/i, "an ");
   return clean || "a simple rounded object";
 }
 
@@ -481,8 +702,14 @@ export function objectSubject(prompt) {
  * word, never ending on "to"/"and"/"for".
  */
 export function buttonText(text, max = 32, brand = "") {
-  const sentences = String(text).split(/[.!?]/).map((x) => x.trim()).filter(Boolean);
-  const namesOnly = (x) => brand && x.toLowerCase().startsWith(brand.toLowerCase()) && x.split(/\s+/).length <= 6;
+  const sentences = String(text)
+    .split(/[.!?]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const namesOnly = (x) =>
+    brand &&
+    x.toLowerCase().startsWith(brand.toLowerCase()) &&
+    x.split(/\s+/).length <= 6;
   let t = (sentences.find((x) => !namesOnly(x)) || sentences[0] || "").trim();
   if (t.length > max) t = t.slice(0, max + 1).replace(/\s+\S*$/, "");
   const DANGLING = /\s+(to|and|or|for|the|a|an|on|in|with|of|get|your)$/i;
@@ -491,18 +718,28 @@ export function buttonText(text, max = 32, brand = "") {
 }
 
 const TONES = ["mist", "sky", "paper"];
-const REWIND_WORDS = /\b(rewind|revert|undo|restore|roll ?back|go back|back in time|any point in time)/i;
+const REWIND_WORDS =
+  /\b(rewind|revert|undo|restore|roll ?back|go back|back in time|any point in time)/i;
 const LAYOUTS = ["right", "left", "center"];
 const MOTIONS = ["float", "swing", "tilt"];
-const pickOther = (list, want, avoid) => (want && want !== avoid && list.includes(want) ? want : list.find((x) => x !== avoid));
+const pickOther = (list, want, avoid) =>
+  want && want !== avoid && list.includes(want)
+    ? want
+    : list.find((x) => x !== avoid);
 
-export function polish(script, { cta = "", brand = "", useLibrary = true } = {}) {
+export function polish(
+  script,
+  { cta = "", brand = "", useLibrary = true } = {},
+) {
   const scenes = script.scenes;
-  const metaphor = scenes.some((s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor");
+  const metaphor = scenes.some(
+    (s) => CATALOG.scenes.find((c) => c.id === s.type)?.family === "metaphor",
+  );
   let prevTone = "";
   let prevObj = null;
   // Metaphor videos get music arranged to the story (scripts/audio/score.py) instead of a flat loop.
-  if (metaphor && script.music && typeof script.music === "object") script.music.arrange = true;
+  if (metaphor && script.music && typeof script.music === "object")
+    script.music.arrange = true;
   scenes.forEach((s, j) => {
     const last = j === scenes.length - 1;
     if (s.type === "end-card" && brand) s.name = brand;
@@ -511,11 +748,28 @@ export function polish(script, { cta = "", brand = "", useLibrary = true } = {})
     if (s.type === "end-card" && s.cta) s.cta = buttonText(s.cta, 40, brand);
     // The tagline doesn't repeat the button.
     if (s.type === "end-card" && s.cta && s.tagline) {
-      const key = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-      const kept = s.tagline.split(/(?<=[.!?])\s+/).filter((x) => key(x) !== key(s.cta));
+      const key = (x) =>
+        x
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim();
+      const kept = s.tagline
+        .split(/(?<=[.!?])\s+/)
+        .filter((x) => key(x) !== key(s.cta));
       if (kept.length) s.tagline = kept.join(" ").replace(/\.$/, "");
     }
-    if ("tone" in s || ["object-line", "tile-line", "orb-agents", "checklist", "word-swap", "end-card", "file-meter"].includes(s.type)) {
+    if (
+      "tone" in s ||
+      [
+        "object-line",
+        "tile-line",
+        "orb-agents",
+        "checklist",
+        "word-swap",
+        "end-card",
+        "file-meter",
+      ].includes(s.type)
+    ) {
       s.tone = pickOther(TONES, s.tone, prevTone);
       prevTone = s.tone;
     } else {
@@ -534,11 +788,25 @@ export function polish(script, { cta = "", brand = "", useLibrary = true } = {})
         s.objectImage = hit.file;
         delete s.objectAiImage;
       } else {
-        s.objectAiImage = { ...o, prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`, width: 1024, height: 1024, steps: o.steps ?? 6, cutout: true, trim: true };
+        s.objectAiImage = {
+          ...o,
+          prompt: `${objectSubject(o.prompt)}, ${OBJECT_STYLE}`,
+          width: 1024,
+          height: 1024,
+          steps: o.steps ?? 6,
+          cutout: true,
+          trim: true,
+        };
       }
     }
-    if (s.type === "branch-graph" && metaphor && s.zoom === undefined) s.zoom = 1.12;
-    if (s.type === "branch-graph" && s.rewindLabel && !REWIND_WORDS.test(String(s.say || ""))) delete s.rewindLabel;
+    if (s.type === "branch-graph" && metaphor && s.zoom === undefined)
+      s.zoom = 1.12;
+    if (
+      s.type === "branch-graph" &&
+      s.rewindLabel &&
+      !REWIND_WORDS.test(String(s.say || ""))
+    )
+      delete s.rewindLabel;
     // Light metaphor scenes flow into each other (no hard cut to an empty frame).
     if (metaphor) {
       if (j > 0) s.transition = "dissolve";
@@ -546,8 +814,11 @@ export function polish(script, { cta = "", brand = "", useLibrary = true } = {})
     }
     const speech = estSpeechSec(s.say);
     const min = s.type === "end-card" && !last ? 2.4 : minSecFor(s.type);
-    const want = last ? Math.max(2.6, Number(s.pauseAfterSec) || 0) : Math.min(0.6, Number(s.pauseAfterSec ?? 0.4));
-    s.pauseAfterSec = Math.round(Math.max(want, min - speech + 0.2) * 100) / 100;
+    const want = last
+      ? Math.max(2.6, Number(s.pauseAfterSec) || 0)
+      : Math.min(0.6, Number(s.pauseAfterSec ?? 0.4));
+    s.pauseAfterSec =
+      Math.round(Math.max(want, min - speech + 0.2) * 100) / 100;
   });
   return script;
 }
@@ -556,17 +827,30 @@ export function polish(script, { cta = "", brand = "", useLibrary = true } = {})
  * Can this storyboard become a valid video.json? Returns problems per scene (same order as sb.scenes).
  * Used by the review page (locks Approve) and by the script step (belt and braces).
  */
-export function checkRenderable(slug, sb, { sources = loadSources(slug), examples = sceneExamples() } = {}) {
+export function checkRenderable(
+  slug,
+  sb,
+  { sources = loadSources(slug), examples = sceneExamples() } = {},
+) {
   const project = loadProject(slug);
   const dir = projectDir(slug);
   const perScene = (sb.scenes || []).map(() => []);
   (sb.scenes || []).forEach((s, i) => {
     const gap = gapReason(s, examples);
     if (gap) perScene[i].push(gap);
-    else if (!s.screen) perScene[i].push("on-screen content isn't made yet: press Compose");
-    else if (s.screenKey !== screenKey(s)) perScene[i].push("on-screen content is out of date (the scene or what it shows changed): press Recompose");
+    else if (!s.screen)
+      perScene[i].push("on-screen content isn't made yet: press Compose");
+    else if (s.screenKey !== screenKey(s))
+      perScene[i].push(
+        "on-screen content is out of date (the scene or what it shows changed): press Recompose",
+      );
   });
-  const { script, map } = assemble(project, sb, brandNameOf(slug, dir), examples);
+  const { script, map } = assemble(
+    project,
+    sb,
+    brandNameOf(slug, dir),
+    examples,
+  );
   if (script.scenes.length) {
     const file = path.join(dir, "video.preview.json");
     writeJSON(file, script);
@@ -574,7 +858,11 @@ export function checkRenderable(slug, sb, { sources = loadSources(slug), example
     const research = Object.values(sources).join("\n");
     script.scenes.forEach((scene, j) => {
       const i = map[j];
-      for (const e of v.errors) if (e.startsWith(`scenes[${j}]`)) perScene[i].push(e.replace(/^scenes\[\d+\]\s*(\([^)]*\))?:?\s*/, "") || e);
+      for (const e of v.errors)
+        if (e.startsWith(`scenes[${j}]`))
+          perScene[i].push(
+            e.replace(/^scenes\[\d+\]\s*(\([^)]*\))?:?\s*/, "") || e,
+          );
       perScene[i].push(...factProblems(scene, examples[scene.type], research));
     });
     const global = v.errors.filter((e) => !e.startsWith("scenes["));
@@ -588,47 +876,103 @@ export function checkRenderable(slug, sb, { sources = loadSources(slug), example
     if (i >= 0) perScene[i].push(p.replace(/^scene \d+: /, ""));
   }
   sb.scenes.forEach((s, i) => {
-    const item = s.scene === "phone-screen" && footage.find((x) => x.id === String(s.footage || ""));
-    if (item && !fs.existsSync(item.abs)) perScene[i].push(`footage ${item.id} file is missing: ${item.file}`);
+    const item =
+      s.scene === "phone-screen" &&
+      footage.find((x) => x.id === String(s.footage || ""));
+    if (item && !fs.existsSync(item.abs))
+      perScene[i].push(`footage ${item.id} file is missing: ${item.file}`);
   });
   // On-screen text: no phrase the product must never say, nothing copied word for word from the example,
   // and no headline that an earlier scene already showed (each scene says its own thing).
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
   const shown = new Map();
-  const norm = (t) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const norm = (t) =>
+    t
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
   sb.scenes.forEach((s, i) => {
     if (!s.screen) return;
     for (const [key, text] of onScreenText(s.screen)) {
-      if (!["headline", "line", "lead", "title"].includes(key) || text.trim().split(/\s+/).length < 2) continue;
+      if (
+        !["headline", "line", "lead", "title"].includes(key) ||
+        text.trim().split(/\s+/).length < 2
+      )
+        continue;
       const k = norm(text);
-      if (shown.has(k)) perScene[i].push(`'${key}' repeats scene ${shown.get(k)} (${JSON.stringify(text)}): say what this scene shows`);
+      if (shown.has(k))
+        perScene[i].push(
+          `'${key}' repeats scene ${shown.get(k)} (${JSON.stringify(text)}): say what this scene shows`,
+        );
       else shown.set(k, sb.scenes[i].id ?? i + 1);
     }
     const ex = examples[s.scene] || {};
     for (const [key, text] of onScreenText(s.screen)) {
       const hits = avoidHits(text, avoid);
-      if (hits.length) perScene[i].push(`'${key}' says ${hits.map((h) => JSON.stringify(h)).join(", ")}, which this product must never say`);
+      if (hits.length)
+        perScene[i].push(
+          `'${key}' says ${hits.map((h) => JSON.stringify(h)).join(", ")}, which this product must never say`,
+        );
     }
     for (const [key, text] of onScreenText(ex)) {
-      if (text.trim().split(/\s+/).length >= 2 && onScreenText(s.screen).some(([k, t]) => k === key && t.trim().toLowerCase() === text.trim().toLowerCase())) {
-        perScene[i].push(`'${key}' is the example's text (${JSON.stringify(text)}): write it for this scene, or leave it out if it is optional`);
+      if (
+        text.trim().split(/\s+/).length >= 2 &&
+        onScreenText(s.screen).some(
+          ([k, t]) =>
+            k === key && t.trim().toLowerCase() === text.trim().toLowerCase(),
+        )
+      ) {
+        perScene[i].push(
+          `'${key}' is the example's text (${JSON.stringify(text)}): write it for this scene, or leave it out if it is optional`,
+        );
       }
     }
   });
-  const blockers = perScene.flatMap((list, i) => list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`));
+  const blockers = perScene.flatMap((list, i) =>
+    list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`),
+  );
   return { perScene, blockers, ready: blockers.length === 0 };
 }
 
-async function fillContent(model, s, example, facts, brandName, problems, slug = "") {
-  const got = await ollama(model, SYSTEM, sceneMessage(s, example, facts, brandName, problems));
-  const screen = fixEnums(cleanText(Object.fromEntries(Object.entries(got).filter(([k]) => k in example && k !== "say" && k !== "type"))), example);
+async function fillContent(
+  model,
+  s,
+  example,
+  facts,
+  brandName,
+  problems,
+  slug = "",
+) {
+  const got = await ollama(
+    model,
+    SYSTEM,
+    sceneMessage(s, example, facts, brandName, problems),
+  );
+  const screen = fixEnums(
+    cleanText(
+      Object.fromEntries(
+        Object.entries(got).filter(
+          ([k]) => k in example && k !== "say" && k !== "type",
+        ),
+      ),
+    ),
+    example,
+  );
   // An optional slot copied word for word from the example says nothing about this scene: leave it out.
-  for (const k of CATALOG.scenes.find((x) => x.id === s.scene)?.optional || []) {
-    if (typeof screen[k] === "string" && typeof example[k] === "string" && screen[k].trim().toLowerCase() === example[k].trim().toLowerCase()) delete screen[k];
+  for (const k of CATALOG.scenes.find((x) => x.id === s.scene)?.optional ||
+    []) {
+    if (
+      typeof screen[k] === "string" &&
+      typeof example[k] === "string" &&
+      screen[k].trim().toLowerCase() === example[k].trim().toLowerCase()
+    )
+      delete screen[k];
   }
   // The footage file comes from the project's list, never from the model.
   if (s.scene === "phone-screen" && slug) {
-    const item = loadFootage(slug).find((x) => x.id === String(s.footage || ""));
+    const item = loadFootage(slug).find(
+      (x) => x.id === String(s.footage || ""),
+    );
     if (item) screen.src = footageSrc(slug, item);
     else delete screen.src;
   }
@@ -636,10 +980,15 @@ async function fillContent(model, s, example, facts, brandName, problems, slug =
 }
 
 /** Style switches the writer invents ("tone": "clean") fall back to the example's value: a style word is never worth a fix pass. */
-const ENUMS = { tone: ["mist", "sky", "paper"], layout: ["left", "right", "center"], motion: ["float", "swing", "tilt"] };
+const ENUMS = {
+  tone: ["mist", "sky", "paper"],
+  layout: ["left", "right", "center"],
+  motion: ["float", "swing", "tilt"],
+};
 export function fixEnums(screen, example) {
   // Only the light metaphor scenes share these switches (clip's "layout" means something else).
-  if (CATALOG.scenes.find((c) => c.id === example?.type)?.family !== "metaphor") return screen;
+  if (CATALOG.scenes.find((c) => c.id === example?.type)?.family !== "metaphor")
+    return screen;
   for (const [key, allowed] of Object.entries(ENUMS)) {
     if (key in screen && !allowed.includes(screen[key])) {
       if (allowed.includes(example?.[key])) screen[key] = example[key];
@@ -654,7 +1003,15 @@ export function fixEnums(screen, example) {
  * `all: true` remakes everything; `only: [indexes]` remakes just those. Reads and writes storyboard.json
  * (so any earlier approval no longer matches: the user approves again).
  */
-export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, all = false, log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+export async function composeScreens(
+  slug,
+  {
+    model = "qwen3.5:9b",
+    only = null,
+    all = false,
+    log = (m) => process.stderr.write(`${m}\n`),
+  } = {},
+) {
   const dir = projectDir(slug);
   const sbPath = path.join(dir, "storyboard.json");
   const sb = readJSON(sbPath);
@@ -669,15 +1026,32 @@ export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, 
   const todo = sb.scenes
     .map((s, i) => i)
     .filter((i) => !gapReason(sb.scenes[i], examples))
-    .filter((i) => (only ? only.includes(i) : all || !sb.scenes[i].screen || sb.scenes[i].screenKey !== screenKey(sb.scenes[i])));
+    .filter((i) =>
+      only
+        ? only.includes(i)
+        : all ||
+          !sb.scenes[i].screen ||
+          sb.scenes[i].screenKey !== screenKey(sb.scenes[i]),
+    );
   if (!todo.length) {
     log("[compose] every scene already has current on-screen content");
-    return { composed: [], left: checkRenderable(slug, sb, { sources, examples }).blockers };
+    return {
+      composed: [],
+      left: checkRenderable(slug, sb, { sources, examples }).blockers,
+    };
   }
   for (const i of todo) {
     const s = sb.scenes[i];
     log(`[compose] scene ${i + 1}/${sb.scenes.length} ${s.scene} …`);
-    s.screen = await fillContent(model, s, examples[s.scene], facts, brandName, null, slug);
+    s.screen = await fillContent(
+      model,
+      s,
+      examples[s.scene],
+      facts,
+      brandName,
+      null,
+      slug,
+    );
     s.screenKey = screenKey(s);
   }
   // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
@@ -689,13 +1063,24 @@ export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, 
   for (let pass = 1; pass <= 2; pass++) {
     const bad = todo.filter((i) => per[i].length);
     if (!bad.length) break;
-    log(`[compose] ${bad.reduce((n, i) => n + per[i].length, 0)} problem(s) in ${bad.length} scene(s); fix pass ${pass}…`);
+    log(
+      `[compose] ${bad.reduce((n, i) => n + per[i].length, 0)} problem(s) in ${bad.length} scene(s); fix pass ${pass}…`,
+    );
     for (const i of bad) {
       const s = sb.scenes[i];
       const before = { screen: s.screen, n: per[i].length };
-      s.screen = await fillContent(model, s, examples[s.scene], facts, brandName, per[i], slug);
+      s.screen = await fillContent(
+        model,
+        s,
+        examples[s.scene],
+        facts,
+        brandName,
+        per[i],
+        slug,
+      );
       // Count everything the approval lock counts (schema + facts), not only the facts.
-      const after = checkRenderable(slug, sb, { sources, examples }).perScene[i].length;
+      const after = checkRenderable(slug, sb, { sources, examples }).perScene[i]
+        .length;
       if (after >= before.n) s.screen = before.screen; // not better: keep the old one
     }
     per = problemsOf();
@@ -703,10 +1088,15 @@ export async function composeScreens(slug, { model = "qwen3.5:9b", only = null, 
   // Invented commands that survived the retries: drop them. A shorter list of real commands is still true.
   for (const i of todo) {
     const n = dropInventedCode(sb.scenes[i].screen, research);
-    if (n) log(`[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`);
+    if (n)
+      log(
+        `[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`,
+      );
   }
   writeJSON(sbPath, sb);
   const result = checkRenderable(slug, sb, { sources, examples });
-  log(`[compose] done: ${todo.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`);
+  log(
+    `[compose] done: ${todo.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
+  );
   return { composed: todo, left: result.blockers };
 }

@@ -5,9 +5,22 @@
  * non-streamed generation on a busy or small GPU can take longer than that before the first byte.
  * Streaming sends headers at once and keeps the connection alive token by token.
  */
-export const OLLAMA = process.env.OLLAMA_HOST ? `http://${process.env.OLLAMA_HOST.replace(/^https?:\/\//, "")}` : "http://127.0.0.1:11434";
+export const OLLAMA = process.env.OLLAMA_HOST
+  ? `http://${process.env.OLLAMA_HOST.replace(/^https?:\/\//, "")}`
+  : "http://127.0.0.1:11434";
 
-export async function generate(model, system, prompt, { temperature = 0.4, numPredict = 6000, numCtx = 24576, json = true, timeoutMin = 30 } = {}) {
+export async function generate(
+  model,
+  system,
+  prompt,
+  {
+    temperature = 0.4,
+    numPredict = 6000,
+    numCtx = 24576,
+    json = true,
+    timeoutMin = 30,
+  } = {},
+) {
   let res;
   try {
     res = await fetch(`${OLLAMA}/api/generate`, {
@@ -25,9 +38,12 @@ export async function generate(model, system, prompt, { temperature = 0.4, numPr
       signal: AbortSignal.timeout(timeoutMin * 60_000),
     });
   } catch (err) {
-    throw new Error(`can't reach Ollama at ${OLLAMA} (${err.cause?.code || err.message}). Start it with: ollama serve`);
+    throw new Error(
+      `can't reach Ollama at ${OLLAMA} (${err.cause?.code || err.message}). Start it with: ollama serve`,
+    );
   }
-  if (!res.ok) throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
+  if (!res.ok)
+    throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
   const decoder = new TextDecoder();
   let buf = "";
   let out = "";

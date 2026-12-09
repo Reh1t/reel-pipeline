@@ -27,5 +27,8 @@ export function getCueFrame(
     return clean === needle || clean.startsWith(needle);
   });
   if (!match) return fallbackFrame;
-  return Math.max(startOffset, Math.round(match.start * fps) + startOffset - leadFrames);
+  return Math.max(
+    startOffset,
+    Math.round(match.start * fps) + startOffset - leadFrames,
+  );
 }

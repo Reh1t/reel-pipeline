@@ -208,16 +208,22 @@ export function resolvePalette(options: {
   if (mode === "accent") {
     const lightAccent = isLightHex(baseAccent);
     const ink = lightAccent ? "#0B0F17" : "#FFFFFF";
-    const subInk = lightAccent ? "rgba(11,15,23,0.75)" : "rgba(255,255,255,0.82)";
+    const subInk = lightAccent
+      ? "rgba(11,15,23,0.75)"
+      : "rgba(255,255,255,0.82)";
     const contrastAccent = lightAccent ? "#0B0F17" : "#FFFFFF";
     return {
       mode,
       isLight: lightAccent,
       background: baseAccent,
       card: lightAccent ? "rgba(255,255,255,0.78)" : "rgba(10,14,22,0.72)",
-      cardElevated: lightAccent ? "rgba(255,255,255,0.92)" : "rgba(15,20,32,0.88)",
+      cardElevated: lightAccent
+        ? "rgba(255,255,255,0.92)"
+        : "rgba(15,20,32,0.88)",
       border: lightAccent ? "rgba(15,23,42,0.16)" : "rgba(255,255,255,0.22)",
-      borderStrong: lightAccent ? "rgba(15,23,42,0.3)" : "rgba(255,255,255,0.36)",
+      borderStrong: lightAccent
+        ? "rgba(15,23,42,0.3)"
+        : "rgba(255,255,255,0.36)",
       textPrimary: ink,
       textSecondary: subInk,
       textMuted: lightAccent ? "rgba(11,15,23,0.58)" : "rgba(255,255,255,0.65)",
@@ -280,7 +286,7 @@ export function resolvePalette(options: {
     accent: baseAccent,
     onAccent,
     captionBg: "rgba(10, 14, 24, 0.88)",
-    captionBorder: hexToRgba(baseAccent, 0.30),
+    captionBorder: hexToRgba(baseAccent, 0.3),
     captionText: "#F8FAFC",
     captionMutedText: "rgba(248, 250, 252, 0.72)",
     gridLine: "rgba(255, 255, 255, 0.035)",

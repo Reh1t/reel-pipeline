@@ -1,5 +1,14 @@
 import React from "react";
-import { Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  Img,
+  interpolate,
+  Sequence,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { Sfx } from "../kit/audio/mix";
 import { BrandMark, useBrand } from "../brand";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
@@ -9,7 +18,10 @@ import type { EndCardSceneData } from "../types";
 import { toneFor } from "./ObjectLineScene";
 
 /** Official badge artwork (not in git: public/brands/stores/ is ignored). Google Play: play.google.com/intl/en_us/badges (PNG, padding trimmed); App Store: developer.apple.com/app-store/marketing/guidelines (SVG). */
-export const STORE_BADGE_FILES = { "google-play": "brands/stores/google-play.png", "app-store": "brands/stores/app-store.svg" } as const;
+export const STORE_BADGE_FILES = {
+  "google-play": "brands/stores/google-play.png",
+  "app-store": "brands/stores/app-store.svg",
+} as const;
 const BADGE_ASPECT = { "google-play": 3.357, "app-store": 2.992 } as const;
 
 /**
@@ -37,24 +49,56 @@ export const EndCardScene: React.FC<{
   const name = scene.name || brand.name || "";
   const letters = Array.from(name);
 
-  const mark = spring({ frame: frame - 2, fps, config: { damping: 14, stiffness: 110, mass: 0.9 } });
+  const mark = spring({
+    frame: frame - 2,
+    fps,
+    config: { damping: 14, stiffness: 110, mass: 0.9 },
+  });
   const glow = interpolate(frame, [0, 26], [0.25, 1], clamp);
   const tagAt = Math.round(D * (scene.cta ? 0.32 : 0.2));
   const ctaAt = Math.round(D * 0.5);
-  const tag = interpolate(frame, [tagAt, tagAt + 14], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
-  const cta = spring({ frame: frame - ctaAt, fps, config: { damping: 13, stiffness: 150, mass: 0.8 } });
-  const shine = interpolate(frame, [ctaAt + 14, ctaAt + 38], [-120, 320], clamp);
-  const drift = interpolate(frame, [0, scene.cta ? Math.round(D * 0.6) : D], [0, -34], clamp);
+  const tag = interpolate(frame, [tagAt, tagAt + 14], [0, 1], {
+    easing: Easing.out(Easing.cubic),
+    ...clamp,
+  });
+  const cta = spring({
+    frame: frame - ctaAt,
+    fps,
+    config: { damping: 13, stiffness: 150, mass: 0.8 },
+  });
+  const shine = interpolate(
+    frame,
+    [ctaAt + 14, ctaAt + 38],
+    [-120, 320],
+    clamp,
+  );
+  const drift = interpolate(
+    frame,
+    [0, scene.cta ? Math.round(D * 0.6) : D],
+    [0, -34],
+    clamp,
+  );
   // A steady push and a typed tagline keep the card alive the whole time (no still frame over ~1 s).
   const settle = scene.cta ? Math.round(D * 0.6) : D;
-  const push = interpolate(frame, [0, settle], [0.96, 1.05], { easing: Easing.inOut(Easing.quad), ...clamp });
+  const push = interpolate(frame, [0, settle], [0.96, 1.05], {
+    easing: Easing.inOut(Easing.quad),
+    ...clamp,
+  });
   const tagWords = (scene.tagline ?? "").split(/\s+/).filter(Boolean);
   const tagEnd = scene.cta ? ctaAt - 4 : Math.round(D * 0.72);
   const tagStep = (tagEnd - tagAt) / Math.max(1, tagWords.length);
   const sweep = interpolate(frame, [0, settle], [-30, 130], clamp);
 
   return (
-    <div style={{ position: "absolute", inset: 0, overflow: "hidden", background: tone.bg, fontFamily: INTER_FONT }}>
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflow: "hidden",
+        background: tone.bg,
+        fontFamily: INTER_FONT,
+      }}
+    >
       {sfxEnabled ? (
         <>
           <Sequence from={2} durationInFrames={30} layout="none">
@@ -97,19 +141,59 @@ export const EndCardScene: React.FC<{
           justifyContent: "center",
         }}
       >
-        <div style={{ transform: `translateY(${drift}px)`, display: "flex", flexDirection: "column", alignItems: "center" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 26, opacity: mark, transform: `scale(${interpolate(mark, [0, 1], [0.9, 1])})` }}>
+        <div
+          style={{
+            transform: `translateY(${drift}px)`,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 26,
+              opacity: mark,
+              transform: `scale(${interpolate(mark, [0, 1], [0.9, 1])})`,
+            }}
+          >
             <BrandMark size={wordmark ? 380 : 150} color={tone.ink} />
-            {wordmark ? null : <div style={{ display: "flex", fontFamily: DISPLAY_FONT, fontWeight: 700, fontSize: 132, letterSpacing: "-0.04em", color: tone.ink, lineHeight: 1 }}>
-              {letters.map((c, i) => {
-                const p = interpolate(frame, [6 + i * 2, 18 + i * 2], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
-                return (
-                  <span key={i} style={{ display: "inline-block", opacity: p, filter: `blur(${(1 - p) * 9}px)`, transform: `translateY(${(1 - p) * 16}px)` }}>
-                    {c === " " ? "\u00A0" : c}
-                  </span>
-                );
-              })}
-            </div>}
+            {wordmark ? null : (
+              <div
+                style={{
+                  display: "flex",
+                  fontFamily: DISPLAY_FONT,
+                  fontWeight: 700,
+                  fontSize: 132,
+                  letterSpacing: "-0.04em",
+                  color: tone.ink,
+                  lineHeight: 1,
+                }}
+              >
+                {letters.map((c, i) => {
+                  const p = interpolate(
+                    frame,
+                    [6 + i * 2, 18 + i * 2],
+                    [0, 1],
+                    { easing: Easing.out(Easing.cubic), ...clamp },
+                  );
+                  return (
+                    <span
+                      key={i}
+                      style={{
+                        display: "inline-block",
+                        opacity: p,
+                        filter: `blur(${(1 - p) * 9}px)`,
+                        transform: `translateY(${(1 - p) * 16}px)`,
+                      }}
+                    >
+                      {c === " " ? "\u00A0" : c}
+                    </span>
+                  );
+                })}
+              </div>
+            )}
           </div>
           {scene.tagline ? (
             <div
@@ -124,13 +208,33 @@ export const EndCardScene: React.FC<{
                 transform: `translateY(${(1 - tag) * 14}px)`,
                 letterSpacing: "-0.01em",
                 // Portrait: wrap inside the frame.
-                ...(SW === 1080 ? { maxWidth: 920, textAlign: "center" as const, lineHeight: 1.3 } : {}),
+                ...(SW === 1080
+                  ? {
+                      maxWidth: 920,
+                      textAlign: "center" as const,
+                      lineHeight: 1.3,
+                    }
+                  : {}),
               }}
             >
               {tagWords.map((w, i) => {
-                const p = interpolate(frame, [tagAt + i * tagStep, tagAt + i * tagStep + 8], [0, 1], { easing: Easing.out(Easing.cubic), ...clamp });
+                const p = interpolate(
+                  frame,
+                  [tagAt + i * tagStep, tagAt + i * tagStep + 8],
+                  [0, 1],
+                  { easing: Easing.out(Easing.cubic), ...clamp },
+                );
                 return (
-                  <span key={i} style={{ display: "inline-block", marginRight: "0.28em", opacity: p, filter: `blur(${(1 - p) * 6}px)`, transform: `translateY(${(1 - p) * 12}px)` }}>
+                  <span
+                    key={i}
+                    style={{
+                      display: "inline-block",
+                      marginRight: "0.28em",
+                      opacity: p,
+                      filter: `blur(${(1 - p) * 6}px)`,
+                      transform: `translateY(${(1 - p) * 12}px)`,
+                    }}
+                  >
                     {w}
                   </span>
                 );
@@ -163,21 +267,47 @@ export const EndCardScene: React.FC<{
                   bottom: 0,
                   left: shine,
                   width: 90,
-                  background: "linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%)",
+                  background:
+                    "linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.45) 50%, rgba(255,255,255,0) 100%)",
                   transform: "skewX(-18deg)",
                 }}
               />
             </div>
           ) : null}
           {stores.length ? (
-            <div style={{ display: "flex", gap: 28, marginTop: 44, opacity: cta, transform: `translateY(${interpolate(cta, [0, 1], [20, 0])}px)` }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 28,
+                marginTop: 44,
+                opacity: cta,
+                transform: `translateY(${interpolate(cta, [0, 1], [20, 0])}px)`,
+              }}
+            >
               {stores.map((s) => (
-                <Img key={s} src={staticFile(STORE_BADGE_FILES[s])} style={{ height: 92, width: Math.round(92 * BADGE_ASPECT[s]) }} />
+                <Img
+                  key={s}
+                  src={staticFile(STORE_BADGE_FILES[s])}
+                  style={{
+                    height: 92,
+                    width: Math.round(92 * BADGE_ASPECT[s]),
+                  }}
+                />
               ))}
             </div>
           ) : null}
           {scene.url ? (
-            <div style={{ marginTop: 26, fontSize: 30, fontWeight: 500, color: tone.ink, opacity: tag * 0.55 }}>{scene.url}</div>
+            <div
+              style={{
+                marginTop: 26,
+                fontSize: 30,
+                fontWeight: 500,
+                color: tone.ink,
+                opacity: tag * 0.55,
+              }}
+            >
+              {scene.url}
+            </div>
           ) : null}
         </div>
       </div>

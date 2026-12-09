@@ -34,22 +34,46 @@ export function findBrowser() {
 }
 
 const ENTITIES = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘",
-  rdquo: "”", ldquo: "“", mdash: "—", ndash: "–", hellip: "…", middot: "·", copy: "©",
-  reg: "®", trade: "™", bull: "•", times: "×", rarr: "→", larr: "←",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  rsquo: "’",
+  lsquo: "‘",
+  rdquo: "”",
+  ldquo: "“",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  middot: "·",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  bull: "•",
+  times: "×",
+  rarr: "→",
+  larr: "←",
 };
 
 export function decodeEntities(s) {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
     if (e[0] === "#") {
-      const cp = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      const cp =
+        e[1] === "x" || e[1] === "X"
+          ? parseInt(e.slice(2), 16)
+          : parseInt(e.slice(1), 10);
       return Number.isFinite(cp) ? String.fromCodePoint(cp) : m;
     }
     return ENTITIES[e.toLowerCase()] ?? m;
   });
 }
 
-const stripTags = (s) => decodeEntities(s.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+const stripTags = (s) =>
+  decodeEntities(s.replace(/<[^>]+>/g, " "))
+    .replace(/\s+/g, " ")
+    .trim();
 
 function meta(html, key) {
   const re = new RegExp(
@@ -62,7 +86,9 @@ function meta(html, key) {
 
 /** Pure HTML → { title, description, themeColor, icons, headings, links, text }. Exported for tests. */
 export function extractPage(html, baseUrl) {
-  const title = stripTags(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+  const title = stripTags(
+    html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "",
+  );
   const description = meta(html, "description") || meta(html, "og:description");
   const themeColor = meta(html, "theme-color");
   const abs = (href) => {
@@ -73,9 +99,11 @@ export function extractPage(html, baseUrl) {
     }
   };
   const icons = [
-    ...[...html.matchAll(/<link[^>]+rel=["'][^"']*(?:icon|mask-icon)[^"']*["'][^>]*>/gi)].map(
-      (m) => m[0].match(/href=["']([^"']+)["']/i)?.[1],
-    ),
+    ...[
+      ...html.matchAll(
+        /<link[^>]+rel=["'][^"']*(?:icon|mask-icon)[^"']*["'][^>]*>/gi,
+      ),
+    ].map((m) => m[0].match(/href=["']([^"']+)["']/i)?.[1]),
     meta(html, "og:image"),
   ]
     .filter(Boolean)
@@ -84,7 +112,10 @@ export function extractPage(html, baseUrl) {
 
   const body = html
     .replace(/<head[\s\S]*?<\/head>/i, " ")
-    .replace(/<(script|style|noscript|svg|template|iframe)[\s\S]*?<\/\1>/gi, " ")
+    .replace(
+      /<(script|style|noscript|svg|template|iframe)[\s\S]*?<\/\1>/gi,
+      " ",
+    )
     .replace(/<!--[\s\S]*?-->/g, " ");
   const headings = [...body.matchAll(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/gi)]
     .map((m) => ({ level: Number(m[1]), text: stripTags(m[2]) }))
@@ -92,16 +123,28 @@ export function extractPage(html, baseUrl) {
 
   // Same-site links (URL without #fragment + link text), so research can follow docs, pricing, FAQ…
   // "Same site" includes subdomains of the product's domain (docs.example.com).
-  const root = new URL(baseUrl).hostname.replace(/^www\./, "").split(".").slice(-2).join(".");
+  const root = new URL(baseUrl).hostname
+    .replace(/^www\./, "")
+    .split(".")
+    .slice(-2)
+    .join(".");
   const sameSite = (u) => {
     const h = new URL(u).hostname;
-    return /^https?:$/.test(new URL(u).protocol) && (h === root || h.endsWith(`.${root}`));
+    return (
+      /^https?:$/.test(new URL(u).protocol) &&
+      (h === root || h.endsWith(`.${root}`))
+    );
   };
   const linkSeen = new Set();
-  const links = [...body.matchAll(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+  const links = [
+    ...body.matchAll(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi),
+  ]
     .map((m) => {
       const url = abs(m[1]);
-      return { url: url ? url.split("#")[0] : null, text: stripTags(m[2]).slice(0, 80) };
+      return {
+        url: url ? url.split("#")[0] : null,
+        text: stripTags(m[2]).slice(0, 80),
+      };
     })
     .filter((l) => {
       if (!l.url || !sameSite(l.url) || linkSeen.has(l.url)) return false;
@@ -113,7 +156,10 @@ export function extractPage(html, baseUrl) {
   const lines = decodeEntities(
     body
       .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|li|h[1-6]|section|article|header|footer|tr|button|figcaption)>/gi, "\n")
+      .replace(
+        /<\/(p|div|li|h[1-6]|section|article|header|footer|tr|button|figcaption)>/gi,
+        "\n",
+      )
       .replace(/<[^>]+>/g, " "),
   )
     .split("\n")
@@ -123,7 +169,15 @@ export function extractPage(html, baseUrl) {
       seen.add(l);
       return true;
     });
-  return { title, description, themeColor, icons: [...new Set(icons)], headings, links, text: lines.join("\n") };
+  return {
+    title,
+    description,
+    themeColor,
+    icons: [...new Set(icons)],
+    headings,
+    links,
+    text: lines.join("\n"),
+  };
 }
 
 /**
@@ -152,7 +206,8 @@ async function browse(browser, url, extra, timeoutMs) {
       { maxBuffer: 64 * 1024 * 1024, timeout: timeoutMs, windowsHide: true },
     );
     const failed = String(stderr).match(/Page load failed: (\S+)/);
-    if (failed) process.stderr.write(`[research]   load failed: ${failed[1]}\n`);
+    if (failed)
+      process.stderr.write(`[research]   load failed: ${failed[1]}\n`);
     return stdout;
   } finally {
     fs.rmSync(profile, { recursive: true, force: true });
@@ -175,16 +230,26 @@ export async function researchUrl(url, opts = {}) {
 /** Like researchUrl, but returns { brief, page } (page = extractPage output, null on failure). */
 export async function researchPage(
   url,
-  { label = "page", outDir = "", maxChars = 3000, timeoutMs = 45_000, screenshot = true } = {},
+  {
+    label = "page",
+    outDir = "",
+    maxChars = 3000,
+    timeoutMs = 45_000,
+    screenshot = true,
+  } = {},
 ) {
   const none = { brief: "", page: null };
   if (!url) return none;
   const browser = findBrowser();
   if (!browser) {
-    process.stderr.write("[research] WARN: no Chrome/Edge/Chromium found (set CHROME_PATH); skipping research\n");
+    process.stderr.write(
+      "[research] WARN: no Chrome/Edge/Chromium found (set CHROME_PATH); skipping research\n",
+    );
     return none;
   }
-  process.stderr.write(`[research] Loading ${label} in local headless browser: ${url}\n`);
+  process.stderr.write(
+    `[research] Loading ${label} in local headless browser: ${url}\n`,
+  );
   try {
     let html = "";
     let used = [];
@@ -193,7 +258,8 @@ export async function researchPage(
       used = extra;
       if (html.length >= 200) break;
     }
-    if (html.length < 200) throw new Error(`empty page after ${ATTEMPTS.length} attempts`);
+    if (html.length < 200)
+      throw new Error(`empty page after ${ATTEMPTS.length} attempts`);
     const page = extractPage(html, url);
 
     if (outDir) {
@@ -203,14 +269,30 @@ export async function researchPage(
       const shot = path.resolve(outDir, "hero.png");
       for (const extra of screenshot ? [used, ...ATTEMPTS] : []) {
         fs.rmSync(shot, { force: true });
-        await browse(browser, url, [...extra, `--screenshot=${shot}`], timeoutMs).catch(() => "");
+        await browse(
+          browser,
+          url,
+          [...extra, `--screenshot=${shot}`],
+          timeoutMs,
+        ).catch(() => "");
         if (fs.existsSync(shot) && fs.statSync(shot).size > 20_000) break;
       }
-      if (screenshot && !fs.existsSync(shot)) process.stderr.write("[research] WARN: hero screenshot failed\n");
+      if (screenshot && !fs.existsSync(shot))
+        process.stderr.write("[research] WARN: hero screenshot failed\n");
       const { text, ...rest } = page;
       fs.writeFileSync(
         path.join(outDir, "brief.json"),
-        JSON.stringify({ url, fetchedAt: new Date().toISOString(), browser: path.basename(browser), ...rest, textChars: text.length }, null, 2),
+        JSON.stringify(
+          {
+            url,
+            fetchedAt: new Date().toISOString(),
+            browser: path.basename(browser),
+            ...rest,
+            textChars: text.length,
+          },
+          null,
+          2,
+        ),
       );
       process.stderr.write(`[research] Saved ${label} research to ${outDir}\n`);
     }
@@ -218,14 +300,17 @@ export async function researchPage(
     const brief = [
       page.title && `Title: ${page.title}`,
       page.description && `Description: ${page.description}`,
-      page.headings.length && `Headings:\n${page.headings.map((h) => `${"#".repeat(h.level)} ${h.text}`).join("\n")}`,
+      page.headings.length &&
+        `Headings:\n${page.headings.map((h) => `${"#".repeat(h.level)} ${h.text}`).join("\n")}`,
       `Page text:\n${page.text}`,
     ]
       .filter(Boolean)
       .join("\n\n");
     return { brief: brief.slice(0, maxChars).trim(), page };
   } catch (err) {
-    process.stderr.write(`[research] WARN: Could not load ${url}: ${err.message}\n`);
+    process.stderr.write(
+      `[research] WARN: Could not load ${url}: ${err.message}\n`,
+    );
     return none;
   }
 }

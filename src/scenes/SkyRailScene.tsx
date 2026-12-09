@@ -48,7 +48,15 @@ const MilestoneIcon: React.FC<{
             strokeWidth="2"
             strokeLinejoin="round"
           />
-          <line x1="25" y1="8" x2="29" y2="4" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
+          <line
+            x1="25"
+            y1="8"
+            x2="29"
+            y2="4"
+            stroke="#FFFFFF"
+            strokeWidth="2.8"
+            strokeLinecap="round"
+          />
         </svg>
       ) : (
         <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
@@ -71,9 +79,15 @@ export const SkyRailScene: React.FC<{
   const { fps, width, height } = useVideoConfig();
   const durationInFrames = useSceneDurationInFrames();
 
-  const items = scene.items.length > 0
-    ? scene.items
-    : [{ title: "Remember their purpose", subtitle: "Each assistant remembers the job you created it to do." }];
+  const items =
+    scene.items.length > 0
+      ? scene.items
+      : [
+          {
+            title: "Remember their purpose",
+            subtitle: "Each assistant remembers the job you created it to do.",
+          },
+        ];
 
   const sliceFrames = Math.max(12, Math.floor(durationInFrames / items.length));
   const activeIdx = Math.min(items.length - 1, Math.floor(frame / sliceFrames));
@@ -130,7 +144,12 @@ export const SkyRailScene: React.FC<{
 
       {sfxEnabled
         ? items.map((_, i) => (
-            <Sequence key={i} from={i * sliceFrames} durationInFrames={20} layout="none">
+            <Sequence
+              key={i}
+              from={i * sliceFrames}
+              durationInFrames={20}
+              layout="none"
+            >
               <Sfx src={"library/sfx/sky-chime.wav"} volume={0.62} />
             </Sequence>
           ))
@@ -138,31 +157,36 @@ export const SkyRailScene: React.FC<{
 
       {/* Fallback atmospheric cloud banks when no photoreal cloud video/still is set */}
       {!hasBgMedia ? (
-      <svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 1920 1080"
-        preserveAspectRatio="none"
-        style={{ position: "absolute", inset: 0, pointerEvents: "none", filter: "blur(18px)" }}
-      >
-        <g transform={`translate(${driftX} 0)`} opacity="0.86">
-          <circle cx="240" cy="210" r="140" fill="#FFFFFF" />
-          <circle cx="380" cy="240" r="120" fill="#EFF7FF" />
-          <circle cx="150" cy="260" r="110" fill="#FFFFFF" />
-          <circle cx="940" cy="180" r="130" fill="#FFFFFF" />
-          <circle cx="1070" cy="210" r="105" fill="#EFF7FF" />
-          <circle cx="820" cy="215" r="95" fill="#F8FBFF" />
-          <circle cx="1620" cy="230" r="150" fill="#FFFFFF" />
-          <circle cx="1480" cy="265" r="115" fill="#EFF7FF" />
-          <circle cx="1760" cy="275" r="120" fill="#FFFFFF" />
+        <svg
+          width="100%"
+          height="100%"
+          viewBox="0 0 1920 1080"
+          preserveAspectRatio="none"
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            filter: "blur(18px)",
+          }}
+        >
+          <g transform={`translate(${driftX} 0)`} opacity="0.86">
+            <circle cx="240" cy="210" r="140" fill="#FFFFFF" />
+            <circle cx="380" cy="240" r="120" fill="#EFF7FF" />
+            <circle cx="150" cy="260" r="110" fill="#FFFFFF" />
+            <circle cx="940" cy="180" r="130" fill="#FFFFFF" />
+            <circle cx="1070" cy="210" r="105" fill="#EFF7FF" />
+            <circle cx="820" cy="215" r="95" fill="#F8FBFF" />
+            <circle cx="1620" cy="230" r="150" fill="#FFFFFF" />
+            <circle cx="1480" cy="265" r="115" fill="#EFF7FF" />
+            <circle cx="1760" cy="275" r="120" fill="#FFFFFF" />
 
-          <circle cx="380" cy="950" r="175" fill="#FFFFFF" />
-          <circle cx="560" cy="980" r="150" fill="#EEF7FF" />
-          <circle cx="1080" cy="990" r="190" fill="#FFFFFF" />
-          <circle cx="1270" cy="960" r="155" fill="#EFF7FF" />
-          <circle cx="1700" cy="940" r="185" fill="#FFFFFF" />
-        </g>
-      </svg>
+            <circle cx="380" cy="950" r="175" fill="#FFFFFF" />
+            <circle cx="560" cy="980" r="150" fill="#EEF7FF" />
+            <circle cx="1080" cy="990" r="190" fill="#FFFFFF" />
+            <circle cx="1270" cy="960" r="155" fill="#EFF7FF" />
+            <circle cx="1700" cy="940" r="185" fill="#FFFFFF" />
+          </g>
+        </svg>
       ) : null}
 
       {/* Center vertical `1.5px` scrubber hairline spanning top to bottom */}

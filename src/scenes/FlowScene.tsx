@@ -105,9 +105,18 @@ export const FlowScene: React.FC<{
     Math.floor((availableHeight - totalArrowHeight - (count - 1) * 8) / count),
   );
 
-  const labelFontSize = Math.max(20, Math.min(34, Math.floor(maxBoxHeight * 0.32)));
-  const detailFontSize = Math.max(15, Math.min(22, Math.floor(labelFontSize * 0.68)));
-  const boxPaddingY = Math.max(10, Math.min(24, Math.floor(maxBoxHeight * 0.16)));
+  const labelFontSize = Math.max(
+    20,
+    Math.min(34, Math.floor(maxBoxHeight * 0.32)),
+  );
+  const detailFontSize = Math.max(
+    15,
+    Math.min(22, Math.floor(labelFontSize * 0.68)),
+  );
+  const boxPaddingY = Math.max(
+    10,
+    Math.min(24, Math.floor(maxBoxHeight * 0.16)),
+  );
 
   const stepLayouts = useMemo(
     () =>
@@ -144,10 +153,7 @@ export const FlowScene: React.FC<{
   );
 
   // Sequential step stagger tied to active narration duration
-  const speechFrames = Math.max(
-    24,
-    durationInFrames - Math.round(0.3 * fps),
-  );
+  const speechFrames = Math.max(24, durationInFrames - Math.round(0.3 * fps));
   const stepSpacing = Math.max(
     6,
     Math.min(14, Math.floor((speechFrames * 0.65) / count)),
@@ -232,7 +238,8 @@ export const FlowScene: React.FC<{
         );
 
         const isCurrent = idx === activeStepIdx;
-        const isAccented = step.accent ?? (isCurrent || idx === steps.length - 1);
+        const isAccented =
+          step.accent ?? (isCurrent || idx === steps.length - 1);
         const { labelFit, detailFit } = stepLayouts[idx];
 
         return (

@@ -16,6 +16,6 @@ Suggested files:
 
 Measure:
 ```
-.venv/Scripts/python.exe scripts/qa/measure.py out/<gold>.mp4 qa/runs/gold
-.venv/Scripts/python.exe scripts/qa/check.py qa/runs/gold/metrics.json
+.venv/Scripts/python.exe scripts/qa/measure.py out/<gold>.mp4 out/qa/runs/gold
+.venv/Scripts/python.exe scripts/qa/check.py out/qa/runs/gold/metrics.json
 ```

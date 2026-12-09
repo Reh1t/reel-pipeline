@@ -1,5 +1,11 @@
 import React from "react";
-import { Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  Sequence,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { Sfx } from "../kit/audio/mix";
 import { useBrand, BrandMark } from "../brand";
 import { DotGridCanvas, PointerCursor } from "../kit/components/MacOSChrome";
@@ -17,23 +23,47 @@ import type { FinderInfoSceneData } from "../types";
 const ease = Easing.inOut(Easing.cubic);
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-const FolderIcon: React.FC<{ readonly size: number; readonly file?: boolean }> = ({ size, file }) =>
+const FolderIcon: React.FC<{
+  readonly size: number;
+  readonly file?: boolean;
+}> = ({ size, file }) =>
   file ? (
     <svg width={size} height={size} viewBox="0 0 32 32">
-      <path d="M7 3h12l7 7v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" fill="#F3F4F6" stroke="#C7CBD1" />
+      <path
+        d="M7 3h12l7 7v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
+        fill="#F3F4F6"
+        stroke="#C7CBD1"
+      />
       <path d="M19 3v7h7" fill="#E5E7EB" stroke="#C7CBD1" />
       <rect x="10" y="17" width="12" height="7" rx="1.5" fill="#94A3B8" />
     </svg>
   ) : (
     <svg width={size} height={size} viewBox="0 0 32 32">
-      <path d="M2 8.5A2.5 2.5 0 0 1 4.5 6H12l3 3h12.5A2.5 2.5 0 0 1 30 11.5V25a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 2 25z" fill="#5AB2F7" />
-      <path d="M2 12.5A2.5 2.5 0 0 1 4.5 10h23a2.5 2.5 0 0 1 2.5 2.5V25a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 2 25z" fill="#8FD0FF" />
+      <path
+        d="M2 8.5A2.5 2.5 0 0 1 4.5 6H12l3 3h12.5A2.5 2.5 0 0 1 30 11.5V25a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 2 25z"
+        fill="#5AB2F7"
+      />
+      <path
+        d="M2 12.5A2.5 2.5 0 0 1 4.5 10h23a2.5 2.5 0 0 1 2.5 2.5V25a2.5 2.5 0 0 1-2.5 2.5h-23A2.5 2.5 0 0 1 2 25z"
+        fill="#8FD0FF"
+      />
     </svg>
   );
 
-const DriveIcon: React.FC<{ readonly size: number; readonly color: string }> = ({ size, color }) => (
+const DriveIcon: React.FC<{
+  readonly size: number;
+  readonly color: string;
+}> = ({ size, color }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-    <rect x="3" y="7" width="18" height="10" rx="2.5" stroke={color} strokeWidth="1.8" />
+    <rect
+      x="3"
+      y="7"
+      width="18"
+      height="10"
+      rx="2.5"
+      stroke={color}
+      strokeWidth="1.8"
+    />
     <circle cx="16.5" cy="12" r="1.3" fill={color} />
   </svg>
 );
@@ -51,9 +81,16 @@ export const FinderInfoScene: React.FC<{
 
   const drive = scene.drive || brand.name || "Drive";
   const items = scene.items.slice(0, 7);
-  const targetIdx = Math.max(0, items.findIndex((i) => i.name === scene.target));
+  const targetIdx = Math.max(
+    0,
+    items.findIndex((i) => i.name === scene.target),
+  );
   const rows = [
-    ["Kind", scene.info.kind ?? (items[targetIdx]?.kind === "file" ? "Document" : "Folder")],
+    [
+      "Kind",
+      scene.info.kind ??
+        (items[targetIdx]?.kind === "file" ? "Document" : "Folder"),
+    ],
     ["Size", scene.info.size],
     ["On disk", scene.info.onDisk],
     ["Where", scene.info.where ?? drive],
@@ -71,11 +108,30 @@ export const FinderInfoScene: React.FC<{
   const tSweep0 = f(0.6);
   const tSweep1 = Math.min(D - 4, f(0.78));
 
-  const winIn = interpolate(frame, [0, tIn], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-  const menuOpen = interpolate(frame, [tRightClick, tRightClick + 5, tMenuClick, tMenuClick + 4], [0, 1, 1, 0], clamp);
-  const panelIn = interpolate(frame, [tPanel, tPanel + Math.round(fps * 0.45)], [0, 1], { ...clamp, easing: Easing.out(Easing.back(1.1)) });
-  const sweep = interpolate(frame, [tSweep0, tSweep1], [0, 1], { ...clamp, easing: ease });
-  const push = interpolate(frame, [tSweep0 - 6, D], [0, 1], { ...clamp, easing: Easing.inOut(Easing.sin) });
+  const winIn = interpolate(frame, [0, tIn], [0, 1], {
+    ...clamp,
+    easing: Easing.out(Easing.cubic),
+  });
+  const menuOpen = interpolate(
+    frame,
+    [tRightClick, tRightClick + 5, tMenuClick, tMenuClick + 4],
+    [0, 1, 1, 0],
+    clamp,
+  );
+  const panelIn = interpolate(
+    frame,
+    [tPanel, tPanel + Math.round(fps * 0.45)],
+    [0, 1],
+    { ...clamp, easing: Easing.out(Easing.back(1.1)) },
+  );
+  const sweep = interpolate(frame, [tSweep0, tSweep1], [0, 1], {
+    ...clamp,
+    easing: ease,
+  });
+  const push = interpolate(frame, [tSweep0 - 6, D], [0, 1], {
+    ...clamp,
+    easing: Easing.inOut(Easing.sin),
+  });
 
   // Layout in 1920×1080 stage units.
   const win = { x: 200, y: 200, w: 1060, h: 640 };
@@ -86,8 +142,30 @@ export const FinderInfoScene: React.FC<{
 
   // Cursor path: from lower right to the target row, then to "Get Info" in the menu, then away.
   const menu = { x: 560, y: targetY + 10 };
-  const cx = interpolate(frame, [tCursor0, tRightClick - 4, tRightClick + 6, tMenuClick - 2, tMenuClick + 14], [1400, 520, 520, menu.x + 60, menu.x + 120], { ...clamp, easing: ease });
-  const cy = interpolate(frame, [tCursor0, tRightClick - 4, tRightClick + 6, tMenuClick - 2, tMenuClick + 14], [900, targetY, targetY, menu.y + 22 + 36 * 2, menu.y + 260], { ...clamp, easing: ease });
+  const cx = interpolate(
+    frame,
+    [
+      tCursor0,
+      tRightClick - 4,
+      tRightClick + 6,
+      tMenuClick - 2,
+      tMenuClick + 14,
+    ],
+    [1400, 520, 520, menu.x + 60, menu.x + 120],
+    { ...clamp, easing: ease },
+  );
+  const cy = interpolate(
+    frame,
+    [
+      tCursor0,
+      tRightClick - 4,
+      tRightClick + 6,
+      tMenuClick - 2,
+      tMenuClick + 14,
+    ],
+    [900, targetY, targetY, menu.y + 22 + 36 * 2, menu.y + 260],
+    { ...clamp, easing: ease },
+  );
   const cursorOn = frame >= tCursor0 && frame < tPanel + 16;
 
   const zoom = 1.14 + 0.72 * push;
@@ -116,7 +194,11 @@ export const FinderInfoScene: React.FC<{
           <Sequence from={tPanel} durationInFrames={14} layout="none">
             <Sfx src="library/sfx/pop.wav" volume={0.6} />
           </Sequence>
-          <Sequence from={Math.max(0, tSweep0 - 2)} durationInFrames={22} layout="none">
+          <Sequence
+            from={Math.max(0, tSweep0 - 2)}
+            durationInFrames={22}
+            layout="none"
+          >
             <Sfx src="library/sfx/marker-zip.wav" volume={0.72} />
           </Sequence>
         </>
@@ -153,19 +235,57 @@ export const FinderInfoScene: React.FC<{
           }}
         >
           {/* Sidebar */}
-          <div style={{ width: 250, background: "#F3F4F6", borderRight: "1px solid #E5E7EB", padding: "18px 14px" }}>
+          <div
+            style={{
+              width: 250,
+              background: "#F3F4F6",
+              borderRight: "1px solid #E5E7EB",
+              padding: "18px 14px",
+            }}
+          >
             <div style={{ display: "flex", gap: 8, marginBottom: 26 }}>
               {["#FF5F57", "#FEBC2E", "#28C840"].map((c) => (
-                <span key={c} style={{ width: 13, height: 13, borderRadius: 7, background: c }} />
+                <span
+                  key={c}
+                  style={{
+                    width: 13,
+                    height: 13,
+                    borderRadius: 7,
+                    background: c,
+                  }}
+                />
               ))}
             </div>
-            <div style={{ fontSize: 13, fontWeight: 600, color: "#9CA3AF", margin: "0 0 8px 8px" }}>Favorites</div>
-            {(scene.sidebar ?? ["Recents", "Desktop", "Documents", "Downloads"]).map((s) => (
-              <div key={s} style={{ fontSize: 17, color: "#374151", padding: "7px 10px" }}>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#9CA3AF",
+                margin: "0 0 8px 8px",
+              }}
+            >
+              Favorites
+            </div>
+            {(
+              scene.sidebar ?? ["Recents", "Desktop", "Documents", "Downloads"]
+            ).map((s) => (
+              <div
+                key={s}
+                style={{ fontSize: 17, color: "#374151", padding: "7px 10px" }}
+              >
                 {s}
               </div>
             ))}
-            <div style={{ fontSize: 13, fontWeight: 600, color: "#9CA3AF", margin: "20px 0 8px 8px" }}>Locations</div>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: "#9CA3AF",
+                margin: "20px 0 8px 8px",
+              }}
+            >
+              Locations
+            </div>
             <div
               style={{
                 display: "flex",
@@ -179,24 +299,54 @@ export const FinderInfoScene: React.FC<{
                 background: "rgba(15,23,42,0.08)",
               }}
             >
-              {brand.logo ? <BrandMark size={34} color="#111827" /> : <DriveIcon size={22} color="#111827" />}
+              {brand.logo ? (
+                <BrandMark size={34} color="#111827" />
+              ) : (
+                <DriveIcon size={22} color="#111827" />
+              )}
               {drive}
             </div>
           </div>
 
           {/* List */}
           <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-            <div style={{ height: 52, display: "flex", alignItems: "center", padding: "0 22px", gap: 14, borderBottom: "1px solid #EEF0F3" }}>
+            <div
+              style={{
+                height: 52,
+                display: "flex",
+                alignItems: "center",
+                padding: "0 22px",
+                gap: 14,
+                borderBottom: "1px solid #EEF0F3",
+              }}
+            >
               <span style={{ color: "#9CA3AF", fontSize: 20 }}>‹ ›</span>
-              <span style={{ fontSize: 18, fontWeight: 700, color: "#111827" }}>{scene.windowTitle ?? drive}</span>
+              <span style={{ fontSize: 18, fontWeight: 700, color: "#111827" }}>
+                {scene.windowTitle ?? drive}
+              </span>
             </div>
-            <div style={{ height: 44, display: "flex", alignItems: "center", padding: "0 22px", fontSize: 13, color: "#9CA3AF", borderBottom: "1px solid #EEF0F3" }}>
+            <div
+              style={{
+                height: 44,
+                display: "flex",
+                alignItems: "center",
+                padding: "0 22px",
+                fontSize: 13,
+                color: "#9CA3AF",
+                borderBottom: "1px solid #EEF0F3",
+              }}
+            >
               <span style={{ flex: 1 }}>Name</span>
               <span style={{ width: 150, textAlign: "right" }}>Size</span>
               <span style={{ width: 170, textAlign: "right" }}>On disk</span>
             </div>
             {items.map((it, i) => {
-              const appear = interpolate(frame, [tIn * 0.5 + i * 2, tIn * 0.5 + i * 2 + 8], [0, 1], clamp);
+              const appear = interpolate(
+                frame,
+                [tIn * 0.5 + i * 2, tIn * 0.5 + i * 2 + 8],
+                [0, 1],
+                clamp,
+              );
               const selected = i === targetIdx && frame >= tRightClick;
               return (
                 <div
@@ -209,7 +359,11 @@ export const FinderInfoScene: React.FC<{
                     gap: 14,
                     fontSize: 21,
                     color: selected ? "#FFFFFF" : "#111827",
-                    background: selected ? accent : i % 2 ? "#FAFAFB" : "#FFFFFF",
+                    background: selected
+                      ? accent
+                      : i % 2
+                        ? "#FAFAFB"
+                        : "#FFFFFF",
                     borderRadius: selected ? 8 : 0,
                     margin: selected ? "0 8px" : 0,
                     opacity: appear,
@@ -217,8 +371,16 @@ export const FinderInfoScene: React.FC<{
                 >
                   <FolderIcon size={28} file={it.kind === "file"} />
                   <span style={{ flex: 1, fontWeight: 500 }}>{it.name}</span>
-                  <span style={{ width: 150, textAlign: "right", opacity: 0.85 }}>{it.size}</span>
-                  <span style={{ width: 170, textAlign: "right", opacity: 0.85 }}>{it.onDisk ?? "Zero bytes"}</span>
+                  <span
+                    style={{ width: 150, textAlign: "right", opacity: 0.85 }}
+                  >
+                    {it.size}
+                  </span>
+                  <span
+                    style={{ width: 170, textAlign: "right", opacity: 0.85 }}
+                  >
+                    {it.onDisk ?? "Zero bytes"}
+                  </span>
                 </div>
               );
             })}
@@ -243,14 +405,27 @@ export const FinderInfoScene: React.FC<{
               color: "#111827",
             }}
           >
-            {["Open", "Open in New Tab", "Get Info", "Rename", "Duplicate", "Copy"].map((m) => (
+            {[
+              "Open",
+              "Open in New Tab",
+              "Get Info",
+              "Rename",
+              "Duplicate",
+              "Copy",
+            ].map((m) => (
               <div
                 key={m}
                 style={{
                   padding: "7px 12px",
                   borderRadius: 6,
-                  background: m === "Get Info" && frame >= tMenuClick - 8 ? accent : "transparent",
-                  color: m === "Get Info" && frame >= tMenuClick - 8 ? "#FFFFFF" : "#111827",
+                  background:
+                    m === "Get Info" && frame >= tMenuClick - 8
+                      ? accent
+                      : "transparent",
+                  color:
+                    m === "Get Info" && frame >= tMenuClick - 8
+                      ? "#FFFFFF"
+                      : "#111827",
                 }}
               >
                 {m}
@@ -276,35 +451,114 @@ export const FinderInfoScene: React.FC<{
               overflow: "hidden",
             }}
           >
-            <div style={{ height: 44, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", borderBottom: "1px solid #EEF0F3" }}>
+            <div
+              style={{
+                height: 44,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                padding: "0 16px",
+                borderBottom: "1px solid #EEF0F3",
+              }}
+            >
               {["#FF5F57", "#FEBC2E", "#28C840"].map((c) => (
-                <span key={c} style={{ width: 12, height: 12, borderRadius: 6, background: c }} />
+                <span
+                  key={c}
+                  style={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: 6,
+                    background: c,
+                  }}
+                />
               ))}
-              <span style={{ marginLeft: 12, fontSize: 15, fontWeight: 600, color: "#6B7280" }}>{items[targetIdx]?.name} Info</span>
+              <span
+                style={{
+                  marginLeft: 12,
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: "#6B7280",
+                }}
+              >
+                {items[targetIdx]?.name} Info
+              </span>
             </div>
-            <div style={{ display: "flex", gap: 16, alignItems: "center", padding: "22px 24px 18px" }}>
+            <div
+              style={{
+                display: "flex",
+                gap: 16,
+                alignItems: "center",
+                padding: "22px 24px 18px",
+              }}
+            >
               <FolderIcon size={64} file={items[targetIdx]?.kind === "file"} />
               <div>
-                <div style={{ fontSize: 24, fontWeight: 700, color: "#111827" }}>{items[targetIdx]?.name}</div>
-                <div style={{ fontSize: 17, color: "#6B7280" }}>{items[targetIdx]?.size}</div>
+                <div
+                  style={{ fontSize: 24, fontWeight: 700, color: "#111827" }}
+                >
+                  {items[targetIdx]?.name}
+                </div>
+                <div style={{ fontSize: 17, color: "#6B7280" }}>
+                  {items[targetIdx]?.size}
+                </div>
               </div>
             </div>
             <div style={{ padding: "4px 24px 26px" }}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: "#9CA3AF", margin: "4px 0 6px" }}>General</div>
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 700,
+                  color: "#9CA3AF",
+                  margin: "4px 0 6px",
+                }}
+              >
+                General
+              </div>
               {rows.map(([k, v], i) => {
-                const rowIn = interpolate(frame, [tPanel + 4 + i * 3, tPanel + 12 + i * 3], [0, 1], clamp);
+                const rowIn = interpolate(
+                  frame,
+                  [tPanel + 4 + i * 3, tPanel + 12 + i * 3],
+                  [0, 1],
+                  clamp,
+                );
                 const isHi = k === hiKey;
                 return (
-                  <div key={k} style={{ display: "flex", gap: 14, padding: "10px 0", borderTop: i ? "1px solid #F1F2F4" : "none", opacity: rowIn, fontSize: 18 }}>
-                    <span style={{ width: 92, color: "#6B7280", textAlign: "right", flexShrink: 0 }}>{k}:</span>
-                    <span style={{ position: "relative", color: "#111827", fontWeight: isHi ? 600 : 400 }}>
+                  <div
+                    key={k}
+                    style={{
+                      display: "flex",
+                      gap: 14,
+                      padding: "10px 0",
+                      borderTop: i ? "1px solid #F1F2F4" : "none",
+                      opacity: rowIn,
+                      fontSize: 18,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 92,
+                        color: "#6B7280",
+                        textAlign: "right",
+                        flexShrink: 0,
+                      }}
+                    >
+                      {k}:
+                    </span>
+                    <span
+                      style={{
+                        position: "relative",
+                        color: "#111827",
+                        fontWeight: isHi ? 600 : 400,
+                      }}
+                    >
                       {isHi ? (
                         <span
                           style={{
                             position: "absolute",
                             inset: "-3px -6px",
                             borderRadius: 6,
-                            background: "linear-gradient(90deg, rgba(254,240,138,0.95), rgba(253,224,71,0.92))",
+                            background:
+                              "linear-gradient(90deg, rgba(254,240,138,0.95), rgba(253,224,71,0.92))",
                             clipPath: `inset(0 ${(1 - sweep) * 100}% 0 0)`,
                           }}
                         />

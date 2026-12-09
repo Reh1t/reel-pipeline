@@ -37,7 +37,9 @@ export function hasAudibleTransition(
 }
 
 /** Delay each line after an audible transition (script.voiceLeadSec). Idempotent. */
-export function applyVoiceLead(script: ResolvedVideoScript): ResolvedVideoScript {
+export function applyVoiceLead(
+  script: ResolvedVideoScript,
+): ResolvedVideoScript {
   const s = script as LeadScript;
   const lead = script.voiceLeadSec ?? 0;
   if (s._voiceLeadApplied || !(lead > 0)) return script;
@@ -63,14 +65,20 @@ export function voiceLeadFrames(scene: ResolvedScene): number {
 }
 
 /** 1 = full SFX volume, SFX_DUCK = under speech, with short ramps around each line. */
-export function sfxDuckFactor(absFrame: number, windows: readonly SpeechWindow[]): number {
+export function sfxDuckFactor(
+  absFrame: number,
+  windows: readonly SpeechWindow[],
+): number {
   let factor = 1;
   for (const w of windows) {
     const duckStart = w.startFrame - DUCK_PRE_FRAMES;
     if (absFrame >= duckStart && absFrame <= w.endFrame) {
       const t = Math.min(1, (absFrame - duckStart + 1) / DUCK_RAMP_FRAMES);
       factor = Math.min(factor, 1 - t * (1 - SFX_DUCK));
-    } else if (absFrame > w.endFrame && absFrame <= w.endFrame + DUCK_RAMP_FRAMES) {
+    } else if (
+      absFrame > w.endFrame &&
+      absFrame <= w.endFrame + DUCK_RAMP_FRAMES
+    ) {
       const t = (absFrame - w.endFrame) / DUCK_RAMP_FRAMES;
       factor = Math.min(factor, SFX_DUCK + t * (1 - SFX_DUCK));
     }
@@ -78,8 +86,16 @@ export function sfxDuckFactor(absFrame: number, windows: readonly SpeechWindow[]
   return factor;
 }
 
-type MixState = { absFrame: number; windows: readonly SpeechWindow[]; mode: SfxMixMode };
-const MixContext = createContext<MixState>({ absFrame: 0, windows: [], mode: "legacy" });
+type MixState = {
+  absFrame: number;
+  windows: readonly SpeechWindow[];
+  mode: SfxMixMode;
+};
+const MixContext = createContext<MixState>({
+  absFrame: 0,
+  windows: [],
+  mode: "legacy",
+});
 
 /** Render once at the composition root, outside any Sequence, so absFrame is absolute. */
 export const MixProvider: React.FC<{
@@ -89,7 +105,9 @@ export const MixProvider: React.FC<{
 }> = ({ windows, mode, children }) => {
   const absFrame = useCurrentFrame();
   return (
-    <MixContext.Provider value={{ absFrame, windows, mode }}>{children}</MixContext.Provider>
+    <MixContext.Provider value={{ absFrame, windows, mode }}>
+      {children}
+    </MixContext.Provider>
   );
 };
 
@@ -100,25 +118,34 @@ export const MixProvider: React.FC<{
  * SFX timed later (e.g. on a spoken word) are untouched.
  */
 const SfxDelayContext = createContext(-1);
-export const SfxDelay: React.FC<{ readonly notBefore: number; readonly children: React.ReactNode }> = ({ notBefore, children }) => (
-  <SfxDelayContext.Provider value={Math.round(notBefore)}>{children}</SfxDelayContext.Provider>
+export const SfxDelay: React.FC<{
+  readonly notBefore: number;
+  readonly children: React.ReactNode;
+}> = ({ notBefore, children }) => (
+  <SfxDelayContext.Provider value={Math.round(notBefore)}>
+    {children}
+  </SfxDelayContext.Provider>
 );
 
 /** A scene sound effect. Use inside a <Sequence> like <Audio>; ducks only in "under-voice" mode. */
-export const Sfx: React.FC<{ readonly src: string; readonly volume: number }> = ({
-  src,
-  volume,
-}) => {
+export const Sfx: React.FC<{
+  readonly src: string;
+  readonly volume: number;
+}> = ({ src, volume }) => {
   const { absFrame, windows, mode } = useContext(MixContext);
   const notBefore = useContext(SfxDelayContext);
   const local = useCurrentFrame(); // relative to the enclosing Sequence = this SFX's start
-  const delay = notBefore >= 0 ? Math.max(0, notBefore - (absFrame - local)) : 0;
+  const delay =
+    notBefore >= 0 ? Math.max(0, notBefore - (absFrame - local)) : 0;
   const absStart = absFrame - local + delay;
   const audio =
     mode !== "under-voice" ? (
       <Audio src={staticFile(src)} volume={volume} />
     ) : (
-      <Audio src={staticFile(src)} volume={(f) => volume * sfxDuckFactor(absStart + f, windows)} />
+      <Audio
+        src={staticFile(src)}
+        volume={(f) => volume * sfxDuckFactor(absStart + f, windows)}
+      />
     );
   if (delay <= 0) return audio;
   return (

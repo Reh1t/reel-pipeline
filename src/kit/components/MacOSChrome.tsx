@@ -45,7 +45,8 @@ export const DotGridCanvas: React.FC<{
           backgroundImage: dotBg,
           backgroundSize: `${dotStep}px ${dotStep}px`,
           backgroundPosition: "center center",
-          transform: gridAngleDeg !== 0 ? `rotate(${gridAngleDeg}deg)` : undefined,
+          transform:
+            gridAngleDeg !== 0 ? `rotate(${gridAngleDeg}deg)` : undefined,
         }}
       />
       {showLines ? (
@@ -75,7 +76,9 @@ export const MacOSMenuBar: React.FC<{
   readonly timeText?: string;
 }> = ({ lightText = true, timeText = "Mon Jun 10  9:41 AM" }) => {
   const fg = lightText ? "rgba(255,255,255,0.95)" : "#0F172A";
-  const barBg = lightText ? "rgba(15, 23, 42, 0.24)" : "rgba(255, 255, 255, 0.68)";
+  const barBg = lightText
+    ? "rgba(15, 23, 42, 0.24)"
+    : "rgba(255, 255, 255, 0.68)";
   const items = ["Finder", "File", "Edit", "View", "Go", "Window", "Help"];
 
   return (
@@ -119,17 +122,43 @@ export const MacOSMenuBar: React.FC<{
           </span>
         ))}
       </div>
-      <div style={{ display: "flex", alignItems: "center", gap: 14, fontWeight: 500, fontSize: 13 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 14,
+          fontWeight: 500,
+          fontSize: 13,
+        }}
+      >
         {/* Wi-Fi glyph */}
         <svg width="15" height="12" viewBox="0 0 16 12" fill="none">
-          <path d="M 1.5 3.8 C 5.2 0.8 10.8 0.8 14.5 3.8" stroke={fg} strokeWidth="1.6" strokeLinecap="round" />
-          <path d="M 4 6.8 C 6.4 4.8 9.6 4.8 12 6.8" stroke={fg} strokeWidth="1.6" strokeLinecap="round" />
+          <path
+            d="M 1.5 3.8 C 5.2 0.8 10.8 0.8 14.5 3.8"
+            stroke={fg}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 4 6.8 C 6.4 4.8 9.6 4.8 12 6.8"
+            stroke={fg}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
           <circle cx="8" cy="10" r="1.4" fill={fg} />
         </svg>
         {/* Spotlight search */}
         <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
           <circle cx="6" cy="6" r="4.3" stroke={fg} strokeWidth="1.6" />
-          <line x1="9.2" y1="9.2" x2="12.5" y2="12.5" stroke={fg} strokeWidth="1.6" strokeLinecap="round" />
+          <line
+            x1="9.2"
+            y1="9.2"
+            x2="12.5"
+            y2="12.5"
+            stroke={fg}
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
         </svg>
         <span>{timeText}</span>
       </div>
@@ -152,18 +181,54 @@ type DockAppKind =
   | "brand";
 
 const DOCK_APPS: readonly { kind: DockAppKind; label: string; bg: string }[] = [
-  { kind: "finder", label: "Finder", bg: "linear-gradient(180deg, #67C3FF 0%, #1D75F2 100%)" },
-  { kind: "launchpad", label: "Launchpad", bg: "linear-gradient(180deg, #F8FAFC 0%, #CBD5E1 100%)" },
-  { kind: "safari", label: "Safari", bg: "linear-gradient(180deg, #4FB6FF 0%, #1A67E8 100%)" },
-  { kind: "messages", label: "Messages", bg: "linear-gradient(180deg, #6BF07A 0%, #1DB954 100%)" },
-  { kind: "mail", label: "Mail", bg: "linear-gradient(180deg, #60B8FF 0%, #2563EB 100%)" },
+  {
+    kind: "finder",
+    label: "Finder",
+    bg: "linear-gradient(180deg, #67C3FF 0%, #1D75F2 100%)",
+  },
+  {
+    kind: "launchpad",
+    label: "Launchpad",
+    bg: "linear-gradient(180deg, #F8FAFC 0%, #CBD5E1 100%)",
+  },
+  {
+    kind: "safari",
+    label: "Safari",
+    bg: "linear-gradient(180deg, #4FB6FF 0%, #1A67E8 100%)",
+  },
+  {
+    kind: "messages",
+    label: "Messages",
+    bg: "linear-gradient(180deg, #6BF07A 0%, #1DB954 100%)",
+  },
+  {
+    kind: "mail",
+    label: "Mail",
+    bg: "linear-gradient(180deg, #60B8FF 0%, #2563EB 100%)",
+  },
   { kind: "photos", label: "Photos", bg: "#FFFFFF" },
   { kind: "calendar", label: "Calendar", bg: "#FFFFFF" },
   { kind: "notes", label: "Notes", bg: "#FFFFFF" },
-  { kind: "terminal", label: "Terminal", bg: "linear-gradient(180deg, #27272A 0%, #09090B 100%)" },
-  { kind: "music", label: "Music", bg: "linear-gradient(180deg, #FF5E6C 0%, #E11D48 100%)" },
-  { kind: "settings", label: "Settings", bg: "linear-gradient(180deg, #D4DCE6 0%, #7E8A9A 100%)" },
-  { kind: "brand", label: "Product", bg: "linear-gradient(180deg, #60A5FA 0%, #2563EB 100%)" },
+  {
+    kind: "terminal",
+    label: "Terminal",
+    bg: "linear-gradient(180deg, #27272A 0%, #09090B 100%)",
+  },
+  {
+    kind: "music",
+    label: "Music",
+    bg: "linear-gradient(180deg, #FF5E6C 0%, #E11D48 100%)",
+  },
+  {
+    kind: "settings",
+    label: "Settings",
+    bg: "linear-gradient(180deg, #D4DCE6 0%, #7E8A9A 100%)",
+  },
+  {
+    kind: "brand",
+    label: "Product",
+    bg: "linear-gradient(180deg, #60A5FA 0%, #2563EB 100%)",
+  },
 ];
 
 const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
@@ -173,24 +238,84 @@ const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
         <svg width="46" height="46" viewBox="0 0 46 46">
           <path d="M 0 0 H 24 C 21 15 21 28 24 46 H 0 Z" fill="#3B9EFF" />
           <path d="M 24 0 H 46 V 46 H 24 C 21 28 21 15 24 0 Z" fill="#E6F4FF" />
-          <line x1="15" y1="14" x2="15" y2="20" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-          <line x1="31" y1="14" x2="31" y2="20" stroke="#0F172A" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M 24 12 L 21 24 L 25 24" fill="none" stroke="#0F172A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M 13 29 Q 23 36 33 29" fill="none" stroke="#0F172A" strokeWidth="2.2" strokeLinecap="round" />
+          <line
+            x1="15"
+            y1="14"
+            x2="15"
+            y2="20"
+            stroke="#0F172A"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <line
+            x1="31"
+            y1="14"
+            x2="31"
+            y2="20"
+            stroke="#0F172A"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 24 12 L 21 24 L 25 24"
+            fill="none"
+            stroke="#0F172A"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 13 29 Q 23 36 33 29"
+            fill="none"
+            stroke="#0F172A"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+          />
         </svg>
       );
     case "launchpad":
       return (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 8px)", gap: 3 }}>
-          {["#EF4444", "#F59E0B", "#10B981", "#3B82F6", "#8B5CF6", "#EC4899", "#06B6D4", "#84CC16", "#F97316"].map((c) => (
-            <div key={c} style={{ width: 8, height: 8, borderRadius: 2.2, backgroundColor: c }} />
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(3, 8px)",
+            gap: 3,
+          }}
+        >
+          {[
+            "#EF4444",
+            "#F59E0B",
+            "#10B981",
+            "#3B82F6",
+            "#8B5CF6",
+            "#EC4899",
+            "#06B6D4",
+            "#84CC16",
+            "#F97316",
+          ].map((c) => (
+            <div
+              key={c}
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 2.2,
+                backgroundColor: c,
+              }}
+            />
           ))}
         </div>
       );
     case "safari":
       return (
         <svg width="36" height="36" viewBox="0 0 36 36">
-          <circle cx="18" cy="18" r="15" fill="#1E7DF2" stroke="#FFFFFF" strokeWidth="2" />
+          <circle
+            cx="18"
+            cy="18"
+            r="15"
+            fill="#1E7DF2"
+            stroke="#FFFFFF"
+            strokeWidth="2"
+          />
           <polygon points="24,10 19,20 12,26 16,16" fill="#EF4444" />
           <polygon points="12,26 19,20 16,16" fill="#FFFFFF" />
           <circle cx="18" cy="18" r="1.8" fill="#CBD5E1" />
@@ -206,7 +331,13 @@ const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
       return (
         <svg width="30" height="24" viewBox="0 0 30 24" fill="none">
           <rect x="2" y="3" width="26" height="18" rx="3.5" fill="#FFFFFF" />
-          <path d="M 3 4 L 15 14 L 27 4" stroke="#2563EB" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="M 3 4 L 15 14 L 27 4"
+            stroke="#2563EB"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       );
     case "photos":
@@ -237,29 +368,101 @@ const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
       );
     case "calendar":
       return (
-        <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ height: 13, backgroundColor: "#EF4444", color: "#FFFFFF", fontSize: 8.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", letterSpacing: "0.06em" }}>
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              height: 13,
+              backgroundColor: "#EF4444",
+              color: "#FFFFFF",
+              fontSize: 8.5,
+              fontWeight: 700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              letterSpacing: "0.06em",
+            }}
+          >
             DEC
           </div>
-          <div style={{ flex: 1, color: "#0F172A", fontSize: 21, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 1 }}>
+          <div
+            style={{
+              flex: 1,
+              color: "#0F172A",
+              fontSize: 21,
+              fontWeight: 700,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              lineHeight: 1,
+            }}
+          >
             4
           </div>
         </div>
       );
     case "notes":
       return (
-        <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-          <div style={{ height: 13, backgroundColor: "#FACC15", borderBottom: "1px dashed #CA8A04" }} />
-          <div style={{ flex: 1, padding: "5px 7px", display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ height: 2, backgroundColor: "#CBD5E1", borderRadius: 1 }} />
-            <div style={{ height: 2, backgroundColor: "#CBD5E1", borderRadius: 1 }} />
-            <div style={{ height: 2, width: "70%", backgroundColor: "#CBD5E1", borderRadius: 1 }} />
+        <div
+          style={{
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              height: 13,
+              backgroundColor: "#FACC15",
+              borderBottom: "1px dashed #CA8A04",
+            }}
+          />
+          <div
+            style={{
+              flex: 1,
+              padding: "5px 7px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 4,
+            }}
+          >
+            <div
+              style={{ height: 2, backgroundColor: "#CBD5E1", borderRadius: 1 }}
+            />
+            <div
+              style={{ height: 2, backgroundColor: "#CBD5E1", borderRadius: 1 }}
+            />
+            <div
+              style={{
+                height: 2,
+                width: "70%",
+                backgroundColor: "#CBD5E1",
+                borderRadius: 1,
+              }}
+            />
           </div>
         </div>
       );
     case "terminal":
       return (
-        <div style={{ color: "#4ADE80", fontFamily: "monospace", fontSize: 16, fontWeight: 800, letterSpacing: "-0.06em" }}>
+        <div
+          style={{
+            color: "#4ADE80",
+            fontFamily: "monospace",
+            fontSize: 16,
+            fontWeight: 800,
+            letterSpacing: "-0.06em",
+          }}
+        >
           &gt;_
         </div>
       );
@@ -272,8 +475,22 @@ const DockAppGlyph: React.FC<{ readonly kind: DockAppKind }> = ({ kind }) => {
     case "settings":
       return (
         <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
-          <circle cx="15" cy="15" r="7" stroke="#334155" strokeWidth="4.2" strokeDasharray="3.2 2.4" />
-          <circle cx="15" cy="15" r="4" fill="#F1F5F9" stroke="#475569" strokeWidth="1.6" />
+          <circle
+            cx="15"
+            cy="15"
+            r="7"
+            stroke="#334155"
+            strokeWidth="4.2"
+            strokeDasharray="3.2 2.4"
+          />
+          <circle
+            cx="15"
+            cy="15"
+            r="4"
+            fill="#F1F5F9"
+            stroke="#475569"
+            strokeWidth="1.6"
+          />
         </svg>
       );
     case "brand":
@@ -312,37 +529,99 @@ export const MacOSDock: React.FC<{
             width: 46,
             height: 46,
             borderRadius: 11,
-            background: app.kind === "brand" && brand.dockBg ? brand.dockBg : app.bg,
+            background:
+              app.kind === "brand" && brand.dockBg ? brand.dockBg : app.bg,
             overflow: "hidden",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: "0 5px 12px rgba(15,23,42,0.2), inset 0 1px 0 rgba(255,255,255,0.45)",
+            boxShadow:
+              "0 5px 12px rgba(15,23,42,0.2), inset 0 1px 0 rgba(255,255,255,0.45)",
           }}
         >
           {app.kind !== "brand" ? (
             <DockAppGlyph kind={app.kind} />
           ) : !brand.logo && dockMark ? (
-            <StrokeMark mark={dockMark} size={28} height={16} color="#FFFFFF" strokeWidth={10} />
+            <StrokeMark
+              mark={dockMark}
+              size={28}
+              height={16}
+              color="#FFFFFF"
+              strokeWidth={10}
+            />
           ) : (
             <BrandMark size={44} color="#FFFFFF" />
           )}
         </div>
       ))}
-      <div style={{ width: 1, height: 34, backgroundColor: "rgba(255,255,255,0.48)", margin: "0 2px" }} />
+      <div
+        style={{
+          width: 1,
+          height: 34,
+          backgroundColor: "rgba(255,255,255,0.48)",
+          margin: "0 2px",
+        }}
+      />
       {/* macOS Downloads Folder */}
       <svg width="46" height="46" viewBox="0 0 46 46">
-        <path d="M 4 12 C 4 9.5 6 8 8.5 8 H 17 L 21 12 H 39.5 C 41.5 12 43 13.5 43 15.5 V 36.5 C 43 39 41 41 38.5 41 H 7.5 C 5 41 3 39 3 36.5 Z" fill="#60A5FA" />
+        <path
+          d="M 4 12 C 4 9.5 6 8 8.5 8 H 17 L 21 12 H 39.5 C 41.5 12 43 13.5 43 15.5 V 36.5 C 43 39 41 41 38.5 41 H 7.5 C 5 41 3 39 3 36.5 Z"
+          fill="#60A5FA"
+        />
         <rect x="3" y="15" width="40" height="25" rx="4" fill="#93C5FD" />
-        <path d="M 23 20 V 31 M 19 27 L 23 31 L 27 27" stroke="#1D4ED8" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        <path
+          d="M 23 20 V 31 M 19 27 L 23 31 L 27 27"
+          stroke="#1D4ED8"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
       </svg>
       {/* macOS Silver Mesh Trash */}
       <svg width="44" height="46" viewBox="0 0 44 46">
-        <path d="M 9 11 L 12 39 C 12.2 40.5 13.5 41.5 15 41.5 H 29 C 30.5 41.5 31.8 40.5 32 39 L 35 11 Z" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.5" />
-        <ellipse cx="22" cy="11" rx="13.5" ry="3.2" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.5" />
-        <line x1="16" y1="16" x2="17" y2="37" stroke="#94A3B8" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="22" y1="16" x2="22" y2="37" stroke="#94A3B8" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="28" y1="16" x2="27" y2="37" stroke="#94A3B8" strokeWidth="1.5" strokeLinecap="round" />
+        <path
+          d="M 9 11 L 12 39 C 12.2 40.5 13.5 41.5 15 41.5 H 29 C 30.5 41.5 31.8 40.5 32 39 L 35 11 Z"
+          fill="#E2E8F0"
+          stroke="#94A3B8"
+          strokeWidth="1.5"
+        />
+        <ellipse
+          cx="22"
+          cy="11"
+          rx="13.5"
+          ry="3.2"
+          fill="#F8FAFC"
+          stroke="#94A3B8"
+          strokeWidth="1.5"
+        />
+        <line
+          x1="16"
+          y1="16"
+          x2="17"
+          y2="37"
+          stroke="#94A3B8"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <line
+          x1="22"
+          y1="16"
+          x2="22"
+          y2="37"
+          stroke="#94A3B8"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <line
+          x1="28"
+          y1="16"
+          x2="27"
+          y2="37"
+          stroke="#94A3B8"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
       </svg>
     </div>
   );
@@ -383,8 +662,21 @@ export const PointerCursor: React.FC<{
       ) : (
         <svg width="30" height="30" viewBox="0 0 32 32" fill="none">
           <defs>
-            <filter id="blue-cursor-shadow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#1D4ED8" floodOpacity="0.32" style={{ floodColor: "var(--ui-700, #1D4ED8)" }} />
+            <filter
+              id="blue-cursor-shadow"
+              x="-20%"
+              y="-20%"
+              width="140%"
+              height="140%"
+            >
+              <feDropShadow
+                dx="0"
+                dy="4"
+                stdDeviation="3"
+                floodColor="#1D4ED8"
+                floodOpacity="0.32"
+                style={{ floodColor: "var(--ui-700, #1D4ED8)" }}
+              />
             </filter>
           </defs>
           <path
@@ -405,7 +697,8 @@ export const PointerCursor: React.FC<{
             marginLeft: 18,
             padding: "11px 22px",
             borderRadius: 999,
-            background: "linear-gradient(180deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)",
+            background:
+              "linear-gradient(180deg, var(--ui-400, #60A5FA) 0%, var(--ui-500, #3B82F6) 100%)",
             color: "#FFFFFF",
             fontFamily: INTER_FONT,
             fontSize: 22,

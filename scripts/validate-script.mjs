@@ -10,12 +10,36 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 
-const THEMES = new Set(["midnight", "editorial", "neon", "emerald", "studio-light"]);
+const THEMES = new Set([
+  "midnight",
+  "editorial",
+  "neon",
+  "emerald",
+  "studio-light",
+]);
 const ASPECTS = new Set(["9:16", "16:9"]);
-const AESTHETICS = new Set(["default", "cloud-os", "editorial-swiss", "cobalt-glass"]);
-const TTS_BACKENDS = new Set(["auto", "kokoro", "chatterbox", "qwen3", "orpheus"]);
+const AESTHETICS = new Set([
+  "default",
+  "cloud-os",
+  "editorial-swiss",
+  "cobalt-glass",
+]);
+const TTS_BACKENDS = new Set([
+  "auto",
+  "kokoro",
+  "chatterbox",
+  "qwen3",
+  "orpheus",
+]);
 const SURFACES = new Set(["dark", "light", "paper", "accent"]);
-const CAMERAS = new Set(["none", "push", "push-fast", "pull", "float", "punch"]);
+const CAMERAS = new Set([
+  "none",
+  "push",
+  "push-fast",
+  "pull",
+  "float",
+  "punch",
+]);
 const TRANSITIONS = new Set([
   "none",
   "pop",
@@ -80,27 +104,45 @@ function nonEmptyArray(value) {
   return Array.isArray(value) && value.length > 0;
 }
 
-const isStringArray = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && x.trim());
-const isNumberTuple = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number");
+const isStringArray = (v) =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  v.every((x) => typeof x === "string" && x.trim());
+const isNumberTuple = (v, n) =>
+  Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number");
 
 /** script.brand (src/brand.tsx): optional, but a mark or mascot must be drawable. */
 function brandErrors(brand) {
   if (brand === undefined) return [];
-  if (!brand || typeof brand !== "object" || Array.isArray(brand)) return ["Top-level 'brand' must be an object."];
+  if (!brand || typeof brand !== "object" || Array.isArray(brand))
+    return ["Top-level 'brand' must be an object."];
   const errors = [];
-  if (brand.aliases !== undefined && !isStringArray(brand.aliases)) errors.push("brand.aliases must be an array of names.");
+  if (brand.aliases !== undefined && !isStringArray(brand.aliases))
+    errors.push("brand.aliases must be an array of names.");
   if (brand.mark !== undefined) {
-    if (typeof brand.mark?.viewBox !== "string" || !isStringArray(brand.mark?.paths)) {
-      errors.push("brand.mark needs 'viewBox' (string) and 'paths' (array of SVG path strings).");
+    if (
+      typeof brand.mark?.viewBox !== "string" ||
+      !isStringArray(brand.mark?.paths)
+    ) {
+      errors.push(
+        "brand.mark needs 'viewBox' (string) and 'paths' (array of SVG path strings).",
+      );
     }
   }
   if (brand.mascot !== undefined) {
     const m = brand.mascot;
-    if (typeof m?.body !== "string" || !m.body.trim()) errors.push("brand.mascot needs 'body' (SVG path string).");
-    if (m?.eyes !== undefined && !isStringArray(m.eyes)) errors.push("brand.mascot.eyes must be an array of SVG paths.");
-    if (m?.highlight !== undefined && !isNumberTuple(m.highlight, 4)) errors.push("brand.mascot.highlight must be [cx, cy, rx, ry].");
-    if (m?.eyePivot !== undefined && !isNumberTuple(m.eyePivot, 2)) errors.push("brand.mascot.eyePivot must be [x, y].");
-    if (m?.paws !== undefined && !(Array.isArray(m.paws) && m.paws.every((p) => isNumberTuple(p, 4)))) {
+    if (typeof m?.body !== "string" || !m.body.trim())
+      errors.push("brand.mascot needs 'body' (SVG path string).");
+    if (m?.eyes !== undefined && !isStringArray(m.eyes))
+      errors.push("brand.mascot.eyes must be an array of SVG paths.");
+    if (m?.highlight !== undefined && !isNumberTuple(m.highlight, 4))
+      errors.push("brand.mascot.highlight must be [cx, cy, rx, ry].");
+    if (m?.eyePivot !== undefined && !isNumberTuple(m.eyePivot, 2))
+      errors.push("brand.mascot.eyePivot must be [x, y].");
+    if (
+      m?.paws !== undefined &&
+      !(Array.isArray(m.paws) && m.paws.every((p) => isNumberTuple(p, 4)))
+    ) {
       errors.push("brand.mascot.paws must be a list of [cx, cy, rx, ry].");
     }
   }
@@ -114,7 +156,9 @@ function validateScriptFile(filePath) {
   try {
     data = JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch (err) {
-    return [`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`];
+    return [
+      `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    ];
   }
 
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -122,10 +166,14 @@ function validateScriptFile(filePath) {
   }
 
   if (data.theme !== undefined && !THEMES.has(data.theme)) {
-    errors.push(`Invalid theme '${data.theme}'. Expected one of: ${[...THEMES].join(", ")}`);
+    errors.push(
+      `Invalid theme '${data.theme}'. Expected one of: ${[...THEMES].join(", ")}`,
+    );
   }
   if (data.aspect !== undefined && !ASPECTS.has(data.aspect)) {
-    errors.push(`Invalid aspect '${data.aspect}'. Expected one of: ${[...ASPECTS].join(", ")}`);
+    errors.push(
+      `Invalid aspect '${data.aspect}'. Expected one of: ${[...ASPECTS].join(", ")}`,
+    );
   }
   if (data.aesthetic !== undefined && !AESTHETICS.has(data.aesthetic)) {
     errors.push(`Invalid aesthetic '${data.aesthetic}'.`);
@@ -137,7 +185,10 @@ function validateScriptFile(filePath) {
   if (data.showHeader !== undefined && typeof data.showHeader !== "boolean") {
     errors.push("Top-level 'showHeader' must be a boolean.");
   }
-  if (data.showCaptions !== undefined && typeof data.showCaptions !== "boolean") {
+  if (
+    data.showCaptions !== undefined &&
+    typeof data.showCaptions !== "boolean"
+  ) {
     errors.push("Top-level 'showCaptions' must be a boolean.");
   }
   if (data.fullBleed !== undefined && typeof data.fullBleed !== "boolean") {
@@ -159,28 +210,44 @@ function validateScriptFile(filePath) {
     errors.push(`Invalid transition '${data.transition}'.`);
   }
   if (data.pacing !== undefined && !PACING.has(data.pacing)) {
-    errors.push(`Invalid pacing '${data.pacing}'. Expected one of: ${[...PACING].join(", ")}`);
+    errors.push(
+      `Invalid pacing '${data.pacing}'. Expected one of: ${[...PACING].join(", ")}`,
+    );
   }
   if (data.emotion !== undefined && !EMOTIONS.has(data.emotion)) {
-    errors.push(`Invalid emotion '${data.emotion}'. Expected one of: ${[...EMOTIONS].join(", ")}`);
+    errors.push(
+      `Invalid emotion '${data.emotion}'. Expected one of: ${[...EMOTIONS].join(", ")}`,
+    );
   }
   if (data.music !== undefined) {
     if (typeof data.music === "string") {
       if (data.music.trim().length === 0) {
         errors.push("'music' string cannot be empty.");
       }
-    } else if (data.music && typeof data.music === "object" && !Array.isArray(data.music)) {
-      if (typeof data.music.track !== "string" || data.music.track.trim().length === 0) {
+    } else if (
+      data.music &&
+      typeof data.music === "object" &&
+      !Array.isArray(data.music)
+    ) {
+      if (
+        typeof data.music.track !== "string" ||
+        data.music.track.trim().length === 0
+      ) {
         errors.push("'music.track' must be a non-empty string.");
       }
     } else {
-      errors.push("'music' must be a string path or { track, volume?, duckVolume? }.");
+      errors.push(
+        "'music' must be a string path or { track, volume?, duckVolume? }.",
+      );
     }
   }
   if (data.sfx !== undefined && typeof data.sfx !== "boolean") {
     errors.push("Top-level 'sfx' must be a boolean.");
   }
-  if (data.autoContrast !== undefined && typeof data.autoContrast !== "boolean") {
+  if (
+    data.autoContrast !== undefined &&
+    typeof data.autoContrast !== "boolean"
+  ) {
     errors.push("Top-level 'autoContrast' must be a boolean.");
   }
 
@@ -227,8 +294,15 @@ function validateScriptFile(filePath) {
       errors.push(`${label}.voiceTakes must be an integer from 1 to 12.`);
     }
     if (scene.stress !== undefined) {
-      const words = String(scene.say ?? "").toLowerCase().replace(/[’]/g, "'").match(/[a-z0-9']+/g) ?? [];
-      if (!Array.isArray(scene.stress) || scene.stress.some((w) => typeof w !== "string" || !w.trim())) {
+      const words =
+        String(scene.say ?? "")
+          .toLowerCase()
+          .replace(/[’]/g, "'")
+          .match(/[a-z0-9']+/g) ?? [];
+      if (
+        !Array.isArray(scene.stress) ||
+        scene.stress.some((w) => typeof w !== "string" || !w.trim())
+      ) {
         errors.push(`${label}.stress must be an array of words.`);
       } else {
         for (const w of scene.stress) {
@@ -255,41 +329,78 @@ function validateScriptFile(filePath) {
     if (scene.sfx !== undefined && typeof scene.sfx !== "boolean") {
       errors.push(`${label}.sfx must be a boolean.`);
     }
-    for (const aiKey of ["aiImage", "wallpaperAiImage", "mascotAiImage", "aiVideo", "orbAiVideo"]) {
+    for (const aiKey of [
+      "aiImage",
+      "wallpaperAiImage",
+      "mascotAiImage",
+      "aiVideo",
+      "orbAiVideo",
+    ]) {
       const val = scene[aiKey];
       if (val !== undefined) {
         if (typeof val === "string") {
-          if (val.trim().length === 0) errors.push(`${label}.${aiKey} prompt cannot be empty.`);
-        } else if (!val || typeof val !== "object" || typeof val.prompt !== "string" || val.prompt.trim().length === 0) {
-          errors.push(`${label}.${aiKey} must be a non-empty prompt string or { prompt, ... }.`);
+          if (val.trim().length === 0)
+            errors.push(`${label}.${aiKey} prompt cannot be empty.`);
+        } else if (
+          !val ||
+          typeof val !== "object" ||
+          typeof val.prompt !== "string" ||
+          val.prompt.trim().length === 0
+        ) {
+          errors.push(
+            `${label}.${aiKey} must be a non-empty prompt string or { prompt, ... }.`,
+          );
         }
       }
     }
 
     switch (scene.type) {
       case "stat":
-        if (scene.value === undefined || (typeof scene.value !== "number" && typeof scene.value !== "string")) {
+        if (
+          scene.value === undefined ||
+          (typeof scene.value !== "number" && typeof scene.value !== "string")
+        ) {
           errors.push(`${label} (stat) requires 'value' (number or string).`);
         }
-        if (scene.startValue !== undefined && typeof scene.startValue !== "number") {
+        if (
+          scene.startValue !== undefined &&
+          typeof scene.startValue !== "number"
+        ) {
           errors.push(`${label} (stat) startValue must be a number.`);
         }
-        if (typeof scene.label !== "string" || scene.label.trim().length === 0) {
+        if (
+          typeof scene.label !== "string" ||
+          scene.label.trim().length === 0
+        ) {
           errors.push(`${label} (stat) requires non-empty 'label'.`);
         }
         break;
       case "diff":
-        if (!nonEmptyArray(scene.lines) && !nonEmptyArray(scene.removed) && !nonEmptyArray(scene.added)) {
-          errors.push(`${label} (diff) requires 'lines', 'removed', or 'added'.`);
+        if (
+          !nonEmptyArray(scene.lines) &&
+          !nonEmptyArray(scene.removed) &&
+          !nonEmptyArray(scene.added)
+        ) {
+          errors.push(
+            `${label} (diff) requires 'lines', 'removed', or 'added'.`,
+          );
         }
         break;
       case "repo":
-        if (!nonEmptyArray(scene.items) && !nonEmptyArray(scene.files) && !nonEmptyArray(scene.tree)) {
+        if (
+          !nonEmptyArray(scene.items) &&
+          !nonEmptyArray(scene.files) &&
+          !nonEmptyArray(scene.tree)
+        ) {
           errors.push(`${label} (repo) requires 'items', 'files', or 'tree'.`);
         }
         break;
       case "flow":
-        if (!nonEmptyArray(scene.steps) && !nonEmptyArray(scene.nodes) && !nonEmptyArray(scene.boxes)) {
+        if (
+          !nonEmptyArray(scene.steps) &&
+          !nonEmptyArray(scene.nodes) &&
+          !nonEmptyArray(scene.boxes)
+        ) {
           errors.push(`${label} (flow) requires 'steps', 'nodes', or 'boxes'.`);
         }
         break;
@@ -300,7 +411,9 @@ function validateScriptFile(filePath) {
         break;
       case "timeline":
         if (!nonEmptyArray(scene.clips)) {
-          errors.push(`${label} (timeline) requires a non-empty 'clips' array.`);
+          errors.push(
+            `${label} (timeline) requires a non-empty 'clips' array.`,
+          );
         }
         break;
       case "chat":
@@ -315,7 +428,9 @@ function validateScriptFile(filePath) {
           typeof scene.after?.headline !== "string" ||
           scene.after.headline.trim().length === 0
         ) {
-          errors.push(`${label} (split) requires 'before.headline' and 'after.headline'.`);
+          errors.push(
+            `${label} (split) requires 'before.headline' and 'after.headline'.`,
+          );
         }
         break;
       case "card-shine":
@@ -323,105 +438,298 @@ function validateScriptFile(filePath) {
           scene.value === undefined ||
           (typeof scene.value !== "number" && typeof scene.value !== "string")
         ) {
-          errors.push(`${label} (card-shine) requires 'value' (number or string).`);
+          errors.push(
+            `${label} (card-shine) requires 'value' (number or string).`,
+          );
         }
         break;
       case "audio-card":
       case "logo-draw":
       case "sky-opener":
-        if (typeof scene.title !== "string" || scene.title.trim().length === 0) {
+        if (
+          typeof scene.title !== "string" ||
+          scene.title.trim().length === 0
+        ) {
           errors.push(`${label} (${scene.type}) requires non-empty 'title'.`);
         }
         if (scene.type === "logo-draw") {
-          if (scene.variant !== undefined && !["monogram", "lockup"].includes(scene.variant)) {
-            errors.push(`${label}.variant '${scene.variant}' is invalid. Expected "monogram" or "lockup".`);
+          if (
+            scene.variant !== undefined &&
+            !["monogram", "lockup"].includes(scene.variant)
+          ) {
+            errors.push(
+              `${label}.variant '${scene.variant}' is invalid. Expected "monogram" or "lockup".`,
+            );
           }
           for (const key of ["markPaths", "markStrokes"]) {
-            if (scene[key] !== undefined && !isStringArray(scene[key])) errors.push(`${label}.${key} must be an array of SVG paths.`);
+            if (scene[key] !== undefined && !isStringArray(scene[key]))
+              errors.push(`${label}.${key} must be an array of SVG paths.`);
           }
         }
         break;
       case "mascot-orb":
-        if (typeof scene.promptText !== "string" || scene.promptText.trim().length === 0) {
+        if (
+          typeof scene.promptText !== "string" ||
+          scene.promptText.trim().length === 0
+        ) {
           errors.push(`${label} (mascot-orb) requires non-empty 'promptText'.`);
         }
         break;
       case "notes-highlight":
-        if (!nonEmptyArray(scene.lines) || typeof scene.highlightLine !== "string") {
-          errors.push(`${label} (notes-highlight) requires non-empty 'lines' and 'highlightLine'.`);
+        if (
+          !nonEmptyArray(scene.lines) ||
+          typeof scene.highlightLine !== "string"
+        ) {
+          errors.push(
+            `${label} (notes-highlight) requires non-empty 'lines' and 'highlightLine'.`,
+          );
         }
         break;
       case "finder-info":
-        if (!nonEmptyArray(scene.items) || typeof scene.target !== "string" || !scene.info || typeof scene.info.size !== "string") {
-          errors.push(`${label} (finder-info) requires 'items', 'target' and 'info.size'.`);
+        if (
+          !nonEmptyArray(scene.items) ||
+          typeof scene.target !== "string" ||
+          !scene.info ||
+          typeof scene.info.size !== "string"
+        ) {
+          errors.push(
+            `${label} (finder-info) requires 'items', 'target' and 'info.size'.`,
+          );
         } else if (!scene.items.some((i) => i.name === scene.target)) {
-          errors.push(`${label} (finder-info) 'target' must be the name of one of the items.`);
+          errors.push(
+            `${label} (finder-info) 'target' must be the name of one of the items.`,
+          );
         }
         break;
       case "object-line":
-        if (!nonEmptyArray(scene.lines) || scene.lines.some((l) => typeof l !== "string" || !l.trim())) {
-          errors.push(`${label} (object-line) requires 'lines': one or two short strings.`);
-        } else if (scene.lines.length > 2 || scene.lines.some((l) => l.trim().split(/\s+/).length > 6)) {
+        if (
+          !nonEmptyArray(scene.lines) ||
+          scene.lines.some((l) => typeof l !== "string" || !l.trim())
+        ) {
+          errors.push(
+            `${label} (object-line) requires 'lines': one or two short strings.`,
+          );
+        } else if (
+          scene.lines.length > 2 ||
+          scene.lines.some((l) => l.trim().split(/\s+/).length > 6)
+        ) {
           // Name the offending line: a small model fixes "this line has 8 words" far more often than a rule.
-          const long = scene.lines.find((l) => l.trim().split(/\s+/).length > 6);
+          const long = scene.lines.find(
+            (l) => l.trim().split(/\s+/).length > 6,
+          );
           const detail = long
             ? ` "${long.trim()}" has ${long.trim().split(/\s+/).length} words: show only its key words (not the voice line), 6 or fewer.`
             : ` It has ${scene.lines.length} lines.`;
-          errors.push(`${label} (object-line) takes at most 2 lines of at most 6 words.${detail}`);
+          errors.push(
+            `${label} (object-line) takes at most 2 lines of at most 6 words.${detail}`,
+          );
         }
-        for (const [key, allowed] of [["tone", ["mist", "sky", "paper"]], ["layout", ["left", "right", "center"]], ["motion", ["float", "swing", "tilt"]]]) {
-          if (scene[key] !== undefined && !allowed.includes(scene[key])) errors.push(`${label} (object-line) '${key}' must be one of ${allowed.join(", ")}.`);
+        for (const [key, allowed] of [
+          ["tone", ["mist", "sky", "paper"]],
+          ["layout", ["left", "right", "center"]],
+          ["motion", ["float", "swing", "tilt"]],
+        ]) {
+          if (scene[key] !== undefined && !allowed.includes(scene[key]))
+            errors.push(
+              `${label} (object-line) '${key}' must be one of ${allowed.join(", ")}.`,
+            );
         }
         break;
       case "orb-agents":
-        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (orb-agents) 'tone' must be mist, sky or paper.`);
-        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 8) errors.push(`${label} (orb-agents) requires 'line': at most 8 words.`);
-        if (scene.items !== undefined && (!Array.isArray(scene.items) || scene.items.length > 6 || scene.items.some((x) => typeof x !== "string" || !x.trim()))) errors.push(`${label} (orb-agents) 'items' must be at most 6 non-empty strings.`);
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (orb-agents) 'tone' must be mist, sky or paper.`,
+          );
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.split(/\s+/).length > 8
+        )
+          errors.push(
+            `${label} (orb-agents) requires 'line': at most 8 words.`,
+          );
+        if (
+          scene.items !== undefined &&
+          (!Array.isArray(scene.items) ||
+            scene.items.length > 6 ||
+            scene.items.some((x) => typeof x !== "string" || !x.trim()))
+        )
+          errors.push(
+            `${label} (orb-agents) 'items' must be at most 6 non-empty strings.`,
+          );
         break;
       case "checklist":
-        if (scene.tone !== undefined && !["mist", "sky", "paper", "brand"].includes(scene.tone)) errors.push(`${label} (checklist) 'tone' must be mist, sky, paper or brand.`);
-        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 7) errors.push(`${label} (checklist) requires 'line': at most 7 words.`);
-        if (!Array.isArray(scene.rows) || scene.rows.length < 2 || scene.rows.length > 5 || scene.rows.some((x) => typeof x !== "string" || !x.trim())) errors.push(`${label} (checklist) 'rows' must be 2 to 5 non-empty strings.`);
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper", "brand"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (checklist) 'tone' must be mist, sky, paper or brand.`,
+          );
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.split(/\s+/).length > 7
+        )
+          errors.push(`${label} (checklist) requires 'line': at most 7 words.`);
+        if (
+          !Array.isArray(scene.rows) ||
+          scene.rows.length < 2 ||
+          scene.rows.length > 5 ||
+          scene.rows.some((x) => typeof x !== "string" || !x.trim())
+        )
+          errors.push(
+            `${label} (checklist) 'rows' must be 2 to 5 non-empty strings.`,
+          );
         break;
       case "word-swap":
-        if (scene.tone !== undefined && !["mist", "sky", "paper", "brand"].includes(scene.tone)) errors.push(`${label} (word-swap) 'tone' must be mist, sky, paper or brand.`);
-        if (typeof scene.lead !== "string" || !scene.lead.trim()) errors.push(`${label} (word-swap) requires 'lead'.`);
-        if (!Array.isArray(scene.words) || scene.words.length < 2 || scene.words.length > 4 || scene.words.some((x) => typeof x !== "string" || !x.trim() || x.length > 14)) errors.push(`${label} (word-swap) 'words' must be 2 to 4 short strings (max 14 characters).`);
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper", "brand"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (word-swap) 'tone' must be mist, sky, paper or brand.`,
+          );
+        if (typeof scene.lead !== "string" || !scene.lead.trim())
+          errors.push(`${label} (word-swap) requires 'lead'.`);
+        if (
+          !Array.isArray(scene.words) ||
+          scene.words.length < 2 ||
+          scene.words.length > 4 ||
+          scene.words.some(
+            (x) => typeof x !== "string" || !x.trim() || x.length > 14,
+          )
+        )
+          errors.push(
+            `${label} (word-swap) 'words' must be 2 to 4 short strings (max 14 characters).`,
+          );
         break;
       case "file-meter":
-        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 9) errors.push(`${label} (file-meter) requires 'line': at most 9 words.`);
-        if (!scene.file || typeof scene.file.name !== "string" || typeof scene.file.size !== "string") errors.push(`${label} (file-meter) requires 'file': { name, size }.`);
-        if (scene.files && (!Array.isArray(scene.files) || scene.files.length > 3)) errors.push(`${label} (file-meter) 'files' is at most 3 { name, size }.`);
-        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (file-meter) tone must be mist, sky or paper.`);
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.split(/\s+/).length > 9
+        )
+          errors.push(
+            `${label} (file-meter) requires 'line': at most 9 words.`,
+          );
+        if (
+          !scene.file ||
+          typeof scene.file.name !== "string" ||
+          typeof scene.file.size !== "string"
+        )
+          errors.push(`${label} (file-meter) requires 'file': { name, size }.`);
+        if (
+          scene.files &&
+          (!Array.isArray(scene.files) || scene.files.length > 3)
+        )
+          errors.push(
+            `${label} (file-meter) 'files' is at most 3 { name, size }.`,
+          );
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper"].includes(scene.tone)
+        )
+          errors.push(`${label} (file-meter) tone must be mist, sky or paper.`);
         break;
       case "type-sky":
-        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 10) errors.push(`${label} (type-sky) requires 'line': at most 10 words.`);
-        if (scene.line?.includes("{chip}") && !scene.chip) errors.push(`${label} (type-sky) uses {chip} but has no 'chip' text.`);
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.split(/\s+/).length > 10
+        )
+          errors.push(`${label} (type-sky) requires 'line': at most 10 words.`);
+        if (scene.line?.includes("{chip}") && !scene.chip)
+          errors.push(
+            `${label} (type-sky) uses {chip} but has no 'chip' text.`,
+          );
         break;
       case "tile-line":
-        if (scene.tone !== undefined && !["mist", "sky", "paper"].includes(scene.tone)) errors.push(`${label} (tile-line) 'tone' must be mist, sky or paper.`);
-        if (typeof scene.line !== "string" || !scene.line.trim() || scene.line.split(/\s+/).length > 8) errors.push(`${label} (tile-line) requires 'line': one string of at most 8 words.`);
-        if (scene.tiles !== undefined && (!Array.isArray(scene.tiles) || scene.tiles.length > 6 || scene.tiles.some((x) => !x || typeof x.name !== "string" || !x.name.trim()))) errors.push(`${label} (tile-line) 'tiles' must be at most 6 items, each with a 'name'.`);
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (tile-line) 'tone' must be mist, sky or paper.`,
+          );
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.split(/\s+/).length > 8
+        )
+          errors.push(
+            `${label} (tile-line) requires 'line': one string of at most 8 words.`,
+          );
+        if (
+          scene.tiles !== undefined &&
+          (!Array.isArray(scene.tiles) ||
+            scene.tiles.length > 6 ||
+            scene.tiles.some(
+              (x) => !x || typeof x.name !== "string" || !x.name.trim(),
+            ))
+        )
+          errors.push(
+            `${label} (tile-line) 'tiles' must be at most 6 items, each with a 'name'.`,
+          );
         break;
       case "end-card":
-        if (scene.tone !== undefined && !["mist", "sky", "paper", "brand"].includes(scene.tone)) errors.push(`${label} (end-card) 'tone' must be mist, sky, paper or brand.`);
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper", "brand"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (end-card) 'tone' must be mist, sky, paper or brand.`,
+          );
         if (scene.stores !== undefined) {
-          const files = { "google-play": "brands/stores/google-play.png", "app-store": "brands/stores/app-store.svg" };
-          if (!Array.isArray(scene.stores) || scene.stores.some((s) => !files[s])) errors.push(`${label} (end-card) 'stores' must be a list of "google-play" and/or "app-store".`);
-          else for (const s of scene.stores) if (missingPublic(files[s])) errors.push(`${label} (end-card) store badge public/${files[s]} is missing: download the official badge (Google Play badge PNG with its padding trimmed, or Apple's App Store SVG) to that path.`);
+          const files = {
+            "google-play": "brands/stores/google-play.png",
+            "app-store": "brands/stores/app-store.svg",
+          };
+          if (
+            !Array.isArray(scene.stores) ||
+            scene.stores.some((s) => !files[s])
+          )
+            errors.push(
+              `${label} (end-card) 'stores' must be a list of "google-play" and/or "app-store".`,
+            );
+          else
+            for (const s of scene.stores)
+              if (missingPublic(files[s]))
+                errors.push(
+                  `${label} (end-card) store badge public/${files[s]} is missing: download the official badge (Google Play badge PNG with its padding trimmed, or Apple's App Store SVG) to that path.`,
+                );
         }
         break;
       case "branch-graph":
-        if (scene.zoom !== undefined && (typeof scene.zoom !== "number" || scene.zoom < 1 || scene.zoom > 1.4)) errors.push(`${label} (branch-graph) 'zoom' must be a number from 1 to 1.4.`);
-        if (!nonEmptyArray(scene.branches) || scene.branches.some((b) => typeof b.name !== "string")) {
-          errors.push(`${label} (branch-graph) requires 'branches' with a 'name' each.`);
+        if (
+          scene.zoom !== undefined &&
+          (typeof scene.zoom !== "number" || scene.zoom < 1 || scene.zoom > 1.4)
+        )
+          errors.push(
+            `${label} (branch-graph) 'zoom' must be a number from 1 to 1.4.`,
+          );
+        if (
+          !nonEmptyArray(scene.branches) ||
+          scene.branches.some((b) => typeof b.name !== "string")
+        ) {
+          errors.push(
+            `${label} (branch-graph) requires 'branches' with a 'name' each.`,
+          );
         } else if (scene.branches.length > 3) {
           errors.push(`${label} (branch-graph) takes at most 3 branches.`);
         }
         break;
       case "dot-orbit":
-        if (typeof scene.openingText !== "string" || typeof scene.closingText !== "string") {
-          errors.push(`${label} (dot-orbit) requires 'openingText' and 'closingText'.`);
+        if (
+          typeof scene.openingText !== "string" ||
+          typeof scene.closingText !== "string"
+        ) {
+          errors.push(
+            `${label} (dot-orbit) requires 'openingText' and 'closingText'.`,
+          );
         }
         break;
       case "customizer-split":
@@ -430,7 +738,9 @@ function validateScriptFile(filePath) {
           typeof scene.headlineMid !== "string" ||
           typeof scene.headlineBottom !== "string"
         ) {
-          errors.push(`${label} (customizer-split) requires 'headlineTop', 'headlineMid', and 'headlineBottom'.`);
+          errors.push(
+            `${label} (customizer-split) requires 'headlineTop', 'headlineMid', and 'headlineBottom'.`,
+          );
         }
         break;
       case "sky-rail":
@@ -441,12 +751,23 @@ function validateScriptFile(filePath) {
       case "spatial-desktop":
         if (scene.windows !== undefined) {
           if (!Array.isArray(scene.windows) || scene.windows.length === 0) {
-            errors.push(`${label} (spatial-desktop) 'windows' must be a non-empty array when set.`);
+            errors.push(
+              `${label} (spatial-desktop) 'windows' must be a non-empty array when set.`,
+            );
           } else {
-            const validKinds = new Set(["video", "image", "code", "daw", "table", "browser"]);
+            const validKinds = new Set([
+              "video",
+              "image",
+              "code",
+              "daw",
+              "table",
+              "browser",
+            ]);
             scene.windows.forEach((win, wIdx) => {
               if (!win || !validKinds.has(win.kind)) {
-                errors.push(`${label}.windows[${wIdx}].kind '${win?.kind}' is invalid.`);
+                errors.push(
+                  `${label}.windows[${wIdx}].kind '${win?.kind}' is invalid.`,
+                );
               }
             });
           }
@@ -464,7 +785,9 @@ function validateScriptFile(filePath) {
         break;
       case "clip":
         if (typeof scene.src !== "string" || scene.src.trim().length === 0) {
-          errors.push(`${label} (clip) requires non-empty 'src' video or image path.`);
+          errors.push(
+            `${label} (clip) requires non-empty 'src' video or image path.`,
+          );
         }
         if (
           scene.layout !== undefined &&
@@ -474,12 +797,43 @@ function validateScriptFile(filePath) {
         }
         break;
       case "phone-screen":
-        if (typeof scene.src !== "string" || !scene.src.trim()) errors.push(`${label} (phone-screen) requires 'src': a screen recording or screenshot under public/.`);
-        else if (missingPublic(scene.src)) errors.push(`${label} (phone-screen) 'src' public/${scene.src} does not exist.`);
-        if (scene.headline !== undefined && (typeof scene.headline !== "string" || scene.headline.split(/\s+/).length > 9)) errors.push(`${label} (phone-screen) 'headline' must be one string of at most 9 words.`);
-        if (scene.side !== undefined && !["left", "right"].includes(scene.side)) errors.push(`${label} (phone-screen) 'side' must be left or right.`);
-        if (scene.focus !== undefined && !(scene.focus && [scene.focus.x, scene.focus.y].every((n) => typeof n === "number" && n >= 0 && n <= 1))) errors.push(`${label} (phone-screen) 'focus' needs x and y between 0 and 1.`);
-        if (scene.chip !== undefined && (typeof scene.chip !== "string" || scene.chip.split(/\s+/).length > 4)) errors.push(`${label} (phone-screen) 'chip' must be at most 4 words.`);
+        if (typeof scene.src !== "string" || !scene.src.trim())
+          errors.push(
+            `${label} (phone-screen) requires 'src': a screen recording or screenshot under public/.`,
+          );
+        else if (missingPublic(scene.src))
+          errors.push(
+            `${label} (phone-screen) 'src' public/${scene.src} does not exist.`,
+          );
+        if (
+          scene.headline !== undefined &&
+          (typeof scene.headline !== "string" ||
+            scene.headline.split(/\s+/).length > 9)
+        )
+          errors.push(
+            `${label} (phone-screen) 'headline' must be one string of at most 9 words.`,
+          );
+        if (scene.side !== undefined && !["left", "right"].includes(scene.side))
+          errors.push(`${label} (phone-screen) 'side' must be left or right.`);
+        if (
+          scene.focus !== undefined &&
+          !(
+            scene.focus &&
+            [scene.focus.x, scene.focus.y].every(
+              (n) => typeof n === "number" && n >= 0 && n <= 1,
+            )
+          )
+        )
+          errors.push(
+            `${label} (phone-screen) 'focus' needs x and y between 0 and 1.`,
+          );
+        if (
+          scene.chip !== undefined &&
+          (typeof scene.chip !== "string" || scene.chip.split(/\s+/).length > 4)
+        )
+          errors.push(
+            `${label} (phone-screen) 'chip' must be at most 4 words.`,
+          );
         break;
       default:
         break;
@@ -494,7 +848,9 @@ function validateBrandingFile(filePath) {
   try {
     data = JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch (err) {
-    return [`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`];
+    return [
+      `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    ];
   }
   const errors = [];
   for (const key of ["name", "title", "handle"]) {

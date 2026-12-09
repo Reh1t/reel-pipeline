@@ -158,7 +158,9 @@ export const DiffScene: React.FC<{
             }}
           >
             <span style={{ color: palette.diffAddText }}>+{addCount}</span>
-            <span style={{ color: palette.diffRemoveText }}>-{removeCount}</span>
+            <span style={{ color: palette.diffRemoveText }}>
+              -{removeCount}
+            </span>
           </div>
         </div>
 
@@ -195,8 +197,14 @@ export const DiffScene: React.FC<{
 
             const isAdd = line.kind === "add";
             const isRemove = line.kind === "remove";
-            const strikeFrame = Math.max(16, Math.round(durationInFrames * 0.34));
-            const addGlowFrame = Math.max(20, Math.round(durationInFrames * 0.45));
+            const strikeFrame = Math.max(
+              16,
+              Math.round(durationInFrames * 0.34),
+            );
+            const addGlowFrame = Math.max(
+              20,
+              Math.round(durationInFrames * 0.45),
+            );
             const strikeProgress = isRemove
               ? interpolate(frame, [strikeFrame, strikeFrame + 8], [0, 1], {
                   extrapolateLeft: "clamp",
@@ -239,7 +247,8 @@ export const DiffScene: React.FC<{
               <div
                 key={idx}
                 style={{
-                  opacity: lineOpacity * (isRemove ? 1 - strikeProgress * 0.38 : 1),
+                  opacity:
+                    lineOpacity * (isRemove ? 1 - strikeProgress * 0.38 : 1),
                   translate: `${slideX}px 0px`,
                   display: "flex",
                   alignItems: "flex-start",
@@ -277,7 +286,9 @@ export const DiffScene: React.FC<{
                   style={{
                     color: codeColor,
                     textDecoration:
-                      isRemove && strikeProgress > 0.5 ? "line-through" : "none",
+                      isRemove && strikeProgress > 0.5
+                        ? "line-through"
+                        : "none",
                     whiteSpace: "pre-wrap",
                     overflowWrap: "anywhere",
                     wordBreak: "break-word",

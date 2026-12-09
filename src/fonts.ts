@@ -10,12 +10,18 @@ const ready: Promise<void>[] = [];
 
 if (typeof document !== "undefined" && typeof FontFace !== "undefined") {
   for (const f of FONT_FACES) {
-    const handle = delayRender(`Loading font ${f.family} ${f.weight} ${f.style}`);
-    const face = new FontFace(f.family, `url(${staticFile(f.file)}) format('woff2')`, {
-      weight: f.weight,
-      style: f.style,
-      unicodeRange: f.unicodeRange,
-    });
+    const handle = delayRender(
+      `Loading font ${f.family} ${f.weight} ${f.style}`,
+    );
+    const face = new FontFace(
+      f.family,
+      `url(${staticFile(f.file)}) format('woff2')`,
+      {
+        weight: f.weight,
+        style: f.style,
+        unicodeRange: f.unicodeRange,
+      },
+    );
     ready.push(
       face
         .load()

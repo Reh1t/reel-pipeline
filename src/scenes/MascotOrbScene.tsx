@@ -11,7 +11,10 @@ import {
 } from "remotion";
 import { MascotBody, type MascotPaletteId } from "../kit/components/Mascot";
 import { DotGridCanvas, PointerCursor } from "../kit/components/MacOSChrome";
-import { MediaBackdrop, resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
+import {
+  MediaBackdrop,
+  resolvePublicOrUrl,
+} from "../kit/components/MediaBackdrop";
 import { INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
@@ -55,11 +58,16 @@ export const MascotOrbScene: React.FC<{
   const bluePtrY = interpolate(ptrMove, [0, 1], [height * 0.7, height * 0.595]);
 
   // Dramatic 3D liquid-glass refractive orb zoom expansion
-  const orbProgress = interpolate(frame, [orbStartFrame, durationInFrames - 1], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.inOut(Easing.cubic),
-  });
+  const orbProgress = interpolate(
+    frame,
+    [orbStartFrame, durationInFrames - 1],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.inOut(Easing.cubic),
+    },
+  );
   const orbActive = frame >= orbStartFrame;
   const orbSize = orbActive
     ? interpolate(orbProgress, [0, 1], [90, Math.hypot(width, height) * 1.15])
@@ -84,7 +92,11 @@ export const MascotOrbScene: React.FC<{
           <Sequence from={3} durationInFrames={14} layout="none">
             <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.72} />
           </Sequence>
-          <Sequence from={Math.max(0, orbStartFrame - 3)} durationInFrames={26} layout="none">
+          <Sequence
+            from={Math.max(0, orbStartFrame - 3)}
+            durationInFrames={26}
+            layout="none"
+          >
             <Sfx src={"library/sfx/lens-swell.wav"} volume={0.82} />
           </Sequence>
         </>
@@ -118,14 +130,16 @@ export const MascotOrbScene: React.FC<{
                       width: 360,
                       height: 270,
                       objectFit: "contain",
-                      filter: "drop-shadow(0 18px 30px color-mix(in srgb, var(--ui-600, #2563EB) 22%, transparent))",
+                      filter:
+                        "drop-shadow(0 18px 30px color-mix(in srgb, var(--ui-600, #2563EB) 22%, transparent))",
                     }
                   : {
                       width: 280,
                       height: 210,
                       objectFit: "cover",
                       borderRadius: 999,
-                      boxShadow: "0 20px 44px color-mix(in srgb, var(--ui-600, #2563EB) 28%, transparent)",
+                      boxShadow:
+                        "0 20px 44px color-mix(in srgb, var(--ui-600, #2563EB) 28%, transparent)",
                       border: "2px solid rgba(255,255,255,0.85)",
                     }
               }
@@ -149,7 +163,8 @@ export const MascotOrbScene: React.FC<{
             background:
               "linear-gradient(180deg, rgba(232,244,255,0.96) 0%, rgba(162,212,255,0.88) 100%)",
             backdropFilter: "blur(18px)",
-            border: "1.5px solid color-mix(in srgb, var(--ui-400, #60A5FA) 48%, transparent)",
+            border:
+              "1.5px solid color-mix(in srgb, var(--ui-400, #60A5FA) 48%, transparent)",
             boxShadow:
               "0 24px 52px color-mix(in srgb, var(--ui-500, #3B82F6) 16%, transparent), inset 0 2px 0 rgba(255,255,255,0.92)",
             display: "flex",
@@ -203,7 +218,11 @@ export const MascotOrbScene: React.FC<{
         >
           {/* Inner caustic arc ribbons + optional photoreal LTX glass video refraction */}
           {hasOrbMedia ? (
-            <MediaBackdrop videoSrc={scene.orbVideo} opacity={0.78} scale={1.1} />
+            <MediaBackdrop
+              videoSrc={scene.orbVideo}
+              opacity={0.78}
+              scale={1.1}
+            />
           ) : null}
           <div
             style={{

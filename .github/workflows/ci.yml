@@ -29,6 +29,9 @@ jobs:
       - name: Lint and typecheck
         run: npm run lint
 
+      - name: Formatting
+        run: npm run format:check
+
       - name: Validate video scripts
         run: npm run validate
 

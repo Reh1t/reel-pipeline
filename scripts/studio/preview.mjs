@@ -11,8 +11,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
 import { renderStill, selectComposition } from "@remotion/renderer";
-import { assemble, brandNameOf, contentId, sceneExamples, sceneSeconds, screenKey } from "./compose.mjs";
-import { loadProject, projectDir, readJSON, ROOT, writeJSON } from "./project.mjs";
+import {
+  assemble,
+  brandNameOf,
+  contentId,
+  sceneExamples,
+  sceneSeconds,
+  screenKey,
+} from "./compose.mjs";
+import {
+  loadProject,
+  projectDir,
+  readJSON,
+  ROOT,
+  writeJSON,
+} from "./project.mjs";
 
 const FPS = 30;
 const BUNDLE_DIR = path.join(ROOT, "out", "preview-bundle");
@@ -29,9 +42,12 @@ function sourceStamp() {
   };
   walk(path.join(ROOT, "src"));
   // The bundle carries a copy of public/: new brand kits, library items or project footage need a rebundle.
-  for (const d of ["brands", "library", path.join("build", "footage")]) if (fs.existsSync(path.join(ROOT, "public", d))) walk(path.join(ROOT, "public", d));
+  for (const d of ["brands", "library", path.join("build", "footage")])
+    if (fs.existsSync(path.join(ROOT, "public", d)))
+      walk(path.join(ROOT, "public", d));
   for (const f of ["branding.json", "branding.local.json"]) {
-    if (fs.existsSync(path.join(ROOT, f))) newest = Math.max(newest, fs.statSync(path.join(ROOT, f)).mtimeMs);
+    if (fs.existsSync(path.join(ROOT, f)))
+      newest = Math.max(newest, fs.statSync(path.join(ROOT, f)).mtimeMs);
   }
   return String(Math.round(newest));
 }
@@ -39,7 +55,11 @@ function sourceStamp() {
 async function serveUrl(log) {
   const stampFile = path.join(BUNDLE_DIR, ".stamp");
   const stamp = sourceStamp();
-  if (fs.existsSync(stampFile) && fs.readFileSync(stampFile, "utf8") === stamp && fs.existsSync(path.join(BUNDLE_DIR, "index.html"))) {
+  if (
+    fs.existsSync(stampFile) &&
+    fs.readFileSync(stampFile, "utf8") === stamp &&
+    fs.existsSync(path.join(BUNDLE_DIR, "index.html"))
+  ) {
     return BUNDLE_DIR;
   }
   log("[preview] Bundling the scenes (once, until src/ changes)…");
@@ -56,31 +76,56 @@ async function serveUrl(log) {
 }
 
 /** What a preview image was rendered from; the review page shows it only while this still matches. */
-export const previewKey = (s) => contentId({ scene: s.scene, screen: s.screen });
+export const previewKey = (s) =>
+  contentId({ scene: s.scene, screen: s.screen });
 
 /** { [sceneIndex]: true } for previews that exist and match the scene's current content. */
 export function freshPreviews(slug, sb) {
-  const index = readJSON(path.join(projectDir(slug), "previews", "index.json"), {});
+  const index = readJSON(
+    path.join(projectDir(slug), "previews", "index.json"),
+    {},
+  );
   const out = {};
   sb.scenes.forEach((s, i) => {
-    if (s.screen && s.screenKey === screenKey(s) && index[i + 1] === previewKey(s) && fs.existsSync(path.join(projectDir(slug), "previews", `scene-${i + 1}.png`))) out[i] = true;
+    if (
+      s.screen &&
+      s.screenKey === screenKey(s) &&
+      index[i + 1] === previewKey(s) &&
+      fs.existsSync(
+        path.join(projectDir(slug), "previews", `scene-${i + 1}.png`),
+      )
+    )
+      out[i] = true;
   });
   return out;
 }
 
-export async function renderPreviews(slug, { only = null, log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+export async function renderPreviews(
+  slug,
+  { only = null, log = (m) => process.stderr.write(`${m}\n`) } = {},
+) {
   const dir = projectDir(slug);
   const sb = readJSON(path.join(dir, "storyboard.json"));
   if (!sb) throw new Error("No storyboard yet.");
   const project = loadProject(slug);
-  const { script, map } = assemble(project, sb, brandNameOf(slug, dir), sceneExamples());
-  const todo = script.scenes.map((scene, j) => ({ scene, i: map[j] })).filter(({ i }) => !only || only.includes(i));
+  const { script, map } = assemble(
+    project,
+    sb,
+    brandNameOf(slug, dir),
+    sceneExamples(),
+  );
+  const todo = script.scenes
+    .map((scene, j) => ({ scene, i: map[j] }))
+    .filter(({ i }) => !only || only.includes(i));
   if (!todo.length) {
     log("[preview] no scene has current on-screen content yet; compose first");
     return [];
   }
   // branding.local.json (gitignored) holds your own name and handle; branding.json is the demo default.
-  const branding = { ...readJSON(path.join(ROOT, "branding.json"), {}), ...readJSON(path.join(ROOT, "branding.local.json"), {}) };
+  const branding = {
+    ...readJSON(path.join(ROOT, "branding.json"), {}),
+    ...readJSON(path.join(ROOT, "branding.local.json"), {}),
+  };
   const url = await serveUrl(log);
   const outDir = path.join(dir, "previews");
   fs.mkdirSync(outDir, { recursive: true });
@@ -96,13 +141,24 @@ export async function renderPreviews(slug, { only = null, log = (m) => process.s
     // The same length the real render will have, so a scene that is too short fails here, not in the build.
     const seconds = Math.round(sceneSeconds(scene, {}).seconds * 10) / 10;
     const inputProps = {
-      branding: { name: branding.name, title: branding.title, handle: branding.handle },
+      branding: {
+        name: branding.name,
+        title: branding.title,
+        handle: branding.handle,
+      },
       script: { ...script, scenes: [{ ...scene, seconds, audio: "" }] },
     };
     log(`[preview] scene ${i + 1}/${sb.scenes.length} ${scene.type} …`);
     try {
-      const composition = await selectComposition({ serveUrl: url, id: "Reel", inputProps });
-      const frame = Math.min(composition.durationInFrames - 1, Math.round(seconds * FPS * 0.72));
+      const composition = await selectComposition({
+        serveUrl: url,
+        id: "Reel",
+        inputProps,
+      });
+      const frame = Math.min(
+        composition.durationInFrames - 1,
+        Math.round(seconds * FPS * 0.72),
+      );
       await renderStill({
         composition,
         serveUrl: url,

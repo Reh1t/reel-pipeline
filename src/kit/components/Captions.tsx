@@ -62,7 +62,8 @@ function buildCaptionPages(
     for (let i = 0; i < rawWords.length; i++) {
       const share = (weights[i] / totalWeight) * speechFrames;
       const startFrame = cursor;
-      const endFrame = i === rawWords.length - 1 ? speechFrames : cursor + share;
+      const endFrame =
+        i === rawWords.length - 1 ? speechFrames : cursor + share;
       timedWords.push({
         word: rawWords[i],
         startFrame,
@@ -77,7 +78,10 @@ function buildCaptionPages(
       {
         words: timedWords,
         startFrame: 0,
-        endFrame: Math.max(speechFrames, timedWords[timedWords.length - 1].endFrame),
+        endFrame: Math.max(
+          speechFrames,
+          timedWords[timedWords.length - 1].endFrame,
+        ),
       },
     ];
   }
@@ -97,7 +101,10 @@ function buildCaptionPages(
 
   // Close inter-page gaps cleanly so breath pauses never jump to the final page
   for (let i = 0; i < pages.length - 1; i++) {
-    pages[i].endFrame = Math.max(pages[i].endFrame, pages[i + 1].startFrame - 0.001);
+    pages[i].endFrame = Math.max(
+      pages[i].endFrame,
+      pages[i + 1].startFrame - 0.001,
+    );
   }
   pages[pages.length - 1].endFrame = Math.max(
     pages[pages.length - 1].endFrame,
@@ -201,7 +208,11 @@ export const Captions: React.FC<{
           opacity: entranceOpacity,
           maxWidth: CONTENT_WIDTH,
           maxHeight: CAPTION_MAX_HEIGHT,
-          padding: isMinimal ? "12px 24px" : isBlock ? "20px 30px" : "22px 32px",
+          padding: isMinimal
+            ? "12px 24px"
+            : isBlock
+              ? "20px 30px"
+              : "22px 32px",
           borderRadius: 24,
           backgroundColor: isMinimal
             ? "transparent"
@@ -232,8 +243,7 @@ export const Captions: React.FC<{
         }}
       >
         {activePage.words.map((item, idx) => {
-          const isCurrent =
-            frame >= item.startFrame && frame <= item.endFrame;
+          const isCurrent = frame >= item.startFrame && frame <= item.endFrame;
           const isSpoken = frame > item.endFrame;
 
           const activeColor = isBlock
@@ -258,7 +268,10 @@ export const Captions: React.FC<{
             (isKinetic || isBlock) && isCurrent
               ? interpolate(
                   frame,
-                  [item.startFrame, Math.min(item.endFrame, item.startFrame + 4)],
+                  [
+                    item.startFrame,
+                    Math.min(item.endFrame, item.startFrame + 4),
+                  ],
                   [isBlock ? 1.09 : 1.14, isBlock ? 1.02 : 1.04],
                   { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
                 )
@@ -268,13 +281,14 @@ export const Captions: React.FC<{
             <span
               key={`${idx}-${item.word}`}
               style={{
-                color: isBlock && isCurrent
-                  ? "#090D16"
-                  : isCurrent
-                    ? activeColor
-                    : isSpoken
-                      ? baseTextColor
-                      : pendingColor,
+                color:
+                  isBlock && isCurrent
+                    ? "#090D16"
+                    : isCurrent
+                      ? activeColor
+                      : isSpoken
+                        ? baseTextColor
+                        : pendingColor,
                 backgroundColor:
                   isBlock && isCurrent
                     ? activeColor

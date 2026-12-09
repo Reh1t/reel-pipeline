@@ -17,7 +17,10 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { BentoStatTile, StatSceneData } from "../types";
-import { fitSingleLineFontSize, fitWrappedText } from "../kit/utils/fitTextBlock";
+import {
+  fitSingleLineFontSize,
+  fitWrappedText,
+} from "../kit/utils/fitTextBlock";
 import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
 function parseNumericTarget(raw: number | string): {
@@ -67,8 +70,8 @@ function buildSparklinePoints(
     return { x, y };
   });
 
-  const lineParts = pts.map((p, idx) =>
-    `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`,
+  const lineParts = pts.map(
+    (p, idx) => `${idx === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`,
   );
   const linePath = lineParts.join(" ");
   const areaPath = `${linePath} L${width.toFixed(1)},${height.toFixed(1)} L0,${height.toFixed(1)} Z`;
@@ -376,8 +379,16 @@ export const StatScene: React.FC<{
             >
               <defs>
                 <linearGradient id="sparkArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={palette.accent} stopOpacity={0.38} />
-                  <stop offset="100%" stopColor={palette.accent} stopOpacity={0.0} />
+                  <stop
+                    offset="0%"
+                    stopColor={palette.accent}
+                    stopOpacity={0.38}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={palette.accent}
+                    stopOpacity={0.0}
+                  />
                 </linearGradient>
               </defs>
               <path
@@ -423,7 +434,9 @@ export const StatScene: React.FC<{
               const parsed = parseNumericTarget(tile.value);
               const isPureNum =
                 typeof tile.value === "number" ||
-                /^[-+]?\d*\.?\d+$/.test(String(tile.value).replace(/,/g, "").trim());
+                /^[-+]?\d*\.?\d+$/.test(
+                  String(tile.value).replace(/,/g, "").trim(),
+                );
               const displayTileVal = isPureNum
                 ? (parsed.target * tileProg).toLocaleString("en-US", {
                     minimumFractionDigits: parsed.inferredDecimals,
@@ -436,10 +449,15 @@ export const StatScene: React.FC<{
                   key={tIdx}
                   style={{
                     flex: 1,
-                    opacity: interpolate(frame, [tileStart - 2, tileStart + 4], [0, 1], {
-                      extrapolateLeft: "clamp",
-                      extrapolateRight: "clamp",
-                    }),
+                    opacity: interpolate(
+                      frame,
+                      [tileStart - 2, tileStart + 4],
+                      [0, 1],
+                      {
+                        extrapolateLeft: "clamp",
+                        extrapolateRight: "clamp",
+                      },
+                    ),
                     translate: `0px ${((1 - tileProg) * 16).toFixed(1)}px`,
                     borderRadius: 22,
                     backgroundColor: tile.accent
@@ -463,7 +481,9 @@ export const StatScene: React.FC<{
                       fontFamily: MONO_FONT,
                       fontSize: 16,
                       fontWeight: 700,
-                      color: tile.accent ? palette.accent : palette.textSecondary,
+                      color: tile.accent
+                        ? palette.accent
+                        : palette.textSecondary,
                       textTransform: "uppercase",
                       letterSpacing: "0.06em",
                     }}
@@ -597,7 +617,10 @@ export const StatScene: React.FC<{
               {unit ? (
                 <span
                   style={{
-                    fontSize: Math.max(24, Math.round(Math.min(72, valueFontSize) * 0.48)),
+                    fontSize: Math.max(
+                      24,
+                      Math.round(Math.min(72, valueFontSize) * 0.48),
+                    ),
                     fontWeight: 800,
                     color: palette.accent,
                   }}

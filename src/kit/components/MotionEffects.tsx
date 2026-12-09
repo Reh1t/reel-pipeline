@@ -1,5 +1,11 @@
 import React from "react";
-import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  Easing,
+  interpolate,
+  spring,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { INTER_FONT, MONO_FONT } from "../../fonts";
 import { hexToRgba } from "../../theme";
 

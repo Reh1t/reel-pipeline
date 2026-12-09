@@ -11,23 +11,44 @@ import { draft } from "./draft.mjs";
 import { freshPreviews, previewKey, renderPreviews } from "./preview.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 import { CATALOG, checkStoryboard, storyboardHash } from "./storyboard.mjs";
-import { loadProject, loadReference, loadSources, projectDir, readJSON, status, writeJSON } from "./project.mjs";
+import {
+  loadProject,
+  loadReference,
+  loadSources,
+  projectDir,
+  readJSON,
+  status,
+  writeJSON,
+} from "./project.mjs";
 
 const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const ed = (p, v, cls = "") => `<div class="ed ${cls}" contenteditable="true" data-path="${p}">${esc(v)}</div>`;
-const edList = (p, arr) => `<span class="ed chips" contenteditable="true" data-path="${p}" data-type="list">${esc((arr || []).join(", "))}</span>`;
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const ed = (p, v, cls = "") =>
+  `<div class="ed ${cls}" contenteditable="true" data-path="${p}">${esc(v)}</div>`;
+const edList = (p, arr) =>
+  `<span class="ed chips" contenteditable="true" data-path="${p}" data-type="list">${esc((arr || []).join(", "))}</span>`;
 
 function sel(p, value, options) {
   return `<select data-path="${p}">${options
-    .map((o) => `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(o)}</option>`)
+    .map(
+      (o) =>
+        `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(o)}</option>`,
+    )
     .join("")}</select>`;
 }
 
 export function renderReview(slug) {
   const dir = projectDir(slug);
   const project = loadProject(slug);
-  const index = readJSON(path.join(dir, "research", "index.json"), { sources: [] });
+  const index = readJSON(path.join(dir, "research", "index.json"), {
+    sources: [],
+  });
   const sb = readJSON(path.join(dir, "storyboard.json"));
   const ref = loadReference(slug);
   const sources = loadSources(slug);
@@ -48,7 +69,10 @@ export function renderReview(slug) {
   const src = (id) => index.sources.find((s) => s.id === id);
 
   const sourcesHtml = index.sources
-    .map((s) => `<li><b>${s.id}</b> ${s.url ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || s.url)}</a>` : esc(s.title)}</li>`)
+    .map(
+      (s) =>
+        `<li><b>${s.id}</b> ${s.url ? `<a href="${esc(s.url)}" target="_blank">${esc(s.title || s.url)}</a>` : esc(s.title)}</li>`,
+    )
     .join("");
   const hero = fs.existsSync(path.join(dir, "research", "p1", "hero.png"))
     ? `<img class="shot" src="/files/research/p1/hero.png" alt="product home page">`
@@ -68,11 +92,24 @@ export function renderReview(slug) {
       ${(() => {
         const brief = styleBrief(ref);
         const rows = sb ? compareToBrief(sb, brief, check.estSec) : [];
-        const rhythm = brief.rhythm.length ? brief.rhythm.map((r) => `<i class="sw" title="${r}" style="background:${r === "light" ? "#f5f5f7" : r === "dark" ? "#14161a" : "#7aa7d9"}"></i>`).join("") : "";
+        const rhythm = brief.rhythm.length
+          ? brief.rhythm
+              .map(
+                (r) =>
+                  `<i class="sw" title="${r}" style="background:${r === "light" ? "#f5f5f7" : r === "dark" ? "#14161a" : "#7aa7d9"}"></i>`,
+              )
+              .join("")
+          : "";
         return `<h3>What the video takes from it</h3>
         <p class="muted">The writer is told to follow these numbers; the table shows whether the storyboard does.</p>
         <table><tr><th>Style</th><th>Reference</th><th>This storyboard</th><th></th></tr>${
-          rows.map((r) => `<tr><td>${esc(r.label)}</td><td>${esc(r.reference)}</td><td>${esc(r.storyboard)}</td><td>${r.ok ? "✓" : "<b style='color:#b45309'>differs</b>"}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">No storyboard yet.</td></tr>`
+          rows
+            .map(
+              (r) =>
+                `<tr><td>${esc(r.label)}</td><td>${esc(r.reference)}</td><td>${esc(r.storyboard)}</td><td>${r.ok ? "✓" : "<b style='color:#b45309'>differs</b>"}</td></tr>`,
+            )
+            .join("") ||
+          `<tr><td colspan="4" class="muted">No storyboard yet.</td></tr>`
         }</table>
         <p class="muted">Hook: ${esc(brief.hook.kind)}. Spoken rhythm (words per sentence): ${esc(brief.beats.join(", "))}. Light/dark rhythm: ${rhythm || "n/a"}</p>`;
       })()}
@@ -87,27 +124,42 @@ export function renderReview(slug) {
     const f = sb.findings;
     const features = f.features
       .map(
-        (x, i) => `<tr><td>${ed(`findings.features.${i}.name`, x.name, "b")}</td><td>${ed(`findings.features.${i}.detail`, x.detail)}</td>
+        (
+          x,
+          i,
+        ) => `<tr><td>${ed(`findings.features.${i}.name`, x.name, "b")}</td><td>${ed(`findings.features.${i}.detail`, x.detail)}</td>
         <td>${ed(`findings.features.${i}.proofShot`, x.proofShot)}</td><td>${edList(`findings.features.${i}.sources`, x.sources)}</td></tr>`,
       )
       .join("");
     const proofs = (f.proofPoints || [])
-      .map((x, i) => `<tr><td>${ed(`findings.proofPoints.${i}.claim`, x.claim)}</td><td>${edList(`findings.proofPoints.${i}.sources`, x.sources)}</td></tr>`)
+      .map(
+        (x, i) =>
+          `<tr><td>${ed(`findings.proofPoints.${i}.claim`, x.claim)}</td><td>${edList(`findings.proofPoints.${i}.sources`, x.sources)}</td></tr>`,
+      )
       .join("");
-    const arc = (sb.story.arc || []).map((a, i) => `<li>${ed(`story.arc.${i}`, a)}</li>`).join("");
+    const arc = (sb.story.arc || [])
+      .map((a, i) => `<li>${ed(`story.arc.${i}`, a)}</li>`)
+      .join("");
     const screenRow = (s, i, problems) => {
       const leaves = s.screen ? screenLeaves(s.screen) : [];
       const fields = leaves
-        .map(([p, t]) => `<div class="leaf"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`)
+        .map(
+          ([p, t]) =>
+            `<div class="leaf"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`,
+        )
         .join("");
-      const probs = problems.length ? `<ul class="err">${problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+      const probs = problems.length
+        ? `<ul class="err">${problems.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+        : "";
       const canCompose = !(s.fit === "new" || s.scene === "new");
       const pic = fresh[i]
         ? `<img class="pv" src="/files/previews/scene-${i + 1}.png?k=${previewKey(s)}" alt="preview of scene ${i + 1}">`
         : `<div class="pv none">${previewErrors[i + 1] ? `Preview failed: ${esc(previewErrors[i + 1])}` : s.screen && !canComposeOnly(s) ? "No preview yet" : "No preview"}</div>`;
       return `<tr class="screenrow ${problems.length ? "bad" : ""}"><td></td><td colspan="5"><div class="srow"><div class="pvbox">${pic}</div><div class="sbody">
         <div class="screenhead"><b>Text and numbers on screen</b>${
-          canCompose ? `<button onclick="compose([${i}])">${s.screen ? "Recompose" : "Compose"}</button>` : ""
+          canCompose
+            ? `<button onclick="compose([${i}])">${s.screen ? "Recompose" : "Compose"}</button>`
+            : ""
         }${s.screen && !problems.length ? '<span class="okmark">✓ sourced and valid</span>' : ""}</div>
         ${fields ? `<div class="leaves">${fields}</div>` : canCompose ? '<p class="muted">Not made yet.</p>' : '<p class="muted">Needs a scene we do not have yet.</p>'}${probs}</div></div></td></tr>`;
     };
@@ -124,7 +176,10 @@ export function renderReview(slug) {
         <td class="acts"><button onclick="addScene(${i})" title="Add a scene below">＋</button><button onclick="removeScene(${i})" title="Remove">✕</button></td></tr>${screenRow(s, i, ren.perScene[i])}`;
       })
       .join("");
-    const list = (items, cls) => (items.length ? `<ul class="${cls}">${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="muted">None.</p>`);
+    const list = (items, cls) =>
+      items.length
+        ? `<ul class="${cls}">${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
+        : `<p class="muted">None.</p>`;
     body = `
     <section><h2>1 · What I found</h2>
       <div class="kv"><span>In one line</span>${ed("findings.oneLiner", f.oneLiner, "big")}</div>
@@ -159,7 +214,10 @@ export function renderReview(slug) {
       <div class="checks">
         <div><h3 class="err">Must fix (${mustFix.length})</h3>${list(mustFix, "err")}</div>
         <div><h3 class="wrn">Worth a look (${check.warnings.length})</h3>${list(check.warnings, "wrn")}</div>
-        <div><h3 class="gap">Scenes to build or change (${check.gaps.length})</h3>${list(check.gaps.map((g) => `Scene ${g.scene}: ${g.need}`), "gap")}</div>
+        <div><h3 class="gap">Scenes to build or change (${check.gaps.length})</h3>${list(
+          check.gaps.map((g) => `Scene ${g.scene}: ${g.need}`),
+          "gap",
+        )}</div>
       </div>
       <h3>Open questions</h3>${list(sb.openQuestions || [], "")}
     </section>`;
@@ -293,13 +351,24 @@ function readBody(req) {
   });
 }
 
-const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".json": "application/json" };
+const TYPES = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".json": "application/json",
+};
 
-export function serveReview(slug, { port = 4317, log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+export function serveReview(
+  slug,
+  { port = 4317, log = (m) => process.stderr.write(`${m}\n`) } = {},
+) {
   const dir = projectDir(slug);
   const sbPath = path.join(dir, "storyboard.json");
   const send = (res, code, body, type = "application/json") => {
-    res.writeHead(code, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
+    res.writeHead(code, {
+      "Content-Type": `${type}; charset=utf-8`,
+      "Cache-Control": "no-store",
+    });
     res.end(type === "application/json" ? JSON.stringify(body) : body);
   };
   const server = http.createServer(async (req, res) => {
@@ -312,13 +381,18 @@ export function serveReview(slug, { port = 4317, log = (m) => process.stderr.wri
       }
       if (req.method === "GET" && url.pathname.startsWith("/files/")) {
         const f = path.resolve(dir, decodeURIComponent(url.pathname.slice(7)));
-        if (!f.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(f)) return send(res, 404, { error: "not found" });
-        res.writeHead(200, { "Content-Type": TYPES[path.extname(f).toLowerCase()] || "application/octet-stream" });
+        if (!f.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(f))
+          return send(res, 404, { error: "not found" });
+        res.writeHead(200, {
+          "Content-Type":
+            TYPES[path.extname(f).toLowerCase()] || "application/octet-stream",
+        });
         return fs.createReadStream(f).pipe(res);
       }
       if (req.method === "POST" && url.pathname === "/api/storyboard") {
         const sb = await readBody(req);
-        if (!sb || !Array.isArray(sb.scenes)) return send(res, 400, { error: "invalid storyboard" });
+        if (!sb || !Array.isArray(sb.scenes))
+          return send(res, 400, { error: "invalid storyboard" });
         writeJSON(sbPath, sb);
         return send(res, 200, { ok: true, hash: storyboardHash(sb) });
       }
@@ -329,16 +403,33 @@ export function serveReview(slug, { port = 4317, log = (m) => process.stderr.wri
         const check = checkStoryboard(sb, sources, loadReference(slug));
         const ren = checkRenderable(slug, sb, { sources });
         const n = check.errors.length + ren.blockers.length;
-        if (n) return send(res, 400, { error: `fix ${n} problem(s) first (see "Must fix")` });
-        const approval = { approvedAt: new Date().toISOString(), hash: storyboardHash(sb), notes, warnings: check.warnings.length, gaps: check.gaps };
+        if (n)
+          return send(res, 400, {
+            error: `fix ${n} problem(s) first (see "Must fix")`,
+          });
+        const approval = {
+          approvedAt: new Date().toISOString(),
+          hash: storyboardHash(sb),
+          notes,
+          warnings: check.warnings.length,
+          gaps: check.gaps,
+        };
         writeJSON(path.join(dir, "approval.json"), approval);
         log(`[review] Approved ${slug} (storyboard ${approval.hash})`);
         return send(res, 200, approval);
       }
       if (req.method === "POST" && url.pathname === "/api/compose") {
         const { only = null } = await readBody(req);
-        const r = await composeScreens(slug, { only: Array.isArray(only) ? only : null, all: false, log });
-        return send(res, 200, { ok: true, composed: r.composed.length, left: r.left.length });
+        const r = await composeScreens(slug, {
+          only: Array.isArray(only) ? only : null,
+          all: false,
+          log,
+        });
+        return send(res, 200, {
+          ok: true,
+          composed: r.composed.length,
+          left: r.left.length,
+        });
       }
       if (req.method === "POST" && url.pathname === "/api/previews") {
         const done = await renderPreviews(slug, { log });
@@ -346,9 +437,16 @@ export function serveReview(slug, { port = 4317, log = (m) => process.stderr.wri
       }
       if (req.method === "POST" && url.pathname === "/api/revise") {
         const { notes = "", catalogOnly = false } = await readBody(req);
-        writeJSON(path.join(dir, "feedback.json"), { at: new Date().toISOString(), notes });
+        writeJSON(path.join(dir, "feedback.json"), {
+          at: new Date().toISOString(),
+          notes,
+        });
         log(`[review] Change requests saved; revising…`);
-        const r = await draft(slug, { revise: true, catalogOnly: Boolean(catalogOnly), log });
+        const r = await draft(slug, {
+          revise: true,
+          catalogOnly: Boolean(catalogOnly),
+          log,
+        });
         return send(res, 200, { ok: true, errors: r.check.errors.length });
       }
       return send(res, 404, { error: "not found" });
@@ -358,6 +456,8 @@ export function serveReview(slug, { port = 4317, log = (m) => process.stderr.wri
     }
   });
   server.requestTimeout = 0;
-  server.listen(port, "127.0.0.1", () => log(`[review] Open http://127.0.0.1:${port}/  (Ctrl+C to stop)`));
+  server.listen(port, "127.0.0.1", () =>
+    log(`[review] Open http://127.0.0.1:${port}/  (Ctrl+C to stop)`),
+  );
   return server;
 }

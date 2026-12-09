@@ -32,16 +32,96 @@ type StickerPlacement = {
 };
 
 const STICKER_COLLAGE: readonly StickerPlacement[] = [
-  { kind: "tech-card", xPct: 16, yPct: 14, rotDeg: -10, delay: 10, driftX: -18, driftY: -12 },
-  { kind: "nametag-blue", xPct: 13, yPct: 36, rotDeg: -12, delay: 14, driftX: -22, driftY: 8 },
-  { kind: "folder", xPct: 18, yPct: 60, rotDeg: -6, delay: 18, driftX: -14, driftY: 14 },
-  { kind: "trash", xPct: 11, yPct: 79, rotDeg: 7, delay: 22, driftX: -20, driftY: 18 },
-  { kind: "retro-phone", xPct: 26, yPct: 78, rotDeg: -9, delay: 24, driftX: -10, driftY: 22 },
-  { kind: "mail-badge", xPct: 77, yPct: 16, rotDeg: 9, delay: 12, driftX: 20, driftY: -14 },
-  { kind: "nametag-red", xPct: 83, yPct: 40, rotDeg: 8, delay: 16, driftX: 22, driftY: 6 },
-  { kind: "spark-tile", xPct: 82, yPct: 68, rotDeg: 11, delay: 20, driftX: 16, driftY: 14 },
-  { kind: "crt-mac", xPct: 71, yPct: 81, rotDeg: -10, delay: 25, driftX: 14, driftY: 18 },
-  { kind: "beachball", xPct: 64, yPct: 44, rotDeg: 0, delay: 27, driftX: 10, driftY: -8 },
+  {
+    kind: "tech-card",
+    xPct: 16,
+    yPct: 14,
+    rotDeg: -10,
+    delay: 10,
+    driftX: -18,
+    driftY: -12,
+  },
+  {
+    kind: "nametag-blue",
+    xPct: 13,
+    yPct: 36,
+    rotDeg: -12,
+    delay: 14,
+    driftX: -22,
+    driftY: 8,
+  },
+  {
+    kind: "folder",
+    xPct: 18,
+    yPct: 60,
+    rotDeg: -6,
+    delay: 18,
+    driftX: -14,
+    driftY: 14,
+  },
+  {
+    kind: "trash",
+    xPct: 11,
+    yPct: 79,
+    rotDeg: 7,
+    delay: 22,
+    driftX: -20,
+    driftY: 18,
+  },
+  {
+    kind: "retro-phone",
+    xPct: 26,
+    yPct: 78,
+    rotDeg: -9,
+    delay: 24,
+    driftX: -10,
+    driftY: 22,
+  },
+  {
+    kind: "mail-badge",
+    xPct: 77,
+    yPct: 16,
+    rotDeg: 9,
+    delay: 12,
+    driftX: 20,
+    driftY: -14,
+  },
+  {
+    kind: "nametag-red",
+    xPct: 83,
+    yPct: 40,
+    rotDeg: 8,
+    delay: 16,
+    driftX: 22,
+    driftY: 6,
+  },
+  {
+    kind: "spark-tile",
+    xPct: 82,
+    yPct: 68,
+    rotDeg: 11,
+    delay: 20,
+    driftX: 16,
+    driftY: 14,
+  },
+  {
+    kind: "crt-mac",
+    xPct: 71,
+    yPct: 81,
+    rotDeg: -10,
+    delay: 25,
+    driftX: 14,
+    driftY: 18,
+  },
+  {
+    kind: "beachball",
+    xPct: 64,
+    yPct: 44,
+    rotDeg: 0,
+    delay: 27,
+    driftX: 10,
+    driftY: -8,
+  },
 ];
 
 export const SkyOpenerScene: React.FC<{
@@ -60,16 +140,20 @@ export const SkyOpenerScene: React.FC<{
 
   // Typewriter reveal across the opening beat (`Meet acme|`)
   const typeEndFrame = Math.max(18, Math.round(durationInFrames * 0.42));
-  const rawTitle = scene.title || `Meet ${(brand.name || DEMO_BRAND_NAME).toLowerCase()}`;
+  const rawTitle =
+    scene.title || `Meet ${(brand.name || DEMO_BRAND_NAME).toLowerCase()}`;
   const visibleChars = Math.round(
     interpolate(frame, [4, typeEndFrame], [0, rawTitle.length], {
       extrapolateLeft: "clamp",
       extrapolateRight: "clamp",
       easing: Easing.out(Easing.cubic),
-    })
+    }),
   );
   const visibleTitle = rawTitle.slice(0, visibleChars);
-  const caretOpacity = Math.floor(frame / 14) % 2 === 0 || visibleChars < rawTitle.length ? 1 : 0.2;
+  const caretOpacity =
+    Math.floor(frame / 14) % 2 === 0 || visibleChars < rawTitle.length
+      ? 1
+      : 0.2;
 
   // Sky bloom: golden warmth lifts swiftly into luminous azure sky
   const bloomFade = interpolate(frame, [0, 18], [0.85, 0], {
@@ -84,15 +168,25 @@ export const SkyOpenerScene: React.FC<{
     easing: Easing.out(Easing.cubic),
   });
 
-  const subtitleOpacity = interpolate(frame, [typeEndFrame, typeEndFrame + 14], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-  });
-  const subtitleY = interpolate(frame, [typeEndFrame, typeEndFrame + 14], [14, 0], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing: Easing.out(Easing.cubic),
-  });
+  const subtitleOpacity = interpolate(
+    frame,
+    [typeEndFrame, typeEndFrame + 14],
+    [0, 1],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    },
+  );
+  const subtitleY = interpolate(
+    frame,
+    [typeEndFrame, typeEndFrame + 14],
+    [14, 0],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.out(Easing.cubic),
+    },
+  );
 
   const titleScale = interpolate(progress, [0.45, 0.88], [1, 1.09], {
     extrapolateLeft: "clamp",
@@ -107,11 +201,20 @@ export const SkyOpenerScene: React.FC<{
     fps,
     config: { damping: 14, stiffness: 170 },
   });
-  const showCursor = Boolean(scene.cursorPill) && !isLockup && frame >= cursorStart;
+  const showCursor =
+    Boolean(scene.cursorPill) && !isLockup && frame >= cursorStart;
   // scene.cursorTo: where the cursor lands, as [x, y] fractions of the frame (default [0.56, 0.49]).
   const [toX, toY] = scene.cursorTo ?? [0.56, 0.49];
-  const cursorX = interpolate(cursorSpring, [0, 1], [width * (toX + 0.09), width * toX]);
-  const cursorY = interpolate(cursorSpring, [0, 1], [height * (toY + 0.07), height * toY]);
+  const cursorX = interpolate(
+    cursorSpring,
+    [0, 1],
+    [width * (toX + 0.09), width * toX],
+  );
+  const cursorY = interpolate(
+    cursorSpring,
+    [0, 1],
+    [height * (toY + 0.07), height * toY],
+  );
 
   if (isLockup) {
     return (
@@ -174,7 +277,11 @@ export const SkyOpenerScene: React.FC<{
             <Sfx src={"library/sfx/sky-chime.wav"} volume={0.68} />
           </Sequence>
           {showCursor ? (
-            <Sequence from={cursorStart + 4} durationInFrames={14} layout="none">
+            <Sequence
+              from={cursorStart + 4}
+              durationInFrames={14}
+              layout="none"
+            >
               <Sfx src={"library/sfx/droplet-pop.wav"} volume={0.76} />
             </Sequence>
           ) : null}
@@ -214,53 +321,106 @@ export const SkyOpenerScene: React.FC<{
 
       {/* Fallback parametric cloud banks (subtle framing accents if AI sky already loaded) */}
       {!(scene.backgroundVideo || scene.backgroundImage) ? (
-      <svg
-        width={width}
-        height={height}
-        viewBox="0 0 1920 1080"
-        fill="none"
-        style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
-      >
-        <defs>
-          <linearGradient id="cloud-bank-top" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
-            <stop offset="100%" stopColor="#DCEFFF" stopOpacity="0.78" />
-          </linearGradient>
-        </defs>
+        <svg
+          width={width}
+          height={height}
+          viewBox="0 0 1920 1080"
+          fill="none"
+          style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+        >
+          <defs>
+            <linearGradient id="cloud-bank-top" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.96" />
+              <stop offset="100%" stopColor="#DCEFFF" stopOpacity="0.78" />
+            </linearGradient>
+          </defs>
 
-        {/* Left cloud shelf */}
-        <g transform={`translate(${-90 - cloudPart * 180} ${-30 - cloudPart * 28})`} opacity="0.9">
-          <ellipse cx="280" cy="240" rx="290" ry="120" fill="url(#cloud-bank-top)" />
-          <ellipse cx="470" cy="285" rx="220" ry="95" fill="url(#cloud-bank-top)" />
-          <ellipse cx="140" cy="320" rx="240" ry="110" fill="url(#cloud-bank-top)" />
-        </g>
+          {/* Left cloud shelf */}
+          <g
+            transform={`translate(${-90 - cloudPart * 180} ${-30 - cloudPart * 28})`}
+            opacity="0.9"
+          >
+            <ellipse
+              cx="280"
+              cy="240"
+              rx="290"
+              ry="120"
+              fill="url(#cloud-bank-top)"
+            />
+            <ellipse
+              cx="470"
+              cy="285"
+              rx="220"
+              ry="95"
+              fill="url(#cloud-bank-top)"
+            />
+            <ellipse
+              cx="140"
+              cy="320"
+              rx="240"
+              ry="110"
+              fill="url(#cloud-bank-top)"
+            />
+          </g>
 
-        {/* Right cloud shelf */}
-        <g transform={`translate(${80 + cloudPart * 190} ${10 - cloudPart * 20})`} opacity="0.9">
-          <ellipse cx="1640" cy="230" rx="300" ry="125" fill="url(#cloud-bank-top)" />
-          <ellipse cx="1420" cy="275" rx="210" ry="95" fill="url(#cloud-bank-top)" />
-          <ellipse cx="1790" cy="340" rx="250" ry="115" fill="url(#cloud-bank-top)" />
-        </g>
+          {/* Right cloud shelf */}
+          <g
+            transform={`translate(${80 + cloudPart * 190} ${10 - cloudPart * 20})`}
+            opacity="0.9"
+          >
+            <ellipse
+              cx="1640"
+              cy="230"
+              rx="300"
+              ry="125"
+              fill="url(#cloud-bank-top)"
+            />
+            <ellipse
+              cx="1420"
+              cy="275"
+              rx="210"
+              ry="95"
+              fill="url(#cloud-bank-top)"
+            />
+            <ellipse
+              cx="1790"
+              cy="340"
+              rx="250"
+              ry="115"
+              fill="url(#cloud-bank-top)"
+            />
+          </g>
 
-        {/* Bottom foreground fluffy horizon */}
-        <g transform={`translate(${-cloudPart * 45} ${cloudPart * 75})`} opacity="0.94">
-          <ellipse cx="260" cy="1030" rx="380" ry="145" fill="#FFFFFF" />
-          <ellipse cx="660" cy="1075" rx="340" ry="135" fill="#F1F8FF" />
-          <ellipse cx="1140" cy="1080" rx="360" ry="140" fill="#FFFFFF" />
-          <ellipse cx="1620" cy="1025" rx="410" ry="150" fill="#F4FAFF" />
-        </g>
-      </svg>
+          {/* Bottom foreground fluffy horizon */}
+          <g
+            transform={`translate(${-cloudPart * 45} ${cloudPart * 75})`}
+            opacity="0.94"
+          >
+            <ellipse cx="260" cy="1030" rx="380" ry="145" fill="#FFFFFF" />
+            <ellipse cx="660" cy="1075" rx="340" ry="135" fill="#F1F8FF" />
+            <ellipse cx="1140" cy="1080" rx="360" ry="140" fill="#FFFFFF" />
+            <ellipse cx="1620" cy="1025" rx="410" ry="150" fill="#F4FAFF" />
+          </g>
+        </svg>
       ) : null}
 
       {/* Orbital nostalgic desktop stickers (supports optional JSON `stickers` override) */}
       {showStickers
         ? (scene.stickers && scene.stickers.length > 0
             ? scene.stickers.map((s, idx) => ({
-                kind: (s.kind || STICKER_COLLAGE[idx % STICKER_COLLAGE.length].kind) as NostalgiaStickerKind,
-                xPct: s.xPct ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].xPct,
-                yPct: s.yPct ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].yPct,
-                rotDeg: s.rotDeg ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].rotDeg,
-                delay: s.delay ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].delay,
+                kind: (s.kind ||
+                  STICKER_COLLAGE[idx % STICKER_COLLAGE.length]
+                    .kind) as NostalgiaStickerKind,
+                xPct:
+                  s.xPct ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].xPct,
+                yPct:
+                  s.yPct ?? STICKER_COLLAGE[idx % STICKER_COLLAGE.length].yPct,
+                rotDeg:
+                  s.rotDeg ??
+                  STICKER_COLLAGE[idx % STICKER_COLLAGE.length].rotDeg,
+                delay:
+                  s.delay ??
+                  STICKER_COLLAGE[idx % STICKER_COLLAGE.length].delay,
                 driftX: STICKER_COLLAGE[idx % STICKER_COLLAGE.length].driftX,
                 driftY: STICKER_COLLAGE[idx % STICKER_COLLAGE.length].driftY,
               }))
@@ -309,7 +469,14 @@ export const SkyOpenerScene: React.FC<{
           padding: "0 48px",
         }}
       >
-        <div style={{ marginBottom: 16, opacity: interpolate(frame, [0, 12], [0, 1], { extrapolateRight: "clamp" }) }}>
+        <div
+          style={{
+            marginBottom: 16,
+            opacity: interpolate(frame, [0, 12], [0, 1], {
+              extrapolateRight: "clamp",
+            }),
+          }}
+        >
           <BrandMark size={114} color="#FFFFFF" strokeWidth={9.2} />
         </div>
 

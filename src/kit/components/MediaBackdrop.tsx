@@ -50,7 +50,12 @@ export const MediaBackdrop: React.FC<{
     );
   }
   if (imageSrc && imageSrc.trim()) {
-    return <Img src={resolvePublicOrUrl(imageSrc)} style={{ ...baseStyle, objectFit: fit }} />;
+    return (
+      <Img
+        src={resolvePublicOrUrl(imageSrc)}
+        style={{ ...baseStyle, objectFit: fit }}
+      />
+    );
   }
   return null;
 };

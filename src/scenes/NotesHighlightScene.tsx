@@ -38,7 +38,10 @@ export const NotesHighlightScene: React.FC<{
 
   // Left-to-right marker highlight sweep on `highlightLine`
   const sweepStart = Math.max(10, Math.round(durationInFrames * 0.38));
-  const sweepEnd = Math.min(durationInFrames - 6, Math.round(durationInFrames * 0.72));
+  const sweepEnd = Math.min(
+    durationInFrames - 6,
+    Math.round(durationInFrames * 0.72),
+  );
   const sweepProgress = interpolate(frame, [sweepStart, sweepEnd], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
@@ -51,16 +54,24 @@ export const NotesHighlightScene: React.FC<{
   // Opt-in (scene.focusPush): after the sweep, push toward the highlighted line and dim the rest,
   // so the second half of the beat is not a 4.7 s still (the gold master's one flaw).
   const focus = scene.focusPush === true;
-  const targetIdx = scene.lines.findIndex((l) => needle.length > 0 && l.toLowerCase().includes(needle));
+  const targetIdx = scene.lines.findIndex(
+    (l) => needle.length > 0 && l.toLowerCase().includes(needle),
+  );
   const pushProgress = focus
-    ? interpolate(frame, [Math.round(pullEnd * 0.6), durationInFrames], [0, 1], {
-        extrapolateLeft: "clamp",
-        extrapolateRight: "clamp",
-        easing: Easing.inOut(Easing.sin),
-      })
+    ? interpolate(
+        frame,
+        [Math.round(pullEnd * 0.6), durationInFrames],
+        [0, 1],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+          easing: Easing.inOut(Easing.sin),
+        },
+      )
     : 0;
   const pushScale = interpolate(pushProgress, [0, 1], [1, 1.7]);
-  const pushOriginY = targetIdx >= 0 ? 14 + (78 * (targetIdx + 0.5)) / scene.lines.length : 50;
+  const pushOriginY =
+    targetIdx >= 0 ? 14 + (78 * (targetIdx + 0.5)) / scene.lines.length : 50;
   const dimOthers = focus
     ? interpolate(frame, [sweepEnd - 4, sweepEnd + 14], [1, 0.28], {
         extrapolateLeft: "clamp",
@@ -76,7 +87,11 @@ export const NotesHighlightScene: React.FC<{
           <Sequence from={3} durationInFrames={16} layout="none">
             <Sfx src={"library/sfx/whoosh.wav"} volume={0.62} />
           </Sequence>
-          <Sequence from={Math.max(0, sweepStart - 2)} durationInFrames={22} layout="none">
+          <Sequence
+            from={Math.max(0, sweepStart - 2)}
+            durationInFrames={22}
+            layout="none"
+          >
             <Sfx src={"library/sfx/marker-zip.wav"} volume={0.78} />
           </Sequence>
         </>
@@ -103,7 +118,9 @@ export const NotesHighlightScene: React.FC<{
             transform: focus
               ? `scale(${stageScale * cardScale}) translateY(${cardTranslateY}px) scale(${pushScale})`
               : `scale(${stageScale * cardScale}) translateY(${cardTranslateY}px)`,
-            transformOrigin: focus ? `center ${48 + (pushOriginY - 48) * pushProgress}%` : "center 48%",
+            transformOrigin: focus
+              ? `center ${48 + (pushOriginY - 48) * pushProgress}%`
+              : "center 48%",
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",
@@ -123,9 +140,30 @@ export const NotesHighlightScene: React.FC<{
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#FF5F57" }} />
-              <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#FEBC2E" }} />
-              <span style={{ width: 12, height: 12, borderRadius: "50%", backgroundColor: "#28C840" }} />
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  backgroundColor: "#FF5F57",
+                }}
+              />
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  backgroundColor: "#FEBC2E",
+                }}
+              />
+              <span
+                style={{
+                  width: 12,
+                  height: 12,
+                  borderRadius: "50%",
+                  backgroundColor: "#28C840",
+                }}
+              />
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <div
@@ -167,17 +205,24 @@ export const NotesHighlightScene: React.FC<{
             }}
           >
             {scene.lines.map((line, idx) => {
-              const isTarget = needle.length > 0 && line.toLowerCase().includes(needle);
+              const isTarget =
+                needle.length > 0 && line.toLowerCase().includes(needle);
               if (!isTarget) {
                 return (
-                  <div key={idx} style={{ color: "#9CA3AF", opacity: dimOthers }}>
+                  <div
+                    key={idx}
+                    style={{ color: "#9CA3AF", opacity: dimOthers }}
+                  >
                     {line}
                   </div>
                 );
               }
 
               return (
-                <div key={idx} style={{ position: "relative", display: "inline-block" }}>
+                <div
+                  key={idx}
+                  style={{ position: "relative", display: "inline-block" }}
+                >
                   {/* Muted unhighlighted base layer */}
                   <span style={{ color: "#9CA3AF" }}>{line}</span>
 

@@ -66,6 +66,8 @@
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\"",
     "validate": "node scripts/validate-script.mjs",
     "new": "node scripts/new-video.mjs",
     "make": "node scripts/make.mjs",

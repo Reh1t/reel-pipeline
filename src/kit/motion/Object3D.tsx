@@ -172,8 +172,7 @@ const Model: React.FC<{
     for (const [name, partKeys] of Object.entries(parts)) {
       const node = obj.getObjectByName(name);
       const rest = node?.userData.rest as
-        | { p: THREE.Vector3; r: THREE.Euler }
-        | undefined;
+        { p: THREE.Vector3; r: THREE.Euler } | undefined;
       if (!node || !rest) continue;
       const q = poseAt(partKeys, frame);
       node.position.set(rest.p.x + q.x, rest.p.y + q.y, rest.p.z + q.z);

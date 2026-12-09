@@ -19,7 +19,11 @@ import {
 } from "../theme";
 import type { BeatItemObject, BeatsSceneData, ThemePresetName } from "../types";
 import { fitWrappedText } from "../kit/utils/fitTextBlock";
-import { CursorPointer, SelectionBox, StampBadge } from "../kit/components/MotionEffects";
+import {
+  CursorPointer,
+  SelectionBox,
+  StampBadge,
+} from "../kit/components/MotionEffects";
 import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
 type ComputedBeat = {
@@ -41,7 +45,10 @@ function computeBeats(
 
   const weights = normalized.map((b) => {
     if (b.weight && b.weight > 0) return b.weight;
-    const words = stripRichMarkers(b.text).trim().split(/\s+/).filter(Boolean).length;
+    const words = stripRichMarkers(b.text)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
     return Math.max(1.5, words);
   });
   const totalWeight = weights.reduce((a, b) => a + b, 0);
@@ -123,7 +130,8 @@ export const BeatsScene: React.FC<{
         text: cleanText,
         fontFamily: isCode ? MONO_FONT : INTER_FONT,
         fontWeight: isCode ? "600" : "800",
-        maxWidth: isSelection || isPill ? CONTENT_WIDTH - 140 : CONTENT_WIDTH - 64,
+        maxWidth:
+          isSelection || isPill ? CONTENT_WIDTH - 140 : CONTENT_WIDTH - 64,
         maxHeight: active.item.sub ? STAGE_HEIGHT - 280 : STAGE_HEIGHT - 180,
         maxFontSize: isCode ? 56 : 104,
         minFontSize: 34,
@@ -223,137 +231,147 @@ export const BeatsScene: React.FC<{
           gap: 24,
           padding: cardSurfaceActive ? "36px 28px" : "20px 16px",
           borderRadius: cardSurfaceActive ? 32 : 0,
-          backgroundColor: cardSurfaceActive ? beatPalette.background : "transparent",
-          border: cardSurfaceActive ? `1.5px solid ${beatPalette.borderStrong}` : "none",
-          boxShadow: cardSurfaceActive ? "0 24px 64px rgba(0, 0, 0, 0.36)" : "none",
+          backgroundColor: cardSurfaceActive
+            ? beatPalette.background
+            : "transparent",
+          border: cardSurfaceActive
+            ? `1.5px solid ${beatPalette.borderStrong}`
+            : "none",
+          boxShadow: cardSurfaceActive
+            ? "0 24px 64px rgba(0, 0, 0, 0.36)"
+            : "none",
           boxSizing: "border-box",
           overflow: "hidden",
         }}
       >
-      {sfxEnabled
-        ? beats.map((b, idx) =>
-            idx > 0 ? (
-              <Sequence
-                key={`beat-sfx-${idx}`}
-                from={b.startFrame}
-                durationInFrames={10}
-                layout="none"
-              >
-                <Audio
-                  src={staticFile(
-                    b.item.stamp ? "library/sfx/stamp.wav" : "library/sfx/pop.wav",
-                  )}
-                  volume={b.item.stamp ? 0.24 : 0.18}
-                />
-              </Sequence>
-            ) : null,
-          )
-        : null}
+        {sfxEnabled
+          ? beats.map((b, idx) =>
+              idx > 0 ? (
+                <Sequence
+                  key={`beat-sfx-${idx}`}
+                  from={b.startFrame}
+                  durationInFrames={10}
+                  layout="none"
+                >
+                  <Audio
+                    src={staticFile(
+                      b.item.stamp
+                        ? "library/sfx/stamp.wav"
+                        : "library/sfx/pop.wav",
+                    )}
+                    volume={b.item.stamp ? 0.24 : 0.18}
+                  />
+                </Sequence>
+              ) : null,
+            )
+          : null}
 
-      {/* Beat index indicator dots */}
-      <div
-        style={{
-          position: "absolute",
-          top: 22,
-          display: "flex",
-          gap: 8,
-          opacity: 0.75,
-        }}
-      >
-        {beats.map((_, i) => (
-          <div
-            key={i}
-            style={{
-              width: i === activeIndex ? 26 : 8,
-              height: 8,
-              borderRadius: 999,
-              backgroundColor:
-                i === activeIndex
-                  ? beatPalette.accent
-                  : beatPalette.borderStrong,
-            }}
-          />
-        ))}
-      </div>
-
-      <div
-        style={{
-          opacity: beatOpacity,
-          translate: `0px ${beatTranslateY}px`,
-          scale: `${0.88 + popSpring * 0.12}`,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 22,
-          maxWidth: "100%",
-        }}
-      >
-        {isSelection ? (
-          <SelectionBox
-            key={`sel-${activeIndex}`}
-            accent={beatPalette.accent}
-            tag={`beat 0${activeIndex + 1}`}
-            delayFrames={0}
-          >
-            {headlineNode}
-          </SelectionBox>
-        ) : isPill ? (
-          <div
-            style={{
-              padding: "26px 42px",
-              borderRadius: 999,
-              backgroundColor: hexToRgba(beatPalette.accent, 0.15),
-              border: `2px solid ${beatPalette.accent}`,
-              boxShadow: `0 18px 46px ${hexToRgba(beatPalette.accent, 0.18)}`,
-              maxWidth: "100%",
-            }}
-          >
-            {headlineNode}
-          </div>
-        ) : (
-          headlineNode
-        )}
-
-        {active.item.sub && subFitted ? (
-          <div
-            style={{
-              fontFamily: INTER_FONT,
-              fontSize: subFitted.fontSize,
-              lineHeight: `${subFitted.lineHeight}px`,
-              fontWeight: 500,
-              color: beatPalette.textSecondary,
-              textAlign: "center",
-              maxWidth: CONTENT_WIDTH - 96,
-              overflowWrap: "anywhere",
-            }}
-          >
-            <RichText
-              text={active.item.sub}
-              accentColor={beatPalette.accent}
+        {/* Beat index indicator dots */}
+        <div
+          style={{
+            position: "absolute",
+            top: 22,
+            display: "flex",
+            gap: 8,
+            opacity: 0.75,
+          }}
+        >
+          {beats.map((_, i) => (
+            <div
+              key={i}
+              style={{
+                width: i === activeIndex ? 26 : 8,
+                height: 8,
+                borderRadius: 999,
+                backgroundColor:
+                  i === activeIndex
+                    ? beatPalette.accent
+                    : beatPalette.borderStrong,
+              }}
             />
-          </div>
-        ) : null}
+          ))}
+        </div>
 
-        {active.item.stamp ? (
-          <StampBadge
-            key={`stamp-${activeIndex}`}
-            text={active.item.stamp}
-            color={beatPalette.mode === "accent" ? "#FFFFFF" : beatPalette.accent}
-            delayFrames={4}
+        <div
+          style={{
+            opacity: beatOpacity,
+            translate: `0px ${beatTranslateY}px`,
+            scale: `${0.88 + popSpring * 0.12}`,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 22,
+            maxWidth: "100%",
+          }}
+        >
+          {isSelection ? (
+            <SelectionBox
+              key={`sel-${activeIndex}`}
+              accent={beatPalette.accent}
+              tag={`beat 0${activeIndex + 1}`}
+              delayFrames={0}
+            >
+              {headlineNode}
+            </SelectionBox>
+          ) : isPill ? (
+            <div
+              style={{
+                padding: "26px 42px",
+                borderRadius: 999,
+                backgroundColor: hexToRgba(beatPalette.accent, 0.15),
+                border: `2px solid ${beatPalette.accent}`,
+                boxShadow: `0 18px 46px ${hexToRgba(beatPalette.accent, 0.18)}`,
+                maxWidth: "100%",
+              }}
+            >
+              {headlineNode}
+            </div>
+          ) : (
+            headlineNode
+          )}
+
+          {active.item.sub && subFitted ? (
+            <div
+              style={{
+                fontFamily: INTER_FONT,
+                fontSize: subFitted.fontSize,
+                lineHeight: `${subFitted.lineHeight}px`,
+                fontWeight: 500,
+                color: beatPalette.textSecondary,
+                textAlign: "center",
+                maxWidth: CONTENT_WIDTH - 96,
+                overflowWrap: "anywhere",
+              }}
+            >
+              <RichText
+                text={active.item.sub}
+                accentColor={beatPalette.accent}
+              />
+            </div>
+          ) : null}
+
+          {active.item.stamp ? (
+            <StampBadge
+              key={`stamp-${activeIndex}`}
+              text={active.item.stamp}
+              color={
+                beatPalette.mode === "accent" ? "#FFFFFF" : beatPalette.accent
+              }
+              delayFrames={4}
+            />
+          ) : null}
+        </div>
+
+        {isSelection ? (
+          <CursorPointer
+            x={cursorX}
+            y={cursorY}
+            clicking={localFrame >= 10 && localFrame <= 18}
+            clickProgress={(localFrame - 10) / 8}
+            accent={beatPalette.accent}
           />
         ) : null}
-      </div>
-
-      {isSelection ? (
-        <CursorPointer
-          x={cursorX}
-          y={cursorY}
-          clicking={localFrame >= 10 && localFrame <= 18}
-          clickProgress={(localFrame - 10) / 8}
-          accent={beatPalette.accent}
-        />
-      ) : null}
       </div>
     </div>
   );

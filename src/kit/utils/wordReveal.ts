@@ -18,7 +18,8 @@ export function wordRevealFrames(
 ): number[] {
   const start = Math.round(durationInFrames * fromFrac);
   const end = Math.round(durationInFrames * toFrac);
-  const spread = (i: number) => Math.round(start + ((end - start) * i) / Math.max(1, words.length - 1));
+  const spread = (i: number) =>
+    Math.round(start + ((end - start) * i) / Math.max(1, words.length - 1));
   const out: number[] = new Array(words.length).fill(-1);
   let ptr = 0;
   words.forEach((w, i) => {
@@ -58,7 +59,10 @@ export function spokenFrame(
   for (const t of timings ?? []) {
     const w = clean(t.word);
     if (needles.some((n) => w === n || (n.length > 3 && w.startsWith(n)))) {
-      return Math.max(0, Math.round((at === "end" ? t.end : t.start) * fps) - leadFrames);
+      return Math.max(
+        0,
+        Math.round((at === "end" ? t.end : t.start) * fps) - leadFrames,
+      );
     }
   }
   return fallback;

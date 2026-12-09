@@ -3,8 +3,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { extractPage } from "../research/local-browser.mjs";
 import { pickPages, slugify } from "./project.mjs";
-import { CATALOG, checkStoryboard, skeleton, storyboardHash } from "./storyboard.mjs";
-import { factProblems, renameAssets, sceneExamples, unbuildable } from "./videoscript.mjs";
+import {
+  CATALOG,
+  checkStoryboard,
+  skeleton,
+  storyboardHash,
+} from "./storyboard.mjs";
+import {
+  factProblems,
+  renameAssets,
+  sceneExamples,
+  unbuildable,
+} from "./videoscript.mjs";
 
 const good = () => ({
   ...skeleton({ slug: "x" }),
@@ -13,22 +23,61 @@ const good = () => ({
     audience: "Teams running agents",
     problem: "Disks fill up",
     tone: "calm",
-    features: [{ name: "Streams on demand", detail: "41.86 GB, zero bytes on disk", proofShot: "Get Info panel", sources: ["P1"] }],
+    features: [
+      {
+        name: "Streams on demand",
+        detail: "41.86 GB, zero bytes on disk",
+        proofShot: "Get Info panel",
+        sources: ["P1"],
+      },
+    ],
     proofPoints: [{ claim: "9 builds in 10.9 minutes", sources: ["P1"] }],
   },
-  story: { message: "m", hook: "h", arc: ["a"], cta: "c", format: "16:9", targetSec: 8, styleNotes: "" },
+  story: {
+    message: "m",
+    hook: "h",
+    arc: ["a"],
+    cta: "c",
+    format: "16:9",
+    targetSec: 8,
+    styleNotes: "",
+  },
   scenes: [
-    { id: 1, say: "Meet SpaceFS, the filesystem for agents.", shows: "title", proves: "name", scene: "sky-opener", fit: "template", newSceneNeed: "" },
-    { id: 2, say: "Open a folder that takes zero bytes on disk.", shows: "Finder Get Info", proves: "streaming", scene: "new", fit: "new", newSceneNeed: "Finder + Get Info" },
+    {
+      id: 1,
+      say: "Meet SpaceFS, the filesystem for agents.",
+      shows: "title",
+      proves: "name",
+      scene: "sky-opener",
+      fit: "template",
+      newSceneNeed: "",
+    },
+    {
+      id: 2,
+      say: "Open a folder that takes zero bytes on disk.",
+      shows: "Finder Get Info",
+      proves: "streaming",
+      scene: "new",
+      fit: "new",
+      newSceneNeed: "Finder + Get Info",
+    },
   ],
 });
-const SRC = { P1: "Size: 41,862,519,304 bytes (41.86 GB) zero bytes on disk. Nine builds in 10.9 minutes, 9 builds." };
+const SRC = {
+  P1: "Size: 41,862,519,304 bytes (41.86 GB) zero bytes on disk. Nine builds in 10.9 minutes, 9 builds.",
+};
 
 test("hash ignores key order and formatting, changes on any edit", () => {
   const a = good();
   const reorder = (v) =>
-    Array.isArray(v) ? v.map(reorder)
-      : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).reverse().map((k) => [k, reorder(v[k])]))
+    Array.isArray(v)
+      ? v.map(reorder)
+      : v && typeof v === "object"
+        ? Object.fromEntries(
+            Object.keys(v)
+              .reverse()
+              .map((k) => [k, reorder(v[k])]),
+          )
         : v;
   const b = reorder(a);
   assert.notEqual(JSON.stringify(a), JSON.stringify(b));
@@ -49,24 +98,38 @@ test("numbers missing from the cited source are flagged", () => {
   const sb = good();
   sb.findings.proofPoints[0].claim = "99% faster than local disk";
   const r = checkStoryboard(sb, SRC);
-  assert.ok(r.warnings.some((w) => w.includes('"99%"')), r.warnings.join("\n"));
+  assert.ok(
+    r.warnings.some((w) => w.includes('"99%"')),
+    r.warnings.join("\n"),
+  );
 });
 
 test("numbers spoken in a voice line must exist in the research", () => {
   const sb = good();
-  sb.scenes[1].say = "A 48 gigabyte video takes zero bytes; 9 builds in 10.9 minutes.";
+  sb.scenes[1].say =
+    "A 48 gigabyte video takes zero bytes; 9 builds in 10.9 minutes.";
   const w = checkStoryboard(sb, SRC).warnings;
-  assert.ok(w.some((x) => x.includes('"48"')), w.join("\n"));
-  assert.ok(!w.some((x) => x.includes('"9 "') || x.includes('"10.9')), w.join("\n"));
+  assert.ok(
+    w.some((x) => x.includes('"48"')),
+    w.join("\n"),
+  );
+  assert.ok(
+    !w.some((x) => x.includes('"9 "') || x.includes('"10.9')),
+    w.join("\n"),
+  );
 });
 
 test("a number only counts as sourced when it stands on its own", () => {
   const sb = good();
   sb.scenes[1].say = "It takes 48 seconds.";
   const only248 = { P1: "Docs 248 MB. 41.86 GB" };
-  assert.ok(checkStoryboard(sb, only248).warnings.some((x) => x.includes('"48')));
+  assert.ok(
+    checkStoryboard(sb, only248).warnings.some((x) => x.includes('"48')),
+  );
   const has486 = { P1: "A003_C001_4K.mov 48.6 GB" };
-  assert.ok(!checkStoryboard(sb, has486).warnings.some((x) => x.includes('"48')));
+  assert.ok(
+    !checkStoryboard(sb, has486).warnings.some((x) => x.includes('"48')),
+  );
 });
 
 test("unknown sources and unknown scenes are errors; empty visuals are errors", () => {
@@ -83,7 +146,9 @@ test("unknown sources and unknown scenes are errors; empty visuals are errors", 
 test("decorative scenes carrying a feature are warned about", () => {
   const sb = good();
   sb.scenes[0].scene = "dot-orbit";
-  assert.ok(checkStoryboard(sb, SRC).warnings.some((w) => w.includes("decorative")));
+  assert.ok(
+    checkStoryboard(sb, SRC).warnings.some((w) => w.includes("decorative")),
+  );
 });
 
 test("pickPages prefers docs/about/faq and skips legal and login pages", () => {
@@ -96,14 +161,21 @@ test("pickPages prefers docs/about/faq and skips legal and login pages", () => {
     { url: "https://x.com/pricing", text: "Pricing" },
   ];
   const got = pickPages(links, "https://x.com/", 3).map((l) => l.url);
-  assert.deepEqual(got, ["https://docs.x.com/docs", "https://x.com/about/", "https://x.com/pricing"]);
+  assert.deepEqual(got, [
+    "https://docs.x.com/docs",
+    "https://x.com/about/",
+    "https://x.com/pricing",
+  ]);
 });
 
 test("extractPage keeps same-site links (incl. subdomains), drops others and fragments", () => {
   const html = `<html><head><title>T</title></head><body><h1>Hi</h1>
     <a href="/about#team">About</a><a href="https://docs.x.com/a">Docs</a><a href="https://other.com/">Other</a></body></html>`;
   const p = extractPage(html, "https://x.com/");
-  assert.deepEqual(p.links.map((l) => l.url), ["https://x.com/about", "https://docs.x.com/a"]);
+  assert.deepEqual(
+    p.links.map((l) => l.url),
+    ["https://x.com/about", "https://docs.x.com/a"],
+  );
 });
 
 test("every catalog scene has an example to follow, so the converter can fill it", () => {
@@ -115,36 +187,68 @@ test("every catalog scene has an example to follow, so the converter can fill it
 test("the converter refuses scenes that are still gaps", () => {
   const ex = sceneExamples();
   const sb = good();
-  assert.deepEqual(unbuildable(sb, ex).map((s) => s.id), [2]);
+  assert.deepEqual(
+    unbuildable(sb, ex).map((s) => s.id),
+    [2],
+  );
   sb.scenes[1].scene = "finder-info";
   sb.scenes[1].fit = "template";
   assert.deepEqual(unbuildable(sb, ex), []);
 });
 
 test("AI assets get project-unique names", () => {
-  const got = renameAssets({ aiImage: { outName: "spacefs-x", prompt: "p" }, windows: [{ aiImage: { outName: "spacefs-y" } }] }, "acme-s3");
+  const got = renameAssets(
+    {
+      aiImage: { outName: "spacefs-x", prompt: "p" },
+      windows: [{ aiImage: { outName: "spacefs-y" } }],
+    },
+    "acme-s3",
+  );
   assert.equal(got.aiImage.outName, "acme-s3-1");
   assert.equal(got.windows[0].aiImage.outName, "acme-s3-2");
   assert.equal(got.aiImage.prompt, "p");
 });
 
 test("on-screen fact checks: copied example text, unsourced numbers, invented code", () => {
-  const research = "space branch fork review\nspace mount \"Project\"\nSize: 41.86 GB, 498,213 items";
-  const example = { branches: [{ name: "agent-1", label: "fix the tests" }], caption: "0 bytes copied" };
+  const research =
+    'space branch fork review\nspace mount "Project"\nSize: 41.86 GB, 498,213 items';
+  const example = {
+    branches: [{ name: "agent-1", label: "fix the tests" }],
+    caption: "0 bytes copied",
+  };
   const scene = {
     branches: [{ name: "review", label: "fix the tests" }],
     caption: "Done in 1.2s",
-    lines: [{ code: "$ space branch fork review" }, { code: "from spacefs import mount" }, { code: "> 498,213 items" }],
+    lines: [
+      { code: "$ space branch fork review" },
+      { code: "from spacefs import mount" },
+      { code: "> 498,213 items" },
+    ],
     title: "dataset_v1.png",
     prompt: "a 3D folder, 4k render",
   };
   const p = factProblems(scene, example, research);
-  assert.ok(p.some((x) => x.includes('"fix the tests"') && x.includes("copied")), p.join("\n"));
-  assert.ok(p.some((x) => x.includes('"1.2"')), p.join("\n"));
-  assert.ok(p.some((x) => x.includes("from spacefs import mount")), p.join("\n"));
-  assert.ok(!p.some((x) => x.includes("space branch fork")), "a docs command is fine");
+  assert.ok(
+    p.some((x) => x.includes('"fix the tests"') && x.includes("copied")),
+    p.join("\n"),
+  );
+  assert.ok(
+    p.some((x) => x.includes('"1.2"')),
+    p.join("\n"),
+  );
+  assert.ok(
+    p.some((x) => x.includes("from spacefs import mount")),
+    p.join("\n"),
+  );
+  assert.ok(
+    !p.some((x) => x.includes("space branch fork")),
+    "a docs command is fine",
+  );
   assert.ok(!p.some((x) => x.includes("498,213")), "a sourced number is fine");
-  assert.ok(!p.some((x) => x.includes("v1") || x.includes('"1"')), "digits inside a file name are not numbers");
+  assert.ok(
+    !p.some((x) => x.includes("v1") || x.includes('"1"')),
+    "digits inside a file name are not numbers",
+  );
   assert.ok(!p.some((x) => x.includes("4k")), "art prompts are not on screen");
 });
 
@@ -155,13 +259,23 @@ test("slugify", () => {
 
 // ---- on-screen content ("screens") and the approval lock ----
 import fs from "node:fs";
-import { buildScene, checkRenderable, screenKey, screenLeaves } from "./compose.mjs";
+import {
+  buildScene,
+  checkRenderable,
+  screenKey,
+  screenLeaves,
+} from "./compose.mjs";
 import { projectDir, writeJSON } from "./project.mjs";
 
 function tempProject(fn) {
   const slug = `_test-${process.pid}`;
   const dir = projectDir(slug);
-  writeJSON(`${dir}/project.json`, { slug, product: { url: "", info: "x" }, idea: "", reference: "" });
+  writeJSON(`${dir}/project.json`, {
+    slug,
+    product: { url: "", info: "x" },
+    idea: "",
+    reference: "",
+  });
   try {
     return fn(slug);
   } finally {
@@ -169,57 +283,123 @@ function tempProject(fn) {
   }
 }
 const withScreen = (s, screen) => ({ ...s, screen, screenKey: screenKey(s) });
-const ctaScene = () => ({ id: 1, say: "Fork a drive without copying anything.", shows: "Agents branching off main", proves: "forking is instant", scene: "branch-graph", fit: "template", newSceneNeed: "" });
+const ctaScene = () => ({
+  id: 1,
+  say: "Fork a drive without copying anything.",
+  shows: "Agents branching off main",
+  proves: "forking is instant",
+  scene: "branch-graph",
+  fit: "template",
+  newSceneNeed: "",
+});
 
 test("Approve stays locked: gaps, missing and stale screens are blockers", () => {
   tempProject((slug) => {
     const sb = good();
-    sb.scenes = [ctaScene(), { ...ctaScene(), id: 2 }, { ...ctaScene(), id: 3, scene: "new", fit: "new", newSceneNeed: "a Finder window" }];
-    sb.scenes[1] = withScreen(sb.scenes[1], { trunk: "main", branches: [{ name: "review", label: "audit the logs" }], caption: "Zero bytes copied", rewindLabel: "Rewind any file" });
+    sb.scenes = [
+      ctaScene(),
+      { ...ctaScene(), id: 2 },
+      {
+        ...ctaScene(),
+        id: 3,
+        scene: "new",
+        fit: "new",
+        newSceneNeed: "a Finder window",
+      },
+    ];
+    sb.scenes[1] = withScreen(sb.scenes[1], {
+      trunk: "main",
+      branches: [{ name: "review", label: "audit the logs" }],
+      caption: "Zero bytes copied",
+      rewindLabel: "Rewind any file",
+    });
     sb.scenes[1].shows = "Something else"; // the visual changed after the screen was made
-    const r = checkRenderable(slug, sb, { sources: { P1: "main review audit the logs Zero bytes copied Rewind any file" } });
+    const r = checkRenderable(slug, sb, {
+      sources: {
+        P1: "main review audit the logs Zero bytes copied Rewind any file",
+      },
+    });
     assert.equal(r.ready, false);
-    assert.ok(r.perScene[0][0].includes("isn't made yet"), r.perScene[0].join());
+    assert.ok(
+      r.perScene[0][0].includes("isn't made yet"),
+      r.perScene[0].join(),
+    );
     assert.ok(r.perScene[1][0].includes("out of date"), r.perScene[1].join());
-    assert.ok(r.perScene[2][0].includes("scene we don't have yet"), r.perScene[2].join());
+    assert.ok(
+      r.perScene[2][0].includes("scene we don't have yet"),
+      r.perScene[2].join(),
+    );
     assert.equal(r.blockers.length, 3);
   });
 });
 
 test("A sourced screen unlocks Approve; an invented number or copied example text locks it again", () => {
   tempProject((slug) => {
-    const research = "main review audit the logs. Zero bytes copied. Rewind any file. Forks 40 agents.";
+    const research =
+      "main review audit the logs. Zero bytes copied. Rewind any file. Forks 40 agents.";
     const sb = good();
-    sb.scenes = [withScreen(ctaScene(), { trunk: "main", branches: [{ name: "review", label: "audit the logs" }], caption: "Zero bytes copied", rewindLabel: "Rewind any file" })];
+    sb.scenes = [
+      withScreen(ctaScene(), {
+        trunk: "main",
+        branches: [{ name: "review", label: "audit the logs" }],
+        caption: "Zero bytes copied",
+        rewindLabel: "Rewind any file",
+      }),
+    ];
     const ok = checkRenderable(slug, sb, { sources: { P1: research } });
     assert.deepEqual(ok.blockers, []);
     assert.ok(ok.ready);
 
     sb.scenes[0].screen.caption = "9,000 bytes copied";
     const bad = checkRenderable(slug, sb, { sources: { P1: research } });
-    assert.ok(bad.blockers.some((b) => b.includes("9,000") && b.includes("not in the research")), bad.blockers.join("\n"));
+    assert.ok(
+      bad.blockers.some(
+        (b) => b.includes("9,000") && b.includes("not in the research"),
+      ),
+      bad.blockers.join("\n"),
+    );
 
     sb.scenes[0].screen.branches[0].label = "fix the tests"; // the example's own text
     const copied = checkRenderable(slug, sb, { sources: { P1: research } });
-    assert.ok(copied.blockers.some((b) => b.includes("copied from the example")), copied.blockers.join("\n"));
+    assert.ok(
+      copied.blockers.some((b) => b.includes("copied from the example")),
+      copied.blockers.join("\n"),
+    );
   });
 });
 
 test("editing the voice line keeps the screen; the built scene uses the approved voice and unique asset names", () => {
-  const s = withScreen(ctaScene(), { trunk: "main", aiImage: { outName: "x", prompt: "a folder" } });
+  const s = withScreen(ctaScene(), {
+    trunk: "main",
+    aiImage: { outName: "x", prompt: "a folder" },
+  });
   const edited = { ...s, say: "Fork it right now." };
   assert.equal(screenKey(edited), s.screenKey);
   const scene = buildScene("acme", edited, { emotion: "crisp" });
   assert.equal(scene.say, "Fork it right now.");
   assert.equal(scene.type, "branch-graph");
   assert.match(scene.aiImage.outName, /^acme-[0-9a-f]{6}-1$/);
-  const other = buildScene("acme", withScreen(s, { trunk: "main", aiImage: { outName: "x", prompt: "a rocket" } }), {});
+  const other = buildScene(
+    "acme",
+    withScreen(s, {
+      trunk: "main",
+      aiImage: { outName: "x", prompt: "a rocket" },
+    }),
+    {},
+  );
   assert.notEqual(scene.aiImage.outName, other.aiImage.outName);
 });
 
 test("screenLeaves lists editable on-screen strings by path and skips art prompts", () => {
-  const leaves = screenLeaves({ title: "Docs", windows: [{ title: "Notes", aiImage: { prompt: "p", outName: "o" } }], surface: "dark" });
-  assert.deepEqual(leaves, [["title", "Docs"], ["windows.0.title", "Notes"]]);
+  const leaves = screenLeaves({
+    title: "Docs",
+    windows: [{ title: "Notes", aiImage: { prompt: "p", outName: "o" } }],
+    surface: "dark",
+  });
+  assert.deepEqual(leaves, [
+    ["title", "Docs"],
+    ["windows.0.title", "Notes"],
+  ]);
 });
 
 // ---- reference style brief ----
@@ -229,10 +409,20 @@ const REF = {
   format: "horizontal 16:9",
   duration_sec: 38.6,
   pacing: { shot_count: 7, label: "slow", cuts_per_10s: 1.6 },
-  speech: { narrated: true, words: 101, wpm: 157, transcript: "Meet Acme, a tool for teams. It does things. Try it today.", hook_first_3s: "Meet Acme, a tool for teams." },
+  speech: {
+    narrated: true,
+    words: 101,
+    wpm: 157,
+    transcript: "Meet Acme, a tool for teams. It does things. Try it today.",
+    hook_first_3s: "Meet Acme, a tool for teams.",
+  },
   look: { brightness: "mid", top_colors: ["#fafafc"] },
   audio: { has_music_or_beat: true, tempo_bpm: 117.5 },
-  shots: [{ dur: 4, luma: 143 }, { dur: 8, luma: 220 }, { dur: 4, luma: 60 }],
+  shots: [
+    { dur: 4, luma: 143 },
+    { dur: 8, luma: 220 },
+    { dur: 4, luma: 60 },
+  ],
 };
 
 test("a reference becomes numbers: scene count, words per scene, hook, rhythm", () => {
@@ -250,43 +440,80 @@ test("a reference becomes numbers: scene count, words per scene, hook, rhythm", 
 
 test("hook kinds", () => {
   assert.equal(hookKind("Why is your drive full?"), "a question");
-  assert.equal(hookKind("Stop copying files."), "a command that rejects the old way");
+  assert.equal(
+    hookKind("Stop copying files."),
+    "a command that rejects the old way",
+  );
   assert.equal(hookKind("48 GB in zero bytes."), "a number-led claim");
 });
 
 test("the storyboard is compared with the reference's style", () => {
   const b = styleBrief(REF);
   const sb = good();
-  sb.scenes = Array.from({ length: 3 }, (_, i) => ({ id: i + 1, say: "Meet it. " + "word ".repeat(10), shows: "x", proves: "y", scene: "stat", fit: "template", newSceneNeed: "" }));
+  sb.scenes = Array.from({ length: 3 }, (_, i) => ({
+    id: i + 1,
+    say: "Meet it. " + "word ".repeat(10),
+    shows: "x",
+    proves: "y",
+    scene: "stat",
+    fit: "template",
+    newSceneNeed: "",
+  }));
   const rows = compareToBrief(sb, b, 12);
   assert.equal(rows.find((r) => r.label === "Scenes").ok, false);
   assert.equal(rows.find((r) => r.label === "Format").ok, true);
   const warn = checkStoryboard(sb, SRC, REF).warnings;
-  assert.ok(warn.some((w) => w.startsWith("reference style: Scenes is 3")), warn.join("\n"));
+  assert.ok(
+    warn.some((w) => w.startsWith("reference style: Scenes is 3")),
+    warn.join("\n"),
+  );
 });
 
 import { cleanText } from "./compose.mjs";
 
 test("names from the example videos or their author are flagged unless the research has them", () => {
   // examples/cloud-os-demo.json: brand "Acme Cloud", aliases "Acme Studio" (its studio) and "Jordan" (its user).
-  const scene = { chat: { user: "Acme Cloud, show the agent", reply: "hello, Jordan!" }, title: "Mounting your drive" };
+  const scene = {
+    chat: { user: "Acme Cloud, show the agent", reply: "hello, Jordan!" },
+    title: "Mounting your drive",
+  };
   const p = factProblems(scene, {}, "mounting a drive");
   assert.equal(p.length, 2, p.join("\n"));
   assert.ok(p.every((x) => x.includes("another product or person")));
-  assert.deepEqual(factProblems({ title: "Jordan's drive" }, {}, "jordan built it"), []);
+  assert.deepEqual(
+    factProblems({ title: "Jordan's drive" }, {}, "jordan built it"),
+    [],
+  );
 });
 
 test("model punctuation damage is repaired", () => {
-  assert.equal(cleanText({ t: "Terminal \u00e2\u20ac\u201d space mount" }).t, "Terminal \u2014 space mount");
+  assert.equal(
+    cleanText({ t: "Terminal \u00e2\u20ac\u201d space mount" }).t,
+    "Terminal \u2014 space mount",
+  );
 });
 
 import { dropInventedCode } from "./compose.mjs";
 
 test("invented command lines are dropped while real ones stay", () => {
   const research = "run space mount to attach. space branch fork review";
-  const screen = { windows: [{ lines: [{ code: "space mount --path /x" }, { code: "git status" }, { code: "space branch fork a" }] }], commands: ["$ ls -la", "$ space mount x"] };
+  const screen = {
+    windows: [
+      {
+        lines: [
+          { code: "space mount --path /x" },
+          { code: "git status" },
+          { code: "space branch fork a" },
+        ],
+      },
+    ],
+    commands: ["$ ls -la", "$ space mount x"],
+  };
   assert.equal(dropInventedCode(screen, research), 2);
-  assert.deepEqual(screen.windows[0].lines.map((l) => l.code), ["space mount --path /x", "space branch fork a"]);
+  assert.deepEqual(
+    screen.windows[0].lines.map((l) => l.code),
+    ["space mount --path /x", "space branch fork a"],
+  );
   assert.deepEqual(screen.commands, ["$ space mount x"]);
   const only = { lines: [{ code: "git status" }] };
   assert.equal(dropInventedCode(only, research), 0); // never empties a list
@@ -297,26 +524,56 @@ import { makeVideoScript } from "./videoscript.mjs";
 test("the script step is deterministic, copies the approved voice and screens, and refuses stale approvals", async () => {
   const slug = `_test-script-${process.pid}`;
   const dir = projectDir(slug);
-  writeJSON(`${dir}/project.json`, { slug, product: { url: "", info: "x" }, idea: "", reference: "" });
-  writeJSON(`${dir}/research/index.json`, { sources: [{ id: "P1", kind: "page", url: "", title: "Acme", dir: "p1" }], reference: null });
+  writeJSON(`${dir}/project.json`, {
+    slug,
+    product: { url: "", info: "x" },
+    idea: "",
+    reference: "",
+  });
+  writeJSON(`${dir}/research/index.json`, {
+    sources: [{ id: "P1", kind: "page", url: "", title: "Acme", dir: "p1" }],
+    reference: null,
+  });
   fs.mkdirSync(`${dir}/research/p1`, { recursive: true });
-  fs.writeFileSync(`${dir}/research/p1/text.txt`, "main review audit the logs. Zero bytes copied. Rewind any file.");
+  fs.writeFileSync(
+    `${dir}/research/p1/text.txt`,
+    "main review audit the logs. Zero bytes copied. Rewind any file.",
+  );
   try {
     const sb = good();
-    sb.scenes = [withScreen(ctaScene(), { trunk: "main", branches: [{ name: "review", label: "audit the logs" }], caption: "Zero bytes copied", rewindLabel: "Rewind any file" })];
+    sb.scenes = [
+      withScreen(ctaScene(), {
+        trunk: "main",
+        branches: [{ name: "review", label: "audit the logs" }],
+        caption: "Zero bytes copied",
+        rewindLabel: "Rewind any file",
+      }),
+    ];
     writeJSON(`${dir}/storyboard.json`, sb);
-    await assert.rejects(() => makeVideoScript(slug, { log: () => {} }), /isn't approved/);
+    await assert.rejects(
+      () => makeVideoScript(slug, { log: () => {} }),
+      /isn't approved/,
+    );
     // Simulates the approval the review page writes; the approval itself is the user's click.
-    writeJSON(`${dir}/approval.json`, { approvedAt: "2026-01-01T00:00:00Z", hash: storyboardHash(sb) });
+    writeJSON(`${dir}/approval.json`, {
+      approvedAt: "2026-01-01T00:00:00Z",
+      hash: storyboardHash(sb),
+    });
     const { script, meta } = await makeVideoScript(slug, { log: () => {} });
     assert.equal(script.scenes.length, 1);
-    assert.equal(script.scenes[0].say, "Fork a drive without copying anything.");
+    assert.equal(
+      script.scenes[0].say,
+      "Fork a drive without copying anything.",
+    );
     assert.equal(script.scenes[0].caption, "Zero bytes copied");
     assert.equal(meta.valid, true, meta.problems.join("\n"));
     assert.match(meta.writer, /no model/);
     sb.scenes[0].screen.caption = "Zero bytes moved"; // edited after approval
     writeJSON(`${dir}/storyboard.json`, sb);
-    await assert.rejects(() => makeVideoScript(slug, { log: () => {} }), /changed after it was approved/);
+    await assert.rejects(
+      () => makeVideoScript(slug, { log: () => {} }),
+      /changed after it was approved/,
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -324,37 +581,103 @@ test("the script step is deterministic, copies the approved voice and screens, a
 
 test("rounded shorthand is sourced; single UI words are not 'copied'; real copies still are", () => {
   const research = "498,213 items. Local engine shared state.";
-  const ex = { rows: ["Synced", "Local Engine"], reply: "sheet ready in Chrome!" };
-  const p = factProblems({ rows: ["Synced", "Local Engine"], reply: "498k items hydrated", cap: "10x faster, 41k files" }, ex, research);
-  assert.ok(!p.some((x) => x.includes("498k") || x.includes('"498"')), p.join("\n"));
+  const ex = {
+    rows: ["Synced", "Local Engine"],
+    reply: "sheet ready in Chrome!",
+  };
+  const p = factProblems(
+    {
+      rows: ["Synced", "Local Engine"],
+      reply: "498k items hydrated",
+      cap: "10x faster, 41k files",
+    },
+    ex,
+    research,
+  );
+  assert.ok(
+    !p.some((x) => x.includes("498k") || x.includes('"498"')),
+    p.join("\n"),
+  );
   assert.ok(!p.some((x) => x.includes('"Synced"')), p.join("\n"));
-  assert.ok(p.some((x) => x.includes('"10"')), p.join("\n")); // 10x is not in the research
-  assert.ok(p.some((x) => x.includes('"41"')), p.join("\n")); // 41k is not a rounding of anything there
-  assert.ok(!p.some((x) => x.includes("Local Engine")), "it is in the research, so fine");
-  assert.ok(factProblems({ reply: "sheet ready in Chrome!" }, ex, research).some((x) => x.includes("copied")));
+  assert.ok(
+    p.some((x) => x.includes('"10"')),
+    p.join("\n"),
+  ); // 10x is not in the research
+  assert.ok(
+    p.some((x) => x.includes('"41"')),
+    p.join("\n"),
+  ); // 41k is not a rounding of anything there
+  assert.ok(
+    !p.some((x) => x.includes("Local Engine")),
+    "it is in the research, so fine",
+  );
+  assert.ok(
+    factProblems({ reply: "sheet ready in Chrome!" }, ex, research).some((x) =>
+      x.includes("copied"),
+    ),
+  );
 });
 
 test("fixEnums: invented style values fall back, other scenes untouched", async () => {
   const { fixEnums } = await import("./compose.mjs");
-  assert.deepEqual(fixEnums({ line: "x", tone: "clean" }, { type: "tile-line", tone: "paper" }), { line: "x", tone: "paper" });
-  assert.deepEqual(fixEnums({ lines: ["x"], layout: "diagonal" }, { type: "object-line" }), { lines: ["x"] });
-  assert.deepEqual(fixEnums({ layout: "phone" }, { type: "clip" }), { layout: "phone" });
+  assert.deepEqual(
+    fixEnums(
+      { line: "x", tone: "clean" },
+      { type: "tile-line", tone: "paper" },
+    ),
+    { line: "x", tone: "paper" },
+  );
+  assert.deepEqual(
+    fixEnums({ lines: ["x"], layout: "diagonal" }, { type: "object-line" }),
+    { lines: ["x"] },
+  );
+  assert.deepEqual(fixEnums({ layout: "phone" }, { type: "clip" }), {
+    layout: "phone",
+  });
 });
 
 test("polish: opener title has no button, pauses by position, one object style, zoomed branch graph", async () => {
   const { polish, OBJECT_STYLE } = await import("./compose.mjs");
   const s = polish({
     scenes: [
-      { type: "end-card", say: "Acme. Work that never waits.", cta: "Go", pauseAfterSec: 2.2 },
-      { type: "object-line", say: "Never miss a beat again today.", lines: ["Never miss"], pauseAfterSec: 2, objectAiImage: { prompt: "a rusty metal alarm clock, photoreal, dark", outName: "x" } },
-      { type: "branch-graph", say: "Fork it without copying anything at all.", branches: [{ name: "a" }] },
-      { type: "end-card", say: "Get started today with Acme.", cta: "Get started" },
+      {
+        type: "end-card",
+        say: "Acme. Work that never waits.",
+        cta: "Go",
+        pauseAfterSec: 2.2,
+      },
+      {
+        type: "object-line",
+        say: "Never miss a beat again today.",
+        lines: ["Never miss"],
+        pauseAfterSec: 2,
+        objectAiImage: {
+          prompt: "a rusty metal alarm clock, photoreal, dark",
+          outName: "x",
+        },
+      },
+      {
+        type: "branch-graph",
+        say: "Fork it without copying anything at all.",
+        branches: [{ name: "a" }],
+      },
+      {
+        type: "end-card",
+        say: "Get started today with Acme.",
+        cta: "Get started",
+      },
     ],
   });
   assert.equal(s.scenes[0].cta, undefined);
-  assert.ok(s.scenes[0].pauseAfterSec <= 1, `opener pause ${s.scenes[0].pauseAfterSec}`);
+  assert.ok(
+    s.scenes[0].pauseAfterSec <= 1,
+    `opener pause ${s.scenes[0].pauseAfterSec}`,
+  );
   assert.ok(s.scenes[1].pauseAfterSec <= 0.6);
-  assert.equal(s.scenes[1].objectAiImage.prompt, `an alarm clock, ${OBJECT_STYLE}`);
+  assert.equal(
+    s.scenes[1].objectAiImage.prompt,
+    `an alarm clock, ${OBJECT_STYLE}`,
+  );
   assert.equal(s.scenes[1].objectAiImage.cutout, true);
   assert.equal(s.scenes[2].zoom, 1.12);
   assert.equal(s.scenes[3].cta, "Get started");
@@ -363,20 +686,54 @@ test("polish: opener title has no button, pauses by position, one object style, 
 
 test("storyboard check: the same scene more than twice is an error", async () => {
   const { checkStoryboard } = await import("./storyboard.mjs");
-  const scene = (id, scene) => ({ id, say: "Agents share one live filesystem today.", shows: "x", proves: "y", scene, fit: "template" });
-  const sb = { findings: {}, story: {}, scenes: [scene(1, "end-card"), scene(2, "tile-line"), scene(3, "tile-line"), scene(4, "tile-line")] };
+  const scene = (id, scene) => ({
+    id,
+    say: "Agents share one live filesystem today.",
+    shows: "x",
+    proves: "y",
+    scene,
+    fit: "template",
+  });
+  const sb = {
+    findings: {},
+    story: {},
+    scenes: [
+      scene(1, "end-card"),
+      scene(2, "tile-line"),
+      scene(3, "tile-line"),
+      scene(4, "tile-line"),
+    ],
+  };
   const { errors } = checkStoryboard(sb, {}, null);
-  assert.ok(errors.some((e) => e.includes('"tile-line" is used 3 times')), errors.join("\n"));
+  assert.ok(
+    errors.some((e) => e.includes('"tile-line" is used 3 times')),
+    errors.join("\n"),
+  );
 });
 
 test("polish: neighbours never share a tone, object-lines alternate, closer gets the story CTA", async () => {
   const { polish } = await import("./compose.mjs");
-  const ol = (say) => ({ type: "object-line", say, lines: ["x"], tone: "paper", layout: "center", motion: "swing" });
+  const ol = (say) => ({
+    type: "object-line",
+    say,
+    lines: ["x"],
+    tone: "paper",
+    layout: "center",
+    motion: "swing",
+  });
   const s = polish(
-    { scenes: [ol("One two three four five."), ol("Six seven eight nine ten."), { type: "tile-line", say: "a b c d e f", line: "x", tone: "paper" }, { type: "end-card", say: "Try it free today.", name: "Acme" }] },
+    {
+      scenes: [
+        ol("One two three four five."),
+        ol("Six seven eight nine ten."),
+        { type: "tile-line", say: "a b c d e f", line: "x", tone: "paper" },
+        { type: "end-card", say: "Try it free today.", name: "Acme" },
+      ],
+    },
     { cta: "Try Acme free. No card needed." },
   );
-  for (let i = 1; i < s.scenes.length; i++) assert.notEqual(s.scenes[i].tone, s.scenes[i - 1].tone);
+  for (let i = 1; i < s.scenes.length; i++)
+    assert.notEqual(s.scenes[i].tone, s.scenes[i - 1].tone);
   assert.notEqual(s.scenes[0].layout, s.scenes[1].layout);
   assert.notEqual(s.scenes[0].motion, s.scenes[1].motion);
   assert.equal(s.scenes[3].cta, "Try Acme free");
@@ -384,11 +741,34 @@ test("polish: neighbours never share a tone, object-lines alternate, closer gets
 
 test("storyboard check: branch-graph only for forks/versions; the hook names the product", async () => {
   const { checkStoryboard } = await import("./storyboard.mjs");
-  const sc = (id, scene, say, screen) => ({ id, say, shows: "x", proves: "y", scene, fit: "template", screen });
-  const sb = { findings: {}, story: {}, scenes: [sc(1, "type-sky", "Dreading tax season this year?", { line: "Dreading tax season?" }), sc(2, "branch-graph", "Work offline and sync when online.")] };
+  const sc = (id, scene, say, screen) => ({
+    id,
+    say,
+    shows: "x",
+    proves: "y",
+    scene,
+    fit: "template",
+    screen,
+  });
+  const sb = {
+    findings: {},
+    story: {},
+    scenes: [
+      sc(1, "type-sky", "Dreading tax season this year?", {
+        line: "Dreading tax season?",
+      }),
+      sc(2, "branch-graph", "Work offline and sync when online."),
+    ],
+  };
   const { warnings } = checkStoryboard(sb, {}, null);
-  assert.ok(warnings.some((w) => w.includes("branch-graph")), warnings.join("\n"));
-  assert.ok(warnings.some((w) => w.includes("{chip}")), warnings.join("\n"));
+  assert.ok(
+    warnings.some((w) => w.includes("branch-graph")),
+    warnings.join("\n"),
+  );
+  assert.ok(
+    warnings.some((w) => w.includes("{chip}")),
+    warnings.join("\n"),
+  );
 });
 
 test("brandNameOf: a product given as text is named from its first sentence", async () => {
@@ -397,27 +777,75 @@ test("brandNameOf: a product given as text is named from its first sentence", as
   const os = await import("node:os");
   const { brandNameOf } = await import("./compose.mjs");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-"));
-  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ product: { url: "", info: "Acme Ledger is a local-first expense tracker." } }));
+  fs.writeFileSync(
+    path.join(dir, "project.json"),
+    JSON.stringify({
+      product: {
+        url: "",
+        info: "Acme Ledger is a local-first expense tracker.",
+      },
+    }),
+  );
   assert.equal(brandNameOf("ledger-demo", dir), "Acme Ledger");
-  fs.writeFileSync(path.join(dir, "project.json"), JSON.stringify({ brand: "Northwind", product: { url: "", info: "it tracks things" } }));
+  fs.writeFileSync(
+    path.join(dir, "project.json"),
+    JSON.stringify({
+      brand: "Northwind",
+      product: { url: "", info: "it tracks things" },
+    }),
+  );
   assert.equal(brandNameOf("x", dir), "Northwind");
 });
 
 test("coreProblems: the core promise must come early, get enough narration and return in the closer", async () => {
   const { coreProblems } = await import("./storyboard.mjs");
   const sc = (role, say) => ({ role, say });
-  const bad = { story: { corePromise: "Infinite space on any computer" }, scenes: [sc("hook", "Out of room again on this laptop?"), sc("support", "Agents share one live drive in milliseconds."), sc("support", "Fork a drive for every agent."), sc("support", "Revert any file instantly."), sc("core", "Zero bytes on disk."), sc("cta", "Apply for access today.")] };
+  const bad = {
+    story: { corePromise: "Infinite space on any computer" },
+    scenes: [
+      sc("hook", "Out of room again on this laptop?"),
+      sc("support", "Agents share one live drive in milliseconds."),
+      sc("support", "Fork a drive for every agent."),
+      sc("support", "Revert any file instantly."),
+      sc("core", "Zero bytes on disk."),
+      sc("cta", "Apply for access today."),
+    ],
+  };
   const p = coreProblems(bad);
-  assert.ok(p.some((x) => x.includes("first appears in scene 5")), p.join("\n"));
-  assert.ok(p.some((x) => x.includes("% of the narration")), p.join("\n"));
-  assert.ok(p.some((x) => x.includes("closer")), p.join("\n"));
-  const good = { story: { corePromise: "Infinite space on any computer" }, scenes: [sc("hook", "Out of room again?"), sc("core", "SpaceFS gives any computer infinite space."), sc("core", "A forty eight gigabyte video uses zero bytes on disk."), sc("support", "Agents share one drive."), sc("cta", "Infinite space on any computer. Apply for access.")] };
+  assert.ok(
+    p.some((x) => x.includes("first appears in scene 5")),
+    p.join("\n"),
+  );
+  assert.ok(
+    p.some((x) => x.includes("% of the narration")),
+    p.join("\n"),
+  );
+  assert.ok(
+    p.some((x) => x.includes("closer")),
+    p.join("\n"),
+  );
+  const good = {
+    story: { corePromise: "Infinite space on any computer" },
+    scenes: [
+      sc("hook", "Out of room again?"),
+      sc("core", "SpaceFS gives any computer infinite space."),
+      sc("core", "A forty eight gigabyte video uses zero bytes on disk."),
+      sc("support", "Agents share one drive."),
+      sc("cta", "Infinite space on any computer. Apply for access."),
+    ],
+  };
   assert.deepEqual(coreProblems(good), []);
   assert.deepEqual(coreProblems({ scenes: [{ say: "old storyboard" }] }), []);
 });
 
 // ---- copy budgets, copy lint and the copy-edit gate ----
-import { budgetGap, copyBudget, copyLint, narrationSec, rawNumbers } from "./copy.mjs";
+import {
+  budgetGap,
+  copyBudget,
+  copyLint,
+  narrationSec,
+  rawNumbers,
+} from "./copy.mjs";
 import { applyCopy, copyEditPass, judgeCopyEdit } from "./copyedit.mjs";
 import { numberSourced } from "./storyboard.mjs";
 
@@ -433,16 +861,48 @@ const AGENCY = [
   "Fork a drive per agent without copying a file, and rewind any file in time.",
   "SpaceFS. Infinite space on any computer. Apply for access.",
 ];
-const ROLES = ["hook", "core", "core", "core", "core", "support", "support", "support", "cta"];
+const ROLES = [
+  "hook",
+  "core",
+  "core",
+  "core",
+  "core",
+  "support",
+  "support",
+  "support",
+  "cta",
+];
 const copySb = (lines = AGENCY) => ({
   ...good(),
-  story: { corePromise: "Infinite space on any computer", message: "m", hook: "h", arc: ["a"], cta: "Apply for access", format: "16:9", targetSec: 36 },
-  scenes: lines.map((say, i) => ({ id: i + 1, role: ROLES[i], say, shows: `shot ${i + 1}`, proves: "p", scene: "tile-line", fit: "template", newSceneNeed: "" })),
+  story: {
+    corePromise: "Infinite space on any computer",
+    message: "m",
+    hook: "h",
+    arc: ["a"],
+    cta: "Apply for access",
+    format: "16:9",
+    targetSec: 36,
+  },
+  scenes: lines.map((say, i) => ({
+    id: i + 1,
+    role: ROLES[i],
+    say,
+    shows: `shot ${i + 1}`,
+    proves: "p",
+    scene: "tile-line",
+    fit: "template",
+    newSceneNeed: "",
+  })),
 });
-const COPY_SRC = { P1: "Infinite space on any computer. A003_C001_4K.mov: 48,601,234,688 bytes, zero bytes on disk. Object storage, streamed on open. Mounts like a drive. Footage, CAD models, datasets, terabytes. Agents share one live drive. Fork a drive per agent; rewind any file. Apply for access." };
+const COPY_SRC = {
+  P1: "Infinite space on any computer. A003_C001_4K.mov: 48,601,234,688 bytes, zero bytes on disk. Object storage, streamed on open. Mounts like a drive. Footage, CAD models, datasets, terabytes. Agents share one live drive. Fork a drive per agent; rewind any file. Apply for access.",
+};
 
 test("copy budget follows the reference's words per scene, with a hard cap and a ±15% window", () => {
-  const b = copyBudget(styleBrief(REF), 36, { scenes: 9, cta: "Apply for access" });
+  const b = copyBudget(styleBrief(REF), 36, {
+    scenes: 9,
+    cta: "Apply for access",
+  });
   assert.equal(b.wordsPerScene, 13); // REF: 101 words over 8 scenes
   assert.equal(b.maxWords, 16); // 1.6 × 13 = 21, capped
   assert.equal(b.minSec, 30.6);
@@ -456,8 +916,15 @@ test("copy budget follows the reference's words per scene, with a hard cap and a
 test("copy lint: agency-grade copy is clean", () => {
   const sb = copySb();
   assert.deepEqual(copyLint(sb), []);
-  assert.equal(budgetGap(sb, copyBudget(null, 36, { scenes: 9, cta: "Apply for access" })), 0);
-  assert.ok(!checkStoryboard(sb, COPY_SRC).warnings.some((w) => w.startsWith("copy:") || w.includes("48.6")));
+  assert.equal(
+    budgetGap(sb, copyBudget(null, 36, { scenes: 9, cta: "Apply for access" })),
+    0,
+  );
+  assert.ok(
+    !checkStoryboard(sb, COPY_SRC).warnings.some(
+      (w) => w.startsWith("copy:") || w.includes("48.6"),
+    ),
+  );
 });
 
 test("copy lint: long lines, filler, raw numbers, repeats, a long hook, a closer without the CTA, the length", () => {
@@ -472,29 +939,73 @@ test("copy lint: long lines, filler, raw numbers, repeats, a long hook, a closer
     "Fork a drive per agent.",
     "SpaceFS. Infinite space on any computer.",
   ]);
-  sb.scenes[6].screen = { line: "498213 files", tiles: [{ name: "Built for agents too", note: "x" }] };
+  sb.scenes[6].screen = {
+    line: "498213 files",
+    tiles: [{ name: "Built for agents too", note: "x" }],
+  };
   sb.scenes[5].screen = { line: "Footage, CAD models, datasets." };
   const kinds = (k) => copyLint(sb).filter((p) => p.kind === k);
-  assert.deepEqual(kinds("hook").map((p) => p.scene), [1]);
-  assert.deepEqual(kinds("long-scene").map((p) => p.scene), [2]);
-  assert.match(kinds("filler")[0].message, /powerful.*that allows you to.*seamlessly/);
-  assert.deepEqual(kinds("raw-number").map((p) => p.scene), [3, 7]);
-  assert.deepEqual(kinds("repeat").map((p) => p.message), ['scene 5: repeats "zero bytes on" from scene 3: one fact, one scene']);
-  assert.ok(kinds("closer").some((p) => p.message.includes("Apply for access")));
-  assert.deepEqual(kinds("screen-echo"), [], "four words or fewer may be shown as spoken");
+  assert.deepEqual(
+    kinds("hook").map((p) => p.scene),
+    [1],
+  );
+  assert.deepEqual(
+    kinds("long-scene").map((p) => p.scene),
+    [2],
+  );
+  assert.match(
+    kinds("filler")[0].message,
+    /powerful.*that allows you to.*seamlessly/,
+  );
+  assert.deepEqual(
+    kinds("raw-number").map((p) => p.scene),
+    [3, 7],
+  );
+  assert.deepEqual(
+    kinds("repeat").map((p) => p.message),
+    ['scene 5: repeats "zero bytes on" from scene 3: one fact, one scene'],
+  );
+  assert.ok(
+    kinds("closer").some((p) => p.message.includes("Apply for access")),
+  );
+  assert.deepEqual(
+    kinds("screen-echo"),
+    [],
+    "four words or fewer may be shown as spoken",
+  );
   sb.scenes[5].say = "Footage, CAD models and datasets, all open at once.";
-  sb.scenes[5].screen = { line: "Footage, CAD models and datasets, all open at once." };
-  assert.deepEqual(kinds("screen-echo").map((p) => p.scene), [6]);
-  assert.ok(checkStoryboard(sb, COPY_SRC).warnings.some((w) => w.startsWith("copy: scene 2: filler")));
+  sb.scenes[5].screen = {
+    line: "Footage, CAD models and datasets, all open at once.",
+  };
+  assert.deepEqual(
+    kinds("screen-echo").map((p) => p.scene),
+    [6],
+  );
+  assert.ok(
+    checkStoryboard(sb, COPY_SRC).warnings.some((w) =>
+      w.startsWith("copy: scene 2: filler"),
+    ),
+  );
   const long = copySb(AGENCY.map((l) => `${l} ${l}`));
-  assert.ok(copyLint(long).some((p) => p.kind === "length" && p.message.includes("36 s target")), JSON.stringify(copyLint(long)));
+  assert.ok(
+    copyLint(long).some(
+      (p) => p.kind === "length" && p.message.includes("36 s target"),
+    ),
+    JSON.stringify(copyLint(long)),
+  );
   assert.ok(narrationSec(long) > 41.4);
 });
 
 test("raw numbers and human units", () => {
-  assert.deepEqual(rawNumbers("48,601,234,688 bytes and 2048 bytes"), ["48,601,234,688 bytes", "2048 bytes"]);
-  assert.deepEqual(rawNumbers("498213 files, 12,000 users, 48.6 GB, 2026"), ["498213"]);
-  const research = "a003_c001_4k.mov: 48601234688 bytes. 498213 items. 41.86 gb";
+  assert.deepEqual(rawNumbers("48,601,234,688 bytes and 2048 bytes"), [
+    "48,601,234,688 bytes",
+    "2048 bytes",
+  ]);
+  assert.deepEqual(rawNumbers("498213 files, 12,000 users, 48.6 GB, 2026"), [
+    "498213",
+  ]);
+  const research =
+    "a003_c001_4k.mov: 48601234688 bytes. 498213 items. 41.86 gb";
   assert.ok(numberSourced({ digits: "48.6", unit: "gigabytes" }, research));
   assert.ok(numberSourced({ digits: "498", unit: "k" }, research));
   assert.ok(numberSourced({ digits: "41.86", unit: "gb" }, research));
@@ -513,10 +1024,13 @@ const VERBOSE = [
   "Fork a drive per agent without copying a file, and rewind any file back in time.",
   "SpaceFS. Infinite space on any computer. Apply for access.",
 ];
-const reply = (lines) => JSON.stringify({ scenes: lines.map((say, i) => ({ id: i + 1, say })) });
+const reply = (lines) =>
+  JSON.stringify({ scenes: lines.map((say, i) => ({ id: i + 1, say })) });
 
 test("copy-edit gate: a tighter, sourced edit is kept", () => {
-  const v = judgeCopyEdit(copySb(VERBOSE), copySb(AGENCY), { sources: COPY_SRC });
+  const v = judgeCopyEdit(copySb(VERBOSE), copySb(AGENCY), {
+    sources: COPY_SRC,
+  });
   assert.equal(v.accept, true, v.reasons.join("; "));
   assert.ok(v.after.words < v.before.words);
   assert.ok(v.after.lint < v.before.lint);
@@ -524,25 +1038,64 @@ test("copy-edit gate: a tighter, sourced edit is kept", () => {
 
 test("copy-edit gate: invented numbers, a lost core promise, emptied lines or no improvement are rejected", () => {
   const before = copySb(VERBOSE);
-  const invented = judgeCopyEdit(before, copySb(AGENCY.map((l, i) => (i === 3 ? "Files stream 10x faster from object storage." : l))), { sources: COPY_SRC });
+  const invented = judgeCopyEdit(
+    before,
+    copySb(
+      AGENCY.map((l, i) =>
+        i === 3 ? "Files stream 10x faster from object storage." : l,
+      ),
+    ),
+    { sources: COPY_SRC },
+  );
   assert.equal(invented.accept, false);
-  assert.ok(invented.reasons.some((r) => r.includes("new numbers") && r.includes("10")), invented.reasons.join("; "));
-  const lost = judgeCopyEdit(before, copySb(AGENCY.map((l, i) => (i === 8 ? "Apply for access." : l))), { sources: COPY_SRC });
+  assert.ok(
+    invented.reasons.some((r) => r.includes("new numbers") && r.includes("10")),
+    invented.reasons.join("; "),
+  );
+  const lost = judgeCopyEdit(
+    before,
+    copySb(AGENCY.map((l, i) => (i === 8 ? "Apply for access." : l))),
+    { sources: COPY_SRC },
+  );
   assert.equal(lost.accept, false);
-  assert.ok(lost.reasons.some((r) => r.includes("core-promise")), lost.reasons.join("; "));
+  assert.ok(
+    lost.reasons.some((r) => r.includes("core-promise")),
+    lost.reasons.join("; "),
+  );
   const same = judgeCopyEdit(before, copySb(VERBOSE), { sources: COPY_SRC });
   assert.deepEqual(same.reasons, ["no measurable improvement"]);
-  const emptied = judgeCopyEdit(before, copySb(AGENCY.map((l, i) => (i === 4 ? "" : l))), { sources: COPY_SRC });
-  assert.ok(emptied.reasons.some((r) => r.includes("storyboard errors")), emptied.reasons.join("; "));
+  const emptied = judgeCopyEdit(
+    before,
+    copySb(AGENCY.map((l, i) => (i === 4 ? "" : l))),
+    { sources: COPY_SRC },
+  );
+  assert.ok(
+    emptied.reasons.some((r) => r.includes("storyboard errors")),
+    emptied.reasons.join("; "),
+  );
 });
 
 test("applyCopy changes only voice lines, by id; ids, roles, scenes and screens stay", () => {
   const sb = copySb(VERBOSE);
-  sb.scenes[2].screen = { line: "Zero bytes", tiles: [{ name: "A003_C001_4K.mov", note: "48.6 GB" }] };
+  sb.scenes[2].screen = {
+    line: "Zero bytes",
+    tiles: [{ name: "A003_C001_4K.mov", note: "48.6 GB" }],
+  };
   sb.scenes[2].screenKey = "k";
-  const out = applyCopy(sb, { scenes: [{ id: 3, say: "48.6 gigabytes. Zero bytes on disk." }, { id: 99, say: "ignored" }, { id: 4, say: "  " }, { id: 5, role: "cta", scene: "end-card", say: "Mounts like a drive." }] });
+  const out = applyCopy(sb, {
+    scenes: [
+      { id: 3, say: "48.6 gigabytes. Zero bytes on disk." },
+      { id: 99, say: "ignored" },
+      { id: 4, say: "  " },
+      { id: 5, role: "cta", scene: "end-card", say: "Mounts like a drive." },
+    ],
+  });
   assert.equal(out.scenes[2].say, "48.6 gigabytes. Zero bytes on disk.");
-  assert.equal(out.scenes[3].say, VERBOSE[3], "an empty line keeps the original");
+  assert.equal(
+    out.scenes[3].say,
+    VERBOSE[3],
+    "an empty line keeps the original",
+  );
   assert.equal(out.scenes[4].say, "Mounts like a drive.");
   assert.equal(out.scenes[4].role, "core");
   assert.equal(out.scenes[4].scene, "tile-line");
@@ -559,37 +1112,69 @@ test("copyEditPass: calls the editor only when needed and keeps the original whe
     calls.push(prompt);
     return reply(lines);
   };
-  const kept = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: llm(AGENCY) });
+  const kept = await copyEditPass(copySb(VERBOSE), {
+    sources: COPY_SRC,
+    llm: llm(AGENCY),
+  });
   assert.equal(kept.accepted, true);
-  assert.deepEqual(kept.storyboard.scenes.map((s) => s.say), AGENCY);
+  assert.deepEqual(
+    kept.storyboard.scenes.map((s) => s.say),
+    AGENCY,
+  );
   assert.equal(calls.length, 1, "clean after one round: no second call");
   assert.match(calls[0], /48,601,234,688 bytes/);
   assert.match(calls[0], /PROBLEMS TO FIX/);
 
   calls.length = 0;
   const original = copySb(VERBOSE);
-  const invented = AGENCY.map((l, i) => (i === 2 ? "This video is 99 gigabytes." : l));
-  const bad = await copyEditPass(original, { sources: COPY_SRC, llm: llm(invented) });
+  const invented = AGENCY.map((l, i) =>
+    i === 2 ? "This video is 99 gigabytes." : l,
+  );
+  const bad = await copyEditPass(original, {
+    sources: COPY_SRC,
+    llm: llm(invented),
+  });
   assert.equal(bad.accepted, false);
   assert.equal(bad.storyboard, original);
   assert.equal(calls.length, 2, "one retry, then give up");
-  assert.ok(bad.rounds[0].reasons.some((r) => r.includes("99")), bad.rounds[0].reasons.join("; "));
-  assert.match(calls[1], /YOUR LAST EDIT WAS REJECTED[\s\S]*99[\s\S]*This video is 99 gigabytes/);
+  assert.ok(
+    bad.rounds[0].reasons.some((r) => r.includes("99")),
+    bad.rounds[0].reasons.join("; "),
+  );
+  assert.match(
+    calls[1],
+    /YOUR LAST EDIT WAS REJECTED[\s\S]*99[\s\S]*This video is 99 gigabytes/,
+  );
 
   // The retry carries the failures; a fixed second answer is kept.
   let n = 0;
-  const fixed = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: async () => reply(n++ ? AGENCY : invented) });
+  const fixed = await copyEditPass(copySb(VERBOSE), {
+    sources: COPY_SRC,
+    llm: async () => reply(n++ ? AGENCY : invented),
+  });
   assert.equal(fixed.accepted, true);
-  assert.deepEqual(fixed.storyboard.scenes.map((s) => s.say), AGENCY);
-  assert.deepEqual(fixed.rounds.map((v) => v.accept), [false, true]);
+  assert.deepEqual(
+    fixed.storyboard.scenes.map((s) => s.say),
+    AGENCY,
+  );
+  assert.deepEqual(
+    fixed.rounds.map((v) => v.accept),
+    [false, true],
+  );
 
-  const broken = await copyEditPass(copySb(VERBOSE), { sources: COPY_SRC, llm: async () => "not json" });
+  const broken = await copyEditPass(copySb(VERBOSE), {
+    sources: COPY_SRC,
+    llm: async () => "not json",
+  });
   assert.equal(broken.accepted, false);
   assert.equal(broken.rounds.length, 2);
   assert.match(broken.rounds[0].reasons[0], /edit failed/);
 
   calls.length = 0;
-  const clean = await copyEditPass(copySb(AGENCY), { sources: COPY_SRC, llm: llm(VERBOSE) });
+  const clean = await copyEditPass(copySb(AGENCY), {
+    sources: COPY_SRC,
+    llm: llm(VERBOSE),
+  });
   assert.equal(calls.length, 0);
   assert.equal(clean.accepted, false);
 });
@@ -598,38 +1183,88 @@ test("the LOOK rule asks for the type-sky opener only in the metaphor look", asy
   const { lookRule } = await import("./draft.mjs");
   assert.match(lookRule("metaphor"), /type-sky/);
   assert.doesNotMatch(lookRule("cloud-os"), /type-sky|end-card|object-line/);
-  assert.match(lookRule("cloud-os"), /Name the product on screen in the first scene/);
+  assert.match(
+    lookRule("cloud-os"),
+    /Name the product on screen in the first scene/,
+  );
 });
 
 test("end-card always shows the product name; copied text backed by this product's line passes", async () => {
   const { polish, factProblems: fp } = await import("./compose.mjs");
-  const s = polish({ scenes: [{ type: "type-sky", line: "x", say: "x" }, { type: "end-card", name: "Identity", tagline: "t", say: "Apply." }] }, { cta: "Apply", brand: "Acme Cloud" });
+  const s = polish(
+    {
+      scenes: [
+        { type: "type-sky", line: "x", say: "x" },
+        { type: "end-card", name: "Identity", tagline: "t", say: "Apply." },
+      ],
+    },
+    { cta: "Apply", brand: "Acme Cloud" },
+  );
   assert.equal(s.scenes[1].name, "Acme Cloud");
   const ex = { branches: [{ name: "agent-1" }], caption: "0 bytes copied" };
-  assert.deepEqual(fp({ say: "Fork a drive per agent without copying data.", branches: [{ name: "agent-1" }], caption: "0 bytes copied" }, ex, "zero bytes of local disk"), []);
-  assert.ok(fp({ say: "Plan your week.", caption: "Prospect Pipeline" }, { caption: "Prospect Pipeline" }, "a calendar app").some((x) => x.includes("copied")));
+  assert.deepEqual(
+    fp(
+      {
+        say: "Fork a drive per agent without copying data.",
+        branches: [{ name: "agent-1" }],
+        caption: "0 bytes copied",
+      },
+      ex,
+      "zero bytes of local disk",
+    ),
+    [],
+  );
+  assert.ok(
+    fp(
+      { say: "Plan your week.", caption: "Prospect Pipeline" },
+      { caption: "Prospect Pipeline" },
+      "a calendar app",
+    ).some((x) => x.includes("copied")),
+  );
 });
 
 test("two end-cards in a row are a story problem", async () => {
   const { coreProblems: cp } = await import("./storyboard.mjs");
-  const sb = { story: { corePromise: "infinite space" }, scenes: [
-    { scene: "type-sky", role: "core", say: "Infinite space on any computer." },
-    { scene: "end-card", role: "core", say: "Acme. Infinite space." },
-    { scene: "end-card", role: "cta", say: "Apply for access." },
-  ] };
+  const sb = {
+    story: { corePromise: "infinite space" },
+    scenes: [
+      {
+        scene: "type-sky",
+        role: "core",
+        say: "Infinite space on any computer.",
+      },
+      { scene: "end-card", role: "core", say: "Acme. Infinite space." },
+      { scene: "end-card", role: "cta", say: "Apply for access." },
+    ],
+  };
   assert.ok(cp(sb).some((p) => p.includes("both end-cards")));
 });
 
 test("branch-graph rewinds only when its own line talks about going back", async () => {
   const { polish } = await import("./compose.mjs");
-  const mk = (say) => polish({ scenes: [{ type: "type-sky", line: "x", say: "x" }, { type: "branch-graph", say, rewindLabel: "revert any file" }] }).scenes[1];
-  assert.equal(mk("Fork a drive per agent. Land the work you want.").rewindLabel, undefined);
-  assert.equal(mk("Fork a drive, and rewind any file in time.").rewindLabel, "revert any file");
+  const mk = (say) =>
+    polish({
+      scenes: [
+        { type: "type-sky", line: "x", say: "x" },
+        { type: "branch-graph", say, rewindLabel: "revert any file" },
+      ],
+    }).scenes[1];
+  assert.equal(
+    mk("Fork a drive per agent. Land the work you want.").rewindLabel,
+    undefined,
+  );
+  assert.equal(
+    mk("Fork a drive, and rewind any file in time.").rewindLabel,
+    "revert any file",
+  );
 });
 
 test("button text is cut at a word and never ends on a dangling word", async () => {
   const { buttonText } = await import("./compose.mjs");
-  assert.equal(buttonText("Star NollaFrame on GitHub to get started today."), "Star NollaFrame on GitHub");
+  assert.equal(
+    buttonText("Star NollaFrame on GitHub to get started today."),
+    "Star NollaFrame on GitHub",
+  );
   assert.equal(buttonText("Apply for access."), "Apply for access");
 });
 
@@ -647,7 +1282,12 @@ test("library: every file listed and complete; objects match by what they are, n
 
 test("polish reuses a library object instead of generating it (and can be told not to)", async () => {
   const { polish } = await import("./compose.mjs");
-  const scene = () => ({ type: "object-line", say: "Everything lands in one box today.", lines: ["One box"], objectAiImage: { prompt: "a cardboard box, glossy", outName: "x" } });
+  const scene = () => ({
+    type: "object-line",
+    say: "Everything lands in one box today.",
+    lines: ["One box"],
+    objectAiImage: { prompt: "a cardboard box, glossy", outName: "x" },
+  });
   const s = polish({ scenes: [scene()] });
   assert.equal(s.scenes[0].objectImage, "library/objects/box.png");
   assert.equal(s.scenes[0].objectAiImage, undefined);
@@ -658,7 +1298,8 @@ test("polish reuses a library object instead of generating it (and can be told n
 
 test("brand kit: colours, fonts and logo candidates from a page", async () => {
   const k = await import("../brand/brand-kit.mjs");
-  const css = ":root{--color-primary:#7C3AED;--text:#0F172A} a{color:#2563eb} a:hover{color:#2563eb} body{font-family:'Manrope',system-ui,sans-serif} code{font-family:'Fira Code',monospace} h1{font-family:\"Manrope\"}";
+  const css =
+    ":root{--color-primary:#7C3AED;--text:#0F172A} a{color:#2563eb} a:hover{color:#2563eb} body{font-family:'Manrope',system-ui,sans-serif} code{font-family:'Fira Code',monospace} h1{font-family:\"Manrope\"}";
   const { named, used } = k.cssColors(css);
   assert.deepEqual(named, [{ hex: "#7C3AED", from: "--color-primary" }]);
   assert.equal(used[0].hex, "#2563EB");
@@ -668,16 +1309,24 @@ test("brand kit: colours, fonts and logo candidates from a page", async () => {
   assert.equal(k.closestFont("Playfair Display"), "Instrument Serif");
   assert.equal(k.closestFont("Inter"), "Inter");
 
-  const vivid = k.pickColors({ named, used, screens: [{ hex: "#FAFAFA", from: "screens" }] });
+  const vivid = k.pickColors({
+    named,
+    used,
+    screens: [{ hex: "#FAFAFA", from: "screens" }],
+  });
   assert.equal(vivid.accent.hex, "#7C3AED");
   assert.equal(vivid.background.hex, "#FAFAFA");
   assert.equal(vivid.mono, false);
   const mono = k.pickColors({ used: [{ hex: "#111111" }, { hex: "#EDEDED" }] });
   assert.equal(mono.mono, true);
   assert.equal(mono.ink.hex, "#111111");
-  assert.equal(k.pickColors({ given: ["#FF5500"], named }).accent.hex, "#FF5500");
+  assert.equal(
+    k.pickColors({ given: ["#FF5500"], named }).accent.hex,
+    "#FF5500",
+  );
 
-  const html = '<head><link rel="apple-touch-icon" href="/apple.png"><link rel="icon" href="/favicon.ico"></head><header><a href="/" class="brand"><svg viewBox="0 0 240 60"><path d="M0 0h10v10z"/></svg></a></header><img class="partner-logo" src="https://other.example/x.png">';
+  const html =
+    '<head><link rel="apple-touch-icon" href="/apple.png"><link rel="icon" href="/favicon.ico"></head><header><a href="/" class="brand"><svg viewBox="0 0 240 60"><path d="M0 0h10v10z"/></svg></a></header><img class="partner-logo" src="https://other.example/x.png">';
   const c = k.logoCandidates(html, "https://acme.example/");
   assert.equal(c[0].kind, "svg");
   assert.equal(k.svgAspect(c[0].svg), 4);
@@ -689,8 +1338,20 @@ test("mobile apps: phone-screen must name a FOOTAGE id; the writer is told the l
   const { footageProblems } = await import("./storyboard.mjs");
   const { footageText } = await import("./draft.mjs");
   const { applyAppProject, screenKey } = await import("./compose.mjs");
-  const footage = [{ id: "F1", file: "x/home.png", shows: "Home screen with the next period", abs: "x" }];
-  const sb = { scenes: [{ id: 1, scene: "phone-screen", shows: "home", footage: "F9" }, { id: 2, scene: "type-sky", shows: "a question" }] };
+  const footage = [
+    {
+      id: "F1",
+      file: "x/home.png",
+      shows: "Home screen with the next period",
+      abs: "x",
+    },
+  ];
+  const sb = {
+    scenes: [
+      { id: 1, scene: "phone-screen", shows: "home", footage: "F9" },
+      { id: 2, scene: "type-sky", shows: "a question" },
+    ],
+  };
   assert.equal(footageProblems(sb, footage).length, 1);
   assert.match(footageProblems(sb, [])[0], /has none/);
   sb.scenes[0].footage = "F1";
@@ -698,10 +1359,22 @@ test("mobile apps: phone-screen must name a FOOTAGE id; the writer is told the l
   assert.match(footageText(footage), /F1: Home screen/);
   assert.equal(footageText([]), "");
   // A different footage item is a different screen (recomposed), the same one keeps it.
-  assert.notEqual(screenKey({ scene: "phone-screen", shows: "a", footage: "F1" }), screenKey({ scene: "phone-screen", shows: "a", footage: "F2" }));
+  assert.notEqual(
+    screenKey({ scene: "phone-screen", shows: "a", footage: "F1" }),
+    screenKey({ scene: "phone-screen", shows: "a", footage: "F2" }),
+  );
   assert.equal(screenKey({ scene: "type-sky", shows: "a" }), "type-sky|a");
-  const script = { scenes: [{ type: "phone-screen" }, { type: "end-card", cta: "Get it free" }] };
-  applyAppProject(script, { footage: "f.json", stores: ["google-play", "app-store"] }, { ink: "#0D164B" });
+  const script = {
+    scenes: [
+      { type: "phone-screen" },
+      { type: "end-card", cta: "Get it free" },
+    ],
+  };
+  applyAppProject(
+    script,
+    { footage: "f.json", stores: ["google-play", "app-store"] },
+    { ink: "#0D164B" },
+  );
   assert.deepEqual(script.scenes[1].stores, ["google-play", "app-store"]);
   assert.equal(script.scenes[1].tone, "brand");
   // Not an app project: untouched (the gold path).
@@ -718,12 +1391,38 @@ test("catalog: phone-screen is listed with an example", () => {
 });
 
 test("avoid list: whole phrases, any case; footage used once and described alone", async () => {
-  const { avoidHits, avoidProblems, footageProblems } = await import("./storyboard.mjs");
-  assert.deepEqual(avoidHits("It is NEVER SENT anywhere. No ads.", ["never sent", "ads", "accurate"]), ["never sent", "ads"]);
+  const { avoidHits, avoidProblems, footageProblems } =
+    await import("./storyboard.mjs");
+  assert.deepEqual(
+    avoidHits("It is NEVER SENT anywhere. No ads.", [
+      "never sent",
+      "ads",
+      "accurate",
+    ]),
+    ["never sent", "ads"],
+  );
   assert.deepEqual(avoidHits("Loads fast, reads well", ["ads", "ad"]), []);
-  assert.equal(avoidProblems({ scenes: [{ id: 1, say: "Accurate predictions." }] }, ["accurate"]).length, 1);
-  const footage = [{ id: "F1", shows: "home" }, { id: "F2", shows: "profile" }];
-  const sb = { scenes: [{ id: 1, scene: "phone-screen", footage: "F1", shows: "F1 home and F9 policy" }, { id: 2, scene: "phone-screen", footage: "F1", shows: "home again" }] };
+  assert.equal(
+    avoidProblems({ scenes: [{ id: 1, say: "Accurate predictions." }] }, [
+      "accurate",
+    ]).length,
+    1,
+  );
+  const footage = [
+    { id: "F1", shows: "home" },
+    { id: "F2", shows: "profile" },
+  ];
+  const sb = {
+    scenes: [
+      {
+        id: 1,
+        scene: "phone-screen",
+        footage: "F1",
+        shows: "F1 home and F9 policy",
+      },
+      { id: 2, scene: "phone-screen", footage: "F1", shows: "home again" },
+    ],
+  };
   const p = footageProblems(sb, footage);
   assert.ok(p.some((x) => /mentions F9/.test(x)));
   assert.ok(p.some((x) => /already shown in scene 1/.test(x)));

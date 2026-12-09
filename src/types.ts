@@ -5,18 +5,17 @@ export type BrandingConfig = {
 };
 
 export type AspectRatioPreset = "9:16" | "16:9";
-export type AestheticPreset = "default" | "cloud-os" | "editorial-swiss" | "cobalt-glass";
-export type TtsBackendPreset = "auto" | "kokoro" | "chatterbox" | "qwen3" | "orpheus";
+export type AestheticPreset =
+  "default" | "cloud-os" | "editorial-swiss" | "cobalt-glass";
+export type TtsBackendPreset =
+  "auto" | "kokoro" | "chatterbox" | "qwen3" | "orpheus";
 
 export type ThemePresetName =
-  | "midnight"
-  | "editorial"
-  | "neon"
-  | "emerald"
-  | "studio-light";
+  "midnight" | "editorial" | "neon" | "emerald" | "studio-light";
 
 export type SceneSurface = "dark" | "light" | "paper" | "accent";
-export type CameraMotion = "none" | "push" | "push-fast" | "pull" | "float" | "punch";
+export type CameraMotion =
+  "none" | "push" | "push-fast" | "pull" | "float" | "punch";
 export type SceneTransitionType =
   | "none"
   | "dissolve"
@@ -462,10 +461,21 @@ export type FinderInfoSceneData = SceneTimingFields & {
   windowTitle?: string;
   sidebar?: string[];
   /** Up to 7 rows. onDisk defaults to "Zero bytes". */
-  items: { name: string; size: string; onDisk?: string; kind?: "folder" | "file" }[];
+  items: {
+    name: string;
+    size: string;
+    onDisk?: string;
+    kind?: "folder" | "file";
+  }[];
   /** Name of the item that gets Get Info. */
   target: string;
-  info: { size: string; onDisk?: string; where?: string; kind?: string; extra?: [string, string][] };
+  info: {
+    size: string;
+    onDisk?: string;
+    where?: string;
+    kind?: string;
+    extra?: [string, string][];
+  };
   /** Info row label to highlight. Default "On disk". */
   highlight?: string;
 };

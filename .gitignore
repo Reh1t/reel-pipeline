@@ -35,7 +35,6 @@ Thumbs.db
 
 # ---- Local-only work: planning docs, QA runs, design history ----------------
 docs/
-qa/runs/
 qa/golden/*
 !qa/golden/README.md
 

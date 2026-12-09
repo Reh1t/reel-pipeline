@@ -12,13 +12,37 @@ import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { styleBrief, styleText } from "./style.mjs";
-import { avoidProblems, CATALOG, checkStoryboard, coreProblems, footageProblems, skeleton } from "./storyboard.mjs";
-import { loadFootage, loadProject, loadReference, loadSources, projectDir, readJSON, writeJSON } from "./project.mjs";
+import {
+  avoidProblems,
+  CATALOG,
+  checkStoryboard,
+  coreProblems,
+  footageProblems,
+  skeleton,
+} from "./storyboard.mjs";
+import {
+  loadFootage,
+  loadProject,
+  loadReference,
+  loadSources,
+  projectDir,
+  readJSON,
+  writeJSON,
+} from "./project.mjs";
 
 const SOURCE_CHARS = 2600;
 
-async function ollama(model, system, prompt, { numPredict = 6000, temperature = 0.4 } = {}) {
-  return generate(model, system, prompt, { numPredict, temperature, numCtx: 24576 });
+async function ollama(
+  model,
+  system,
+  prompt,
+  { numPredict = 6000, temperature = 0.4 } = {},
+) {
+  return generate(model, system, prompt, {
+    numPredict,
+    temperature,
+    numCtx: 24576,
+  });
 }
 
 const SYSTEM = `You plan short product launch videos. You write a STORYBOARD as JSON, not a script for a template.
@@ -46,7 +70,10 @@ const inLook = (look) => (s) => !look || s.family === look;
 function catalogText(look) {
   return CATALOG.scenes
     .filter(inLook(look))
-    .map((s) => `- ${s.id} (${s.family}): SHOWS ${s.shows} PROVES ${s.proves} CANNOT ${s.cannotShow}`)
+    .map(
+      (s) =>
+        `- ${s.id} (${s.family}): SHOWS ${s.shows} PROVES ${s.proves} CANNOT ${s.cannotShow}`,
+    )
     .join("\n");
 }
 
@@ -68,19 +95,32 @@ export function footageText(footage) {
   ].join("\n");
 }
 
-function userMessage(project, sources, ref, feedback, previous, catalogOnly = false, look = "", footage = []) {
+function userMessage(
+  project,
+  sources,
+  ref,
+  feedback,
+  previous,
+  catalogOnly = false,
+  look = "",
+  footage = [],
+) {
   const src = Object.entries(sources)
     .map(([id, text]) => `[${id}]\n${text.slice(0, SOURCE_CHARS)}`)
     .join("\n\n");
   return [
-    feedback ? `YOU ARE REVISING A STORYBOARD. The user's change requests (repeated at the end) come first:\n${feedback}` : "",
+    feedback
+      ? `YOU ARE REVISING A STORYBOARD. The user's change requests (repeated at the end) come first:\n${feedback}`
+      : "",
     `PRODUCT: ${project.product.url || "(no website)"}`,
     `USER IDEA: ${project.idea || "(none: propose the strongest angle from the sources)"}`,
     `STYLE BRIEF (from the user's reference video):\n${styleText(styleBrief(ref))}`,
     `CATALOG (existing scenes):\n${catalogText(look)}`,
     `SOURCES:\n${src}`,
     footageText(footage),
-    previous ? `PREVIOUS STORYBOARD (to revise, not to copy):\n${JSON.stringify(previous)}` : "",
+    previous
+      ? `PREVIOUS STORYBOARD (to revise, not to copy):\n${JSON.stringify(previous)}`
+      : "",
     feedback
       ? `THE USER'S CHANGE REQUESTS. These override the previous storyboard. Apply every one; the result must visibly differ wherever a request asks for a change:\n${feedback}\n\nAlso return "changesMade": [{"request": "...", "change": "what you changed, quoting the new text"}], one entry per request.`
       : "",
@@ -102,45 +142,103 @@ function parse(raw) {
 
 function normalize(sb, slug, model) {
   const base = skeleton({ slug });
-  const out = { ...base, ...sb, version: 1, project: slug, draftedBy: `ollama:${model}` };
+  const out = {
+    ...base,
+    ...sb,
+    version: 1,
+    project: slug,
+    draftedBy: `ollama:${model}`,
+  };
   out.findings = { ...base.findings, ...(sb.findings || {}) };
   out.story = { ...base.story, ...(sb.story || {}) };
-  out.scenes = (sb.scenes || []).map((s, i) => ({ ...base.scenes[0], ...s, id: i + 1 }));
+  out.scenes = (sb.scenes || []).map((s, i) => ({
+    ...base.scenes[0],
+    ...s,
+    id: i + 1,
+  }));
   // A phone-screen with footage is the scene as it exists, not a gap to adapt.
-  for (const s of out.scenes) if (s.scene === "phone-screen" && s.footage && s.fit === "adapt") Object.assign(s, { fit: "template", newSceneNeed: "" });
+  for (const s of out.scenes)
+    if (s.scene === "phone-screen" && s.footage && s.fit === "adapt")
+      Object.assign(s, { fit: "template", newSceneNeed: "" });
   out.openQuestions = (sb.openQuestions || []).filter(Boolean);
   return out;
 }
 
 /** A revision keeps the on-screen content of any scene whose type and visual are unchanged: no remaking, no drift. */
 function keepScreens(sb, previous) {
-  const old = new Map((previous?.scenes || []).filter((s) => s.screen && s.screenKey === screenKey(s)).map((s) => [screenKey(s), s.screen]));
+  const old = new Map(
+    (previous?.scenes || [])
+      .filter((s) => s.screen && s.screenKey === screenKey(s))
+      .map((s) => [screenKey(s), s.screen]),
+  );
   for (const s of sb.scenes) {
     const screen = old.get(screenKey(s));
     if (screen) Object.assign(s, { screen, screenKey: screenKey(s) });
   }
 }
 
-export async function draft(slug, { model = "qwen3.5:9b", revise = false, compose = true, copyEdit = true, catalogOnly = false, look = "", log = (m) => process.stderr.write(`${m}\n`) } = {}) {
+export async function draft(
+  slug,
+  {
+    model = "qwen3.5:9b",
+    revise = false,
+    compose = true,
+    copyEdit = true,
+    catalogOnly = false,
+    look = "",
+    log = (m) => process.stderr.write(`${m}\n`),
+  } = {},
+) {
   const project = loadProject(slug);
   // The look sticks to the project, so revisions from the review page keep using it.
-  if (look && project.look !== look) writeJSON(path.join(projectDir(slug), "project.json"), { ...project, look });
+  if (look && project.look !== look)
+    writeJSON(path.join(projectDir(slug), "project.json"), {
+      ...project,
+      look,
+    });
   look = look || project.look || "";
   const sources = loadSources(slug);
-  if (Object.keys(sources).length === 0) throw new Error("No research yet. Run: node scripts/studio.mjs research " + slug);
+  if (Object.keys(sources).length === 0)
+    throw new Error(
+      "No research yet. Run: node scripts/studio.mjs research " + slug,
+    );
   const ref = loadReference(slug);
   const footage = loadFootage(slug);
   const dir = projectDir(slug);
-  const feedback = revise ? readJSON(path.join(dir, "feedback.json"))?.notes || "" : "";
+  const feedback = revise
+    ? readJSON(path.join(dir, "feedback.json"))?.notes || ""
+    : "";
   const previous = revise ? readJSON(path.join(dir, "storyboard.json")) : null;
 
-  log(`[draft] ${revise ? "Revising" : "Writing"} the storyboard with ${model} (local)…`);
-  const raw = parse(await ollama(model, SYSTEM, userMessage(project, sources, ref, feedback, previous, catalogOnly, look, footage)));
+  log(
+    `[draft] ${revise ? "Revising" : "Writing"} the storyboard with ${model} (local)…`,
+  );
+  const raw = parse(
+    await ollama(
+      model,
+      SYSTEM,
+      userMessage(
+        project,
+        sources,
+        ref,
+        feedback,
+        previous,
+        catalogOnly,
+        look,
+        footage,
+      ),
+    ),
+  );
   if (revise) {
     // What the writer says it changed, per request: shown on the review page, not part of the storyboard.
     const fb = readJSON(path.join(dir, "feedback.json"), {});
-    writeJSON(path.join(dir, "feedback.json"), { ...fb, changesMade: raw.changesMade || [], revisedAt: new Date().toISOString() });
-    for (const c of raw.changesMade || []) log(`[draft]   • ${c.request} → ${c.change}`);
+    writeJSON(path.join(dir, "feedback.json"), {
+      ...fb,
+      changesMade: raw.changesMade || [],
+      revisedAt: new Date().toISOString(),
+    });
+    for (const c of raw.changesMade || [])
+      log(`[draft]   • ${c.request} → ${c.change}`);
   }
   delete raw.changesMade;
   let sb = normalize(raw, slug, model);
@@ -148,23 +246,47 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
   let check = checkStoryboard(sb, sources, ref);
   const known = new Set(CATALOG.scenes.filter(inLook(look)).map((c) => c.id));
   const gapErrors = (x) =>
-    catalogOnly || look ?x.scenes.filter((s) => !known.has(s.scene)).map((s) => `scene ${s.id}: pick one catalog scene id; "new" and empty are not allowed in this draft`) : [];
+    catalogOnly || look
+      ? x.scenes
+          .filter((s) => !known.has(s.scene))
+          .map(
+            (s) =>
+              `scene ${s.id}: pick one catalog scene id; "new" and empty are not allowed in this draft`,
+          )
+      : [];
   // A new draft must be built around one promise (old storyboards only get warnings).
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
-  const storyErrors = (x) => [...coreProblems(x).map((p) => `${p} (rule 7)`), ...footageProblems(x, footage), ...avoidProblems(x, avoid)];
+  const storyErrors = (x) => [
+    ...coreProblems(x).map((p) => `${p} (rule 7)`),
+    ...footageProblems(x, footage),
+    ...avoidProblems(x, avoid),
+  ];
   const problems = [...check.errors, ...gapErrors(sb), ...storyErrors(sb)];
   if (problems.length) {
-    log(`[draft] ${problems.length} problem(s); asking the writer to fix them once…`);
+    log(
+      `[draft] ${problems.length} problem(s); asking the writer to fix them once…`,
+    );
     const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look, footage)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
     try {
-      const fixed = normalize(parse(await ollama(model, SYSTEM, fix)), slug, model);
+      const fixed = normalize(
+        parse(await ollama(model, SYSTEM, fix)),
+        slug,
+        model,
+      );
       const c2 = checkStoryboard(fixed, sources, ref);
-      if (c2.errors.length + gapErrors(fixed).length + storyErrors(fixed).length <= problems.length) {
+      if (
+        c2.errors.length +
+          gapErrors(fixed).length +
+          storyErrors(fixed).length <=
+        problems.length
+      ) {
         keepScreens(fixed, previous);
         [sb, check] = [fixed, c2];
       }
     } catch (err) {
-      log(`[draft] WARN: fix pass failed (${err.message}); keeping the first draft`);
+      log(
+        `[draft] WARN: fix pass failed (${err.message}); keeping the first draft`,
+      );
     }
   }
   // Copy edit: tighten the voice lines to the reference's budgets; kept only if the checks improve.
@@ -175,11 +297,17 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
       ref,
       feedback,
       log,
-      llm: (system, prompt) => ollama(model, system, prompt, { numPredict: 3000, temperature: 0.3 }),
+      llm: (system, prompt) =>
+        ollama(model, system, prompt, { numPredict: 3000, temperature: 0.3 }),
     });
     // The editor may not bring back a line the product must never say, or break a footage rule.
-    if (copy.accepted && storyErrors(copy.storyboard).length > storyErrors(sb).length) {
-      log(`[copy] edit dropped: it adds ${storyErrors(copy.storyboard).length - storyErrors(sb).length} story problem(s)`);
+    if (
+      copy.accepted &&
+      storyErrors(copy.storyboard).length > storyErrors(sb).length
+    ) {
+      log(
+        `[copy] edit dropped: it adds ${storyErrors(copy.storyboard).length - storyErrors(sb).length} story problem(s)`,
+      );
       copy.accepted = false;
     }
     if (copy.accepted) {
@@ -193,10 +321,14 @@ export async function draft(slug, { model = "qwen3.5:9b", revise = false, compos
     try {
       await composeScreens(slug, { model, log });
     } catch (err) {
-      log(`[draft] WARN: could not make the on-screen content yet (${err.message}). Press Compose on the review page.`);
+      log(
+        `[draft] WARN: could not make the on-screen content yet (${err.message}). Press Compose on the review page.`,
+      );
     }
     sb = readJSON(path.join(dir, "storyboard.json"));
   }
-  log(`[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${check.warnings.length} warnings · ${check.gaps.length} gaps`);
+  log(
+    `[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${check.warnings.length} warnings · ${check.gaps.length} gaps`,
+  );
   return { storyboard: sb, check, copy };
 }
