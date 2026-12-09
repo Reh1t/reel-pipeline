@@ -1,6 +1,9 @@
 # Sources
 
-The skill's method is our own, built from reference analysis of social product reels. These open-source
+The skill's method is our own, built from reference analysis of social product reels. On 2026-12-09, 17 Instagram
+launch and motion reels were measured (loudness, cuts, onsets, voice pace, silences) and read frame by frame; the
+moves, styles, pacing profiles and audio rules marked "from measured reels" come from that set. Only their timing,
+structure and devices were taken, never their images, copy, music or layouts. The reels and their frames stay out of git. These open-source
 projects shaped parts of it. Ideas are paraphrased; no text or code was copied. Checked 2026-12-08; the last four rows 2026-12-09. Repositories without a licence were only read for ideas, paraphrased.
 
 | Project (licence) | What we took | What we left out, and why |

@@ -19,7 +19,7 @@ If the script makes a claim the visuals can't prove, say so and ask.
 ## The pipeline
 
 ```
-script ─► 1 read ─► 2 treatment ─► (user approves) ─► 3 voice ─► 4 build ─► 5 look ─► 6 render + mix ─► 7 QA ─► report
+script ─► 1 read ─► 2 treatment ─► 2b storyboard ─► (user approves) ─► 3 voice ─► 4 build ─► 5 look ─► 6 render + mix ─► 7 QA ─► report
 ```
 
 Do them in order. The treatment is the contract: building before it is agreed wastes hours.
@@ -64,6 +64,8 @@ Rules that make the difference (details in `references/direction.md` and `refere
 1. **Literal noun → prop.** When the voice says "calendar", a calendar appears *as the word is
    said*. Abstract words get a concrete object (privacy → a lock closing on the data;
    "fast" → a counter racing). Never a stock photo, never a screenshot. Real footage only when the user supplies it and it carries what a rebuild can't (a face, a place, hardware): then `references/footage.md`.
+   Generated plates (local FLUX stills: a cut-out object, a scene, a painted ground) only when the style or the
+   **Allowed patterns** line names them, for metaphors and places, never for the product's own UI: `references/plates.md`.
 2. **Actions, not pages.** Show the user *doing* the thing: typing, tapping, toggling, dragging,
    a number changing. A static screen is a page; a finger pressing a button that turns into
    "Saved ✓" is an action. Rebuild only the one control the line is about, big.
@@ -71,9 +73,12 @@ Rules that make the difference (details in `references/direction.md` and `refere
    out of the last (bloom from the tapped button, zoom through), over hard cuts between unrelated
    layouts. Cuts are allowed when they land on a music beat and are a deliberate contrast.
 4. **Type is a visual.** At least a third of the beats are carried by kinetic type, with exactly
-   one accent word (colour, serif italic, or highlighter) per line.
+   one accent word (colour, serif italic, highlighter, or one accent mode the treatment names: handwriting,
+   pixel, braces) per line.
 5. **Restraint.** One accent colour, neutrals, a clean ground, generous space. Every element earns its place.
-   3D objects only as metaphors, one per film at most (`references/3d.md`).
+   3D objects only as metaphors, one per film at most (`references/3d.md`). A style may loosen this on purpose
+   (mixed-media chapters: a colour world per act; clay-metaphor: one hero object per beat, `references/styles.md`);
+   then the treatment says so, and recurring objects, type and sound hold the acts together.
 5b. **Joins carry the subject.** Each beat's last frame becomes the next beat's first: the thing the viewer
    is watching travels or turns into the next thing. Nothing restarts a move it already finished. No two
    adjacent beats share a composition or a camera move; a designed move every 3–4 s, none more than twice.
@@ -82,11 +87,25 @@ Rules that make the difference (details in `references/direction.md` and `refere
    the CTA as a *thing that happens* (a button pressed, a toggle flipped), not a static card.
 
 Then write a 3–4 line **direction note** above the table: the mood (two adjectives), the music
-(tempo, feel), the palette (from the brand kit), the type pairing, and the one motion signature
-of this film (e.g. "everything enters from the tapped element").
+(tempo, feel), the palette (from the brand kit), the type pairing, the pacing profile (`standard` or `dense`,
+`references/qa.md` §2), and the one motion signature of this film (e.g. "everything enters from the tapped element").
 
-Show the treatment to the user and stop. Ask for changes or approval. In reel-pipeline, the
-user approves; never mark anything as approved yourself.
+### 2b. Picture storyboard
+
+People approve pictures, not tables. Make one rough frame per beat, its key frame as the treatment's "First
+frame → last frame" cell describes it, and put them on one sheet:
+
+- **Blockout stills** (default): scaffold the film with grey boxes, the real type and the camera framing per
+  beat, and render one still per beat (`npx remotion still … --frame=<key frame> --scale=0.5`).
+- **Sketch frames** (for plate-led styles): a FLUX line-art still per beat through `plates.json`
+  (`references/plates.md`), prompt "rough storyboard sketch, black line art on white, <the frame>".
+
+Name them `out/films/<slug>/board/01.png`, `02.png`, … and tile them:
+`ffmpeg -i out/films/<slug>/board/%02d.png -vf tile=4x3 out/films/<slug>/storyboard.png` (set the grid to
+the beat count; frames run left to right in beat order). Link the sheet at the top of the treatment.
+
+Show the treatment and the storyboard to the user and stop. Ask for changes or approval. In reel-pipeline, the
+user approves; never mark anything as approved yourself. A changed frame after approval is a change to the contract: show it.
 
 ### 3. Voice (if the film has voice)
 
@@ -137,7 +156,8 @@ npx remotion still <Slug>Film out/films/<slug>/stills/b3.png --frame=<n> --scale
 ```
 
 Look at every still yourself. Check against `references/qa.md` (stills checklist): safe area, text size on a
-phone, one accent, nothing touching edges, nothing empty, nothing that looks like a slide. Fix and re-check.
+phone, one accent, nothing touching edges, nothing empty, nothing that looks like a slide, frame 0 not blank, and
+every on-screen string spelled exactly as in the script and the product (read them letter by letter). Fix and re-check.
 
 Then **two motion passes** on a half-size draft (`npx remotion render <Slug>Film out/films/<slug>/draft.mp4 --scale=0.5 --gl=angle`):
 a frame strip of every join and key action (`scripts/motion/strip.py`, see `references/qa.md` §3), fix every pop,
@@ -153,11 +173,17 @@ npx remotion render <Slug>Film out/films/<slug>/<slug>.mp4 --gl=angle
 
 Mastering takes the mix to −14 LUFS, true peak ≤ −1.5 dBTP. Mix levels are in `references/audio.md`.
 
+**Optional behind-the-scenes cut** (only if the user wants one): many creator reels post the film *inside* a
+frame (the editor's timeline, a tilted app window, a monitor) with a one-line POV or "Comment <word>" hook
+above it; the frame says "this was made", the film is the proof. Make it as a second composition that plays the
+finished `.mp4` inside a rebuilt window (never another company's app chrome), keep the film at least 60 % of the
+frame width so it still reads, and use only the user's own hook line. The film itself stays the main deliverable.
+
 ### 7. QA, then report
 
 ```
 .venv/Scripts/python.exe scripts/refs/breakdown.py out/films/<slug>/<slug>.mp4 qa/runs/<slug>
-.venv/Scripts/python.exe scripts/qa/check.py qa/runs/<slug>/summary.json --targets qa/motion-targets.json
+.venv/Scripts/python.exe scripts/qa/check.py qa/runs/<slug>/summary.json --targets qa/motion-targets.json --profile <standard|dense>
 ```
 
 ```
@@ -166,7 +192,8 @@ Mastering takes the mix to −14 LUFS, true peak ≤ −1.5 dBTP. Mix levels are
 
 The first pair measures pacing, holds and loudness; `qa_video.py` adds the viewer's view: one
 frame per beat, a phone-size sheet (can it be read at 360 px wide?) and the 0–3 s hook sheet
-(the muted-autoplay test). Look at all the sheets, do the tells pass (`references/qa.md` §3b), then score the film on the 20-point rubric in
+(the muted-autoplay test). Then the Instagram re-encode check (`references/qa.md` §2b: re-encode at 1 Mbps,
+look at the phone sheet again). Look at all the sheets, do the tells pass (`references/qa.md` §3b), then score the film on the 20-point rubric in
 `references/qa.md` (any open bug caps it at 14; 17+ to ship, after two polish passes).
 
 If you can start a subagent, get an **independent review**: give a clean-context reviewer only the
@@ -180,11 +207,13 @@ carried joins vs hard cuts, and what you know is still weak. Report it straight:
 
 Run it on the treatment *and* on the render. Any "yes" is a defect.
 
+- Is frame 0 blank, or does the first second have nothing to read?
 - Does any frame hold still for more than ~0.8 s (except the final card)?
 - Is any beat a screenshot, a device frame around a static screen, or a list of bullet points?
 - Does anything appear that the voice is not talking about at that moment?
 - Do two beats in a row use the same layout and the same entrance?
-- Is there more than one accent colour, or more than one accent word in a line?
+- Is there more than one accent colour (in the act, when the style gives colour per act), or more than one accent word in a line?
+- Is any on-screen word spelled differently from the script or the product?
 - Does any element enter with linear easing, or all elements at once (no stagger)?
 - Is any transition a plain crossfade between unrelated layouts?
 - Is any on-screen action silent?
@@ -200,9 +229,10 @@ Run it on the treatment *and* on the render. Any "yes" is a defect.
 - `references/kit-api.md`: every kit component with props and examples; the three film architectures; building new components.
 - `references/audio.md`: voice pacing, music choice and BPM, ducking, the SFX map (action → sound), mix levels, mastering.
 - `references/qa.md`: the stills checklist, the measured targets, the scoring rubric, common defects and their fixes.
-- `references/moves.md`: named move recipes (tap-to-result, counter-race, before-after-split, type-to-ui-handoff, push-in, crash-zoom, card-deal, object-hero-turn, lockup-from-object, scatter-to-order, shape-handoff; two candidates).
-- `references/styles.md`: named looks with their status (candidate until the user approves a film in one).
+- `references/moves.md`: named move recipes (tap-to-result, counter-race with a versus variant, before-after-split, type-to-ui-handoff, push-in, crash-zoom, card-deal, object-hero-turn, lockup-from-object, scatter-to-order, shape-handoff), then candidates from measured reels: type moves (word-strobe hook, slot-swap, two-level phrase, type-behind-subject, smash-type frame, inline icon, glyph-morph), picture moves (shutter-bar wipe, burst-pop, match-on-action, depth-accumulate, same-object colour swap) and product moves (prompt-to-build, feature-fan).
+- `references/styles.md`: named looks with their status (candidate until the user approves a film in one): editorial-light, studio-object, kinetic-type-only, editorial-poster, mixed-media chapters, retro-OS world, clay-metaphor, glass-gradient.
 - `references/3d.md`: modelling a metaphor object with Sculta and rendering it with `<Object3D>`.
+- `references/plates.md` (candidate): generated stills from local FLUX (cut-out objects, scenes, grounds), when a style allows them, and how to move them.
 - `references/footage.md` (candidate): cutting real footage the user supplies (screen recordings, filmed shots, talking heads).
 - `references/sources.md`: which open-source projects the ideas came from, and what we did not take.
 - `assets/treatment-template.md`: the treatment to fill in at step 2.

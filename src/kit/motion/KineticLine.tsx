@@ -12,7 +12,8 @@ import { EASE, STAGGER, at30 } from "./tokens";
  *
  * Keep one accent per line: two accents cancel each other out.
  */
-export type KineticMode = "rise" | "blur" | "mask" | "pop";
+/** "ghost": the whole line is laid out faint from the start and each word darkens as it is spoken. */
+export type KineticMode = "rise" | "blur" | "mask" | "pop" | "ghost";
 export type AccentStyle =
   | "color"
   | "serif"
@@ -187,6 +188,8 @@ export const KineticLine: React.FC<{
             filter: `blur(${(1 - p) * 0.18 * px}px)`,
             transform: `translateY(${(1 - p) * 0.12 * px}px)`,
           };
+        } else if (mode === "ghost") {
+          motion = { opacity: interpolate(p, [0, 1], [0.22, 1]) };
         } else if (mode === "pop") {
           motion = {
             opacity: interpolate(p, [0, 0.4], [0, 1], clamp),

@@ -7,6 +7,7 @@ Exit code 1 if any "must" check fails.
 Targets format: {"checks": [{"id", "path", "op", "value", "severity": "must"|"should", "why"}]}
   path : dotted path into metrics.json; suffix "#len" uses the length of a list
   op   : "<=", ">=", "between" (value = [lo, hi]), "==", "!="
+  profile (optional): the check runs only with --profile <that name> (e.g. a pacing profile: "dense")
 """
 from __future__ import annotations
 
@@ -46,9 +47,11 @@ def main() -> None:
     ap.add_argument("metrics", type=Path)
     ap.add_argument("--targets", type=Path, default=ROOT / "qa" / "targets.json")
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--profile", default="standard", help="run checks tagged with this profile (and untagged ones)")
     a = ap.parse_args()
     m = json.loads(a.metrics.read_text(encoding="utf-8"))
-    checks = json.loads(a.targets.read_text(encoding="utf-8"))["checks"]
+    checks = [c for c in json.loads(a.targets.read_text(encoding="utf-8"))["checks"]
+              if c.get("profile", a.profile) == a.profile]
 
     rows, must_fail = [], 0
     for c in checks:
