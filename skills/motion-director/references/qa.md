@@ -67,7 +67,7 @@ Social platforms re-encode at about 1 Mbps. Simulate it and look at the phone sh
 
 ```
 ffmpeg -i out/films/<slug>/<slug>.mp4 -c:v libx264 -b:v 1M -maxrate 1M -bufsize 2M -c:a copy qa/runs/<slug>/ig.mp4
-.venv/Scripts/python.exe .agents/skills/video-director/scripts/qa_video.py qa/runs/<slug>/ig.mp4 --out qa/runs/<slug>/ig
+.venv/Scripts/python.exe skills/motion-director/scripts/qa_video.py qa/runs/<slug>/ig.mp4 --out qa/runs/<slug>/ig
 ```
 
 Small text furniture (page numbers, labels, tiny captions), thin lines, grain and screenshots die first. Anything
