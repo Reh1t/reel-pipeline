@@ -1,12 +1,13 @@
 import React from "react";
 import { Sequence, Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { WordSwapSceneData } from "../types";
-import { spokenFrame } from "../utils/wordReveal";
-import { LIGHT_TONES } from "./ObjectLineScene";
+import { spokenFrame } from "../kit/utils/wordReveal";
+import { useBrand } from "../brand";
+import { toneFor } from "./ObjectLineScene";
 
 /** A short lead-in, then one giant word that swaps through 2-4 words in a glass pill. For "X, Y and Z" claims. */
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -16,7 +17,7 @@ export const WordSwapScene: React.FC<{ readonly scene: WordSwapSceneData; readon
   const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
   const stage = Math.min(width / 1920, height / 1080);
-  const tone = (LIGHT_TONES[scene.tone as keyof typeof LIGHT_TONES] ?? LIGHT_TONES.mist);
+  const tone = toneFor(scene.tone, useBrand());
   const words = (scene.words ?? []).slice(0, 4);
   // Each word swaps in when the voice says it (evenly spaced when there's no voice, e.g. previews).
   const span = (D * 0.84) / Math.max(1, words.length);

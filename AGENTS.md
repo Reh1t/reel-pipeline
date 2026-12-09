@@ -40,7 +40,7 @@ Rules that keep it honest:
 ## Hand-written videos (lower level)
 
 Write a `video.json` (schema: `src/types.ts`, examples in `examples/`), then
-`.\make.ps1 -Script my.json -Out out/my.mp4` (Windows) or `./make.sh --script my.json --out out/my.mp4`.
+`npm run make -- my.json out/my.mp4` (any OS).
 
 - Don't set `seconds` or `audio`; `pipeline/voice.py` measures the voice and writes `public/build/video.resolved.json`.
 - Keep `say` to ~8–24 words per scene and spell out awkward tokens ("Space F S", "S Q L").
@@ -50,7 +50,7 @@ Write a `video.json` (schema: `src/types.ts`, examples in `examples/`), then
 - The product's look comes from its brand kit (`public/brands/<key>/brand.json`); follow
   `skills/brand-kit/SKILL.md` and have the user check `review.png`.
 - A directed motion-design film from a finished script: follow `skills/motion-director/SKILL.md`
-  (kit in `src/motion/kit/`, films in `src/motion/films/`, never the `Reel` composition).
+  (kit in `src/kit/motion/`, films in `src/motion/films/`, never the `Reel` composition).
 
 ## Keep out of git
 

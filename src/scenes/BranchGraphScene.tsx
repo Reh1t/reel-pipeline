@@ -1,11 +1,11 @@
 import { getLength } from "@remotion/paths";
 import React from "react";
 import { Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
-import { DotGridCanvas } from "../components/MacOSChrome";
+import { Sfx } from "../kit/audio/mix";
+import { DotGridCanvas } from "../kit/components/MacOSChrome";
 import { INTER_FONT, MONO_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
-import { spokenFrame } from "../utils/wordReveal";
+import { spokenFrame } from "../kit/utils/wordReveal";
 import type { ResolvedPalette } from "../theme";
 import type { BranchGraphSceneData } from "../types";
 

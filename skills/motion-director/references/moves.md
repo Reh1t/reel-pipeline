@@ -5,7 +5,7 @@ to do, adapt them to the film, and don't repeat any move more than twice in a fi
 what it is for, how long it takes, the core of the motion, the numbers that set its feel, and its traps.
 
 To add a move: build it once in a real film, keep it if it worked, write its card here in the same shape,
-and (if it needs code) put the code in `src/motion/kit/`.
+and (if it needs code) put the code in `src/kit/motion/`.
 
 Card shape: **Job** · **Use when** · **Length** (action + holds) · **Energy** (low / mid / high) · **Core** · **Feel** (the numbers) · **Traps** · **Kit**.
 
@@ -89,3 +89,30 @@ Card shape: **Job** · **Use when** · **Length** (action + holds) · **Energy**
 - **Core:** the last object (the pressed button, the ring, the lock) shrinks or morphs into the mark; the wordmark slides out from behind it; the promise and CTA settle under it.
 - **Traps:** a fresh static logo card; a fade to blank.
 - **Kit:** `Ring`/`Object3D`/`Button` → mark, `KineticLine mode="mask"`.
+
+### scatter-to-order
+- **Job:** show the product collecting or organising scattered things ("all your … in one place", "it sorts it for you").
+- **Use when:** the line turns many loose pieces into one readable whole.
+- **Length:** gather 18–30 f, hold the ordered form to read.
+- **Energy:** mid.
+- **Core:** loose pieces (the fields, the cards, the dots) travel to their places in the ordered form along eased paths, staggered from the cause (motion-system §5, fixed total for big groups). Every piece keeps its identity on the way: nothing is swapped for a new copy mid-flight.
+- **Feel:** the last piece lands on the spoken word; the ordered form is clearer than the scatter was.
+- **Traps:** pieces changing into other pieces mid-flight; the form taking longer to assemble than to read; a circle or grid that is only pretty (the order must mean something).
+- **Kit:** `prog` + `mix` per piece, `random(seed)` for the start positions. Built in a client film (form fields → ring dots).
+
+### shape-handoff
+- **Job:** carry one shape between two states so the viewer sees where the new state came from (ring → a calendar day, button → card, ring → logo halo).
+- **Use when:** two beats share a shape: a continuous version of the match cut.
+- **Length:** 12–24 f.
+- **Energy:** low to mid.
+- **Core:** keep the anchors the two states share (centre, radius, stroke) and move only what differs: the ring shrinks onto the day it predicts and becomes that day's dashed circle. `EASE.inOut`; the new state's details arrive after the shape lands.
+- **Feel:** the eye never loses the shape; the target is visible before the shape arrives.
+- **Traps:** morphing shapes that share nothing (just cut); the target state drawn underneath, so it shows twice when the shape arrives.
+- **Kit:** shared geometry constants in `plan.ts`; the same component drawing both states. Built in a client film (ring → a date).
+
+## Candidates (not yet built in a film)
+
+Patterns from web motion, translated to film. Build one in a real film before writing its full card.
+
+- **window-to-stage:** a small media window (a clip, a screen) is recognised first, then grows to fill the frame while the copy steps aside; the window's content keeps playing as it grows. Trap: cropping the subject at full size.
+- **tilt-to-read:** the product UI enters in perspective (a 15–25° tilt), then straightens to face the viewer and holds long enough to read. Trap: text that is never fully frontal.

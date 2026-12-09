@@ -1,5 +1,5 @@
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import {
   Easing,
   Img,
@@ -15,9 +15,9 @@ import {
   computePopScale,
   PuffPalHead,
   type PuffPalId,
-} from "../components/Mascot";
-import { DotGridCanvas, MacOSMenuBar, PointerCursor } from "../components/MacOSChrome";
-import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
+} from "../kit/components/Mascot";
+import { DotGridCanvas, MacOSMenuBar, PointerCursor } from "../kit/components/MacOSChrome";
+import { MediaBackdrop, resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";

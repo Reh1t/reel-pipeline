@@ -1,5 +1,5 @@
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import {
   Easing,
   interpolate,
@@ -8,7 +8,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { MediaBackdrop } from "../components/MediaBackdrop";
+import { MediaBackdrop } from "../kit/components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import { CLOUD_OS_TOKENS, type ResolvedPalette } from "../theme";

@@ -114,7 +114,7 @@
       "title": "pwsh - reel-pipeline v4",
       "pasteBadge": "1 COMMAND",
       "lines": [
-        "$ .\\make.ps1 -Script examples\\v3-vs-v4.json",
+        "$ npm run make -- examples/v3-vs-v4.json",
         "✔ Staging video clips & wav2vec2",
         "✔ Mastering audio & render 100%",
         "✔ Exported out/video_v4.mp4"

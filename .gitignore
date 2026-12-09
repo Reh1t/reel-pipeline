@@ -29,7 +29,7 @@ public/build/
 
 # ---- Outputs, logs, OS files ------------------------------------------------
 out/
-remotion.log
+*.log
 .DS_Store
 Thumbs.db
 
@@ -38,7 +38,7 @@ docs/
 qa/runs/
 qa/golden/*
 !qa/golden/README.md
-/brand-kit/
+
 
 # ---- Coding-agent files (the studio itself never needs them) ----------------
 .agents/
@@ -63,3 +63,4 @@ public/motion/
 
 # skill eval runs (local)
 skills/*-workspace/
+

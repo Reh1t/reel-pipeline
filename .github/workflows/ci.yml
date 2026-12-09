@@ -8,8 +8,11 @@ on:
 
 jobs:
   frontend:
-    name: Lint, Schema Validate & Bundle
+    name: Lint, Schema Validate & Bundle (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ["22", "24"] # keep in step with "engines" in package.json
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,7 +20,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: ${{ matrix.node }}
           cache: "npm"
 
       - name: Install dependencies
@@ -48,4 +51,20 @@ jobs:
           python-version: "3.11"
 
       - name: Compile-check Python scripts
-        run: python -m py_compile pipeline/*.py scripts/master_audio.py scripts/audio/*.py scripts/qa/*.py scripts/refs/*.py scripts/research/*.py scripts/brand/*.py
+        run: python -m py_compile pipeline/*.py scripts/master_audio.py scripts/audio/*.py scripts/qa/*.py scripts/refs/*.py scripts/research/*.py scripts/brand/*.py scripts/motion/*.py skills/motion-director/scripts/*.py
+
+      - name: Install light Python deps
+        run: python -m pip install numpy==1.26.4 scipy==1.17.1 librosa==0.11.0 soundfile==0.14.0 pyloudnorm==0.2.0 pillow
+
+      # Scripts find each other through sys.path, so a moved or renamed file only fails when it runs.
+      # Loading each one (--help) catches that. voice*.py and transcribe.py need torch / Whisper to load.
+      - name: Every script loads its imports
+        run: |
+          for f in pipeline/*.py scripts/master_audio.py scripts/audio/*.py scripts/qa/*.py scripts/refs/*.py scripts/research/*.py scripts/brand/*.py scripts/motion/*.py skills/motion-director/scripts/*.py; do
+            case "$f" in pipeline/voice*.py|scripts/qa/transcribe.py) continue ;; esac
+            err=$(timeout 60 python "$f" --help 2>&1 >/dev/null || true)
+            if echo "$err" | grep -qE "ModuleNotFoundError|ImportError"; then echo "::error file=$f::$err"; exit 1; fi
+          done
+
+      - name: Voice take scoring self-checks
+        run: python scripts/motion/vo_takes.py --check && python scripts/qa/prosody.py --check

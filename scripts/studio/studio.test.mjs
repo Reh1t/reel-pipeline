@@ -716,3 +716,15 @@ test("catalog: phone-screen is listed with an example", () => {
   assert.ok(entry && entry.family === "app" && entry.minSec > 0);
   assert.equal(sceneExamples()["phone-screen"].type, "phone-screen");
 });
+
+test("avoid list: whole phrases, any case; footage used once and described alone", async () => {
+  const { avoidHits, avoidProblems, footageProblems } = await import("./storyboard.mjs");
+  assert.deepEqual(avoidHits("It is NEVER SENT anywhere. No ads.", ["never sent", "ads", "accurate"]), ["never sent", "ads"]);
+  assert.deepEqual(avoidHits("Loads fast, reads well", ["ads", "ad"]), []);
+  assert.equal(avoidProblems({ scenes: [{ id: 1, say: "Accurate predictions." }] }, ["accurate"]).length, 1);
+  const footage = [{ id: "F1", shows: "home" }, { id: "F2", shows: "profile" }];
+  const sb = { scenes: [{ id: 1, scene: "phone-screen", footage: "F1", shows: "F1 home and F9 policy" }, { id: 2, scene: "phone-screen", footage: "F1", shows: "home again" }] };
+  const p = footageProblems(sb, footage);
+  assert.ok(p.some((x) => /mentions F9/.test(x)));
+  assert.ok(p.some((x) => /already shown in scene 1/.test(x)));
+});

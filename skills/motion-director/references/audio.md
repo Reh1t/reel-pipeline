@@ -21,6 +21,12 @@ a simple one with a tight mix reads as an agency.
 Local voices: Kokoro (`af_heart`, `af_bella`, `am_michael`, … fast, clean), Qwen3-TTS (more
 expressive, slower), Chatterbox. All run on this machine.
 
+**Emotion in a chosen timbre:** audition Kokoro voices, record ~10 s of the one the user likes as a
+reference, then give `lines.json` a `"voice": { "tts": "chatterbox", "ref": "<reference.wav>", "takes": 4 }`
+and per line `exaggeration` (0.6–0.9 = more energy), `cfg` (0.5) and `temperature` (~0.8). `vo.mjs` then runs
+`scripts/motion/vo_takes.py`: takes are scored (words heard right, pitch movement, pace, no long pause), the
+best is levelled and word-aligned. `"force": { "<id>": <take> }` overrides a pick after the user listens.
+
 ## 2. Music
 
 - **Tempo:** 100–130 BPM for most product films; 120 is the safe default (a beat every 15 frames at 30 fps).

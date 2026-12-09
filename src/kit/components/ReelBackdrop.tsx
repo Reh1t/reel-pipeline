@@ -2,9 +2,9 @@ import { noise2D } from "@remotion/noise";
 import { Circle, Rect, Triangle } from "@remotion/shapes";
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { MONO_FONT } from "../fonts";
-import { hexToRgba, type ResolvedPalette } from "../theme";
-import type { BackdropStyle } from "../types";
+import { MONO_FONT } from "../../fonts";
+import { hexToRgba, type ResolvedPalette } from "../../theme";
+import type { BackdropStyle } from "../../types";
 
 const AMBIENT_CODE = [
   "const render = await bundle()",

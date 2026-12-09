@@ -17,7 +17,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { ChatSceneData } from "../types";
-import { CursorPointer, StampBadge } from "../components/MotionEffects";
+import { CursorPointer, StampBadge } from "../kit/components/MotionEffects";
 
 export const ChatScene: React.FC<{
   readonly scene: ChatSceneData;

@@ -52,7 +52,7 @@
         "video.json",
         "voice.py",
         "sfx.py",
-        "make.ps1",
+        "scripts/make.mjs",
         "src/scenes/",
         "public/audio/"
       ],
@@ -93,7 +93,7 @@
       "title": "pwsh - reel-pipeline",
       "pasteBadge": "1 COMMAND",
       "lines": [
-        "$ .\\make.ps1",
+        "$ npm run make",
         "voice   ✔ 9 scenes cloned on RTX 3070 Ti",
         "sfx     ✔ local pops, clicks & whooshes",
         "render  ✔ 1080x1920 · 30fps -> out/video.mp4"

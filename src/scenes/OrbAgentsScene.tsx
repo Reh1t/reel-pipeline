@@ -1,11 +1,11 @@
 import React from "react";
 import { Sequence, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { OrbAgentsSceneData } from "../types";
-import { wordRevealFrames } from "../utils/wordReveal";
+import { wordRevealFrames } from "../kit/utils/wordReveal";
 import { LIGHT_TONES } from "./ObjectLineScene";
 
 /** A glass orb (the product) with labelled chips orbiting it (agents, machines, sandboxes) and one typed line under it. */

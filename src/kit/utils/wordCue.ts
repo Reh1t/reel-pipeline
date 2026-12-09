@@ -1,4 +1,4 @@
-import type { WordTimingEntry } from "../types";
+import type { WordTimingEntry } from "../../types";
 
 /**
  * Returns the frame at which a keyword begins, with an optional early lead.

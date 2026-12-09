@@ -1,8 +1,8 @@
 import React from "react";
 import { Easing, interpolate, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { useBrand, BrandMark } from "../brand";
-import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
+import { DotGridCanvas, PointerCursor } from "../kit/components/MacOSChrome";
 import { INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";

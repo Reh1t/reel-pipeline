@@ -8,7 +8,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { DiffSceneData } from "../types";
-import { fitMonospaceLinesFontSize } from "../utils/fitTextBlock";
+import { fitMonospaceLinesFontSize } from "../kit/utils/fitTextBlock";
 
 type NormalizedDiffLine = {
   kind: "add" | "remove" | "context";

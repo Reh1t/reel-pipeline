@@ -43,6 +43,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                                          research + storyboard + stills + review page
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
+  node scripts/studio.mjs avoid    <slug> "phrase" …     phrases the product must never say (checked in voice + on-screen text)
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4317)
   node scripts/studio.mjs status   <slug>                where the project is
   node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …]
@@ -131,10 +132,7 @@ function build(slug) {
   }
   const out = path.join(dir, `${slug}.mp4`);
   const script = path.relative(ROOT, path.join(dir, "video.json"));
-  const r =
-    process.platform === "win32"
-      ? spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "make.ps1", "-Script", script, "-Out", out], { cwd: ROOT, stdio: "inherit" })
-      : spawnSync("bash", ["make.sh", script, out], { cwd: ROOT, stdio: "inherit" });
+  const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], { cwd: ROOT, stdio: "inherit" });
   if (r.status !== 0) process.exit(r.status ?? 1);
   if (!args["no-qa"]) process.exit(qa(slug));
 }
@@ -210,6 +208,16 @@ async function main() {
       if (args.stores) next.stores = storesArg(args.stores);
       writeJSON(path.join(projectDir(slug), "project.json"), next);
       console.log(`Footage for ${slug}: ${loadFootage(slug).length} item(s) from ${next.footage}${next.stores?.length ? ` · store badges: ${next.stores.join(", ")}` : ""}`);
+      return;
+    }
+    case "avoid": {
+      // Phrases the product must never say (claims, ad-policy words): node scripts/studio.mjs avoid <slug> "never leaves" "accurate" …
+      // Checked in every voice line and on-screen text; with no phrases it prints the current list.
+      const slug = need(slugArg, "<slug>");
+      const p = loadProject(slug);
+      const phrases = args._.slice(2).map(String).map((s) => s.trim()).filter(Boolean);
+      if (phrases.length) writeJSON(path.join(projectDir(slug), "project.json"), { ...p, avoid: phrases });
+      console.log(`Never say (${slug}): ${(phrases.length ? phrases : p.avoid || []).map((x) => JSON.stringify(x)).join(", ") || "(none)"}`);
       return;
     }
     case "research": {

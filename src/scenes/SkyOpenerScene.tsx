@@ -1,5 +1,5 @@
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { BrandMark, DEMO_BRAND_NAME, useBrand } from "../brand";
 import {
   Easing,
@@ -13,9 +13,9 @@ import {
   computePopScale,
   NostalgiaSticker,
   type NostalgiaStickerKind,
-} from "../components/Mascot";
-import { DotGridCanvas, PointerCursor } from "../components/MacOSChrome";
-import { MediaBackdrop } from "../components/MediaBackdrop";
+} from "../kit/components/Mascot";
+import { DotGridCanvas, PointerCursor } from "../kit/components/MacOSChrome";
+import { MediaBackdrop } from "../kit/components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import { CLOUD_OS_TOKENS, type ResolvedPalette } from "../theme";

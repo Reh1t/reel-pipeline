@@ -1,12 +1,13 @@
 import React from "react";
 import { Sequence, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { ChecklistSceneData } from "../types";
-import { wordRevealFrames } from "../utils/wordReveal";
-import { LIGHT_TONES } from "./ObjectLineScene";
+import { wordRevealFrames } from "../kit/utils/wordReveal";
+import { useBrand } from "../brand";
+import { toneFor } from "./ObjectLineScene";
 
 /** A glass card of 2-5 rows that tick on one by one, with a typed line beside it. */
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -16,7 +17,7 @@ export const ChecklistScene: React.FC<{ readonly scene: ChecklistSceneData; read
   const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
   const stage = Math.min(width / 1920, height / 1080);
-  const tone = (LIGHT_TONES[scene.tone as keyof typeof LIGHT_TONES] ?? LIGHT_TONES.paper);
+  const tone = toneFor(scene.tone, useBrand(), "paper");
   const rows = (scene.rows ?? []).slice(0, 5);
   const words = scene.line.split(/\s+/).filter(Boolean);
   const reveal = wordRevealFrames(words, scene.wordTimings, fps, D);

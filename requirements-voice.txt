@@ -1,0 +1,23 @@
+# Expressive voices (optional): Chatterbox (cloned or expressive voice) and Qwen3-TTS, into the same .venv,
+# after PyTorch and requirements.txt. Two steps, because chatterbox-tts 0.1.7 pins transformers 5.2.0 while
+# qwen-tts 0.1.1 pins 4.57.3; Chatterbox runs fine on 4.57.3 (every take in this repo was made that way):
+#   .venv/Scripts/python.exe -m pip install -r requirements-voice.txt          (Windows; .venv/bin/python elsewhere)
+#   .venv/Scripts/python.exe -m pip install --no-deps chatterbox-tts==0.1.7
+# Keep torch 2.6 and numpy < 2 (requirements.txt): don't upgrade one of these alone.
+qwen-tts==0.1.1
+transformers==4.57.3
+tokenizers==0.22.2
+safetensors==0.5.3
+accelerate==1.12.0
+einops==0.8.2
+onnxruntime==1.32.0
+sox==1.5.0
+gradio==6.8.0
+# chatterbox-tts's own dependencies (it is installed with --no-deps):
+conformer==0.3.2
+diffusers==0.29.0
+omegaconf==2.4.0
+pykakasi==2.3.0
+resemble-perth==1.0.1
+s3tokenizer==0.3.0
+spacy-pkuseg

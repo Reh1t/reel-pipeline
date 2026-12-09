@@ -10,8 +10,8 @@
 import { Audio } from "@remotion/media";
 import React, { createContext, useContext } from "react";
 import { Sequence, staticFile, useCurrentFrame } from "remotion";
-import { REEL_FPS } from "../theme";
-import type { ResolvedScene, ResolvedVideoScript } from "../types";
+import { REEL_FPS } from "../../theme";
+import type { ResolvedScene, ResolvedVideoScript } from "../../types";
 
 const SFX_DUCK = 0.2; // -14 dB under speech
 /** Transition SFX level in "under-voice" mode vs the gold's (0.78 -> ~0.44, about -5 dB). */

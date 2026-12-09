@@ -262,7 +262,7 @@ function buildDevReel() {
       {
         type: "terminal",
         title: `${brand} CLI`,
-        commands: [`node scripts/new-video.mjs --title "${title}"`, `.\\make.ps1 -Script ${outRel}`],
+        commands: [`node scripts/new-video.mjs --title "${title}"`, `npm run make -- ${outRel}`],
         say: "Generate scenes, AI visuals, and studio voiceover from a single script.",
         transition: "whip-left",
       },

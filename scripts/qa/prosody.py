@@ -103,3 +103,29 @@ def pick_best(scores: list[dict]) -> int:
         s = scores[i]
         return (s["match"], s["stress"] if s["stress"] is not None else 0.0, s["clarity"])
     return max(range(len(scores)), key=key)
+
+
+def _check() -> None:
+    """Self-test: python scripts/qa/prosody.py --check (runs in CI)."""
+    assert script_match("Acme Cloud is here.", "acme cloud is here") == (1.0, [])
+    assert script_match("Acme Cloud is here.", "acmecloud is here")[0] == 1.0, "joined words still count"
+    m, missing = script_match("Acme Cloud is here.", "Acne Cloud is here")
+    assert m == 0.75 and missing == ["acme"], (m, missing)
+    takes = [
+        {"match": 0.92, "stress": 0.95, "clarity": 0.99},  # wrong word, great stress
+        {"match": 1.0, "stress": 0.30, "clarity": 0.80},  # every word right
+        {"match": 1.0, "stress": None, "clarity": 0.99},  # every word right, no stress asked
+    ]
+    assert pick_best(takes) == 1, "a wrong word must lose to any take with every word right"
+    assert pick_best(takes[:1] + takes[2:]) == 1
+    assert pick_best([{"match": 1.0, "stress": 0.5, "clarity": 0.7}, {"match": 1.0, "stress": 0.5, "clarity": 0.9}]) == 1
+    print("prosody self-check ok")
+
+
+if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:] == ["--check"]:
+        _check()
+    else:
+        sys.exit(__doc__)

@@ -1,8 +1,8 @@
 import { noise2D } from "@remotion/noise";
 import React from "react";
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { useSceneDurationInFrames } from "../sceneContext";
-import type { CameraMotion, PacingPreset, SceneTransitionType } from "../types";
+import { useSceneDurationInFrames } from "../../sceneContext";
+import type { CameraMotion, PacingPreset, SceneTransitionType } from "../../types";
 
 type TransitionTransform = {
   scale: number;

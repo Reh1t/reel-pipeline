@@ -17,7 +17,7 @@ volunteer-run project, so there's no fixed response time, but reports are taken 
 - **Reference videos and links** downloaded with yt-dlp and processed with ffmpeg.
 - **LLM output** (storyboards, on-screen text) that becomes `video.json` and file names.
 - **The review page**, an HTTP server bound to `127.0.0.1` that can edit and approve a storyboard.
-- **Build scripts** (`make.ps1`, `make.sh`, Python helpers) that spawn ffmpeg, ComfyUI and Remotion.
+- **Build scripts** (`scripts/make.mjs`, Python helpers) that spawn ffmpeg, ComfyUI and Remotion.
 
 Examples of what to report: command or path injection through any of the above, the review server
 reachable from another machine, or a storyboard that can write outside `out/` or `public/`.

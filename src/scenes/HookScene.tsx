@@ -8,9 +8,9 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { HookSceneData } from "../types";
-import { fitWrappedText } from "../utils/fitTextBlock";
-import { CursorPointer, SelectionBox, StampBadge } from "../components/MotionEffects";
-import { RichText, stripRichMarkers } from "../components/RichText";
+import { fitWrappedText } from "../kit/utils/fitTextBlock";
+import { CursorPointer, SelectionBox, StampBadge } from "../kit/components/MotionEffects";
+import { RichText, stripRichMarkers } from "../kit/components/RichText";
 
 function splitSlamLines(raw: string): string[] {
   const byNewline = raw

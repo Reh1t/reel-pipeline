@@ -1,6 +1,6 @@
 import { Video } from "@remotion/media";
 import React from "react";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import {
   Easing,
   Img,
@@ -9,15 +9,15 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { MascotBody } from "../components/Mascot";
+import { MascotBody } from "../kit/components/Mascot";
 import {
   ChatBubblePill,
   DotGridCanvas,
   MacOSDock,
   MacOSMenuBar,
   PointerCursor,
-} from "../components/MacOSChrome";
-import { MediaBackdrop, resolvePublicOrUrl } from "../components/MediaBackdrop";
+} from "../kit/components/MacOSChrome";
+import { MediaBackdrop, resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
 import { MONO_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";

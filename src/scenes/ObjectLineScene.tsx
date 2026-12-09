@@ -1,12 +1,12 @@
 import React from "react";
 import { Sequence, Easing, Img, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
-import { resolvePublicOrUrl } from "../components/MediaBackdrop";
+import { Sfx } from "../kit/audio/mix";
+import { resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { ObjectLineSceneData } from "../types";
-import { wordRevealFrames } from "../utils/wordReveal";
+import { wordRevealFrames } from "../kit/utils/wordReveal";
 
 /**
  * One clay-glass object that stands for one idea, with one short line typed in time with the voice.
@@ -23,13 +23,13 @@ export const LIGHT_TONES = {
 export type ToneColors = { bg: string; ink: string; accent: string; glow: string };
 
 /** A light tone by name; "brand" builds one from the brand kit (opt-in), else mist. */
-export function toneFor(name: string | undefined, brand?: { ink?: string; paper?: string; uiAccent?: string }): ToneColors {
+export function toneFor(name: string | undefined, brand?: { ink?: string; paper?: string; uiAccent?: string }, fallback: keyof typeof LIGHT_TONES = "mist"): ToneColors {
   if (name === "brand" && brand?.ink) {
     const paper = brand.paper || "#F7F7FA";
     const accent = brand.uiAccent || LIGHT_TONES.mist.accent;
     return { bg: `linear-gradient(180deg, ${paper} 0%, ${mixHex(paper, accent, 0.1)} 100%)`, ink: brand.ink, accent, glow: `${accent}40` };
   }
-  return LIGHT_TONES[name as keyof typeof LIGHT_TONES] ?? LIGHT_TONES.mist;
+  return LIGHT_TONES[name as keyof typeof LIGHT_TONES] ?? LIGHT_TONES[fallback];
 }
 
 function mixHex(a: string, b: string, t: number): string {

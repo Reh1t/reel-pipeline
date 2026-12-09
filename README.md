@@ -113,6 +113,7 @@ Projects live in `out/projects/<slug>/` (not in git).
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 klein (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | for `build` of any storyboard with generated images (the `metaphor` and `cloud-os` looks use them); preview stills work without it |
 | Chrome or Edge | product research | optional (use `--info`) |
 | `.venv-whisper` with `requirements-whisper.txt` | reference transcripts, QA word timing | optional |
+| `requirements-voice.txt` in `.venv` | Chatterbox (cloned or expressive voice) and Qwen3-TTS | optional |
 
 **Python venv (Windows):**
 ```powershell
@@ -144,10 +145,11 @@ Generated images are cached in `public/build/images/` (keyed by their prompt and
 video doesn't regenerate them. Objects the [library](#reusable-library) already has are never generated.
 
 **Voices.** Kokoro is the default narrator (fast, clear). For a more expressive read, install
-`chatterbox-tts` (MIT) into `.venv` and start the project with `--voice chatterbox`: it uses Chatterbox's
+`requirements-voice.txt` into `.venv` (Chatterbox and Qwen3-TTS, pinned to the PyTorch above; the file
+lists its two install commands) and start the project with `--voice chatterbox`: it uses Chatterbox's
 built-in voice, about twice Kokoro's pitch range in our A/B with the same word clarity. Hand-written
-scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–15 s `my_voice.wav` in the repo
-root (or `voicePrompt`), `pipeline/voice.py` clones it. Only clone voices you own or have consent to use;
+scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–15 s `my_voice.wav` in `voices/`
+(or `voicePrompt`), `pipeline/voice.py` clones it. Only clone voices you own or have consent to use;
 `my_voice.*` and `voices/` are gitignored.
 
 ---
@@ -156,7 +158,7 @@ root (or `voicePrompt`), `pipeline/voice.py` clones it. Only clone voices you ow
 
 - **Tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM). GPU jobs run one at a time (writer,
   voice, image generation), so 8 GB is enough.
-- **Untested:** Linux and macOS. The scripts have POSIX paths and `make.sh` mirrors `make.ps1`, but nobody
+- **Untested:** Linux and macOS. The scripts have POSIX paths and one cross-platform `scripts/make.mjs`, but nobody
   has run the full studio there yet, and there are known gaps (see
   [CHANGELOG](./CHANGELOG.md#known-limitations)). If you try
   it, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and
@@ -194,8 +196,7 @@ Write a `video.json` (schema in [`src/types.ts`](./src/types.ts), examples in [`
 checked by `npm run validate`) and build it:
 
 ```bash
-.\make.ps1 -Script my.json -Out out/my.mp4              # Windows (add -Draft for a 0.67x render)
-./make.sh --script my.json --out out/my.mp4             # Linux / macOS (untested)
+npm run make -- my.json out/my.mp4                      # any OS (add --draft for a half-size render)
 npm run dev                                             # Remotion Studio, live preview
 npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick check
 ```
@@ -273,15 +274,18 @@ scripts/studio/                    research, draft (storyboard), copy edit, comp
 scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
 scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
 scripts/audio/                     score.py: music arranged to the story
-pipeline/                          voice.py (voice + word timing), assets.py (ComfyUI FLUX/LTX, cached), sfx.py, clips.py
+pipeline/                          voice.py (CLI; engines in voice_engines.py, word timing in voice_align.py), assets.py (ComfyUI FLUX/LTX, cached), sfx.py, clips.py
 scripts/brand/                     brand-kit.mjs + pixels.py: the product's logo, colours and fonts
 scripts/library.mjs                list / add / check the reusable library
 scripts/device/                    android.mjs: film an app in the Android Emulator
 skills/                            instructions for coding agents (brand-kit, motion-director)
-src/motion/                        motion-director kit (type, rebuilt UI, camera, transitions, sound) + directed films
 scripts/motion/                    vo.mjs: voice a film's lines and get word timings
-make.ps1 / make.sh                 voice -> assets -> music -> preflight -> render -> master, for one video.json
-src/                               Remotion scenes and composition
+scripts/make.mjs                   voice -> assets -> music -> preflight -> render -> master, for one video.json
+src/                               Remotion entry, composition, types and theme
+src/kit/                           every reusable building block: components/, motion/ (the motion-director kit:
+                                   type, rebuilt UI, camera, transitions, sound), audio/ (mix), utils/
+src/scenes/                        the studio's scene templates
+src/motion/films/                  directed films (one folder each)
 examples/                          hand-written video.json examples (fictional "Acme" products)
 recipes/                           frozen art direction for a look (scene order, slots, timing)
 brand/                             NollaFrame logo, profile photos and the script that makes them
@@ -289,6 +293,8 @@ public/library/                    reusable sound effects, music, backgrounds, o
 public/brands/                     brand kits (only the demo and NollaFrame are published)
 public/fonts/                      bundled fonts (OFL)
 public/build/                      one video's voice, images, clips, score and video.resolved.json (never published)
+out/                               everything rendered or researched, never published: videos/, films/, projects/,
+                                   qa/, references/, research/, archive/ (old experiments kept for review)
 ```
 
 ---
@@ -336,7 +342,7 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 
 - [x] Studio MVP: research → storyboard → stills → approval → render → QA (v0.1.0)
 - [ ] Demo video in this README
-- [ ] Linux and macOS verified end to end (`make.sh` parity with `make.ps1`, ComfyUI paths)
+- [ ] Linux and macOS verified end to end (`scripts/make.mjs`, ComfyUI paths)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
 - [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
 - [ ] Studio-made 9:16 videos (restyle the reel scenes to the studio's quality bar)

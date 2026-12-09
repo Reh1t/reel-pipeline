@@ -4,6 +4,9 @@
 #   pip install torch==2.6.0+cu124 torchaudio==2.6.0+cu124 --index-url https://download.pytorch.org/whl/cu124
 #   pip install -r requirements.txt
 # (CPU-only torch works too; voices just take longer.)
+# Held back on purpose (2026-12-09): torch 2.6 and numpy 1.26 are what Chatterbox 0.1.7 and Kokoro 0.9.4 run on.
+# Newer torch (2.15) / numpy 2 / transformers 5 are out; upgrade them together, in a test venv, only when a
+# Chatterbox release supports them, and re-run a voice A/B before switching.
 
 # Default narration voice (Kokoro 82M, Apache-2.0)
 kokoro==0.9.4
@@ -22,6 +25,5 @@ pillow>=10
 # Reference links (Instagram/TikTok/YouTube) are downloaded locally for measuring style
 yt-dlp>=2025.1.1
 
-# Optional voices:
-# chatterbox-tts==0.1.7      # voice cloning from my_voice.wav
+# Optional voices (Chatterbox, Qwen3-TTS): requirements-voice.txt
 # hf_transfer==0.1.9         # faster first model download

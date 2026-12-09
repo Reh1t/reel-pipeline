@@ -29,7 +29,7 @@ export const RemotionRoot: React.FC = () => {
             scenes: [
               {
                 type: "hook",
-                text: "Run *make.ps1* to generate your Reel",
+                text: "Run *npm run make* to generate your Reel",
                 say: "Run make dot P S one to generate your Reel.",
                 seconds: 3,
                 audio: "",

@@ -99,7 +99,7 @@
       "title": "pwsh - reel-pipeline",
       "pasteBadge": "1 COMMAND",
       "lines": [
-        "$ .\\make.ps1",
+        "$ npm run make",
         "✔ Cloning emotions & word alignment",
         "✔ Rendering 1080p 100%",
         "✔ Saved out/video.mp4"

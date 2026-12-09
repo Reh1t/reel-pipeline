@@ -584,6 +584,11 @@ def ensure_music_pack(force: bool = False) -> list[Path]:
 
 
 if __name__ == "__main__":
+    import sys
+
+    # Regenerating overwrites the published library (the noise-based sounds come out different), so ask for it.
+    if sys.argv[1:] != ["--write"]:
+        sys.exit("usage: python pipeline/sfx.py --write   (rebuilds every SFX and music bed in public/library/)")
     created = ensure_sfx_pack(force=True)
     music = ensure_music_pack(force=True)
     print(f"Generated {len(created)} SFX files in {SFX_DIR} and {len(music)} music bed(s) in {MUSIC_DIR}")

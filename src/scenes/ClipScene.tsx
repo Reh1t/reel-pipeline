@@ -13,7 +13,7 @@ import {
 import { INTER_FONT, MONO_FONT } from "../fonts";
 import { hexToRgba, type ResolvedPalette, STAGE_HEIGHT } from "../theme";
 import type { ClipSceneData } from "../types";
-import { fitWrappedText } from "../utils/fitTextBlock";
+import { fitWrappedText } from "../kit/utils/fitTextBlock";
 
 const IMAGE_RE = /\.(png|jpe?g|webp|gif)(\?.*)?$/i;
 

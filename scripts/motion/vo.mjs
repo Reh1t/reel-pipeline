@@ -4,6 +4,9 @@
  *
  *   node scripts/motion/vo.mjs <slug> <lines.json> [--force]
  *
+ * With "voice": { "tts": "chatterbox", "ref": "<reference.wav>", ... } it runs scripts/motion/vo_takes.py
+ * instead (scored takes in a cloned voice; see that file for the lines.json fields).
+ *
  * lines.json:
  *   { "voice": { "tts": "kokoro", "speaker": "af_heart" },
  *     "lines": [ { "id": "hook", "say": "Your notes app is lying to you.", "emotion": "neutral" }, … ] }
@@ -14,7 +17,7 @@
  *
  * Uses pipeline/voice.py (Kokoro / Qwen3 / Chatterbox, all local). Note: voice.py works in
  * public/build/voice/, so it replaces the voice lines of whatever video was built last (a cache; it
- * is rebuilt on the next make.ps1).
+ * is rebuilt on the next `npm run make`).
  */
 import { spawnSync } from "node:child_process";
 import {
@@ -50,6 +53,23 @@ for (const l of lines) {
   ids.add(l.id);
 }
 
+const py = join(
+  ROOT,
+  process.platform === "win32"
+    ? ".venv/Scripts/python.exe"
+    : ".venv/bin/python",
+);
+
+// A reference voice ("ref") means Chatterbox cloning it, with scored takes: scripts/motion/vo_takes.py.
+if (spec.voice?.ref) {
+  const run = spawnSync(
+    py,
+    [join(ROOT, "scripts/motion/vo_takes.py"), slug, resolve(linesPath)],
+    { cwd: ROOT, stdio: "inherit" },
+  );
+  process.exit(run.status ?? 1);
+}
+
 const build = join(ROOT, "public/build");
 mkdirSync(build, { recursive: true });
 const tmpScript = join(build, `motion-${slug}.script.json`);
@@ -68,6 +88,7 @@ writeFileSync(
         text: l.say,
         ...(l.emotion ? { emotion: l.emotion } : {}),
         ...(l.stress ? { stress: l.stress } : {}),
+        ...(l.instruct ? { instruct: l.instruct } : {}),
       })),
     },
     null,
@@ -75,12 +96,6 @@ writeFileSync(
   ),
 );
 
-const py = join(
-  ROOT,
-  process.platform === "win32"
-    ? ".venv/Scripts/python.exe"
-    : ".venv/bin/python",
-);
 const args = [
   join(ROOT, "pipeline/voice.py"),
   "--script",

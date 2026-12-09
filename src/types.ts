@@ -384,7 +384,7 @@ export type SkyOpenerSceneData = SceneTimingFields & {
 export type MascotOrbSceneData = SceneTimingFields & {
   type: "mascot-orb";
   promptText: string;
-  /** Mascot palette (src/components/Mascot.tsx MASCOT_PALETTES), e.g. "sky". The mascot shape is brand.mascot (default: glass orb). */
+  /** Mascot palette (src/kit/components/Mascot.tsx MASCOT_PALETTES), e.g. "sky". The mascot shape is brand.mascot (default: glass orb). */
   mascotVariant?: string;
   orbProgressStart?: number;
   backgroundImage?: string;

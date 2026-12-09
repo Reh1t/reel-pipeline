@@ -1,6 +1,6 @@
 import React from "react";
 import { Easing, Img, interpolate, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { BrandMark, useBrand } from "../brand";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
@@ -123,6 +123,8 @@ export const EndCardScene: React.FC<{
                 opacity: tag > 0 ? 0.82 : 0,
                 transform: `translateY(${(1 - tag) * 14}px)`,
                 letterSpacing: "-0.01em",
+                // Portrait: wrap inside the frame.
+                ...(SW === 1080 ? { maxWidth: 920, textAlign: "center" as const, lineHeight: 1.3 } : {}),
               }}
             >
               {tagWords.map((w, i) => {

@@ -17,7 +17,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { RepoSceneData } from "../types";
-import { CursorPointer } from "../components/MotionEffects";
+import { CursorPointer } from "../kit/components/MotionEffects";
 
 type NormalizedRepoItem = {
   label: string;

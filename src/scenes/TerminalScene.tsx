@@ -16,7 +16,7 @@ import {
   STAGE_HEIGHT,
 } from "../theme";
 import type { TerminalSceneData } from "../types";
-import { fitMonospaceLinesFontSize } from "../utils/fitTextBlock";
+import { fitMonospaceLinesFontSize } from "../kit/utils/fitTextBlock";
 
 function normalizeOutput(output: TerminalSceneData["output"]): string[] {
   if (!output) return [];

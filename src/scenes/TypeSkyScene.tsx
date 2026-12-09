@@ -1,13 +1,13 @@
 import React from "react";
 import { Easing, Img, Sequence, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { Sfx } from "../audio/mix";
+import { Sfx } from "../kit/audio/mix";
 import { BrandMark } from "../brand";
-import { resolvePublicOrUrl } from "../components/MediaBackdrop";
+import { resolvePublicOrUrl } from "../kit/components/MediaBackdrop";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { TypeSkySceneData } from "../types";
-import { wordRevealFrames } from "../utils/wordReveal";
+import { wordRevealFrames } from "../kit/utils/wordReveal";
 
 /**
  * Hook: a painted sky (generated still, slow Ken Burns) with one question typed word by word in big
