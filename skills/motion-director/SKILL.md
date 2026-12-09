@@ -236,6 +236,8 @@ Run it on the treatment *and* on the render. Any "yes" is a defect.
 - `references/footage.md` (candidate): cutting real footage the user supplies (screen recordings, filmed shots, talking heads).
 - `references/sources.md`: which open-source projects the ideas came from, and what we did not take.
 - `assets/treatment-template.md`: the treatment to fill in at step 2.
+- `assets/brief-template.md`: the brief a user fills in to start a film. When a session starts from one, its
+  Decisions are made (don't ask again) and its Process and budget limits hold (approval stop, rounds, review, report).
 
 Related skills, if installed (not part of this repo), for more depth than this skill carries:
 - `video-director` (github.com/win4r/video-director): engine-agnostic directing method. Its `references/craft.md` (camera, acting, emphasis
