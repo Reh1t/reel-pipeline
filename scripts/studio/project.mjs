@@ -32,9 +32,13 @@ const PY = fs.existsSync(path.join(ROOT, ".venv", "Scripts", "python.exe"))
 export const projectDir = (slug) => path.join(PROJECTS, slug);
 export const readJSON = (p, fallback = null) =>
   fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : fallback;
+/** Write to a temp file, then rename over the target: a crash mid-write never leaves a half-written file. */
 export const writeJSON = (p, v) => {
+  const text = `${JSON.stringify(v, null, 2)}\n`;
   fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, `${JSON.stringify(v, null, 2)}\n`, "utf8");
+  const tmp = `${p}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, text, "utf8");
+  fs.renameSync(tmp, p);
 };
 
 export function slugify(s) {
