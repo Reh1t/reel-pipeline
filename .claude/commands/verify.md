@@ -14,4 +14,4 @@ Run these from the repo root and report each one as pass or fail with the failin
 8. `uv run --extra dev pytest`
 
 Then count the lines this branch changes, the way the PR-size gate does:
-`git diff --numstat main...HEAD -- . ':!package-lock.json' ':!*.lock' ':!tests/fixtures/**'` (sum of added + deleted, must be 500 or fewer).
+`git diff --numstat main...HEAD -- . ':!package-lock.json' ':!*.lock' ':!tests/fixtures/**' ':!studio_api/schema/**'` (sum of added + deleted, must be 500 or fewer).

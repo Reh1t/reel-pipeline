@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "project": "tally-demo",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Tally turns messy shoebox receipts into organized tax data instantly.",
+    "audience": "Freelancers and small business owners overwhelmed by manual bookkeeping.",
+    "problem": "Shoeboxes full of crumpled receipts make tax time stressful and risky.",
+    "features": [
+      {
+        "name": "OCR Receipt Reading",
+        "detail": "Snap a photo and get amount, date, vendor in 2 seconds.",
+        "proofShot": "object-line (hourglass)",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Auto Categorization",
+        "detail": "Every expense is sorted into tax categories automatically.",
+        "proofShot": "tile-line (tiles: 'Food', 'Travel', 'Office')",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Invoicing",
+        "detail": "Create invoices from tracked hours with one click.",
+        "proofShot": "object-line (padlock)",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Sync & Offline",
+        "detail": "Works fully offline and syncs between phone and laptop when online.",
+        "proofShot": "branch-graph (forking/merging)",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Encryption",
+        "detail": "Your data is end-to-end encrypted.",
+        "proofShot": "object-line (shield)",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "Tally reads receipts fast and accurate.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "Tax categories are handled automatically.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "You can invoice clients easily from hours tracked.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "Data is safe and accessible anywhere.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Calm, premium, light, reassuring."
+  },
+  "story": {
+    "message": "Stop hiding receipts in a shoebox. Tally makes tax time simple, fast, and secure.",
+    "hook": "Dreading the shoebox of receipts?",
+    "arc": [
+      "Open with the pain of lost receipts.",
+      "Show how Tally solves each problem visually."
+    ],
+    "cta": "Try Tally free",
+    "format": "16:9",
+    "targetSec": 33,
+    "styleNotes": "Light/Dark rhythm: Light (Sky) -> Dark (Shoebox) -> Light (OCR) -> Dark (Categorize) -> Light (Invoice) -> Dark (Sync) -> Light (Encrypt) -> Dark (Summary) -> Light (CTA)."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "say": "Dreading the shoebox of receipts?",
+      "shows": "Painted dreamy sky with big white text 'Dreading the shoebox of receipts?' and a chip 'Tally' in the line.",
+      "proves": "Opens on the viewer's anxiety about tax time and immediately names the product.",
+      "scene": "type-sky",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "line": "Dreading the shoebox of receipts?",
+        "emphasis": [
+          "receipts"
+        ],
+        "chip": "Tally",
+        "skyAiImage": {
+          "prompt": "dreamy impressionist oil painting of a bright cornflower blue sky with soft streaked white clouds, low sage green rolling hills along the bottom edge, fine film grain, painterly brush texture, wide open sky in the centre, no text",
+          "outName": "tally-sky",
+          "width": 1344,
+          "height": 768,
+          "steps": 6,
+          "seed": 311
+        },
+        "emotion": "story",
+        "pauseAfterSec": 0.3
+      },
+      "screenKey": "type-sky|Painted dreamy sky with big white text 'Dreading the shoebox of receipts?' and a chip 'Tally' in the line."
+    },
+    {
+      "id": 2,
+      "say": "Crushed papers hiding your work.",
+      "shows": "Dark shot of a messy shoebox filled with crumpled receipts under a dim lamp.",
+      "proves": "Visualizes the pain point: lost data and stress before Tally intervenes.",
+      "scene": "object-line",
+      "fit": "adapt",
+      "newSceneNeed": "",
+      "screen": {
+        "lines": [
+          "Messy receipts.",
+          "Hidden data."
+        ],
+        "emphasis": [
+          "messy"
+        ],
+        "tone": "paper",
+        "layout": "right",
+        "motion": "swing",
+        "objectAiImage": {
+          "prompt": "an open cardboard shoebox filled with crumpled paper receipts, dim warm lighting, dark atmosphere, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+          "outName": "tally-shoebox",
+          "width": 1024,
+          "height": 1024,
+          "steps": 6,
+          "seed": 201,
+          "cutout": true,
+          "trim": true
+        },
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "object-line|Dark shot of a messy shoebox filled with crumpled receipts under a dim lamp."
+    },
+    {
+      "id": 3,
+      "say": "Snap. Tally reads amount, date, vendor.",
+      "shows": "Light scene: A phone camera snaps a receipt; an hourglass object-line fills with sand as text types 'Amount', 'Date', 'Vendor'.",
+      "proves": "Shows the 2-second speed and accuracy of OCR reading via the hourglass metaphor.",
+      "scene": "object-line",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "lines": [
+          "Snap.",
+          "Amount, Date, Vendor."
+        ],
+        "emphasis": [
+          "2 seconds"
+        ],
+        "tone": "paper",
+        "layout": "center",
+        "motion": "swing",
+        "objectAiImage": {
+          "prompt": "a smartphone camera interface capturing a receipt photo, transitioning into an hourglass filling with golden sand while text labels 'Amount', 'Date', 'Vendor' appear sequentially, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+          "outName": "tally-snap-ocr",
+          "width": 1024,
+          "height": 1024,
+          "steps": 6,
+          "seed": 202,
+          "cutout": true,
+          "trim": true
+        },
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "object-line|Light scene: A phone camera snaps a receipt; an hourglass object-line fills with sand as text types 'Amount', 'Date', 'Vendor'."
+    },
+    {
+      "id": 4,
+      "say": "No more guessing which costs are deductible.",
+      "shows": "Dark scene: Glass tiles drift around a line showing 'Food', 'Travel', 'Office' sorting themselves into neat columns.",
+      "proves": "Proves automatic categorization by showing the real nouns (tiles) organizing chaos.",
+      "scene": "tile-line",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "line": "No more guessing which costs are deductible",
+        "emphasis": [
+          "deductible"
+        ],
+        "tone": "paper",
+        "tiles": [
+          {
+            "name": "Food",
+            "note": "50%"
+          },
+          {
+            "name": "Travel",
+            "note": "deductible"
+          },
+          {
+            "name": "Office",
+            "note": "deductible"
+          },
+          {
+            "name": "Software",
+            "note": "deductible"
+          },
+          {
+            "name": "Phone",
+            "note": "business"
+          }
+        ],
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "tile-line|Dark scene: Glass tiles drift around a line showing 'Food', 'Travel', 'Office' sorting themselves into neat columns."
+    },
+    {
+      "id": 5,
+      "say": "Turn tracked hours into invoices instantly.",
+      "shows": "Light scene: A padlock object-line floats while text types 'Hours' turning into a document icon.",
+      "proves": "Metaphorically proves the conversion of time data into billable invoices.",
+      "scene": "object-line",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "lines": [
+          "Tracked hours.",
+          "One click invoice."
+        ],
+        "emphasis": [
+          "one click"
+        ],
+        "tone": "paper",
+        "layout": "center",
+        "motion": "swing",
+        "objectAiImage": {
+          "prompt": "a floating digital padlock icon transforming into a document icon with an invoice symbol, glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+          "outName": "tally-invoice-transform",
+          "width": 1024,
+          "height": 1024,
+          "steps": 6,
+          "seed": 202,
+          "cutout": true,
+          "trim": true
+        },
+        "pauseAfterSec": 0.5
+      },
+      "screenKey": "object-line|Light scene: A padlock object-line floats while text types 'Hours' turning into a document icon."
+    },
+    {
+      "id": 6,
+      "say": "Work offline. Sync when you go online.",
+      "shows": "Dark scene: A branch-graph draws a main line forking to 'Phone' and 'Laptop', then merging back with a dashed rewind arrow.",
+      "proves": "Visualizes the offline-first architecture and seamless syncing between devices.",
+      "scene": "branch-graph",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "trunk": "main",
+        "branches": [
+          {
+            "name": "phone",
+            "label": "snap receipt",
+            "land": true
+          },
+          {
+            "name": "laptop",
+            "label": "sync data",
+            "land": true
+          }
+        ],
+        "caption": "data synced offline",
+        "rewindLabel": "revert sync to 2 seconds ago",
+        "emotion": "crisp",
+        "pauseAfterSec": 0.8,
+        "transition": "none",
+        "camera": "none"
+      },
+      "screenKey": "branch-graph|Dark scene: A branch-graph draws a main line forking to 'Phone' and 'Laptop', then merging back with a dashed rewind arrow."
+    },
+    {
+      "id": 7,
+      "say": "Your data stays end-to-end encrypted.",
+      "shows": "Light scene: A shield object-line rotates gently with text 'Encrypted' appearing on its surface.",
+      "proves": "Concrete metaphor for security; the shield represents the protection of user data.",
+      "scene": "object-line",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "lines": [
+          "End-to-end encrypted.",
+          "Your data stays safe."
+        ],
+        "emphasis": [
+          "shield"
+        ],
+        "tone": "paper",
+        "layout": "center",
+        "motion": "swing",
+        "objectAiImage": {
+          "prompt": "a glowing metallic shield rotating gently, surface displaying the text 'Encrypted', glossy blue clay-glass 3D render, soft translucent frosted glass and white porcelain, rounded chunky friendly forms, gentle studio lighting, subtle sparkle, single object centered, isolated on a plain pure white seamless studio background, no clouds, no base, no stand, no text, no letters, no logo, no shadow",
+          "outName": "tally-shield",
+          "width": 1024,
+          "height": 1024,
+          "steps": 6,
+          "seed": 202,
+          "cutout": true,
+          "trim": true
+        },
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "object-line|Light scene: A shield object-line rotates gently with text 'Encrypted' appearing on its surface."
+    },
+    {
+      "id": 8,
+      "say": "Export a tax-ready report as PDF or CSV.",
+      "shows": "Mid-light scene: A checklist card ticks off 'PDF', 'CSV', 'Quarterly' one by one.",
+      "proves": "Lists the specific export formats available to the user.",
+      "scene": "checklist",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "line": "Quarterly export ready",
+        "emphasis": [
+          "PDF",
+          "CSV"
+        ],
+        "title": "Tax-ready report",
+        "rows": [
+          "Receipts matched instantly",
+          "Categories sorted auto",
+          "Invoices generated from hours"
+        ],
+        "tone": "paper",
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "checklist|Mid-light scene: A checklist card ticks off 'PDF', 'CSV', 'Quarterly' one by one."
+    },
+    {
+      "id": 9,
+      "say": "Free for up to fifty receipts a month.",
+      "shows": "Light scene: A tile-line displays 'Free' and '50/mo' as floating glass chips.",
+      "proves": "States the pricing tier clearly using product nouns (Free, 50/mo).",
+      "scene": "tile-line",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "line": "Free for up to fifty receipts a month",
+        "emphasis": [
+          "fifty"
+        ],
+        "tone": "paper",
+        "tiles": [
+          {
+            "name": "Receipts",
+            "note": "50/mo"
+          },
+          {
+            "name": "Travel",
+            "note": "included"
+          },
+          {
+            "name": "Meals",
+            "note": "included"
+          },
+          {
+            "name": "Software",
+            "note": "included"
+          },
+          {
+            "name": "Office",
+            "note": "included"
+          }
+        ],
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "tile-line|Light scene: A tile-line displays 'Free' and '50/mo' as floating glass chips."
+    },
+    {
+      "id": 10,
+      "say": "Try Tally free.",
+      "shows": "End-card: Light card with Tally mark, tagline, and a 'Try Free' button.",
+      "proves": "Identifies the product one last time and gives the clear next step.",
+      "scene": "end-card",
+      "fit": "template",
+      "newSceneNeed": "",
+      "screen": {
+        "name": "Tally",
+        "tagline": "Turn messy receipts into tax data instantly",
+        "tone": "mist",
+        "pauseAfterSec": 0.4
+      },
+      "screenKey": "end-card|End-card: Light card with Tally mark, tagline, and a 'Try Free' button."
+    }
+  ],
+  "openQuestions": []
+}

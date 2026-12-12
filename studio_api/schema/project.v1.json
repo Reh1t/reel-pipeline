@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "Product": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "info": {
+          "title": "Info",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "info"
+      ],
+      "title": "Product",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "slug": {
+      "title": "Slug",
+      "type": "string"
+    },
+    "createdAt": {
+      "title": "Createdat",
+      "type": "string"
+    },
+    "product": {
+      "$ref": "#/$defs/Product"
+    },
+    "idea": {
+      "title": "Idea",
+      "type": "string"
+    },
+    "reference": {
+      "title": "Reference",
+      "type": "string"
+    },
+    "look": {
+      "default": "",
+      "title": "Look",
+      "type": "string"
+    },
+    "brand": {
+      "default": "",
+      "title": "Brand",
+      "type": "string"
+    },
+    "voice": {
+      "default": "",
+      "title": "Voice",
+      "type": "string"
+    },
+    "footage": {
+      "default": "",
+      "title": "Footage",
+      "type": "string"
+    },
+    "music": {
+      "default": "",
+      "title": "Music",
+      "type": "string"
+    },
+    "stores": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Stores",
+      "type": "array"
+    },
+    "avoid": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Avoid",
+      "type": "array"
+    },
+    "captions": {
+      "default": false,
+      "title": "Captions",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "slug",
+    "createdAt",
+    "product",
+    "idea",
+    "reference"
+  ],
+  "title": "Project",
+  "type": "object"
+}

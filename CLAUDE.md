@@ -23,7 +23,7 @@ QA is measured). This file holds how we change the code.
 5. Run `/verify` (all checks below) before every commit.
 6. Two AI reviewers read every PR: the Claude review (automatic) and CodeRabbit (comment `@coderabbitai review`;
    its rules are in `.coderabbit.yaml`). Answer every finding with a fix or a reason; `/ship-pr` has the steps.
-7. One PR per change, **500 changed lines or fewer** (lockfiles and `tests/fixtures/` excluded; CI enforces it).
+7. One PR per change, **500 changed lines or fewer** (lockfiles, `tests/fixtures/` and generated `studio_api/schema/` excluded; CI enforces it).
    PR body: what, why, what is not included, how it was verified. Plain words, 5-10 lines.
    No unrelated files (lockfile churn, CI tweaks, scratch files).
 
