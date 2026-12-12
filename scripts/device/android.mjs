@@ -58,6 +58,11 @@ function sdkRoot() {
     fail(
       "Android SDK not found. Install Android Studio (it installs the SDK) or set ANDROID_HOME.",
     );
+  // The SDK's .bat tools run through cmd.exe, which would treat these characters in the path as commands.
+  if (WIN && /[&|<>^%"]/.test(found))
+    fail(
+      `Android SDK path has a character cmd.exe treats as a command (& | < > ^ % "): ${found}`,
+    );
   return found;
 }
 const SDK = sdkRoot();

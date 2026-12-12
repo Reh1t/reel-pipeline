@@ -97,7 +97,7 @@ const NUMBER_WORDS = [
   "ten",
 ];
 export const hasNumber = (text, digits) => {
-  const escaped = digits.replace(/\./g, "\\.");
+  const escaped = digits.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // every regex character, not only "."
   if (new RegExp(`(^|[^\\d.])${escaped}(?!\\d)`).test(text)) return true;
   // Small numbers are often written out in the research ("zero bytes", "two seconds").
   const word = NUMBER_WORDS[Number(digits)];

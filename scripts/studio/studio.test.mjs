@@ -1528,3 +1528,13 @@ test("writeJSON never leaves a half-written file", () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(p, "utf8")), { v: 2 });
   assert.deepEqual(fs.readdirSync(dir), ["storyboard.json"]); // no temp files left behind
 });
+
+import { hasNumber as hasNumberRaw } from "./storyboard.mjs";
+
+test("hasNumber treats every regex character in the number literally", () => {
+  assert.equal(hasNumberRaw("ages 12) and up", "12)"), true); // used to throw: unmatched ")"
+  assert.equal(hasNumberRaw("costs $9.99 a month", "$9.99"), true);
+  assert.equal(hasNumberRaw("1x2 faster", "1+2"), false); // "+" is not a regex quantifier here
+  assert.equal(hasNumberRaw("48.6 GB", "48.6"), true);
+  assert.equal(hasNumberRaw("248 GB", "48"), false);
+});
