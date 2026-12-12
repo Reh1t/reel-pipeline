@@ -55,7 +55,7 @@ class Story(_File):
     arc: list[str]
     cta: str
     format: str
-    target_sec: int
+    target_sec: int | float  # the review page saves any number typed, e.g. 40.5
     style_notes: str
 
 
@@ -169,12 +169,21 @@ def _js_float(v: float) -> str:
     return ("-" if sign else "") + text
 
 
+def _utf16(key: str) -> bytes:
+    """JavaScript's default sort compares UTF-16 code units; Python compares code points."""
+    return key.encode("utf-16-be", "surrogatepass")
+
+
 def _stable(v: Any) -> str:
     """Same text as stable() in scripts/studio/storyboard.mjs: sorted keys, no spaces, JS escaping."""
     if isinstance(v, list):
         return "[" + ",".join(_stable(x) for x in v) + "]"
     if isinstance(v, dict):
-        return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{_stable(v[k])}" for k in sorted(v)) + "}"
+        return (
+            "{"
+            + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{_stable(v[k])}" for k in sorted(v, key=_utf16))
+            + "}"
+        )
     if isinstance(v, float):
         return _js_float(v)
     # shortcut: ints above 2**53 would differ (JS reads them as floats); storyboards hold small numbers.

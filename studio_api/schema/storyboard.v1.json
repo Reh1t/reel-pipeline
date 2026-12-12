@@ -206,8 +206,15 @@
           "type": "string"
         },
         "targetSec": {
-          "title": "Targetsec",
-          "type": "integer"
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Targetsec"
         },
         "styleNotes": {
           "title": "Stylenotes",
