@@ -106,11 +106,18 @@ class Store:
     def events_path(self, project: str) -> Path:
         return self._dir(project) / "events.jsonl"
 
+    def lock(self, project: str) -> FileLock:
+        """Held by every reader and writer of the project's log, across processes."""
+        return FileLock(self._dir(project) / ".events.lock", timeout=30)
+
     def events(self, project: str) -> list[AuditEvent]:
-        path = self.events_path(project)
-        if not path.exists():
+        if not self.events_path(project).exists():
             return []
-        lines = path.read_text("utf8").splitlines()
+        with self.lock(project):
+            return self._read(project)
+
+    def _read(self, project: str) -> list[AuditEvent]:
+        lines = self.events_path(project).read_text("utf8").splitlines()
         return [AuditEvent.model_validate_json(line) for line in lines if line.strip()]
 
     def state(self, project: str) -> ProjectState:
@@ -129,8 +136,8 @@ class Store:
         """Run one command. A refused command is logged too, then raised as IllegalTransition."""
         folder = self._dir(project)
         folder.mkdir(parents=True, exist_ok=True)
-        with FileLock(folder / ".events.lock", timeout=30):
-            history = self.events(project)
+        with self.lock(project):
+            history = self._read(project) if self.events_path(project).exists() else []
             before = next((e.state_after for e in reversed(history) if e.accepted), S.DRAFTING)
             rule = COMMANDS.get(command)
             reason = ""
@@ -165,21 +172,14 @@ class Store:
 
     def verify_chain(self, project: str) -> None:
         """Raise ChainBroken at the first event that was edited, removed or reordered."""
-        prev = GENESIS
-        for i, event in enumerate(self.events(project), start=1):
-            if event.seq != i:
-                raise ChainBroken(f"event {i}: seq is {event.seq}")
-            if event.prev_event_hash != prev:
-                raise ChainBroken(f"event {i}: does not follow event {i - 1}")
-            if _hash(event) != event.event_hash:
-                raise ChainBroken(f"event {i}: content changed after it was written")
-            prev = event.event_hash
+        _verify(self.events(project))
 
     def replay(self, project: str) -> ProjectState:
         """Rebuild the state by re-running each logged command through the rules (ignores state_after)."""
-        self.verify_chain(project)
+        events = self.events(project)  # one read, so what is replayed is what was verified
+        _verify(events)
         state = S.DRAFTING
-        for event in self.events(project):
+        for event in events:
             rule = COMMANDS.get(event.command)
             legal = rule is not None and event.actor in rule.actors and state in rule.sources
             if legal != event.accepted or (rule is not None and legal and event.state_after != rule.target):
@@ -187,3 +187,15 @@ class Store:
             if legal and rule is not None:
                 state = rule.target
         return state
+
+
+def _verify(events: list[AuditEvent]) -> None:
+    prev = GENESIS
+    for i, event in enumerate(events, start=1):
+        if event.seq != i:
+            raise ChainBroken(f"event {i}: seq is {event.seq}")
+        if event.prev_event_hash != prev:
+            raise ChainBroken(f"event {i}: does not follow event {i - 1}")
+        if _hash(event) != event.event_hash:
+            raise ChainBroken(f"event {i}: content changed after it was written")
+        prev = event.event_hash

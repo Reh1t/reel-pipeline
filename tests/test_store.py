@@ -1,6 +1,7 @@
 import contextlib
 import json
 import multiprocessing
+import threading
 from pathlib import Path
 
 import pytest
@@ -155,3 +156,19 @@ def test_two_processes_never_interleave_or_lose_events(tmp_path: Path) -> None:
     assert len(lines) == 2 * n and all(json.loads(line) for line in lines)
     store.verify_chain(P)
     assert [e.seq for e in store.events(P)] == list(range(1, 2 * n + 1))
+
+
+def test_readers_wait_for_a_write_in_progress(tmp_path: Path) -> None:
+    store = at(tmp_path, S.IN_REVIEW)
+    path = store.events_path(P)
+    done = path.read_text("utf8")
+    result: list[int] = []
+    reader = threading.Thread(target=lambda: result.append(len(store.events(P))))
+    with store.lock(P):
+        path.write_text(done + '{"seq": 2, "half', "utf8")  # a writer is halfway through a line
+        reader.start()
+        reader.join(0.5)
+        assert reader.is_alive()  # the reader waits instead of reading half an event
+        path.write_text(done, "utf8")
+    reader.join(10)
+    assert result == [1]
