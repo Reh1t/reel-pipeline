@@ -1,0 +1,222 @@
+"""Project state machine and its audit log.
+
+Every command on a project appends one event to out/projects/<slug>/events.jsonl, accepted or rejected.
+Each event carries the hash of the one before it, so editing, deleting or reordering a line breaks the chain
+(`verify_chain`), and the current state can be rebuilt from the log alone (`replay`). A per-project file lock
+keeps two processes (the review page, an MCP agent, a CLI) from interleaving writes.
+
+Limits, stated plainly: the chain detects an edited, removed or reordered event, but not a cut-off tail,
+and not someone with write access who rewrites every hash. `replay` re-runs the rules, so even a rehashed
+log cannot show an agent approving. It is an audit trail for a local tool, not a ledger.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from filelock import FileLock
+from pydantic import BaseModel, ConfigDict, JsonValue
+
+from studio_api.models import ProjectState
+
+S = ProjectState
+Actor = Literal["human", "agent", "system"]
+Surface = Literal["http", "mcp", "tui", "cli", "worker"]
+SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+GENESIS = "0" * 64  # prev_event_hash of the first event
+
+
+@dataclass(frozen=True)
+class Rule:
+    sources: frozenset[ProjectState]
+    target: ProjectState
+    actors: frozenset[str]
+
+
+def _rule(sources: set[ProjectState], target: ProjectState, actors: set[str]) -> Rule:
+    return Rule(frozenset(sources), target, frozenset(actors))
+
+
+ANYONE = {"human", "agent", "system"}
+COMMANDS: dict[str, Rule] = {
+    # The draft is ready for a person to look at.
+    "submit_for_review": _rule({S.DRAFTING}, S.IN_REVIEW, ANYONE),
+    # Any edit voids an approval: the approval is tied to the storyboard's hash.
+    "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED}, S.IN_REVIEW, ANYONE),
+    "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
+    # Only a person approves. There is no agent or system path to APPROVED.
+    "approve": _rule({S.IN_REVIEW}, S.APPROVED, {"human"}),
+    "start_build": _rule({S.APPROVED, S.FAILED, S.BUILT}, S.BUILDING, ANYONE),
+    "finish_build": _rule({S.BUILDING}, S.BUILT, {"system"}),
+    "fail_build": _rule({S.BUILDING}, S.FAILED, {"system"}),
+    "cancel_build": _rule({S.BUILDING}, S.FAILED, ANYONE),
+}
+
+
+class IllegalTransition(Exception):
+    def __init__(self, event: AuditEvent) -> None:
+        super().__init__(event.reason)
+        self.event = event
+
+
+class ChainBroken(Exception):
+    pass
+
+
+class AuditEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seq: int
+    at: str
+    project: str
+    actor: Actor
+    surface: Surface
+    command: str
+    accepted: bool
+    reason: str = ""
+    state_before: ProjectState
+    state_after: ProjectState
+    payload: dict[str, JsonValue]
+    prev_event_hash: str
+    event_hash: str = ""
+
+
+def _canonical(data: Any) -> bytes:
+    return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf8")
+
+
+def _hash(event: AuditEvent) -> str:
+    return hashlib.sha256(_canonical(event.model_dump(mode="json", exclude={"event_hash"}))).hexdigest()
+
+
+class Store:
+    def __init__(self, projects_dir: Path) -> None:
+        self.root = projects_dir
+
+    def _dir(self, project: str) -> Path:
+        if not SLUG.fullmatch(project):  # also refuses "D:x", which escapes the folder on Windows
+            raise ValueError(f"not a project slug: {project!r}")
+        return self.root / project
+
+    def events_path(self, project: str) -> Path:
+        return self._dir(project) / "events.jsonl"
+
+    def lock(self, project: str) -> FileLock:
+        """Held by every reader and writer of the project's log, across processes."""
+        return FileLock(self._dir(project) / ".events.lock", timeout=30)
+
+    def events(self, project: str) -> list[AuditEvent]:
+        if not self.events_path(project).exists():
+            return []
+        with self.lock(project):
+            return self._read(project)
+
+    def _read(self, project: str) -> list[AuditEvent]:
+        text = self.events_path(project).read_text("utf8")
+        done = text[
+            : text.rfind("\n") + 1
+        ]  # an unterminated tail is a write that never returned: not an event
+        return [AuditEvent.model_validate_json(line) for line in done.splitlines() if line.strip()]
+
+    def _set_aside_partial(self, project: str) -> None:
+        """Move a tail cut off by a crash to events.partial-<time>.jsonl; the next event gets a new line."""
+        path = self.events_path(project)
+        data = path.read_bytes()
+        cut = data.rfind(b"\n") + 1
+        if cut == len(data):
+            return
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        (path.parent / f"events.partial-{stamp}.jsonl").write_bytes(data[cut:])
+        with path.open("r+b") as f:
+            f.truncate(cut)
+            os.fsync(f.fileno())
+
+    def state(self, project: str) -> ProjectState:
+        """Current state: the last accepted event's result (a new project starts in DRAFTING)."""
+        accepted = [e for e in self.events(project) if e.accepted]
+        return accepted[-1].state_after if accepted else S.DRAFTING
+
+    def apply(
+        self,
+        project: str,
+        command: str,
+        actor: Actor,
+        surface: Surface,
+        payload: dict[str, JsonValue] | None = None,
+    ) -> AuditEvent:
+        """Run one command. A refused command is logged too, then raised as IllegalTransition."""
+        folder = self._dir(project)
+        folder.mkdir(parents=True, exist_ok=True)
+        with self.lock(project):
+            history = []
+            if self.events_path(project).exists():
+                self._set_aside_partial(project)
+                history = self._read(project)
+            before = next((e.state_after for e in reversed(history) if e.accepted), S.DRAFTING)
+            rule = COMMANDS.get(command)
+            reason = ""
+            if rule is None:
+                reason = f"unknown command {command!r}"
+            elif actor not in rule.actors:
+                reason = f"{actor} may not {command}"
+            elif before not in rule.sources:
+                reason = f"cannot {command} from {before.value}"
+            event = AuditEvent(
+                seq=len(history) + 1,
+                at=datetime.now(UTC).isoformat(timespec="milliseconds"),
+                project=project,
+                actor=actor,
+                surface=surface,
+                command=command,
+                accepted=not reason,
+                reason=reason,
+                state_before=before,
+                state_after=before if reason or rule is None else rule.target,
+                payload=payload or {},
+                prev_event_hash=history[-1].event_hash if history else GENESIS,
+            )
+            event = event.model_copy(update={"event_hash": _hash(event)})
+            with self.events_path(project).open("a", encoding="utf8", newline="\n") as f:
+                f.write(event.model_dump_json() + "\n")
+                f.flush()
+                os.fsync(f.fileno())  # the event is on disk before the caller acts on it
+        if reason:
+            raise IllegalTransition(event)
+        return event
+
+    def verify_chain(self, project: str) -> None:
+        """Raise ChainBroken at the first event that was edited, removed or reordered."""
+        _verify(self.events(project))
+
+    def replay(self, project: str) -> ProjectState:
+        """Rebuild the state by re-running each logged command through the rules (ignores state_after)."""
+        events = self.events(project)  # one read, so what is replayed is what was verified
+        _verify(events)
+        state = S.DRAFTING
+        for event in events:
+            rule = COMMANDS.get(event.command)
+            legal = rule is not None and event.actor in rule.actors and state in rule.sources
+            if legal != event.accepted or (rule is not None and legal and event.state_after != rule.target):
+                raise ChainBroken(f"event {event.seq}: does not follow the transition rules")
+            if legal and rule is not None:
+                state = rule.target
+        return state
+
+
+def _verify(events: list[AuditEvent]) -> None:
+    prev = GENESIS
+    for i, event in enumerate(events, start=1):
+        if event.seq != i:
+            raise ChainBroken(f"event {i}: seq is {event.seq}")
+        if event.prev_event_hash != prev:
+            raise ChainBroken(f"event {i}: does not follow event {i - 1}")
+        if _hash(event) != event.event_hash:
+            raise ChainBroken(f"event {i}: content changed after it was written")
+        prev = event.event_hash
