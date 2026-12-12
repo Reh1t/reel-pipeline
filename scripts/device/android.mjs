@@ -51,12 +51,17 @@ function sdkRoot() {
     path.join(home, "Library", "Android", "sdk"),
     path.join(home, "Android", "Sdk"),
   ].filter(Boolean);
-  const found = candidates.find((p) =>
+  const installed = candidates.filter((p) =>
     fs.existsSync(path.join(p, "platform-tools")),
   );
+  // The SDK's .bat tools run through cmd.exe, which would treat these characters in the path as commands.
+  const unsafe = (p) => WIN && /[&|<>^%"]/.test(p);
+  const found = installed.find((p) => !unsafe(p));
   if (!found)
     fail(
-      "Android SDK not found. Install Android Studio (it installs the SDK) or set ANDROID_HOME.",
+      installed.length
+        ? `Android SDK path has a character cmd.exe treats as a command (& | < > ^ % "): ${installed[0]}. Move the SDK or point ANDROID_HOME to a plain path.`
+        : "Android SDK not found. Install Android Studio (it installs the SDK) or set ANDROID_HOME.",
     );
   return found;
 }
