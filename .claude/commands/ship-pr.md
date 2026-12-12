@@ -18,14 +18,15 @@ Ship issue #$ARGUMENTS as one small PR.
 9. Show the user the diff summary and a PR body: what, why, not included, how verified (5-10 lines, no hype).
 10. Push and run `gh pr create` only after the user says so. Then comment `@coderabbitai review` on the PR
     (alone on its line: this repo has under 10 stars, so CodeRabbit does not start on its own and allows
-    about one PR review per hour).
+    about one PR review per hour). If it replies that the review limit is reached, either post the CLI review
+    from step 8 as a PR comment, or comment `@coderabbitai review` again once the wait it states has passed.
 11. When CI, the Claude review and CodeRabbit have finished for the PR's current head commit, read every comment
     (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments`, `.../issues/<n>/comments` and `.../pulls/<n>/reviews`;
     without `--paginate` only the first 30 come back). For each finding:
     - real: fix it in a new commit, push it, then reply on the finding with the pushed commit;
     - wrong or out of scope: reply with the reason in one or two sentences (no silent dismissals).
     After pushing fixes, comment `@coderabbitai review` again and go back to the start of this step. If CodeRabbit
-    reports its review limit, run the CLI review from step 8 on the new commits instead and post its result as a
-    PR comment.
+    reports its review limit, handle it as in step 10: the CLI review on the new commits, posted as a PR comment,
+    or a new request once the stated wait has passed.
 12. Merge only when the user has said to, CI is green on the current head, both reviews cover the current head,
     and no finding is left unanswered.
