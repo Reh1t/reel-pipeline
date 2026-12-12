@@ -7,15 +7,17 @@
 qwen-tts==0.1.1
 transformers==4.57.3
 tokenizers==0.22.2
-safetensors==0.5.3
+safetensors==0.8.0
 accelerate==1.12.0
 einops==0.8.2
 onnxruntime==1.32.0
 sox==1.5.0
 gradio==6.8.0
 # chatterbox-tts's own dependencies (it is installed with --no-deps):
+# diffusers 0.38 and safetensors 0.8 are newer than chatterbox-tts pins (0.29 / 0.5.3) for security fixes;
+# Chatterbox output was bit-identical on both (2026-12-13, 3 seeded takes).
 conformer==0.3.2
-diffusers==0.29.0
+diffusers==0.38.0
 omegaconf==2.4.0
 pykakasi==2.3.0
 resemble-perth==1.0.1
