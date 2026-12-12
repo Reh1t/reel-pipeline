@@ -133,3 +133,19 @@ def test_float_text_matches_javascript() -> None:
         ).stdout
     )
     assert [_js_float(v) for v in values] == js
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
+def test_key_order_matches_javascript_outside_the_basic_plane() -> None:
+    # JS sorts keys by UTF-16 code units, so an emoji (surrogate pair) sorts before U+E000.
+    data = {"\ue000": 1, "😀": 2, "a": 3}
+    assert storyboard_hash(data) == node_hash(data)
+
+
+def test_fractional_target_length_from_the_review_page_loads() -> None:
+    data = raw("storyboard.json")
+    data["story"]["targetSec"] = 40.5  # the review page saves whatever number is typed
+    sb = Storyboard.model_validate(data)
+    assert to_json(sb) == data
+    data["story"]["targetSec"] = 40
+    assert to_json(Storyboard.model_validate(data))["story"]["targetSec"] == 40  # stays an int
