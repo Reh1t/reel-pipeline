@@ -1460,3 +1460,71 @@ test("extractJson finds JSON in prose, fences and think blocks", () => {
     /no valid JSON: "I could not do that\."/,
   );
 });
+
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { serveReview } from "./review.mjs";
+
+test("review server refuses writes that did not come from its own page", async () => {
+  const server = serveReview("no-such-project-test", {
+    port: 0,
+    log: () => {},
+  });
+  await new Promise((r) => server.once("listening", r));
+  const port = server.address().port;
+  const token = server.reviewToken;
+  const post = (headers, url = "/api/approve") =>
+    new Promise((resolve, reject) => {
+      const req = http.request(
+        {
+          host: "127.0.0.1",
+          port,
+          path: url,
+          method: "POST",
+          headers,
+        },
+        (res) => {
+          res.resume();
+          res.on("end", () => resolve(res.statusCode));
+        },
+      );
+      req.on("error", reject);
+      req.end("{}");
+    });
+  const good = {
+    host: `127.0.0.1:${port}`,
+    origin: `http://127.0.0.1:${port}`,
+    "content-type": "application/json",
+    "x-review-token": token,
+  };
+  try {
+    // Control: the page's own request passes the guard and reaches routing.
+    assert.equal(await post(good, "/api/no-such-route"), 404);
+    // A form on another site posts text/plain with its own Origin and no token.
+    assert.equal(await post({ ...good, "content-type": "text/plain" }), 403);
+    assert.equal(await post({ ...good, origin: "https://evil.example" }), 403);
+    assert.equal(
+      await post({ ...good, host: `attacker.example:${port}` }),
+      403,
+    ); // DNS rebinding
+    assert.equal(await post({ ...good, "x-review-token": "" }), 403);
+    assert.equal(
+      await post({ ...good, "x-review-token": "0".repeat(32) }),
+      403,
+    );
+  } finally {
+    server.close();
+  }
+});
+
+test("writeJSON never leaves a half-written file", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "writejson-"));
+  const p = path.join(dir, "storyboard.json");
+  writeJSON(p, { v: 1 });
+  writeJSON(p, { v: 2 });
+  assert.deepEqual(JSON.parse(fs.readFileSync(p, "utf8")), { v: 2 });
+  assert.throws(() => writeJSON(p, { v: 3n })); // fails before touching the file
+  assert.deepEqual(JSON.parse(fs.readFileSync(p, "utf8")), { v: 2 });
+  assert.deepEqual(fs.readdirSync(dir), ["storyboard.json"]); // no temp files left behind
+});

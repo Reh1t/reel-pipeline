@@ -3,6 +3,7 @@
  * Served on 127.0.0.1 only. Edits save to storyboard.json; "Approve" writes approval.json with
  * the storyboard's hash; "Request changes" saves feedback.json and has the writer revise.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import { REVIEW_PORT } from "./config.mjs";
 import http from "node:http";
@@ -300,7 +301,7 @@ function collect() {
   return SB;
 }
 async function post(url, body) {
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Review-Token": "__REVIEW_TOKEN__" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
@@ -336,10 +337,18 @@ async function requestChanges(catalogOnly) {
 </script></body></html>`;
 }
 
+const MAX_BODY = 1024 * 1024; // a storyboard is a few KB; anything near this is not from the page
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let s = "";
-    req.on("data", (d) => (s += d));
+    req.on("data", (d) => {
+      s += d;
+      if (s.length > MAX_BODY) {
+        req.destroy();
+        reject(new Error("request body too large"));
+      }
+    });
     req.on("end", () => {
       try {
         resolve(s ? JSON.parse(s) : {});
@@ -349,6 +358,26 @@ function readBody(req) {
     });
     req.on("error", reject);
   });
+}
+
+/**
+ * Why a POST must be refused, or null when it came from this server's own page.
+ * Host blocks DNS rebinding, Origin blocks other sites, the JSON content type forces a CORS preflight
+ * (which this server never answers), and the token proves the sender read the page.
+ */
+export function writeRefusal(req, port, token) {
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (!hosts.includes(req.headers.host)) return "wrong host";
+  const origin = req.headers.origin;
+  if (origin && !hosts.some((h) => origin === `http://${h}`))
+    return "cross-site request";
+  if (!/^application\/json\b/.test(req.headers["content-type"] || ""))
+    return "JSON only";
+  const got = Buffer.from(String(req.headers["x-review-token"] || ""));
+  const want = Buffer.from(token);
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want))
+    return "missing or wrong review token";
+  return null;
 }
 
 const TYPES = {
@@ -371,13 +400,25 @@ export function serveReview(
     });
     res.end(type === "application/json" ? JSON.stringify(body) : body);
   };
+  // Per-run secret, given only to the page this server serves. Another site open in the same browser
+  // can send a POST to 127.0.0.1 but cannot read the page, so it cannot learn the token.
+  const token = crypto.randomBytes(16).toString("hex");
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, "http://127.0.0.1");
+      if (req.method === "POST") {
+        const refused = writeRefusal(req, server.address().port, token);
+        if (refused) return send(res, 403, { error: refused });
+      }
       if (req.method === "GET" && url.pathname === "/") {
         const html = renderReview(slug);
-        fs.writeFileSync(path.join(dir, "review.html"), html, "utf8");
-        return send(res, 200, html, "text/html");
+        fs.writeFileSync(path.join(dir, "review.html"), html, "utf8"); // saved copy has no token
+        return send(
+          res,
+          200,
+          html.replace("__REVIEW_TOKEN__", token),
+          "text/html",
+        );
       }
       if (req.method === "GET" && url.pathname.startsWith("/files/")) {
         const f = path.resolve(dir, decodeURIComponent(url.pathname.slice(7)));
@@ -455,6 +496,7 @@ export function serveReview(
       return send(res, 500, { error: err.message });
     }
   });
+  server.reviewToken = token; // for tests
   server.requestTimeout = 0;
   server.listen(port, "127.0.0.1", () =>
     log(`[review] Open http://127.0.0.1:${port}/  (Ctrl+C to stop)`),
