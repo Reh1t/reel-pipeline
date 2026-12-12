@@ -1440,3 +1440,23 @@ test("format hook picks the formatter CI checks each file with", () => {
   assert.equal(formatterFor("docs/plan.md"), null); // not checked by CI, so left alone
   assert.equal(formatterFor("pipeline/voice.py"), null); // ruff only covers studio_api/ and tests/
 });
+
+import { extractJson } from "./json.mjs";
+
+test("extractJson finds JSON in prose, fences and think blocks", () => {
+  // The old compose.mjs regex /{[sS]*}/ only matched "{", "s" or "S" characters, so this reply failed.
+  assert.deepEqual(
+    extractJson('Sure! Here is the plan: {"scenes": [1, 2]} Hope it helps.'),
+    { scenes: [1, 2] },
+  );
+  assert.deepEqual(extractJson('```json\n{"a": "x"}\n```'), { a: "x" });
+  assert.deepEqual(
+    extractJson('<think>maybe {"no": 1}</think>\n[{"edit": "b"}]'),
+    [{ edit: "b" }],
+  );
+  assert.deepEqual(extractJson({ already: true }), { already: true });
+  assert.throws(
+    () => extractJson("I could not do that."),
+    /no valid JSON: "I could not do that\."/,
+  );
+});

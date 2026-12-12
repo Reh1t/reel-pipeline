@@ -12,6 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { findBrowser } from "../research/local-browser.mjs";
 import { ROOT } from "./project.mjs";
+import { MODEL } from "./config.mjs";
+import { OLLAMA } from "./ollama.mjs";
 
 const WIN = process.platform === "win32";
 const PY = path.join(
@@ -55,7 +57,7 @@ function firstExisting(paths) {
   return paths.find((p) => p && fs.existsSync(p)) || "";
 }
 
-export async function doctor({ model = "qwen3.5:9b", log = console.log } = {}) {
+export async function doctor({ model = MODEL, log = console.log } = {}) {
   const rows = [];
   const add = (level, name, ok, detail, fix = "") =>
     rows.push({ level, name, ok, detail, fix });
@@ -123,7 +125,7 @@ export async function doctor({ model = "qwen3.5:9b", log = console.log } = {}) {
     );
   }
 
-  const tags = await reachable("http://127.0.0.1:11434/api/tags");
+  const tags = await reachable(`${OLLAMA}/api/tags`);
   add(
     "writer",
     "Ollama running",

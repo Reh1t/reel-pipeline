@@ -11,6 +11,7 @@
  * id and only `say` is replaced. The model call is injected (`llm`), so the gate is unit-tested.
  */
 import { cleanText } from "./compose.mjs";
+import { extractJson } from "./json.mjs";
 import {
   budgetGap,
   copyBudget,
@@ -144,15 +145,6 @@ export function applyCopy(sb, edit) {
   return out;
 }
 
-export function parseJSON(raw) {
-  if (raw && typeof raw === "object") return raw;
-  const t = String(raw || "")
-    .replace(/<think>[\s\S]*?<\/think>/g, "")
-    .trim();
-  const m = t.match(/[[{][\s\S]*[\]}]/);
-  return JSON.parse(m ? m[0] : t);
-}
-
 function factsFor(sb, sources) {
   const f = sb.findings || {};
   const lines = [
@@ -245,7 +237,7 @@ export async function copyEditPass(
     try {
       edited = applyCopy(
         best,
-        parseJSON(
+        extractJson(
           await llm(
             EDITOR_SYSTEM,
             editorMessage(best, {

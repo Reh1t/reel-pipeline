@@ -4,6 +4,7 @@
  * the storyboard's hash; "Request changes" saves feedback.json and has the writer revise.
  */
 import fs from "node:fs";
+import { REVIEW_PORT } from "./config.mjs";
 import http from "node:http";
 import path from "node:path";
 import { checkRenderable, composeScreens, screenLeaves } from "./compose.mjs";
@@ -359,7 +360,7 @@ const TYPES = {
 
 export function serveReview(
   slug,
-  { port = 4317, log = (m) => process.stderr.write(`${m}\n`) } = {},
+  { port = REVIEW_PORT, log = (m) => process.stderr.write(`${m}\n`) } = {},
 ) {
   const dir = projectDir(slug);
   const sbPath = path.join(dir, "storyboard.json");

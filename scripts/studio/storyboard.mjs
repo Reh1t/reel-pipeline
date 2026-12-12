@@ -13,7 +13,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyBudget, copyLint, lineSec } from "./copy.mjs";
+import { copyBudget, copyLint, lineSec, words } from "./copy.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -82,7 +82,6 @@ export function storyboardHash(sb) {
     .slice(0, 16);
 }
 
-const words = (s) => (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
 /** True when `digits` appears in `text` as a number of its own ("48" matches "48.6 GB", not "248"). */
 const NUMBER_WORDS = [
   "zero",
