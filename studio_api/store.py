@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ from studio_api.models import ProjectState
 S = ProjectState
 Actor = Literal["human", "agent", "system"]
 Surface = Literal["http", "mcp", "tui", "cli", "worker"]
+SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 GENESIS = "0" * 64  # prev_event_hash of the first event
 
 
@@ -99,7 +101,7 @@ class Store:
         self.root = projects_dir
 
     def _dir(self, project: str) -> Path:
-        if not project or "/" in project or "\\" in project or project.startswith("."):
+        if not SLUG.fullmatch(project):  # also refuses "D:x", which escapes the folder on Windows
             raise ValueError(f"not a project slug: {project!r}")
         return self.root / project
 
@@ -117,8 +119,24 @@ class Store:
             return self._read(project)
 
     def _read(self, project: str) -> list[AuditEvent]:
-        lines = self.events_path(project).read_text("utf8").splitlines()
-        return [AuditEvent.model_validate_json(line) for line in lines if line.strip()]
+        text = self.events_path(project).read_text("utf8")
+        done = text[
+            : text.rfind("\n") + 1
+        ]  # an unterminated tail is a write that never returned: not an event
+        return [AuditEvent.model_validate_json(line) for line in done.splitlines() if line.strip()]
+
+    def _set_aside_partial(self, project: str) -> None:
+        """Move a tail cut off by a crash to events.partial-<time>.jsonl; the next event gets a new line."""
+        path = self.events_path(project)
+        data = path.read_bytes()
+        cut = data.rfind(b"\n") + 1
+        if cut == len(data):
+            return
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        (path.parent / f"events.partial-{stamp}.jsonl").write_bytes(data[cut:])
+        with path.open("r+b") as f:
+            f.truncate(cut)
+            os.fsync(f.fileno())
 
     def state(self, project: str) -> ProjectState:
         """Current state: the last accepted event's result (a new project starts in DRAFTING)."""
@@ -137,7 +155,10 @@ class Store:
         folder = self._dir(project)
         folder.mkdir(parents=True, exist_ok=True)
         with self.lock(project):
-            history = self._read(project) if self.events_path(project).exists() else []
+            history = []
+            if self.events_path(project).exists():
+                self._set_aside_partial(project)
+                history = self._read(project)
             before = next((e.state_after for e in reversed(history) if e.accepted), S.DRAFTING)
             rule = COMMANDS.get(command)
             reason = ""

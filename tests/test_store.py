@@ -172,3 +172,23 @@ def test_readers_wait_for_a_write_in_progress(tmp_path: Path) -> None:
         path.write_text(done, "utf8")
     reader.join(10)
     assert result == [1]
+
+
+def test_a_drive_qualified_slug_is_refused(tmp_path: Path) -> None:
+    # On Windows, Path("C:/out") / "D:demo" escapes the projects folder.
+    for slug in ["D:demo", "c:x", "a b", "x\x00"]:
+        with pytest.raises(ValueError):
+            Store(tmp_path).apply(slug, "submit_for_review", "agent", "cli")
+
+
+def test_a_write_cut_off_by_a_crash_is_set_aside_not_lost(tmp_path: Path) -> None:
+    store = at(tmp_path, S.IN_REVIEW)
+    path = store.events_path(P)
+    with path.open("ab") as f:
+        f.write(b'{"seq": 2, "half')  # the process died here: no newline, the caller never got an answer
+    assert store.state(P) == S.IN_REVIEW  # reads still work
+    store.apply(P, "approve", "human", "http")
+    assert store.state(P) == S.APPROVED
+    store.verify_chain(P)
+    kept = list(tmp_path.joinpath(P).glob("events.partial-*.jsonl"))
+    assert len(kept) == 1 and kept[0].read_bytes() == b'{"seq": 2, "half'
