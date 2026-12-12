@@ -10,6 +10,8 @@
 import { generate } from "./ollama.mjs";
 import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
+import { MODEL } from "./config.mjs";
+import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { styleBrief, styleText } from "./style.mjs";
 import {
@@ -134,12 +136,6 @@ function userMessage(
     .join("\n\n");
 }
 
-function parse(raw) {
-  const t = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-  const m = t.match(/\{[\s\S]*\}/);
-  return JSON.parse(m ? m[0] : t);
-}
-
 function normalize(sb, slug, model) {
   const base = skeleton({ slug });
   const out = {
@@ -180,7 +176,7 @@ function keepScreens(sb, previous) {
 export async function draft(
   slug,
   {
-    model = "qwen3.5:9b",
+    model = MODEL,
     revise = false,
     compose = true,
     copyEdit = true,
@@ -213,7 +209,7 @@ export async function draft(
   log(
     `[draft] ${revise ? "Revising" : "Writing"} the storyboard with ${model} (local)…`,
   );
-  const raw = parse(
+  const raw = extractJson(
     await ollama(
       model,
       SYSTEM,
@@ -269,7 +265,7 @@ export async function draft(
     const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look, footage)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
     try {
       const fixed = normalize(
-        parse(await ollama(model, SYSTEM, fix)),
+        extractJson(await ollama(model, SYSTEM, fix)),
         slug,
         model,
       );

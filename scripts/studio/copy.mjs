@@ -11,8 +11,11 @@
  * (copyedit.mjs): an edit is kept only if these numbers get better.
  */
 
-/** Spoken words per second for the narration voice (Kokoro af_heart at the gold's pace). */
-export const WORDS_PER_SEC = 2.6;
+/**
+ * Spoken words per second, used for every narration estimate (copy budgets and scene lengths).
+ * Measured 2.4 on SpaceFS lines and 2.6 at the gold's pace; 2.5 errs long, the safe side for scene minimums.
+ */
+export const WORDS_PER_SEC = 2.5;
 /** Per-scene breath and cut, on top of the spoken words. */
 export const SCENE_OVERHEAD_SEC = 0.6;
 

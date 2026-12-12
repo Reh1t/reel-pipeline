@@ -42,6 +42,7 @@ import {
   writeJSON,
 } from "./studio/project.mjs";
 import { serveReview } from "./studio/review.mjs";
+import { MODEL, REVIEW_PORT } from "./studio/config.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 
@@ -256,7 +257,7 @@ async function main() {
       await research(p.slug, { maxPages: Number(args.pages) || 4 });
       brandKitOnce(p.slug);
       await draft(p.slug, {
-        model: args.model || "qwen3.5:9b",
+        model: args.model || MODEL,
         catalogOnly: Boolean(args["catalog-only"]),
         look: args.look || "",
       });
@@ -268,7 +269,7 @@ async function main() {
         );
       }
       printStatus(p.slug);
-      serveReview(p.slug, { port: Number(args.port) || 4317 });
+      serveReview(p.slug, { port: Number(args.port) || REVIEW_PORT });
       return;
     }
     case "footage": {
@@ -328,7 +329,7 @@ async function main() {
     case "draft": {
       const slug = need(slugArg, "<slug>");
       await draft(slug, {
-        model: args.model || "qwen3.5:9b",
+        model: args.model || MODEL,
         revise: Boolean(args.revise),
         catalogOnly: Boolean(args["catalog-only"]),
         look: args.look || "",
@@ -340,7 +341,7 @@ async function main() {
       const only =
         args.scene && args.scene !== true ? [Number(args.scene) - 1] : null;
       const r = await composeScreens(slug, {
-        model: args.model || "qwen3.5:9b",
+        model: args.model || MODEL,
         only,
         all: Boolean(args.all),
       });
@@ -362,7 +363,9 @@ async function main() {
       return;
     }
     case "review":
-      serveReview(need(slugArg, "<slug>"), { port: Number(args.port) || 4317 });
+      serveReview(need(slugArg, "<slug>"), {
+        port: Number(args.port) || REVIEW_PORT,
+      });
       return;
     case "status":
       loadProject(need(slugArg, "<slug>")); // says so when the project doesn't exist
@@ -382,7 +385,7 @@ async function main() {
       build(need(slugArg, "<slug>"));
       return;
     case "doctor": {
-      const { ready } = await doctor({ model: args.model || "qwen3.5:9b" });
+      const { ready } = await doctor({ model: args.model || MODEL });
       return process.exit(ready ? 0 : 1);
     }
     case "qa":

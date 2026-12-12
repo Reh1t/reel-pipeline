@@ -12,6 +12,9 @@
  * the screen is stale and must be recomposed.
  */
 import { generate } from "./ollama.mjs";
+import { extractJson } from "./json.mjs";
+import { MODEL } from "./config.mjs";
+import { WORDS_PER_SEC, words } from "./copy.mjs";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -101,8 +104,7 @@ async function ollama(model, system, prompt) {
     numPredict: 4000,
     numCtx: 16384,
   });
-  const m = t.match(/{[sS]*}/);
-  return JSON.parse(m ? m[0] : t);
+  return extractJson(t);
 }
 
 const SYSTEM = `You fill in the on-screen content of ONE scene of a product launch video, as JSON.
@@ -529,10 +531,7 @@ export const screenKey = (s) =>
 export const contentId = (v) =>
   crypto.createHash("sha1").update(JSON.stringify(v)).digest("hex").slice(0, 6);
 
-/** Narration speed of the default voice (measured on SpaceFS lines: 5 words in 2.1 s ≈ 2.4 words/s). */
-export const WORDS_PER_SEC = 2.5;
-export const estSpeechSec = (say) =>
-  (String(say || "").match(/[A-Za-z0-9'’]+/g) || []).length / WORDS_PER_SEC;
+export const estSpeechSec = (say) => words(say) / WORDS_PER_SEC;
 /** Shortest length a scene's fixed timeline works at; a shorter one crashes the renderer (finder-info at 2.7 s did). */
 export const minSecFor = (sceneId) =>
   CATALOG.scenes.find((c) => c.id === sceneId)?.minSec ?? 3.0;
@@ -1006,7 +1005,7 @@ export function fixEnums(screen, example) {
 export async function composeScreens(
   slug,
   {
-    model = "qwen3.5:9b",
+    model = MODEL,
     only = null,
     all = false,
     log = (m) => process.stderr.write(`${m}\n`),
