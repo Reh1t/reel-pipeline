@@ -4,6 +4,9 @@ name: PR size
 on:
   pull_request:
 
+permissions:
+  contents: read # checks only read the code
+
 jobs:
   size:
     name: Changed lines <= 500
