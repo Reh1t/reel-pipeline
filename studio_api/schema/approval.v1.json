@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "Gap": {
+      "additionalProperties": false,
+      "properties": {
+        "scene": {
+          "title": "Scene",
+          "type": "integer"
+        },
+        "need": {
+          "title": "Need",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scene",
+        "need"
+      ],
+      "title": "Gap",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Written only when a person presses Approve. No agent-facing code path may create one.",
+  "properties": {
+    "approvedAt": {
+      "title": "Approvedat",
+      "type": "string"
+    },
+    "hash": {
+      "title": "Hash",
+      "type": "string"
+    },
+    "notes": {
+      "title": "Notes",
+      "type": "string"
+    },
+    "warnings": {
+      "title": "Warnings",
+      "type": "integer"
+    },
+    "gaps": {
+      "items": {
+        "$ref": "#/$defs/Gap"
+      },
+      "title": "Gaps",
+      "type": "array"
+    },
+    "approvedBy": {
+      "const": "human",
+      "default": "human",
+      "title": "Approvedby",
+      "type": "string"
+    }
+  },
+  "required": [
+    "approvedAt",
+    "hash",
+    "notes",
+    "warnings",
+    "gaps"
+  ],
+  "title": "Approval",
+  "type": "object"
+}

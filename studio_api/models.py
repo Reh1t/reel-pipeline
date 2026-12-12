@@ -1,0 +1,200 @@
+"""Typed models for the studio's project files: project.json, storyboard.json, approval.json.
+
+The Node studio writes these files today. The models must read every existing file and write it back
+unchanged, because the approval is tied to a hash of the whole storyboard: one renamed or added key would
+void it. So: JSON keys stay camelCase (aliases), unknown keys are rejected (a changed file format fails
+loudly and studio_api/schema/ shows the drift), and dumps use only the keys the file had (`to_json`).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from decimal import Decimal
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic.alias_generators import to_camel
+
+SCHEMA_DIR = Path(__file__).parent / "schema"
+
+
+class _File(BaseModel):
+    model_config = ConfigDict(
+        alias_generator=to_camel, validate_by_name=True, validate_by_alias=True, extra="forbid", frozen=True
+    )
+
+
+class Feature(_File):
+    name: str
+    detail: str
+    proof_shot: str
+    sources: list[str]
+
+
+class ProofPoint(_File):
+    claim: str
+    sources: list[str]
+
+
+class Findings(_File):
+    one_liner: str
+    audience: str
+    problem: str
+    features: list[Feature]
+    proof_points: list[ProofPoint]
+    tone: str
+
+
+class Story(_File):
+    core_promise: str = ""  # older storyboards have none
+    message: str
+    hook: str
+    arc: list[str]
+    cta: str
+    format: str
+    target_sec: int
+    style_notes: str
+
+
+class Scene(_File):
+    id: int
+    say: str
+    shows: str
+    proves: str
+    scene: str  # catalog scene type, or "new"
+    fit: str
+    new_scene_need: str
+    role: str = ""
+    footage: str = ""
+    screen: dict[str, JsonValue] | None = None  # on-screen content; its shape depends on the scene type
+    screen_key: str = ""
+
+
+class Storyboard(_File):
+    version: Literal[1] = 1  # files without a version are v1
+    project: str
+    drafted_by: str
+    findings: Findings
+    story: Story
+    scenes: list[Scene]
+    open_questions: list[str]
+
+
+class Gap(_File):
+    scene: int
+    need: str
+
+
+class Approval(_File):
+    """Written only when a person presses Approve. No agent-facing code path may create one."""
+
+    approved_at: str  # ISO 8601 from the browser's clock, kept as written so the file round-trips
+    hash: str  # storyboard_hash() of the approved storyboard
+    notes: str
+    warnings: int
+    gaps: list[Gap]
+    approved_by: Literal["human"] = "human"
+
+
+class Product(_File):
+    url: str
+    info: str
+
+
+class Project(_File):
+    slug: str
+    created_at: str
+    product: Product
+    idea: str
+    reference: str
+    look: str = ""
+    brand: str = ""
+    voice: str = ""
+    footage: str = ""
+    music: str = ""
+    stores: list[str] = []
+    avoid: list[str] = []
+    captions: bool = False
+
+
+class ProjectState(StrEnum):
+    """Where a project is in the studio flow. Transitions live in store.py (next change)."""
+
+    DRAFTING = "drafting"
+    IN_REVIEW = "in_review"
+    APPROVED = "approved"
+    BUILDING = "building"
+    BUILT = "built"
+    FAILED = "failed"
+
+
+M = TypeVar("M", bound=_File)
+
+SCHEMAS: dict[str, type[_File]] = {"project": Project, "storyboard": Storyboard, "approval": Approval}
+
+
+def load(model: type[M], path: Path) -> M:
+    return model.model_validate_json(path.read_text("utf8"))
+
+
+def to_json(model: _File) -> dict[str, Any]:
+    """The file's content: camelCase keys, and only the keys it was loaded or built with."""
+    return model.model_dump(mode="json", by_alias=True, exclude_unset=True)
+
+
+def _js_float(v: float) -> str:
+    """A float as JavaScript writes it (ECMAScript Number::toString).
+
+    2.0 -> "2", 1e21 -> "1e+21", 1e-5 -> "0.00001". Both languages print the shortest digits that round-trip;
+    only the layout differs, so this takes Python's digits and lays them out the JavaScript way.
+    """
+    if v == 0:
+        return "0"  # JSON.stringify(-0) is "0"
+    sign, digit_tuple, exp = Decimal(repr(v)).normalize().as_tuple()
+    assert isinstance(exp, int)  # finite: JSON has no NaN or Infinity
+    digits = "".join(map(str, digit_tuple))
+    k, n = len(digits), len(digits) + exp  # n: position of the decimal point
+    if k <= n <= 21:
+        text = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        text = f"{digits[:n]}.{digits[n:]}"
+    elif -6 < n <= 0:
+        text = "0." + "0" * -n + digits
+    else:
+        mantissa = digits[0] + (f".{digits[1:]}" if k > 1 else "")
+        text = f"{mantissa}e{'+' if n - 1 > 0 else '-'}{abs(n - 1)}"
+    return ("-" if sign else "") + text
+
+
+def _stable(v: Any) -> str:
+    """Same text as stable() in scripts/studio/storyboard.mjs: sorted keys, no spaces, JS escaping."""
+    if isinstance(v, list):
+        return "[" + ",".join(_stable(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{_stable(v[k])}" for k in sorted(v)) + "}"
+    if isinstance(v, float):
+        return _js_float(v)
+    # shortcut: ints above 2**53 would differ (JS reads them as floats); storyboards hold small numbers.
+    return json.dumps(v, ensure_ascii=False)
+
+
+def storyboard_hash(storyboard: Storyboard | dict[str, Any]) -> str:
+    """Content fingerprint, equal to storyboardHash() in Node: what approval.json's `hash` refers to."""
+    data = to_json(storyboard) if isinstance(storyboard, Storyboard) else storyboard
+    return hashlib.sha256(_stable(data).encode("utf8")).hexdigest()[:16]
+
+
+def json_schemas() -> dict[str, dict[str, Any]]:
+    return {f"{name}.v1.json": m.model_json_schema(by_alias=True) for name, m in SCHEMAS.items()}
+
+
+if (
+    __name__ == "__main__"
+):  # python -m studio_api.models: rewrite studio_api/schema/ after a deliberate change
+    SCHEMA_DIR.mkdir(exist_ok=True)
+    for file, schema in json_schemas().items():
+        (SCHEMA_DIR / file).write_text(json.dumps(schema, indent=2) + "\n", "utf8", newline="\n")
+        print(SCHEMA_DIR / file)

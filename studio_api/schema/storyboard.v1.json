@@ -1,0 +1,277 @@
+{
+  "$defs": {
+    "Feature": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "proofShot": {
+          "title": "Proofshot",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "detail",
+        "proofShot",
+        "sources"
+      ],
+      "title": "Feature",
+      "type": "object"
+    },
+    "Findings": {
+      "additionalProperties": false,
+      "properties": {
+        "oneLiner": {
+          "title": "Oneliner",
+          "type": "string"
+        },
+        "audience": {
+          "title": "Audience",
+          "type": "string"
+        },
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "$ref": "#/$defs/Feature"
+          },
+          "title": "Features",
+          "type": "array"
+        },
+        "proofPoints": {
+          "items": {
+            "$ref": "#/$defs/ProofPoint"
+          },
+          "title": "Proofpoints",
+          "type": "array"
+        },
+        "tone": {
+          "title": "Tone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "oneLiner",
+        "audience",
+        "problem",
+        "features",
+        "proofPoints",
+        "tone"
+      ],
+      "title": "Findings",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "ProofPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim",
+        "sources"
+      ],
+      "title": "ProofPoint",
+      "type": "object"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "say": {
+          "title": "Say",
+          "type": "string"
+        },
+        "shows": {
+          "title": "Shows",
+          "type": "string"
+        },
+        "proves": {
+          "title": "Proves",
+          "type": "string"
+        },
+        "scene": {
+          "title": "Scene",
+          "type": "string"
+        },
+        "fit": {
+          "title": "Fit",
+          "type": "string"
+        },
+        "newSceneNeed": {
+          "title": "Newsceneneed",
+          "type": "string"
+        },
+        "role": {
+          "default": "",
+          "title": "Role",
+          "type": "string"
+        },
+        "footage": {
+          "default": "",
+          "title": "Footage",
+          "type": "string"
+        },
+        "screen": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "$ref": "#/$defs/JsonValue"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Screen"
+        },
+        "screenKey": {
+          "default": "",
+          "title": "Screenkey",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "say",
+        "shows",
+        "proves",
+        "scene",
+        "fit",
+        "newSceneNeed"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "Story": {
+      "additionalProperties": false,
+      "properties": {
+        "corePromise": {
+          "default": "",
+          "title": "Corepromise",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "hook": {
+          "title": "Hook",
+          "type": "string"
+        },
+        "arc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Arc",
+          "type": "array"
+        },
+        "cta": {
+          "title": "Cta",
+          "type": "string"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "targetSec": {
+          "title": "Targetsec",
+          "type": "integer"
+        },
+        "styleNotes": {
+          "title": "Stylenotes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "hook",
+        "arc",
+        "cta",
+        "format",
+        "targetSec",
+        "styleNotes"
+      ],
+      "title": "Story",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "draftedBy": {
+      "title": "Draftedby",
+      "type": "string"
+    },
+    "findings": {
+      "$ref": "#/$defs/Findings"
+    },
+    "story": {
+      "$ref": "#/$defs/Story"
+    },
+    "scenes": {
+      "items": {
+        "$ref": "#/$defs/Scene"
+      },
+      "title": "Scenes",
+      "type": "array"
+    },
+    "openQuestions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Openquestions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project",
+    "draftedBy",
+    "findings",
+    "story",
+    "scenes",
+    "openQuestions"
+  ],
+  "title": "Storyboard",
+  "type": "object"
+}
