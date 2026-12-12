@@ -1,0 +1,25 @@
+# Same checks as CI, run on the files a commit touches. Setup: `uv tool install pre-commit && pre-commit install`.
+repos:
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier (src, scripts)
+        entry: npx prettier --check
+        language: system
+        files: ^(src/.*\.(ts|tsx)|scripts/.*\.mjs)$
+      - id: eslint
+        name: eslint (src, scripts)
+        entry: npx eslint
+        language: system
+        files: ^(src/.*\.(ts|tsx)|scripts/.*\.mjs)$
+      - id: ruff
+        name: ruff check + format (studio_api, tests)
+        entry: bash -c 'uv run --extra dev ruff check "$@" && uv run --extra dev ruff format --check "$@"' --
+        language: system
+        files: ^(studio_api|tests)/.*\.py$
+      - id: mypy
+        name: mypy --strict (studio_api)
+        entry: uv run --extra dev mypy
+        language: system
+        pass_filenames: false
+        files: ^studio_api/.*\.py$

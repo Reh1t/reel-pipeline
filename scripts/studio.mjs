@@ -323,7 +323,7 @@ async function main() {
     case "brand": {
       const slug = need(slugArg, "<slug>");
       loadProject(slug);
-      process.exit(runBrandKit(slug, process.argv.slice(4)));
+      return process.exit(runBrandKit(slug, process.argv.slice(4)));
     }
     case "draft": {
       const slug = need(slugArg, "<slug>");
@@ -383,10 +383,10 @@ async function main() {
       return;
     case "doctor": {
       const { ready } = await doctor({ model: args.model || "qwen3.5:9b" });
-      process.exit(ready ? 0 : 1);
+      return process.exit(ready ? 0 : 1);
     }
     case "qa":
-      process.exit(qa(need(slugArg, "<slug>")));
+      return process.exit(qa(need(slugArg, "<slug>")));
     default:
       if (cmd)
         console.error(`Unknown command "${cmd}".

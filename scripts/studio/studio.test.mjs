@@ -1427,3 +1427,16 @@ test("avoid list: whole phrases, any case; footage used once and described alone
   assert.ok(p.some((x) => /mentions F9/.test(x)));
   assert.ok(p.some((x) => /already shown in scene 1/.test(x)));
 });
+
+import { formatterFor } from "../dev/format-touched.mjs";
+
+test("format hook picks the formatter CI checks each file with", () => {
+  assert.equal(formatterFor("src/Root.tsx")[1][0], "prettier");
+  assert.equal(formatterFor("scripts/studio/review.mjs")[1][0], "prettier");
+  assert.deepEqual(formatterFor("studio_api/models.py")[1].slice(-2), [
+    "format",
+    "studio_api/models.py",
+  ]);
+  assert.equal(formatterFor("docs/plan.md"), null); // not checked by CI, so left alone
+  assert.equal(formatterFor("pipeline/voice.py"), null); // ruff only covers studio_api/ and tests/
+});

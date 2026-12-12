@@ -5,6 +5,7 @@ build/
 .venv/
 .venv-*/
 __pycache__/
+*.egg-info/
 *.pyc
 *.pyo
 
@@ -39,9 +40,12 @@ qa/golden/*
 !qa/golden/README.md
 
 
-# ---- Coding-agent files (the studio itself never needs them) ----------------
+# ---- Coding-agent files -------------------------------------------------------
+# Shared Claude Code workflow (commands, hooks) is tracked; personal settings, worktrees and links are not.
 .agents/
-.claude/
+.claude/*
+!.claude/commands/
+!.claude/settings.json
 skills-lock.json
 
 # ---- Real products' material stays local -------------------------------------

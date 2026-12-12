@@ -66,7 +66,6 @@ export function renderReview(slug) {
     : st.approvalStale
       ? `<span class="pill warn">Changed since approval: approve again</span>`
       : `<span class="pill">Draft, waiting for your approval</span>`;
-  const src = (id) => index.sources.find((s) => s.id === id);
 
   const sourcesHtml = index.sources
     .map(
