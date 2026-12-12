@@ -1016,7 +1016,7 @@ export async function composeScreens(
   const sbPath = path.join(dir, "storyboard.json");
   const sb = readJSON(sbPath);
   if (!sb) throw new Error("No storyboard yet.");
-  const project = loadProject(slug);
+  loadProject(slug); // throws if the project is missing
   const sources = loadSources(slug);
   const examples = sceneExamples();
   const facts = factsText(sb, sources);

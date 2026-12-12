@@ -1,0 +1,30 @@
+name: PR size
+
+# Small PRs stay reviewable by a person and an AI reviewer. Lockfiles and test fixtures don't count.
+on:
+  pull_request:
+
+permissions:
+  contents: read # checks only read the code
+
+jobs:
+  size:
+    name: Changed lines <= 500
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Count changed lines
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          n=$(git diff --numstat "$BASE"...HEAD -- . ':!package-lock.json' ':!*.lock' ':!tests/fixtures/**' \
+            | awk '$1 != "-" { s += $1 + $2 } END { print s + 0 }')
+          echo "Changed lines (excluding lockfiles and fixtures): $n"
+          if [ "$n" -gt 500 ]; then
+            echo "::error::This PR changes $n lines. Split it into PRs of 500 lines or fewer."
+            exit 1
+          fi

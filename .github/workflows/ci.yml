@@ -2,9 +2,11 @@ name: CI
 
 on:
   push:
-    branches: ["main", "master"]
-  pull_request:
-    branches: ["main", "master"]
+    branches: ["main"]
+  pull_request: # every PR, whatever branch it targets
+
+permissions:
+  contents: read # checks only read the code
 
 jobs:
   frontend:
@@ -71,3 +73,22 @@ jobs:
 
       - name: Voice take scoring self-checks
         run: python scripts/motion/vo_takes.py --check && python scripts/qa/prosody.py --check
+
+  studio-api:
+    name: studio_api (ruff, mypy --strict, pytest)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv (versions pinned by uv.lock)
+        uses: astral-sh/setup-uv@v6
+
+      - name: Ruff lint and format
+        run: uv run --locked --python 3.11 --extra dev ruff check studio_api tests && uv run --locked --extra dev ruff format --check studio_api tests
+
+      - name: Mypy (strict)
+        run: uv run --locked --extra dev mypy
+
+      - name: Pytest
+        run: uv run --locked --extra dev pytest
