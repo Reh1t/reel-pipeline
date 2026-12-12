@@ -20,14 +20,18 @@ render.
 ## See it
 
 <!--
-  Demo media: drop a short render here before launch (a fictional product, made with this repo):
+  Demo media (made with this repo):
     .github/media/demo.gif  (inline preview, keep it under ~10 MB)
     .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
-  Never use footage or frames from a reference video, and never a real brand you don't own.
+  Never use footage or frames from a reference video, and never show a brand without its owner's permission.
 -->
 <p align="center">
-  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="A launch video made by reel-pipeline" width="720"></a>
+  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>
 </p>
+
+<p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
+script, voice, animation, mix and QA. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
+The clips inside it are other films this repo made, shown with their owners' permission.</p>
 
 Three looks ship today:
 
@@ -41,6 +45,13 @@ The studio makes 16:9 videos. `--look metaphor` is the tuned path: the writer on
 and follows that look's rules. Without `--look`, it picks from the whole scene catalog, `cloud-os` scenes
 included. Reels are written by hand as a `video.json` (see
 [Lower level](#lower-level-hand-written-videojson)); the studio can only borrow a few reel scenes.
+
+**Directed films** (like the one above) are the second way to make a video, for the highest quality bar:
+a coding agent follows the [motion-director skill](./skills/motion-director/SKILL.md) and builds the film
+from the motion kit in `src/kit/motion` (kinetic type, rebuilt animated UI, camera, transitions, sound).
+Voice lines are recorded as several scored takes (`scripts/motion/vo.mjs`) and the film passes the same
+measured QA. Today each directed film is code in `src/motion/films/<slug>/`; making films from data
+instead of code is on the [roadmap](#roadmap).
 
 ---
 
@@ -272,6 +283,8 @@ Only record apps you own or have permission to show.
 scripts/studio.mjs                 the studio CLI (doctor, start, review, script, build, qa, ...)
 scripts/studio/                    research, draft (storyboard), copy edit, compose (on-screen text), preview, review page
 scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
+scripts/studio/config.mjs          shared studio defaults: writer model (STUDIO_MODEL overrides), review port
+studio_api/                        typed project state, audit log and API (Python; in progress)
 scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
 scripts/audio/                     score.py: music arranged to the story
 pipeline/                          voice.py (CLI; engines in voice_engines.py, word timing in voice_align.py), assets.py (ComfyUI FLUX/LTX, cached), sfx.py, clips.py
@@ -307,7 +320,8 @@ locally and the code is MIT.
 **Does anything leave my machine?** No product data, script, voice or image is sent to an AI service.
 The network is used only to: read the product pages you point it at (with your local Chrome/Edge), download
 a reference *link* if you give one instead of a file (yt-dlp), and download models and packages the first
-time. The review page listens on 127.0.0.1 only.
+time. The review page listens on 127.0.0.1 only and accepts changes only from the page it served
+(a per-run token, checked origin and host), so another website open in your browser can't approve for you.
 
 **What about model licenses?** The pipeline code is MIT, but the models you download keep their own
 licenses, and some differ by size or version. Check each before commercial use:
@@ -341,7 +355,10 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 ## Roadmap
 
 - [x] Studio MVP: research → storyboard → stills → approval → render → QA (v0.1.0)
-- [ ] Demo video in this README
+- [x] Demo video in this README
+- [x] CI on every pull request: lint, types, tests, Python checks, a 500-line PR limit
+- [ ] Typed studio API (FastAPI + MCP) with an audited event log, so agents can drive everything except approval
+- [ ] Directed films from data: one `film.json` per film and one renderer, written by a local model, no code per film
 - [ ] Linux and macOS verified end to end (`scripts/make.mjs`, ComfyUI paths)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
 - [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
@@ -353,7 +370,9 @@ Ideas and votes welcome in [issues](https://github.com/Reh1t/reel-pipeline/issue
 
 ## Contributing and licensing
 
-Bug reports, platform reports and new scenes are welcome: see [CONTRIBUTING.md](./CONTRIBUTING.md), the
+Bug reports, platform reports and new scenes are welcome. Every pull request runs the checks in
+[CI](./.github/workflows/ci.yml) and must stay under 500 changed lines; coding agents follow
+[CLAUDE.md](./CLAUDE.md) and [AGENTS.md](./AGENTS.md). See [CONTRIBUTING.md](./CONTRIBUTING.md), the
 [Code of Conduct](./CODE_OF_CONDUCT.md) and [SECURITY.md](./SECURITY.md). Credits for upstream skills and
 libraries are in [CREDITS.md](./CREDITS.md).
 
