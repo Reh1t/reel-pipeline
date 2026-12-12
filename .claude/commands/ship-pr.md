@@ -18,7 +18,8 @@ Ship issue #$ARGUMENTS as one small PR.
 10. Push and run `gh pr create` only after the user says so. Then comment `@coderabbitai review` on the PR
     (alone on its line: this repo has under 10 stars, so CodeRabbit does not start on its own).
 11. When CI, the Claude review and CodeRabbit have finished, read every comment
-    (`gh api repos/{owner}/{repo}/pulls/<n>/comments` and `.../issues/<n>/comments`). For each finding:
+    (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments`, `.../issues/<n>/comments` and `.../pulls/<n>/reviews`;
+    without `--paginate` only the first 30 come back). For each finding:
     - real: fix it in a new commit and reply with the commit;
     - wrong or out of scope: reply with the reason in one or two sentences (no silent dismissals).
     Then comment `@coderabbitai review` again for the new commits.
