@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit also reads CLAUDE.md and AGENTS.md as review rules; this file adds what they don't say.
+# Public repos under 10 stars get no automatic reviews: comment "@coderabbitai review" on the PR.
+language: en-US
+tone_instructions: "Plain, short sentences. Name the file and line, the concrete failure, and the smallest fix."
+
+reviews:
+  profile: assertive
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - ".*" # stacked PRs target other sprint branches, not only main
+  path_filters:
+    - "!**/*.lock"
+    - "!package-lock.json"
+    - "!.github/media/**"
+    - "!public/fonts/**"
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Hard rules for this repo:
+        - Nothing may write approval.json or call an approve endpoint on a person's behalf. Flag any code path,
+          tool or script that could approve without a human.
+        - Runtime stays local and $0: flag any cloud model, paid API or remote inference call.
+        - User outputs (renders, takes, projects under out/) are never deleted; new results get a version or timestamp.
+        - A value or helper defined twice should be merged into one place.
+    - path: "scripts/studio/review.mjs"
+      instructions: |
+        Local review server. Every write must keep the Host/Origin/Content-Type/token checks in writeRefusal and the
+        body size limit. Flag any new endpoint that skips them.
+    - path: "studio_api/**/*.py"
+      instructions: |
+        Typed core (Pydantic, mypy --strict). Flag Any, unchecked casts, untyped dicts crossing module boundaries,
+        state changes that are not recorded as events, and missing tests for new branches.
+    - path: "scripts/**/*.mjs"
+      instructions: |
+        Node CLIs. Flag swallowed errors that could lose user data, non-atomic writes of project JSON (use writeJSON),
+        and model output parsed without extractJson.
+    - path: "src/**/*.{ts,tsx}"
+      instructions: |
+        Remotion code. Animation must be driven by useCurrentFrame/props only (no Date, Math.random or effects that
+        mutate during render). Flag text that can overflow its box.
+    - path: "**/*.test.mjs"
+      instructions: "Each test must be able to fail: flag tests whose assertions pass no matter what the code does."
+    - path: ".github/workflows/**"
+      instructions: "Workflows must declare least-privilege permissions and pin third-party actions to a major version or SHA."
+  tools:
+    eslint:
+      enabled: true
+    ruff:
+      enabled: true
+    actionlint:
+      enabled: true
+    shellcheck:
+      enabled: true
+    gitleaks:
+      enabled: true
+    markdownlint:
+      enabled: false # prose style is not worth review noise here
+
+chat:
+  auto_reply: true

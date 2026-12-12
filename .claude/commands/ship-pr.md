@@ -12,6 +12,14 @@ Ship issue #$ARGUMENTS as one small PR.
 5. Make the smallest change that passes. Merge duplicates you touch instead of adding another copy.
 6. Run `/verify`. Fix everything it reports.
 7. Review your own diff for bugs and for code that does not need to exist; fix what you find.
-8. Commit with a plain message (what and why). Show the user the diff summary and a PR body:
-   what, why, not included, how verified (5-10 lines, no hype).
-9. Push and run `gh pr create` only after the user says so.
+8. Commit with a plain message (what and why). If the CodeRabbit CLI is installed and signed in, run
+   `coderabbit review --agent --committed --base main` and handle each finding as in step 11.
+9. Show the user the diff summary and a PR body: what, why, not included, how verified (5-10 lines, no hype).
+10. Push and run `gh pr create` only after the user says so. Then comment `@coderabbitai review` on the PR
+    (alone on its line: this repo has under 10 stars, so CodeRabbit does not start on its own).
+11. When CI, the Claude review and CodeRabbit have finished, read every comment
+    (`gh api repos/{owner}/{repo}/pulls/<n>/comments` and `.../issues/<n>/comments`). For each finding:
+    - real: fix it in a new commit and reply with the commit;
+    - wrong or out of scope: reply with the reason in one or two sentences (no silent dismissals).
+    Then comment `@coderabbitai review` again for the new commits.
+12. Merge only when the user has said to, CI is green and no finding is left unanswered.
