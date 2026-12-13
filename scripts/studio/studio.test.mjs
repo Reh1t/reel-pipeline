@@ -1572,4 +1572,7 @@ test("check.mjs lists spoken numbers the research doesn't contain", () => {
   assert.deepEqual(check(sb).unsourced, [
     { scene: sb.scenes[0].id, text: "73" },
   ]);
+  const facts = check(sb);
+  assert.deepEqual(facts.words[0], { scene: sb.scenes[0].id, n: 11 });
+  assert.ok(facts.est_sec > 0);
 });

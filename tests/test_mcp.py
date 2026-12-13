@@ -16,7 +16,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
 P = "tally-demo"
 TOOLS = {
     "list_projects", "get_storyboard", "edit_scene", "check_renderable", "request_approval",
-    "start_build", "get_build_status", "cancel_build", "get_qa_report", "get_audit_log",
+    "start_build", "get_build_status", "cancel_build", "get_qa_report", "get_audit_log", "explain_policy",
 }  # fmt: skip
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="the storyboard checks run in node")

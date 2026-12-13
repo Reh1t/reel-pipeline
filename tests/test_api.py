@@ -67,6 +67,7 @@ def test_errors_are_problem_json(api: tuple[TestClient, Service]) -> None:
     r = client.post(f"/api/projects/{P}/scenes/1", json={"changes": {"say": "Tally saves 73 hours a year."}})
     assert r.status_code == 422 and r.json()["code"] == "UNSOURCED_CLAIM" and r.json()["detail"]
     assert client.get("/api/projects/nope").json()["code"] == "NOT_FOUND"
+    assert client.get(f"/api/projects/{P}/policy").json()["policy_version"] >= 1
     assert client.post("/api/projects/D:demo/request-approval").status_code in (400, 404)
 
 

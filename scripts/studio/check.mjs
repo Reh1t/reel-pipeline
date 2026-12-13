@@ -1,11 +1,12 @@
 /**
  * The storyboard checks, for callers in other languages (studio_api): one rule, one place.
  *   node scripts/studio/check.mjs <slug> [--renderable] < storyboard.json
- * Prints {errors, warnings, gaps, unsourced: [{scene, text}], blockers} as JSON.
+ * Prints {errors, warnings, gaps, unsourced: [{scene, text}], blockers, est_sec, words: [{scene, n}]} as JSON.
  */
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { checkRenderable } from "./compose.mjs";
+import { narrationSec, words } from "./copy.mjs";
 import { loadReference, loadSources } from "./project.mjs";
 import {
   checkStoryboard,
@@ -31,7 +32,21 @@ export function checkAll(slug, sb, { renderable = false } = {}) {
   const blockers = renderable
     ? checkRenderable(slug, sb, { sources }).blockers
     : [];
-  return { errors, warnings, gaps, unsourced, blockers };
+  // Facts the policy rules (studio_api/policy.py) judge, counted the way the copy budget counts them.
+  const est_sec = narrationSec(sb);
+  const counts = (sb.scenes || []).map((s) => ({
+    scene: s.id,
+    n: words(s.say),
+  }));
+  return {
+    errors,
+    warnings,
+    gaps,
+    unsourced,
+    blockers,
+    est_sec,
+    words: counts,
+  };
 }
 
 if (

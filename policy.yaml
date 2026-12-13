@@ -1,0 +1,26 @@
+# The studio's guardrails. The API checks them on every edit, approval request and build, and logs each
+# verdict with policy_version. Raise the version on every change: past events keep the version they ran under.
+# Rule ids are fixed (studio_api/policy.py RULES); severity, messages, brands and limits are yours to set.
+policy_version: 1
+rules:
+  - id: claims.must_cite_research
+    severity: block
+    message: Every spoken number must appear in the project's research.
+  - id: claims.forbidden_phrases
+    severity: block
+    message: This brand may not make that claim.
+    brands:
+      glow: [never leaves, accurate, diagnose, guaranteed]
+  - id: brand.palette
+    severity: block
+    message: That colour is off-brand.
+    brands:
+      nollaframe: [blue, yellow, orange, brown, red]
+  - id: length.max_seconds
+    severity: warn
+    message: Social cuts land better under a minute.
+    max: 60
+  - id: scene.max_words
+    severity: warn
+    message: One scene's voice line is too long to read on screen.
+    max: 30

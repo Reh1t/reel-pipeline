@@ -110,6 +110,10 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
     def cancel_build(slug: str, run_id: str, request: Request) -> dict[str, Any]:
         return service.cancel_build(slug, run_id, actor_of(request), "http")
 
+    @app.get("/api/projects/{slug}/policy")
+    def explain_policy(slug: str) -> dict[str, Any]:
+        return service.explain_policy(slug)
+
     @app.get("/api/projects/{slug}/qa")
     def qa_report(slug: str) -> dict[str, Any]:
         return service.get_qa_report(slug)
