@@ -1,11 +1,11 @@
 /**
  * Step 4 — the approval page: what we found, the story, the storyboard, and the checks.
- * Served on 127.0.0.1 only. Edits save to storyboard.json; "Approve" writes approval.json with
- * the storyboard's hash; "Request changes" saves feedback.json and has the writer revise.
+ * Served on 127.0.0.1 only. Edits save to storyboard.json; "Approve" opens the studio API's approve page
+ * (it writes approval.json); "Request changes" saves feedback.json and has the writer revise.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { REVIEW_PORT } from "./config.mjs";
+import { REVIEW_PORT, approveUrl } from "./config.mjs";
 import http from "node:http";
 import path from "node:path";
 import { checkRenderable, composeScreens, screenLeaves } from "./compose.mjs";
@@ -322,8 +322,8 @@ async function previews() {
   catch (e) { msg("Previews failed: " + e.message); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 async function approve() {
-  try { await post("/api/storyboard", collect()); await post("/api/approve", { notes: document.getElementById("notes").value }); location.reload(); }
-  catch (e) { msg("Not approved: " + e.message); }
+  try { await post("/api/storyboard", collect()); window.open(${JSON.stringify(approveUrl(slug))}, "_blank"); msg("Saved. Approve on the page that just opened (the studio API must be running: python -m studio_api.app)."); }
+  catch (e) { msg("Not saved: " + e.message); }
 }
 async function requestChanges(catalogOnly) {
   let notes = document.getElementById("notes").value.trim();
@@ -437,28 +437,12 @@ export function serveReview(
         writeJSON(sbPath, sb);
         return send(res, 200, { ok: true, hash: storyboardHash(sb) });
       }
-      if (req.method === "POST" && url.pathname === "/api/approve") {
-        const { notes = "" } = await readBody(req);
-        const sb = readJSON(sbPath);
-        const sources = loadSources(slug);
-        const check = checkStoryboard(sb, sources, loadReference(slug));
-        const ren = checkRenderable(slug, sb, { sources });
-        const n = check.errors.length + ren.blockers.length;
-        if (n)
-          return send(res, 400, {
-            error: `fix ${n} problem(s) first (see "Must fix")`,
-          });
-        const approval = {
-          approvedAt: new Date().toISOString(),
-          hash: storyboardHash(sb),
-          notes,
-          warnings: check.warnings.length,
-          gaps: check.gaps,
-        };
-        writeJSON(path.join(dir, "approval.json"), approval);
-        log(`[review] Approved ${slug} (storyboard ${approval.hash})`);
-        return send(res, 200, approval);
-      }
+      if (req.method === "POST" && url.pathname === "/api/approve")
+        // One writer of approval.json: the studio API, which logs who approved (python -m studio_api.app).
+        return send(res, 410, {
+          error: "Approve on the studio API's approve page",
+          url: approveUrl(slug),
+        });
       if (req.method === "POST" && url.pathname === "/api/compose") {
         const { only = null } = await readBody(req);
         const r = await composeScreens(slug, {
