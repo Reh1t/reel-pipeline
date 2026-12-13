@@ -1,0 +1,100 @@
+"""MCP server: the studio's tools for an agent such as Claude Code, over stdio.
+
+    uv run python -m studio_api.mcp_server      # .mcp.json starts it for Claude Code
+
+Every tool acts as actor="agent" on surface "mcp". There is no approve tool, on purpose: the agent asks for
+approval (request_approval) and a person approves on the page it links to, served by `python -m
+studio_api.app`. Errors come back as ToolError "<CODE>: message", with the same codes as the HTTP API.
+shortcut: a build started here runs in this server's process (studio_api/jobs.py); if the MCP session ends
+mid-build, the project stays "building" until cancel_build. Fine for one person and one agent.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, TypeVar
+
+from fastmcp import FastMCP
+from fastmcp.exceptions import ToolError
+from pydantic import JsonValue
+
+from studio_api.service import Service, projects_dir, studio_error
+from studio_api.store import IllegalTransition, Refused
+
+T = TypeVar("T")
+INSTRUCTIONS = """NollaFrame studio: launch videos from research, a storyboard and a build.
+Flow: get_storyboard -> edit_scene -> check_renderable -> request_approval -> (a person approves on the
+approve page) -> start_build -> get_build_status -> get_qa_report. You cannot approve: hand the approve_url
+to the person. Spoken numbers must come from the project's research, or edit_scene refuses them."""
+
+
+def create_server(service: Service) -> FastMCP:
+    mcp = FastMCP("nollaframe", instructions=INSTRUCTIONS)
+
+    def call(fn: Callable[..., T], *args: Any) -> T:
+        try:
+            return fn(*args)
+        except (Refused, IllegalTransition, ValueError) as exc:
+            err = studio_error(exc)
+            raise ToolError(f"{err.code}: {err.message}") from exc
+
+    @mcp.tool
+    def list_projects() -> list[dict[str, str]]:
+        """Every project with a storyboard, and its state (drafting, in_review, approved, building, ...)."""
+        return call(service.list_projects)
+
+    @mcp.tool
+    def get_storyboard(slug: str) -> dict[str, Any]:
+        """The storyboard (scenes: id, say, shows, ...), its hash and the project's state."""
+        return call(service.get_storyboard, slug)
+
+    @mcp.tool
+    def edit_scene(slug: str, scene_id: int, changes: dict[str, JsonValue]) -> dict[str, Any]:
+        """Change fields of one scene, e.g. {"say": "..."}. A spoken number the research doesn't contain is
+        refused (UNSOURCED_CLAIM). Editing an approved storyboard sends it back to review."""
+        return call(service.edit_scene, slug, scene_id, changes, "agent", "mcp")
+
+    @mcp.tool
+    def check_renderable(slug: str) -> dict[str, Any]:
+        """What blocks approval (errors, blockers) and what only warns."""
+        return call(service.check, slug)
+
+    @mcp.tool
+    def request_approval(slug: str) -> dict[str, str]:
+        """Hand the storyboard to a person for approval. Give them the returned approve_url."""
+        return call(service.request_approval, slug, "agent", "mcp")
+
+    @mcp.tool
+    def start_build(slug: str, idempotency_key: str) -> dict[str, Any]:
+        """Build the approved storyboard (voice, images, music, render, QA). A reused key returns its run."""
+        return call(service.start_build, slug, idempotency_key, "agent", "mcp")
+
+    @mcp.tool
+    def get_build_status(slug: str, run_id: str | None = None) -> dict[str, Any]:
+        """A build's stages, result and last output lines (the latest build if run_id is omitted)."""
+        return call(service.get_build_status, slug, run_id)
+
+    @mcp.tool
+    def cancel_build(slug: str, run_id: str) -> dict[str, Any]:
+        """Stop a running build."""
+        return call(service.cancel_build, slug, run_id, "agent", "mcp")
+
+    @mcp.tool
+    def get_qa_report(slug: str) -> dict[str, Any]:
+        """The measured QA report of the last build: what passed, warned or failed."""
+        return call(service.get_qa_report, slug)
+
+    @mcp.tool
+    def get_audit_log(slug: str) -> dict[str, Any]:
+        """Every command on the project, accepted or refused, and whether the hash chain is intact."""
+        return call(service.get_events, slug)
+
+    return mcp
+
+
+def main() -> None:
+    create_server(Service(projects_dir())).run()
+
+
+if __name__ == "__main__":
+    main()
