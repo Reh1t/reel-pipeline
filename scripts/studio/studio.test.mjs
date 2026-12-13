@@ -1501,6 +1501,8 @@ test("review server refuses writes that did not come from its own page", async (
   try {
     // Control: the page's own request passes the guard and reaches routing.
     assert.equal(await post(good, "/api/no-such-route"), 404);
+    // Approval moved to the studio API: this server no longer writes approval.json.
+    assert.equal(await post(good), 410);
     // A form on another site posts text/plain with its own Origin and no token.
     assert.equal(await post({ ...good, "content-type": "text/plain" }), 403);
     assert.equal(await post({ ...good, origin: "https://evil.example" }), 403);
