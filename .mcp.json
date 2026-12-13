@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "nollaframe": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "studio_api.mcp_server"]
+    }
+  }
+}

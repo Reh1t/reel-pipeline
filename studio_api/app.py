@@ -13,9 +13,7 @@ from __future__ import annotations
 
 import html
 import json
-import os
 import secrets
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -23,7 +21,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, JsonValue
 
-from studio_api.service import API_PORT, ROOT, Service, studio_error
+from studio_api.service import API_PORT, Service, projects_dir, studio_error
 from studio_api.store import Actor, IllegalTransition, Refused
 
 
@@ -156,7 +154,7 @@ async function approve() {{
 def main() -> None:
     import uvicorn
 
-    projects = Path(os.environ.get("STUDIO_PROJECTS_DIR") or ROOT / "out" / "projects")
+    projects = projects_dir()
     print(f"Studio API on http://127.0.0.1:{API_PORT} (approve pages: /approve/<slug>); projects: {projects}")
     uvicorn.run(create_app(Service(projects), secrets.token_hex(16)), host="127.0.0.1", port=API_PORT)
 

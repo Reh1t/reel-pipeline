@@ -64,6 +64,11 @@ def _approved_hash(approval: Path) -> str | None:
     return load(Approval, approval).hash if approval.exists() else None
 
 
+def projects_dir() -> Path:
+    """Where projects live: STUDIO_PROJECTS_DIR, else out/projects (the same rule as scripts/studio)."""
+    return Path(os.environ.get("STUDIO_PROJECTS_DIR") or ROOT / "out" / "projects")
+
+
 def approve_url(slug: str) -> str:
     return f"http://127.0.0.1:{API_PORT}/approve/{slug}"
 
