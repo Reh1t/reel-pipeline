@@ -1,0 +1,222 @@
+"""The studio's commands and queries: the only place its rules run. HTTP and MCP surfaces call this.
+
+Storyboard checks stay in Node (scripts/studio/check.mjs) so each rule lives in one place; this module adds
+what the API needs on top: who did it, the state machine, the audit log, and one writer of approval.json.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, JsonValue, ValidationError
+
+from studio_api.models import Approval, Gap, ProjectState, Storyboard, load, storyboard_hash, to_json
+from studio_api.store import SLUG, Actor, IllegalTransition, Refused, Store, Surface
+
+ROOT = Path(__file__).parents[1]
+CHECK = ROOT / "scripts" / "studio" / "check.mjs"
+API_PORT = 4318  # keep equal to API_PORT in scripts/studio/config.mjs
+
+
+class StudioError(Refused):
+    """An expected failure with a stable code; surfaces turn it into problem JSON or a tool error."""
+
+    def __init__(self, code: str, status: int, message: str, detail: JsonValue = None) -> None:
+        super().__init__(f"{code}: {message}")
+        self.code, self.status, self.message, self.detail = code, status, message, detail
+
+
+def studio_error(exc: Exception) -> StudioError:
+    """Map any failure a command can raise to one StudioError."""
+    if isinstance(exc, StudioError):
+        return exc
+    if isinstance(exc, IllegalTransition):
+        forbidden = " may not " in exc.event.reason
+        code, status = ("FORBIDDEN", 403) if forbidden else ("ILLEGAL_TRANSITION", 409)
+        return StudioError(code, status, exc.event.reason)
+    if isinstance(exc, ValueError):  # a bad slug from the store
+        return StudioError("INVALID", 400, str(exc))
+    raise exc
+
+
+class Unsourced(BaseModel):
+    scene: int
+    text: str
+
+
+class CheckResult(BaseModel):
+    """What scripts/studio/check.mjs prints; validated so a change on the Node side fails loudly here."""
+
+    errors: list[str]
+    warnings: list[str]
+    gaps: list[Gap]
+    unsourced: list[Unsourced]
+    blockers: list[str]
+
+
+def approve_url(slug: str) -> str:
+    return f"http://127.0.0.1:{API_PORT}/approve/{slug}"
+
+
+def _write_json(path: Path, data: Any) -> None:
+    """Same as writeJSON in scripts/studio/project.mjs: temp file, then rename (never half-written)."""
+    tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", "utf8", newline="\n")
+    os.replace(tmp, path)
+
+
+class Service:
+    def __init__(self, projects_dir: Path, node: str = "node") -> None:
+        self.root = projects_dir.resolve()  # Node runs from the repo root, so pass it an absolute path
+        self.store = Store(self.root)
+        self.node = node
+
+    def _storyboard_path(self, slug: str) -> Path:
+        path = self.store.events_path(slug).parent / "storyboard.json"  # events_path validates the slug
+        if not path.exists():
+            raise StudioError("NOT_FOUND", 404, f"no storyboard for project {slug!r}")
+        return path
+
+    def _run_check(self, slug: str, data: dict[str, Any], renderable: bool) -> CheckResult:
+        r = subprocess.run(
+            [self.node, str(CHECK), slug, *(["--renderable"] if renderable else [])],
+            input=json.dumps(data),
+            capture_output=True,
+            text=True,
+            encoding="utf8",
+            env={**os.environ, "STUDIO_PROJECTS_DIR": str(self.root)},
+            cwd=ROOT,
+            timeout=300,
+        )
+        if r.returncode:
+            raise StudioError("CHECK_FAILED", 500, "the storyboard check crashed", r.stderr[-2000:])
+        return CheckResult.model_validate_json(r.stdout)
+
+    def _sync(self, slug: str) -> None:
+        """The review page still saves storyboard.json itself: if that changed an approved storyboard, log it
+        and send it back to review, so the state never says "approved" for content nobody approved."""
+        if self.store.state(slug) != ProjectState.APPROVED:
+            return
+        approval = self._storyboard_path(slug).parent / "approval.json"
+        approved = json.loads(approval.read_text("utf8")).get("hash") if approval.exists() else None
+        current = storyboard_hash(load(Storyboard, self._storyboard_path(slug)))
+        if approved != current:
+            payload: dict[str, JsonValue] = {
+                "source": "storyboard.json changed outside the API",
+                "hash": current,
+            }
+            self.store.apply(slug, "edit_storyboard", "system", "cli", payload)
+
+    # queries
+
+    def list_projects(self) -> list[dict[str, str]]:
+        if not self.root.exists():
+            return []
+        return [
+            {"slug": d.name, "state": self.store.state(d.name).value}
+            for d in sorted(self.root.iterdir())
+            if SLUG.fullmatch(d.name) and (d / "storyboard.json").exists()
+        ]
+
+    def get_storyboard(self, slug: str) -> dict[str, Any]:
+        self._sync(slug)
+        sb = load(Storyboard, self._storyboard_path(slug))
+        state = self.store.state(slug).value
+        return {"slug": slug, "state": state, "hash": storyboard_hash(sb), "storyboard": to_json(sb)}
+
+    def check(self, slug: str) -> dict[str, Any]:
+        """Everything that blocks approval (errors, blockers) and what only warns."""
+        sb = load(Storyboard, self._storyboard_path(slug))
+        return self._run_check(slug, to_json(sb), renderable=True).model_dump(mode="json")
+
+    def get_events(self, slug: str) -> dict[str, Any]:
+        events = [e.model_dump(mode="json") for e in self.store.events(slug)]
+        try:
+            self.store.verify_chain(slug)
+            chain_ok = True
+        except Exception:
+            chain_ok = False
+        return {"events": events, "chain_ok": chain_ok}
+
+    # commands
+
+    def edit_scene(
+        self, slug: str, scene_id: int, changes: dict[str, JsonValue], actor: Actor, surface: Surface
+    ) -> dict[str, Any]:
+        """Change fields of one scene. A spoken number the research doesn't contain is refused."""
+        path = self._storyboard_path(slug)
+        self._sync(slug)
+        drafting = self.store.state(slug) == ProjectState.DRAFTING
+        done: dict[str, str] = {}
+        payload: dict[str, JsonValue] = {"scene": scene_id, "changes": changes}
+
+        def effect() -> object:
+            data = to_json(load(Storyboard, path))
+            scene = next((s for s in data["scenes"] if s["id"] == scene_id), None)
+            if scene is None:
+                raise StudioError("NOT_FOUND", 404, f"no scene {scene_id} in {slug!r}")
+            if "id" in changes:
+                raise StudioError("INVALID", 400, "a scene's id can't be changed")
+            payload["before"] = {k: scene.get(k) for k in changes}  # the log keeps what an edit replaced
+            scene.update(changes)
+            try:
+                sb = Storyboard.model_validate(data)
+            except ValidationError as exc:
+                raise StudioError("INVALID", 400, "the edited scene isn't valid", str(exc)) from exc
+            unsourced = [u for u in self._run_check(slug, data, False).unsourced if u.scene == scene_id]
+            if unsourced:
+                said = ", ".join(u.text for u in unsourced)
+                msg = f"scene {scene_id} says {said}, but no research source contains it"
+                raise StudioError("UNSOURCED_CLAIM", 422, msg, [u.model_dump() for u in unsourced])
+            done["hash"] = storyboard_hash(sb)
+            return lambda: _write_json(path, to_json(sb))
+
+        command = "edit_draft" if drafting else "edit_storyboard"  # an edit after review voids the approval
+        self.store.apply(slug, command, actor, surface, payload, effect=effect)
+        return {"state": self.store.state(slug).value, "hash": done["hash"]}
+
+    def request_approval(self, slug: str, actor: Actor, surface: Surface) -> dict[str, str]:
+        """Hand the storyboard to a person. Only they can approve, on the page at approve_url."""
+        self._storyboard_path(slug)
+        self._sync(slug)
+        self.store.apply(slug, "submit_for_review", actor, surface)
+        return {"state": self.store.state(slug).value, "approve_url": approve_url(slug)}
+
+    def approve(
+        self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface
+    ) -> dict[str, Any]:
+        """Approve the storyboard the person saw (`seen_hash`); refused if it changed since.
+
+        The store refuses anyone but a human before this runs; then approval.json is written.
+        """
+        path = self._storyboard_path(slug)
+        self._sync(slug)
+        written: dict[str, Any] = {}
+        payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
+
+        def effect() -> object:
+            sb = load(Storyboard, path)
+            if storyboard_hash(sb) != seen_hash:
+                raise StudioError("STALE", 409, "the storyboard changed since the page was opened; reload it")
+            c = self._run_check(slug, to_json(sb), renderable=True)
+            problems: list[JsonValue] = [*c.errors, *c.blockers]
+            if problems:
+                raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
+            approval = Approval(
+                approved_at=datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                hash=storyboard_hash(sb),
+                notes=notes,
+                warnings=len(c.warnings),
+                gaps=c.gaps,
+                approved_by="human",
+            )
+            written.update(to_json(approval))
+            return lambda: _write_json(path.parent / "approval.json", written)
+
+        self.store.apply(slug, "approve", actor, surface, payload, effect=effect)
+        return written
