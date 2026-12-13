@@ -81,6 +81,11 @@ def create_server(service: Service) -> FastMCP:
         return call(service.cancel_build, slug, run_id, "agent", "mcp")
 
     @mcp.tool
+    def explain_policy(slug: str) -> dict[str, Any]:
+        """Each policy rule's verdict on the storyboard (pass, warn or block) and the policy version."""
+        return call(service.explain_policy, slug)
+
+    @mcp.tool
     def get_qa_report(slug: str) -> dict[str, Any]:
         """The measured QA report of the last build: what passed, warned or failed."""
         return call(service.get_qa_report, slug)

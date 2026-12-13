@@ -80,9 +80,15 @@ class Jobs:
             return [run_id for run_id, p in self._procs.items() if p.poll() is None]
 
     def start(
-        self, slug: str, key: str, actor: Actor, surface: Surface, check: Callable[[], None]
+        self,
+        slug: str,
+        key: str,
+        actor: Actor,
+        surface: Surface,
+        check: Callable[[dict[str, JsonValue]], None],
     ) -> BuildRun:
-        """Start a build, or return the run this key already started. `check` refuses unapproved work."""
+        """Start a build, or return the run this key already started. `check` refuses unapproved work and
+        may add to the start_build event's payload."""
         with self._lock:
             done = next((r for r in self.runs(slug) if r.idempotency_key == key), None)
             if done is not None:
@@ -93,7 +99,7 @@ class Jobs:
             )  # fmt: skip
 
             payload: dict[str, JsonValue] = {"run_id": run.run_id, "key": key}
-            self.store.apply(slug, "start_build", actor, surface, payload, effect=check)
+            self.store.apply(slug, "start_build", actor, surface, payload, effect=lambda: check(payload))
             self._spawn(slug, run)  # after the event, outside the store lock: a failed launch is logged too
             return run
 

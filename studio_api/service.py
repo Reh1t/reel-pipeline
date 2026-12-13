@@ -17,6 +17,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from studio_api.jobs import Command, Jobs
 from studio_api.models import Approval, Gap, ProjectState, Storyboard, load, storyboard_hash, to_json
+from studio_api.policy import Verdict, evaluate, load_policy
 from studio_api.store import SLUG, Actor, IllegalTransition, Refused, Store, Surface
 
 ROOT = Path(__file__).parents[1]
@@ -50,6 +51,11 @@ class Unsourced(BaseModel):
     text: str
 
 
+class WordCount(BaseModel):
+    scene: int
+    n: int
+
+
 class CheckResult(BaseModel):
     """What scripts/studio/check.mjs prints; validated so a change on the Node side fails loudly here."""
 
@@ -58,6 +64,8 @@ class CheckResult(BaseModel):
     gaps: list[Gap]
     unsourced: list[Unsourced]
     blockers: list[str]
+    est_sec: float  # estimated narration length
+    words: list[WordCount]  # spoken words per scene
 
 
 def _approved_hash(approval: Path) -> str | None:
@@ -87,12 +95,37 @@ class Service:
         node: str = "node",
         build_command: Command | None = None,
         timeout: float = 3 * 3600,
+        policy_path: Path = ROOT / "policy.yaml",
     ) -> None:
         self.root = projects_dir.resolve()  # Node runs from the repo root, so pass it an absolute path
         self.store = Store(self.root)
         self.node = node
         build = build_command or (lambda slug: [node, str(ROOT / "scripts" / "studio.mjs"), "build", slug])
         self.jobs = Jobs(self.store, build, timeout)
+        self.policy_path = policy_path
+
+    def _judge(self, slug: str, data: dict[str, Any]) -> tuple[int, list[Verdict]]:
+        """The policy's verdicts on a storyboard. policy.yaml is read each call: edits apply at once."""
+        policy = load_policy(self.policy_path)
+        project = self._storyboard_path(slug).parent / "project.json"
+        brand = str(json.loads(project.read_text("utf8")).get("brand", "")) if project.exists() else ""
+        check = self._run_check(slug, data, renderable=False)
+        return policy.policy_version, evaluate(policy, Storyboard.model_validate(data), brand, check)
+
+    def _enforce(
+        self, slug: str, data: dict[str, Any], payload: dict[str, JsonValue], scene: int | None = None
+    ) -> None:
+        """Log every warning and block on the event (with the policy version), then refuse on a block.
+        With `scene`, only that scene and whole-storyboard rules count (an edit answers for its own scene)."""
+        version, verdicts = self._judge(slug, data)
+        noted = [v for v in verdicts if v.verdict != "pass" and (scene is None or v.scene in (None, scene))]
+        payload["policy"] = {"version": version, "verdicts": [v.model_dump() for v in noted]}
+        blocks = [v for v in noted if v.verdict == "block"]
+        if blocks:
+            unsourced = all(v.rule_id == "claims.must_cite_research" for v in blocks)
+            code = "UNSOURCED_CLAIM" if unsourced else "POLICY_BLOCK"
+            msg = "; ".join(f"{v.subject}: {v.detail} ({v.rule_id})" for v in blocks)
+            raise StudioError(code, 422, msg, [v.model_dump() for v in blocks])
 
     def _storyboard_path(self, slug: str) -> Path:
         path = self.store.events_path(slug).parent / "storyboard.json"  # events_path validates the slug
@@ -190,11 +223,7 @@ class Service:
                 sb = Storyboard.model_validate(data)
             except ValidationError as exc:
                 raise StudioError("INVALID", 400, "the edited scene isn't valid", str(exc)) from exc
-            unsourced = [u for u in self._run_check(slug, data, False).unsourced if u.scene == scene_id]
-            if unsourced:
-                said = ", ".join(u.text for u in unsourced)
-                msg = f"scene {scene_id} says {said}, but no research source contains it"
-                raise StudioError("UNSOURCED_CLAIM", 422, msg, [u.model_dump() for u in unsourced])
+            self._enforce(slug, data, payload, scene=scene_id)
             # The review page saves storyboard.json without the store lock; refuse rather than overwrite a
             # save made during the check. A few ms remain between this read and the write.
             if path.read_bytes() != snapshot:
@@ -208,9 +237,11 @@ class Service:
 
     def request_approval(self, slug: str, actor: Actor, surface: Surface) -> dict[str, str]:
         """Hand the storyboard to a person. Only they can approve, on the page at approve_url."""
-        self._storyboard_path(slug)
+        path = self._storyboard_path(slug)
         self._sync(slug)
-        self.store.apply(slug, "submit_for_review", actor, surface)
+        payload: dict[str, JsonValue] = {}
+        effect = lambda: self._enforce(slug, to_json(load(Storyboard, path)), payload)  # noqa: E731
+        self.store.apply(slug, "submit_for_review", actor, surface, payload, effect=effect)
         return {"state": self.store.state(slug).value, "approve_url": approve_url(slug)}
 
     def approve(
@@ -254,14 +285,14 @@ class Service:
         path = self._storyboard_path(slug)
         self._sync(slug)
 
-        def approved() -> None:  # under the project lock, so an edit can't slip in between check and start
+        def approved(payload: dict[str, JsonValue]) -> None:  # under the project lock: no edit slips in
             approval = path.parent / "approval.json"
-            if not approval.exists() or load(Approval, approval).hash != storyboard_hash(
-                load(Storyboard, path)
-            ):
+            sb = load(Storyboard, path)
+            if not approval.exists() or load(Approval, approval).hash != storyboard_hash(sb):
                 raise StudioError(
                     "NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug)
                 )
+            self._enforce(slug, to_json(sb), payload)  # the policy may have changed since the approval
 
         return to_json(self.jobs.start(slug, key, actor, surface, approved))
 
@@ -276,6 +307,11 @@ class Service:
     def cancel_build(self, slug: str, run_id: str, actor: Actor, surface: Surface) -> dict[str, Any]:
         self.jobs.cancel(slug, run_id, actor, surface)
         return self.get_build_status(slug, run_id)
+
+    def explain_policy(self, slug: str) -> dict[str, Any]:
+        """Every rule's verdict on the current storyboard, passes included, and the policy version."""
+        version, verdicts = self._judge(slug, to_json(load(Storyboard, self._storyboard_path(slug))))
+        return {"policy_version": version, "verdicts": [v.model_dump() for v in verdicts]}
 
     def get_qa_report(self, slug: str) -> dict[str, Any]:
         """The QA report of the last build (qa/report.md): measured checks, pass/warn/fail."""
