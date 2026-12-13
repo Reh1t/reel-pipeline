@@ -36,12 +36,15 @@ def _now() -> str:
 
 
 def _kill_tree(proc: subprocess.Popen[str]) -> None:
-    if proc.poll() is not None:
-        return
-    if sys.platform == "win32":  # the build spawns node, python and ffmpeg children; kill them all
-        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False)
+    """Kill the build and its children (node, python, ffmpeg)."""
+    if sys.platform == "win32":
+        # shortcut: taskkill /T finds children through the parent, so children of an exited parent survive.
+        # The Node build waits for its children, so its exit means theirs; use a Job object if that changes.
+        if proc.poll() is None:
+            subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, check=False)
     else:
-        os.killpg(proc.pid, signal.SIGKILL)
+        with contextlib.suppress(ProcessLookupError):  # the group outlives its leader; kill it either way
+            os.killpg(proc.pid, signal.SIGKILL)
 
 
 class Jobs:
@@ -89,19 +92,22 @@ class Jobs:
                 started_at=_now(), finished_at=None, exit_code=None, error=None, output_tail=[],
             )  # fmt: skip
 
-            def effect() -> object:
-                check()
-                return lambda: self._spawn(slug, run)
-
-            self.store.apply(slug, "start_build", actor, surface, {"run_id": run.run_id, "key": key}, effect)
+            payload: dict[str, JsonValue] = {"run_id": run.run_id, "key": key}
+            self.store.apply(slug, "start_build", actor, surface, payload, effect=check)
+            self._spawn(slug, run)  # after the event, outside the store lock: a failed launch is logged too
             return run
 
     def _spawn(self, slug: str, run: BuildRun) -> None:
         self._save(slug, run)
-        proc = subprocess.Popen(
-            self.command(slug), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-            encoding="utf8", errors="replace", start_new_session=sys.platform != "win32",
-        )  # fmt: skip
+        env = {**os.environ, "STUDIO_PROJECTS_DIR": str(self.store.root)}  # build this service's projects
+        try:
+            proc = subprocess.Popen(
+                self.command(slug), cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf8", errors="replace", start_new_session=sys.platform != "win32",
+            )  # fmt: skip
+        except OSError as exc:
+            self._finish(slug, run, None, "WORKER_EXIT", [f"could not start the build: {exc}"])
+            return
         self._procs[run.run_id] = proc
         threading.Thread(target=self._watch, args=(slug, run, proc), daemon=True).start()
 
@@ -130,16 +136,20 @@ class Jobs:
             if run.run_id in self._cancelled:
                 return  # cancel_build is already on the record
             error = None if code == 0 else "TIMEOUT" if timed_out.is_set() else "WORKER_EXIT"
-            final = run.model_copy(
-                update={"state": "succeeded" if code == 0 else "failed", "finished_at": _now(),
-                        "exit_code": code, "error": error, "output_tail": list(tail)}
-            )  # fmt: skip
-            self._save(slug, final)
-        command = "finish_build" if code == 0 else "fail_build"
+            self._finish(slug, run, code, error, list(tail))
+
+    def _finish(self, slug: str, run: BuildRun, code: int | None, error: str | None, tail: list[str]) -> None:
+        """Log the result, then write it to the run file, so the file never shows a result the log lacks."""
         payload: dict[str, JsonValue] = {"run_id": run.run_id, "exit_code": code, "error": error}
         # Refused if this is no longer the current run: the refusal is logged, the run file keeps its result.
         with contextlib.suppress(IllegalTransition):
-            self.store.apply(slug, command, "system", "worker", payload)
+            self.store.apply(slug, "finish_build" if code == 0 else "fail_build", "system", "worker", payload)
+        with self._lock:
+            final = run.model_copy(
+                update={"state": "succeeded" if code == 0 else "failed", "finished_at": _now(),
+                        "exit_code": code, "error": error, "output_tail": tail}
+            )  # fmt: skip
+            self._save(slug, final)
 
     def cancel(self, slug: str, run_id: str, actor: Actor, surface: Surface) -> BuildRun | None:
         """Stop a running build: logged first (refused unless it is the current one), then its processes."""

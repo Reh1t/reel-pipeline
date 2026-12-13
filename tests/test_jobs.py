@@ -12,9 +12,11 @@ from studio_api.store import IllegalTransition
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
 P = "tally-demo"
 WORKERS = {  # stand-ins for `node scripts/studio.mjs build <slug>`
-    "ok": "print('==> [1/4] voice'); print('==> [2/4] render', flush=True)",
+    "ok": "import os; print('==> [1/4] voice'); print('==> [2/4] render')"
+    "; print(os.environ['STUDIO_PROJECTS_DIR'])",
     "crash": "import sys; print('==> [1/4] voice'); sys.stderr.write('voice model missing\\n'); sys.exit(3)",
     "hang": "import time; print('==> [1/4] voice', flush=True); time.sleep(60)",
+    "missing": "",  # the build command can't be started at all
 }
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="the storyboard checks run in node")
@@ -22,9 +24,9 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="the storyb
 
 def make(tmp_path: Path, worker: str, timeout: float = 30) -> Service:
     shutil.copytree(FIXTURE, tmp_path / P)
-    return Service(
-        tmp_path, build_command=lambda slug: [sys.executable, "-c", WORKERS[worker]], timeout=timeout
-    )
+    code = WORKERS[worker]
+    command = [sys.executable, "-c", code] if code else [str(tmp_path / "no-such-program")]
+    return Service(tmp_path, build_command=lambda slug: command, timeout=timeout)
 
 
 def approved(service: Service) -> Service:
@@ -50,6 +52,7 @@ def test_a_build_runs_the_worker_and_records_its_stages(tmp_path: Path) -> None:
     assert status["state"] == "built"
     assert status["run"]["state"] == "succeeded"  # type: ignore[index]
     assert status["run"]["stages"] == ["[1/4] voice", "[2/4] render"]  # type: ignore[index]
+    assert str(service.root) in status["run"]["outputTail"]  # type: ignore[index]  # this projects dir
     last = service.store.events(P)[-1]
     assert (last.command, last.actor, last.payload["run_id"]) == ("finish_build", "system", run["runId"])
     assert service.store.replay(P) == ProjectState.BUILT
@@ -121,3 +124,21 @@ def test_builds_over_http(tmp_path: Path) -> None:
     assert client.get(f"/api/projects/{P}/qa").status_code == 404  # the fake worker writes no report
     cancel = client.post(f"/api/projects/{P}/builds/{started['runId']}/cancel")
     assert cancel.status_code == 409  # a finished build can't be cancelled
+
+
+def test_a_build_that_cannot_start_is_failed_not_left_running(tmp_path: Path) -> None:
+    service = approved(make(tmp_path, "missing"))
+    run_id = service.start_build(P, "k1", "agent", "mcp")["runId"]
+    status = finished(service, run_id)
+    assert status["state"] == "failed" and status["run"]["error"] == "WORKER_EXIT"  # type: ignore[index]
+
+
+def test_status_shows_the_latest_build_and_the_qa_report(tmp_path: Path) -> None:
+    service = approved(make(tmp_path, "ok"))
+    assert service.get_build_status(P) == {"state": "approved", "run": None}
+    run_id = service.start_build(P, "k1", "agent", "mcp")["runId"]
+    finished(service, run_id)
+    assert service.get_build_status(P)["run"]["runId"] == run_id  # type: ignore[index]
+    (tmp_path / P / "qa").mkdir()
+    (tmp_path / P / "qa" / "report.md").write_text("# QA\nall pass\n", "utf8")
+    assert service.get_qa_report(P) == {"report": "# QA\nall pass\n"}
