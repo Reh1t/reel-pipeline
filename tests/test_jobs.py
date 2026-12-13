@@ -142,3 +142,15 @@ def test_status_shows_the_latest_build_and_the_qa_report(tmp_path: Path) -> None
     (tmp_path / P / "qa").mkdir()
     (tmp_path / P / "qa" / "report.md").write_text("# QA\nall pass\n", "utf8")
     assert service.get_qa_report(P) == {"report": "# QA\nall pass\n"}
+
+
+def test_a_new_process_can_cancel_a_build_it_did_not_start(tmp_path: Path) -> None:
+    first = approved(make(tmp_path, "hang"))
+    run_id = first.start_build(P, "k1", "agent", "mcp")["runId"]
+    later = Service(tmp_path)  # e.g. the MCP server restarted mid-build: no process record, only the files
+    status = later.cancel_build(P, run_id, "agent", "mcp")
+    assert status["state"] == "failed" and status["run"]["state"] == "cancelled"  # type: ignore[index]
+    first.jobs._cancelled.add(run_id)  # clean up the orphan the first process still owns
+    jobs_proc = first.jobs._procs[run_id]
+    jobs_proc.kill()
+    jobs_proc.wait()

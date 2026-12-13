@@ -12,7 +12,7 @@ mid-build, the project stays "building" until cancel_build. Fine for one person 
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any, ParamSpec, TypeVar
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
@@ -22,6 +22,7 @@ from studio_api.service import Service, projects_dir, studio_error
 from studio_api.store import IllegalTransition, Refused
 
 T = TypeVar("T")
+A = ParamSpec("A")
 INSTRUCTIONS = """NollaFrame studio: launch videos from research, a storyboard and a build.
 Flow: get_storyboard -> edit_scene -> check_renderable -> request_approval -> (a person approves on the
 approve page) -> start_build -> get_build_status -> get_qa_report. You cannot approve: hand the approve_url
@@ -31,9 +32,9 @@ to the person. Spoken numbers must come from the project's research, or edit_sce
 def create_server(service: Service) -> FastMCP:
     mcp = FastMCP("nollaframe", instructions=INSTRUCTIONS)
 
-    def call(fn: Callable[..., T], *args: Any) -> T:
+    def call(fn: Callable[A, T], *args: A.args, **kwargs: A.kwargs) -> T:
         try:
-            return fn(*args)
+            return fn(*args, **kwargs)
         except (Refused, IllegalTransition, ValueError) as exc:
             err = studio_error(exc)
             raise ToolError(f"{err.code}: {err.message}") from exc

@@ -1,5 +1,7 @@
 import asyncio
+import json
 import shutil
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +10,7 @@ from fastmcp import Client
 from fastmcp.exceptions import ToolError
 
 from studio_api.mcp_server import create_server
-from studio_api.service import Service
+from studio_api.service import ROOT, Service
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
 P = "tally-demo"
@@ -68,3 +70,20 @@ def test_the_agent_requests_approval_and_cannot_grant_it(service: Service) -> No
     asked = run(service, steps)
     assert asked["state"] == "in_review" and asked["approve_url"].endswith(f"/approve/{P}")
     assert not (service.root / P / "approval.json").exists()
+
+
+def test_the_server_starts_over_stdio_like_mcp_json_says(service: Service) -> None:
+    async def tools() -> set[str]:
+        config = {"mcpServers": {"nollaframe": {
+            "command": sys.executable, "args": ["-m", "studio_api.mcp_server"], "cwd": str(ROOT),
+            "env": {"STUDIO_PROJECTS_DIR": str(service.root)},
+        }}}  # fmt: skip
+        async with Client(config) as client:
+            projects = (await client.call_tool("list_projects", {})).data
+            assert [p["slug"] for p in projects] == [P]  # it serves the folder it was given
+            return {t.name for t in await client.list_tools()}
+
+    assert asyncio.run(tools()) == TOOLS
+    assert json.loads((ROOT / ".mcp.json").read_text("utf8"))["mcpServers"]["nollaframe"]["args"][-1] == (
+        "studio_api.mcp_server"
+    )
