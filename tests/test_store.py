@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from studio_api.models import ProjectState as S
-from studio_api.store import COMMANDS, ChainBroken, IllegalTransition, Store, _hash
+from studio_api.store import COMMANDS, ChainBroken, IllegalTransition, Refused, Store, _hash
 
 P = "demo"
 # How to reach each state with legal commands (the walk itself is checked by every test that uses it).
@@ -32,6 +32,7 @@ PATH: dict[S, list[tuple[str, str]]] = {
 # The spec, written out by hand so the test does not just restate COMMANDS: (from, command) -> to.
 LEGAL = {
     (S.DRAFTING, "submit_for_review"): S.IN_REVIEW,
+    (S.DRAFTING, "edit_draft"): S.DRAFTING,
     (S.IN_REVIEW, "edit_storyboard"): S.IN_REVIEW,
     (S.APPROVED, "edit_storyboard"): S.IN_REVIEW,
     (S.IN_REVIEW, "request_changes"): S.DRAFTING,
@@ -192,3 +193,46 @@ def test_a_write_cut_off_by_a_crash_is_set_aside_not_lost(tmp_path: Path) -> Non
     store.verify_chain(P)
     kept = list(tmp_path.joinpath(P).glob("events.partial-*.jsonl"))
     assert len(kept) == 1 and kept[0].read_bytes() == b'{"seq": 2, "half'
+
+
+def test_a_check_can_refuse_a_legal_command_and_the_refusal_is_logged(tmp_path: Path) -> None:
+    store = at(tmp_path, S.IN_REVIEW)
+
+    def unsourced() -> None:
+        raise Refused("scene 1 says 73, the research doesn't")
+
+    with pytest.raises(Refused):
+        store.apply(P, "edit_storyboard", "agent", "mcp", {"scene": 1}, effect=unsourced)
+    last = store.events(P)[-1]
+    assert not last.accepted and "73" in last.reason and store.state(P) == S.IN_REVIEW
+    assert store.replay(P) == S.IN_REVIEW  # a refused legal command is valid history
+
+
+def test_the_effect_runs_only_after_the_rules_allow_the_command(tmp_path: Path) -> None:
+    store, ran = at(tmp_path, S.IN_REVIEW), []
+    with pytest.raises(IllegalTransition):
+        store.apply(P, "approve", "agent", "mcp", effect=lambda: ran.append(1))
+    assert ran == []  # an agent's approve never reaches the code that writes approval.json
+    store.apply(P, "approve", "human", "http", effect=lambda: ran.append(1))
+    assert ran == [1]
+
+
+def test_a_refusal_without_a_message_is_still_a_refusal(tmp_path: Path) -> None:
+    store = at(tmp_path, S.IN_REVIEW)
+
+    def silent() -> None:
+        raise Refused()
+
+    with pytest.raises(Refused):
+        store.apply(P, "approve", "human", "http", effect=silent)
+    assert not store.events(P)[-1].accepted and store.state(P) == S.IN_REVIEW
+
+
+def test_the_write_happens_only_after_its_event_is_on_disk(tmp_path: Path) -> None:
+    store, seen = at(tmp_path, S.IN_REVIEW), []
+
+    def check() -> object:
+        return lambda: seen.append(store.events_path(P).read_text("utf8").count("\n"))  # the commit step
+
+    store.apply(P, "approve", "human", "http", effect=check)
+    assert seen == [2]  # submit and approve are on disk before the file write runs

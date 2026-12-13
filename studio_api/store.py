@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,6 +49,7 @@ ANYONE = {"human", "agent", "system"}
 COMMANDS: dict[str, Rule] = {
     # The draft is ready for a person to look at.
     "submit_for_review": _rule({S.DRAFTING}, S.IN_REVIEW, ANYONE),
+    "edit_draft": _rule({S.DRAFTING}, S.DRAFTING, ANYONE),
     # Any edit voids an approval: the approval is tied to the storyboard's hash.
     "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED}, S.IN_REVIEW, ANYONE),
     "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
@@ -68,6 +70,10 @@ class IllegalTransition(Exception):
 
 class ChainBroken(Exception):
     pass
+
+
+class Refused(Exception):
+    """Raised by an effect: the rules allow the command, but a check refuses it (e.g. an unsourced number)."""
 
 
 class AuditEvent(BaseModel):
@@ -150,8 +156,15 @@ class Store:
         actor: Actor,
         surface: Surface,
         payload: dict[str, JsonValue] | None = None,
+        effect: Callable[[], object] | None = None,
     ) -> AuditEvent:
-        """Run one command. A refused command is logged too, then raised as IllegalTransition."""
+        """Run one command. A refused command is logged too, then raised.
+
+        `effect` runs under the lock only once the rules allow the command (an agent's approve never reaches
+        the code that writes approval.json). It checks and may raise Refused: the refusal is logged and
+        re-raised. It may return a commit step (a callable), run after the event is on disk, so a crash leaves
+        a logged command whose file wasn't written (the hash checks catch that), never an unlogged change.
+        """
         folder = self._dir(project)
         folder.mkdir(parents=True, exist_ok=True)
         with self.lock(project):
@@ -168,6 +181,13 @@ class Store:
                 reason = f"{actor} may not {command}"
             elif before not in rule.sources:
                 reason = f"cannot {command} from {before.value}"
+            refused: Refused | None = None
+            commit: object = None
+            if not reason and effect is not None:
+                try:
+                    commit = effect()
+                except Refused as exc:
+                    refused, reason = exc, str(exc) or "refused by a check"
             event = AuditEvent(
                 seq=len(history) + 1,
                 at=datetime.now(UTC).isoformat(timespec="milliseconds"),
@@ -187,6 +207,10 @@ class Store:
                 f.write(event.model_dump_json() + "\n")
                 f.flush()
                 os.fsync(f.fileno())  # the event is on disk before the caller acts on it
+            if not reason and callable(commit):
+                commit()
+        if refused is not None:
+            raise refused
         if reason:
             raise IllegalTransition(event)
         return event
@@ -202,11 +226,12 @@ class Store:
         state = S.DRAFTING
         for event in events:
             rule = COMMANDS.get(event.command)
+            if not event.accepted:
+                continue  # refused by the rules or by a check: the state stays as it was
             legal = rule is not None and event.actor in rule.actors and state in rule.sources
-            if legal != event.accepted or (rule is not None and legal and event.state_after != rule.target):
+            if rule is None or not legal or event.state_after != rule.target:
                 raise ChainBroken(f"event {event.seq}: does not follow the transition rules")
-            if legal and rule is not None:
-                state = rule.target
+            state = rule.target
         return state
 
 
