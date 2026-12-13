@@ -166,3 +166,28 @@ def test_explain_policy_lists_every_rule_with_its_verdict(tmp_path: Path) -> Non
     out = make(tmp_path).explain_policy(P)
     assert out["policy_version"] == 1
     assert {v["rule_id"] for v in out["verdicts"]} == {r["id"] for r in POLICY["rules"]}  # type: ignore[index, union-attr]
+
+
+def test_brand_keys_in_any_case_add_up_and_duplicate_yaml_keys_are_refused(tmp_path: Path) -> None:
+    both = {**POLICY, "rules": [{"id": "claims.forbidden_phrases", "severity": "block", "message": "",
+                                 "brands": {"Glow": ["diagnose"], "glow": ["guaranteed"]}}]}  # fmt: skip
+    found = evaluate(Policy.model_validate(both), with_scene(say="We diagnose it."), "glow", facts())
+    assert [v.verdict for v in found] == ["block"]
+    dupes = tmp_path / "policy.yaml"
+    dupes.write_text("policy_version: 1\nrules: []\npolicy_version: 2\n", "utf8")
+    with pytest.raises(ValueError, match="policy_version"):
+        load_policy(dupes)
+
+
+def test_an_edit_answers_for_its_own_scene_and_the_whole_storyboard(tmp_path: Path) -> None:
+    short = {**POLICY, "rules": [*POLICY["rules"], {"id": "length.max_seconds", "severity": "block",
+                                                   "message": "", "max": 1}]}  # type: ignore[list-item]  # fmt: skip
+    service = make(tmp_path, brand="NollaFrame")
+    data = json.loads((tmp_path / P / "storyboard.json").read_text("utf8"))
+    data["scenes"][3]["screen"] = {"line": "Hi", "accent": {"color": "#ff0000"}}
+    (tmp_path / P / "storyboard.json").write_text(json.dumps(data), "utf8")
+    # scene 4's red is not scene 1's concern
+    service.edit_scene(P, 1, {"say": "Tally reads receipts."}, "agent", "mcp")
+    (tmp_path / "policy.yaml").write_text(json.dumps(short), "utf8")
+    with pytest.raises(StudioError, match=r"length\.max_seconds"):
+        service.edit_scene(P, 1, {"say": "Tally reads receipts fast."}, "agent", "mcp")

@@ -48,8 +48,23 @@ class Verdict(BaseModel):
     detail: str
 
 
+class _StrictLoader(yaml.SafeLoader):
+    """SafeLoader that refuses a repeated key: PyYAML keeps only the last, silently dropping rules."""
+
+
+def _unique_keys(loader: yaml.SafeLoader, node: yaml.MappingNode) -> dict[object, object]:
+    keys = [loader.construct_object(k, deep=True) for k, _ in node.value]
+    repeated = sorted({str(k) for k in keys if keys.count(k) > 1})
+    if repeated:
+        raise ValueError(f"policy.yaml repeats the key(s) {', '.join(repeated)}")
+    return loader.construct_mapping(node, deep=True)
+
+
+_StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_keys)
+
+
 def load_policy(path: Path) -> Policy:
-    return Policy.model_validate(yaml.safe_load(path.read_text("utf8")))
+    return Policy.model_validate(yaml.load(path.read_text("utf8"), Loader=_StrictLoader))
 
 
 HEX = re.compile(r"#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
@@ -133,7 +148,10 @@ def evaluate(policy: Policy, sb: Storyboard, brand: str, check: CheckResult) -> 
     """One verdict per breach, or one "pass" per rule that found none. Brands match in any case."""
     out: list[Verdict] = []
     for rule in policy.rules:
-        rule = rule.model_copy(update={"brands": {k.lower(): v for k, v in rule.brands.items()}})
+        brands: dict[str, list[str]] = {}
+        for name, items in rule.brands.items():  # "Glow" and "glow" are one brand: keep both lists
+            brands.setdefault(name.lower(), []).extend(items)
+        rule = rule.model_copy(update={"brands": brands})
         found = RULES[rule.id](rule, sb, brand.lower(), check)
         for scene, detail in found or [(None, "")]:
             out.append(

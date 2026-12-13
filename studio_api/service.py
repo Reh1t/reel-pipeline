@@ -104,20 +104,20 @@ class Service:
         self.jobs = Jobs(self.store, build, timeout)
         self.policy_path = policy_path
 
-    def _judge(self, slug: str, data: dict[str, Any]) -> tuple[int, list[Verdict]]:
+    def _judge(self, slug: str, sb: Storyboard) -> tuple[int, list[Verdict]]:
         """The policy's verdicts on a storyboard. policy.yaml is read each call: edits apply at once."""
         policy = load_policy(self.policy_path)
         project = self._storyboard_path(slug).parent / "project.json"
         brand = str(json.loads(project.read_text("utf8")).get("brand", "")) if project.exists() else ""
-        check = self._run_check(slug, data, renderable=False)
-        return policy.policy_version, evaluate(policy, Storyboard.model_validate(data), brand, check)
+        check = self._run_check(slug, to_json(sb), renderable=False)
+        return policy.policy_version, evaluate(policy, sb, brand, check)
 
     def _enforce(
-        self, slug: str, data: dict[str, Any], payload: dict[str, JsonValue], scene: int | None = None
+        self, slug: str, sb: Storyboard, payload: dict[str, JsonValue], scene: int | None = None
     ) -> None:
         """Log every warning and block on the event (with the policy version), then refuse on a block.
         With `scene`, only that scene and whole-storyboard rules count (an edit answers for its own scene)."""
-        version, verdicts = self._judge(slug, data)
+        version, verdicts = self._judge(slug, sb)
         noted = [v for v in verdicts if v.verdict != "pass" and (scene is None or v.scene in (None, scene))]
         payload["policy"] = {"version": version, "verdicts": [v.model_dump() for v in noted]}
         blocks = [v for v in noted if v.verdict == "block"]
@@ -223,7 +223,7 @@ class Service:
                 sb = Storyboard.model_validate(data)
             except ValidationError as exc:
                 raise StudioError("INVALID", 400, "the edited scene isn't valid", str(exc)) from exc
-            self._enforce(slug, data, payload, scene=scene_id)
+            self._enforce(slug, sb, payload, scene=scene_id)
             # The review page saves storyboard.json without the store lock; refuse rather than overwrite a
             # save made during the check. A few ms remain between this read and the write.
             if path.read_bytes() != snapshot:
@@ -240,7 +240,7 @@ class Service:
         path = self._storyboard_path(slug)
         self._sync(slug)
         payload: dict[str, JsonValue] = {}
-        effect = lambda: self._enforce(slug, to_json(load(Storyboard, path)), payload)  # noqa: E731
+        effect = lambda: self._enforce(slug, load(Storyboard, path), payload)  # noqa: E731
         self.store.apply(slug, "submit_for_review", actor, surface, payload, effect=effect)
         return {"state": self.store.state(slug).value, "approve_url": approve_url(slug)}
 
@@ -292,7 +292,7 @@ class Service:
                 raise StudioError(
                     "NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug)
                 )
-            self._enforce(slug, to_json(sb), payload)  # the policy may have changed since the approval
+            self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 
         return to_json(self.jobs.start(slug, key, actor, surface, approved))
 
@@ -310,7 +310,7 @@ class Service:
 
     def explain_policy(self, slug: str) -> dict[str, Any]:
         """Every rule's verdict on the current storyboard, passes included, and the policy version."""
-        version, verdicts = self._judge(slug, to_json(load(Storyboard, self._storyboard_path(slug))))
+        version, verdicts = self._judge(slug, load(Storyboard, self._storyboard_path(slug)))
         return {"policy_version": version, "verdicts": [v.model_dump() for v in verdicts]}
 
     def get_qa_report(self, slug: str) -> dict[str, Any]:
