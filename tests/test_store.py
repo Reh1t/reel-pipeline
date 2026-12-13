@@ -215,3 +215,24 @@ def test_the_effect_runs_only_after_the_rules_allow_the_command(tmp_path: Path) 
     assert ran == []  # an agent's approve never reaches the code that writes approval.json
     store.apply(P, "approve", "human", "http", effect=lambda: ran.append(1))
     assert ran == [1]
+
+
+def test_a_refusal_without_a_message_is_still_a_refusal(tmp_path: Path) -> None:
+    store = at(tmp_path, S.IN_REVIEW)
+
+    def silent() -> None:
+        raise Refused()
+
+    with pytest.raises(Refused):
+        store.apply(P, "approve", "human", "http", effect=silent)
+    assert not store.events(P)[-1].accepted and store.state(P) == S.IN_REVIEW
+
+
+def test_the_write_happens_only_after_its_event_is_on_disk(tmp_path: Path) -> None:
+    store, seen = at(tmp_path, S.IN_REVIEW), []
+
+    def check() -> object:
+        return lambda: seen.append(store.events_path(P).read_text("utf8").count("\n"))  # the commit step
+
+    store.apply(P, "approve", "human", "http", effect=check)
+    assert seen == [2]  # submit and approve are on disk before the file write runs

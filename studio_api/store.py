@@ -161,7 +161,9 @@ class Store:
         """Run one command. A refused command is logged too, then raised.
 
         `effect` runs under the lock only once the rules allow the command (an agent's approve never reaches
-        the code that writes approval.json). If it raises Refused, the refusal is logged and re-raised.
+        the code that writes approval.json). It checks and may raise Refused: the refusal is logged and
+        re-raised. It may return a commit step (a callable), run after the event is on disk, so a crash leaves
+        a logged command whose file wasn't written (the hash checks catch that), never an unlogged change.
         """
         folder = self._dir(project)
         folder.mkdir(parents=True, exist_ok=True)
@@ -180,11 +182,12 @@ class Store:
             elif before not in rule.sources:
                 reason = f"cannot {command} from {before.value}"
             refused: Refused | None = None
+            commit: object = None
             if not reason and effect is not None:
                 try:
-                    effect()
+                    commit = effect()
                 except Refused as exc:
-                    refused, reason = exc, str(exc)
+                    refused, reason = exc, str(exc) or "refused by a check"
             event = AuditEvent(
                 seq=len(history) + 1,
                 at=datetime.now(UTC).isoformat(timespec="milliseconds"),
@@ -204,6 +207,8 @@ class Store:
                 f.write(event.model_dump_json() + "\n")
                 f.flush()
                 os.fsync(f.fileno())  # the event is on disk before the caller acts on it
+            if not reason and callable(commit):
+                commit()
         if refused is not None:
             raise refused
         if reason:
