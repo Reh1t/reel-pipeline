@@ -154,6 +154,14 @@ export function numberSourced({ digits, unit = "" }, research) {
   });
 }
 
+/** All research text, normalised for number lookup (lower case, no thousands commas). */
+export const researchText = (sources) =>
+  Object.values(sources).join("\n").toLowerCase().replace(/,/g, "");
+
+/** Numbers in a voice line that the research doesn't contain. */
+export const unsourcedNumbers = (say, research) =>
+  findNumbers(say).filter((n) => !numberSourced(n, research));
+
 /**
  * @param sb       storyboard object
  * @param sources  { P1: "page text…", REF: "…" } — text the claims may cite
@@ -292,16 +300,13 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
   );
 
   // Voice lines don't cite sources, so every number spoken must appear somewhere in the research.
-  const allText = Object.values(sources)
-    .join("\n")
-    .toLowerCase()
-    .replace(/,/g, "");
+  const allText = researchText(sources);
   let estSec = 0;
   (sb.scenes || []).forEach((s, i) => {
     const tag = `scene ${s.id ?? i + 1}`;
     need(s.say, `${tag}: no voice line`);
-    for (const n of findNumbers(s.say)) {
-      if (Object.keys(sources).length && !numberSourced(n, allText)) {
+    for (const n of unsourcedNumbers(s.say, allText)) {
+      if (Object.keys(sources).length) {
         warnings.push(
           `${tag}: says "${n.text}" but no source contains that number (made up?)`,
         );

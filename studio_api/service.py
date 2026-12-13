@@ -59,6 +59,10 @@ class CheckResult(BaseModel):
     blockers: list[str]
 
 
+def _approved_hash(approval: Path) -> str | None:
+    return load(Approval, approval).hash if approval.exists() else None
+
+
 def approve_url(slug: str) -> str:
     return f"http://127.0.0.1:{API_PORT}/approve/{slug}"
 
@@ -103,14 +107,17 @@ class Service:
         if self.store.state(slug) != ProjectState.APPROVED:
             return
         approval = self._storyboard_path(slug).parent / "approval.json"
-        approved = json.loads(approval.read_text("utf8")).get("hash") if approval.exists() else None
+        approved = _approved_hash(approval)
         current = storyboard_hash(load(Storyboard, self._storyboard_path(slug)))
-        if approved != current:
-            payload: dict[str, JsonValue] = {
-                "source": "storyboard.json changed outside the API",
-                "hash": current,
-            }
-            self.store.apply(slug, "edit_storyboard", "system", "cli", payload)
+        if approved == current:
+            return
+
+        def still_stale() -> None:  # re-read under the lock: a re-approval may have landed in between
+            if _approved_hash(approval) == storyboard_hash(load(Storyboard, self._storyboard_path(slug))):
+                raise Refused("the approval is current again")
+
+        payload: dict[str, JsonValue] = {"source": "storyboard.json changed outside the API", "hash": current}
+        self.store.apply(slug, "edit_storyboard", "system", "cli", payload, effect=still_stale)
 
     # queries
 
@@ -156,7 +163,8 @@ class Service:
         payload: dict[str, JsonValue] = {"scene": scene_id, "changes": changes}
 
         def effect() -> object:
-            data = to_json(load(Storyboard, path))
+            snapshot = path.read_bytes()
+            data = to_json(Storyboard.model_validate_json(snapshot))
             scene = next((s for s in data["scenes"] if s["id"] == scene_id), None)
             if scene is None:
                 raise StudioError("NOT_FOUND", 404, f"no scene {scene_id} in {slug!r}")
@@ -173,6 +181,10 @@ class Service:
                 said = ", ".join(u.text for u in unsourced)
                 msg = f"scene {scene_id} says {said}, but no research source contains it"
                 raise StudioError("UNSOURCED_CLAIM", 422, msg, [u.model_dump() for u in unsourced])
+            # The review page saves storyboard.json without the store lock; refuse rather than overwrite a
+            # save made during the check. A few ms remain between this read and the write.
+            if path.read_bytes() != snapshot:
+                raise StudioError("STALE", 409, "storyboard.json changed while checking the edit; retry")
             done["hash"] = storyboard_hash(sb)
             return lambda: _write_json(path, to_json(sb))
 

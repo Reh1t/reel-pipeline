@@ -1,8 +1,10 @@
 import json
 import shutil
 from pathlib import Path
+from typing import Any
 
 import pytest
+from pydantic import JsonValue
 
 from studio_api.models import ProjectState, Storyboard, load, storyboard_hash
 from studio_api.service import Service, StudioError
@@ -108,3 +110,59 @@ def test_unknown_projects_and_bad_slugs_are_refused(service: Service) -> None:
     assert exc.value.code == "NOT_FOUND"
     with pytest.raises(ValueError):
         service.request_approval("D:demo", "agent", "mcp")
+
+
+@pytest.mark.parametrize(
+    ("scene_id", "changes", "code"),
+    [
+        (99, {"shows": SHOWS}, "NOT_FOUND"),  # no such scene
+        (1, {"id": 2}, "INVALID"),  # ids are fixed
+        (1, {"say": 5}, "INVALID"),  # fails the Storyboard model
+    ],
+)
+def test_a_bad_edit_is_refused_logged_and_not_written(
+    service: Service, scene_id: int, changes: dict[str, JsonValue], code: str
+) -> None:
+    before = sb_file(service).read_bytes()
+    with pytest.raises(StudioError) as exc:
+        service.edit_scene(P, scene_id, changes, "agent", "mcp")
+    assert exc.value.code == code and sb_file(service).read_bytes() == before
+    assert not service.store.events(P)[-1].accepted
+
+
+def test_a_storyboard_with_errors_is_not_approved(service: Service) -> None:
+    service.edit_scene(P, 1, {"say": ""}, "agent", "mcp")  # a scene with no voice line is an error
+    service.request_approval(P, "agent", "mcp")
+    with pytest.raises(StudioError) as exc:
+        service.approve(P, current_hash(service), "", "human", "http")
+    assert exc.value.code == "CHECKS_FAILED"
+    assert not (service.root / P / "approval.json").exists()
+    assert not service.store.events(P)[-1].accepted and service.store.state(P) == ProjectState.IN_REVIEW
+
+
+def test_a_save_made_during_the_check_is_not_overwritten(
+    service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = service._run_check
+
+    def check_while_a_person_saves(*args: Any, **kw: Any) -> Any:
+        result = real(*args, **kw)
+        data = json.loads(sb_file(service).read_text("utf8"))
+        data["scenes"][1]["shows"] = "Saved on the review page meanwhile."
+        sb_file(service).write_text(json.dumps(data), "utf8")
+        return result
+
+    monkeypatch.setattr(service, "_run_check", check_while_a_person_saves)
+    with pytest.raises(StudioError) as exc:
+        service.edit_scene(P, 1, {"shows": SHOWS}, "agent", "mcp")
+    assert exc.value.code == "STALE"
+    assert load(Storyboard, sb_file(service)).scenes[1].shows == "Saved on the review page meanwhile."
+
+
+def test_sync_does_not_void_an_approval_that_became_current(service: Service) -> None:
+    approve_as_human(service)
+    service.store.apply(P, "edit_storyboard", "agent", "mcp")  # back to review, approval.json unchanged
+    service.approve(P, current_hash(service), "", "human", "http")
+    n = len(service.store.events(P))
+    service.get_storyboard(P)  # approval matches the storyboard: nothing to log
+    assert len(service.store.events(P)) == n

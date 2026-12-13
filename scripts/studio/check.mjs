@@ -7,7 +7,11 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { checkRenderable } from "./compose.mjs";
 import { loadReference, loadSources } from "./project.mjs";
-import { checkStoryboard, findNumbers, numberSourced } from "./storyboard.mjs";
+import {
+  checkStoryboard,
+  researchText,
+  unsourcedNumbers,
+} from "./storyboard.mjs";
 
 export function checkAll(slug, sb, { renderable = false } = {}) {
   const sources = loadSources(slug);
@@ -16,15 +20,13 @@ export function checkAll(slug, sb, { renderable = false } = {}) {
     sources,
     loadReference(slug),
   );
-  const research = Object.values(sources)
-    .join("\n")
-    .toLowerCase()
-    .replace(/,/g, "");
   // Spoken numbers the research doesn't contain (the same test checkStoryboard warns about).
+  const research = researchText(sources);
   const unsourced = (sb.scenes || []).flatMap((s) =>
-    findNumbers(s.say)
-      .filter((n) => !numberSourced(n, research))
-      .map((n) => ({ scene: s.id, text: n.text })),
+    unsourcedNumbers(s.say, research).map((n) => ({
+      scene: s.id,
+      text: n.text,
+    })),
   );
   const blockers = renderable
     ? checkRenderable(slug, sb, { sources }).blockers
