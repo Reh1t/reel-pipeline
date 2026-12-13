@@ -99,6 +99,20 @@ class Approval(_File):
     approved_by: Literal["human"] = "human"
 
 
+class BuildRun(_File):
+    """runs/<run_id>.json: one build of an approved storyboard, written by studio_api/jobs.py."""
+
+    run_id: str
+    idempotency_key: str  # a repeated start with the same key returns this run instead of starting another
+    state: Literal["running", "succeeded", "failed", "cancelled"]
+    stages: list[str]  # the worker's "==> [n/4] ..." lines, in order
+    started_at: str
+    finished_at: str | None
+    exit_code: int | None
+    error: Literal["WORKER_EXIT", "TIMEOUT", "CANCELLED"] | None
+    output_tail: list[str]  # the worker's last lines (stdout and stderr), for a failed build
+
+
 class Product(_File):
     url: str
     info: str
@@ -133,7 +147,12 @@ class ProjectState(StrEnum):
 
 M = TypeVar("M", bound=_File)
 
-SCHEMAS: dict[str, type[_File]] = {"project": Project, "storyboard": Storyboard, "approval": Approval}
+SCHEMAS: dict[str, type[_File]] = {
+    "project": Project,
+    "storyboard": Storyboard,
+    "approval": Approval,
+    "build_run": BuildRun,
+}
 
 
 def load(model: type[M], path: Path) -> M:

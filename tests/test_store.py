@@ -2,12 +2,14 @@ import contextlib
 import json
 import multiprocessing
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pydantic import JsonValue
 
 from studio_api.models import ProjectState as S
-from studio_api.store import COMMANDS, ChainBroken, IllegalTransition, Refused, Store, _hash
+from studio_api.store import COMMANDS, AuditEvent, ChainBroken, IllegalTransition, Refused, Store, _hash
 
 P = "demo"
 # How to reach each state with legal commands (the walk itself is checked by every test that uses it).
@@ -45,13 +47,20 @@ LEGAL = {
     (S.BUILDING, "cancel_build"): S.FAILED,
 }
 HUMAN_ONLY = {"approve", "request_changes"}
+BUILD = {"start_build", "finish_build", "fail_build", "cancel_build"}  # these name their run
+
+
+def payload(command: str, run: str = "r1") -> dict[str, JsonValue] | None:
+    return {"run_id": run} if command in BUILD else None
+
+
 SYSTEM_ONLY = {"finish_build", "fail_build"}
 
 
 def at(tmp_path: Path, state: S) -> Store:
     store = Store(tmp_path)
     for command, actor in PATH[state]:
-        store.apply(P, command, actor, "cli")  # type: ignore[arg-type]
+        store.apply(P, command, actor, "cli", payload(command))  # type: ignore[arg-type]
     assert store.state(P) == state
     return store
 
@@ -62,11 +71,11 @@ def test_every_transition(tmp_path: Path, state: S, command: str) -> None:
     actor = "human" if command in HUMAN_ONLY else "system" if command in SYSTEM_ONLY else "agent"
     store = at(tmp_path, state)
     if (state, command) in LEGAL:
-        event = store.apply(P, command, actor, "cli")  # type: ignore[arg-type]
+        event = store.apply(P, command, actor, "cli", payload(command))  # type: ignore[arg-type]
         assert event.accepted and store.state(P) == LEGAL[(state, command)]
     else:
         with pytest.raises(IllegalTransition):
-            store.apply(P, command, actor, "cli")  # type: ignore[arg-type]
+            store.apply(P, command, actor, "cli", payload(command))  # type: ignore[arg-type]
         assert store.state(P) == state
         assert not store.events(P)[-1].accepted  # refused, and on the record
 
@@ -114,18 +123,45 @@ def test_tampering_breaks_the_chain(tmp_path: Path, tamper: object) -> None:
         store.verify_chain(P)
 
 
-def test_replay_rejects_a_forged_but_rehashed_approval(tmp_path: Path) -> None:
-    # Someone rewrites the actor AND recomputes every hash: the chain holds, but replay re-runs the rules.
-    store = at(tmp_path, S.APPROVED)
+def rehash(store: Store, change: Callable[[AuditEvent], dict[str, object]]) -> None:
+    """Rewrite every event after the first with `change`, recomputing every hash so the chain still holds."""
     events = store.events(P)
-    prev = events[0].event_hash
-    forged = [events[0]]
+    prev, forged = events[0].event_hash, [events[0]]
     for e in events[1:]:
-        e = e.model_copy(update={"actor": "agent", "prev_event_hash": prev, "event_hash": ""})
+        e = e.model_copy(update={**change(e), "prev_event_hash": prev, "event_hash": ""})
         e = e.model_copy(update={"event_hash": _hash(e)})
         forged.append(e)
         prev = e.event_hash
     store.events_path(P).write_text("".join(e.model_dump_json() + "\n" for e in forged), "utf8")
+
+
+def test_build_events_name_the_current_run(tmp_path: Path) -> None:
+    store = at(tmp_path, S.APPROVED)
+    with pytest.raises(IllegalTransition, match="run_id"):
+        store.apply(P, "start_build", "agent", "mcp")
+    store.apply(P, "start_build", "agent", "mcp", {"run_id": "r1"})
+    store.apply(P, "cancel_build", "agent", "mcp", {"run_id": "r1"})
+    store.apply(P, "start_build", "agent", "mcp", {"run_id": "r2"})
+    for stale in ({"run_id": "r1"}, None):  # run r1's worker reports late, or a report names no run
+        with pytest.raises(IllegalTransition, match="not the current build"):
+            store.apply(P, "finish_build", "system", "worker", stale)
+    assert store.state(P) == S.BUILDING
+    store.apply(P, "finish_build", "system", "worker", {"run_id": "r2"})
+    assert store.replay(P) == store.state(P) == S.BUILT
+
+
+def test_replay_rejects_a_rehashed_report_from_another_run(tmp_path: Path) -> None:
+    store = at(tmp_path, S.BUILT)
+    rehash(store, lambda e: {"payload": {"run_id": "r0"}} if e.command == "finish_build" else {})
+    store.verify_chain(P)
+    with pytest.raises(ChainBroken, match="transition rules"):
+        store.replay(P)
+
+
+def test_replay_rejects_a_forged_but_rehashed_approval(tmp_path: Path) -> None:
+    # Someone rewrites the actor AND recomputes every hash: the chain holds, but replay re-runs the rules.
+    store = at(tmp_path, S.APPROVED)
+    rehash(store, lambda e: {"actor": "agent"})
     store.verify_chain(P)
     with pytest.raises(ChainBroken, match="transition rules"):
         store.replay(P)

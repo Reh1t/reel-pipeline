@@ -46,6 +46,7 @@ def _rule(sources: set[ProjectState], target: ProjectState, actors: set[str]) ->
 
 
 ANYONE = {"human", "agent", "system"}
+REPORTS = {"finish_build", "fail_build", "cancel_build"}  # must name the run started last
 COMMANDS: dict[str, Rule] = {
     # The draft is ready for a person to look at.
     "submit_for_review": _rule({S.DRAFTING}, S.IN_REVIEW, ANYONE),
@@ -181,6 +182,8 @@ class Store:
                 reason = f"{actor} may not {command}"
             elif before not in rule.sources:
                 reason = f"cannot {command} from {before.value}"
+            else:
+                reason = _run_refusal(command, payload or {}, _current_run(history))
             refused: Refused | None = None
             commit: object = None
             if not reason and effect is not None:
@@ -224,15 +227,30 @@ class Store:
         events = self.events(project)  # one read, so what is replayed is what was verified
         _verify(events)
         state = S.DRAFTING
-        for event in events:
+        for i, event in enumerate(events):
             rule = COMMANDS.get(event.command)
             if not event.accepted:
                 continue  # refused by the rules or by a check: the state stays as it was
             legal = rule is not None and event.actor in rule.actors and state in rule.sources
+            legal = legal and not _run_refusal(event.command, event.payload, _current_run(events[:i]))
             if rule is None or not legal or event.state_after != rule.target:
                 raise ChainBroken(f"event {event.seq}: does not follow the transition rules")
             state = rule.target
         return state
+
+
+def _current_run(history: list[AuditEvent]) -> JsonValue:
+    starts = [e for e in history if e.accepted and e.command == "start_build"]
+    return starts[-1].payload.get("run_id") if starts else None
+
+
+def _run_refusal(command: str, payload: dict[str, JsonValue], current: JsonValue) -> str:
+    """A build names its run; only the run started last may report, so a late worker cannot end a new one."""
+    if command == "start_build" and not payload.get("run_id"):
+        return "start_build needs a run_id"
+    if command in REPORTS and payload.get("run_id") != current:
+        return f"run {payload.get('run_id')!r} is not the current build ({current!r})"
+    return ""
 
 
 def _verify(events: list[AuditEvent]) -> None:

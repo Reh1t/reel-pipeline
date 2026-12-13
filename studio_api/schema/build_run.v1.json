@@ -1,0 +1,93 @@
+{
+  "additionalProperties": false,
+  "description": "runs/<run_id>.json: one build of an approved storyboard, written by studio_api/jobs.py.",
+  "properties": {
+    "runId": {
+      "title": "Runid",
+      "type": "string"
+    },
+    "idempotencyKey": {
+      "title": "Idempotencykey",
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "running",
+        "succeeded",
+        "failed",
+        "cancelled"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "stages": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Stages",
+      "type": "array"
+    },
+    "startedAt": {
+      "title": "Startedat",
+      "type": "string"
+    },
+    "finishedAt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Finishedat"
+    },
+    "exitCode": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Exitcode"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "enum": [
+            "WORKER_EXIT",
+            "TIMEOUT",
+            "CANCELLED"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Error"
+    },
+    "outputTail": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Outputtail",
+      "type": "array"
+    }
+  },
+  "required": [
+    "runId",
+    "idempotencyKey",
+    "state",
+    "stages",
+    "startedAt",
+    "finishedAt",
+    "exitCode",
+    "error",
+    "outputTail"
+  ],
+  "title": "BuildRun",
+  "type": "object"
+}
