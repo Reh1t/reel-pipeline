@@ -31,6 +31,10 @@ class EditBody(BaseModel):
     changes: dict[str, JsonValue]
 
 
+class BuildBody(BaseModel):
+    idempotency_key: str  # the same key again returns the same run
+
+
 class ApproveBody(BaseModel):
     hash: str  # the storyboard the person saw; approval is refused if it changed since
     notes: str = ""
@@ -95,6 +99,22 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
         body = ApproveBody.model_validate(await request.json()) if human else ApproveBody(hash="")
         actor: Actor = "human" if human else "agent"
         return await run_in_threadpool(service.approve, slug, body.hash, body.notes, actor, "http")
+
+    @app.post("/api/projects/{slug}/builds")
+    def start_build(slug: str, body: BuildBody, request: Request) -> dict[str, Any]:
+        return service.start_build(slug, body.idempotency_key, actor_of(request), "http")
+
+    @app.get("/api/projects/{slug}/builds/{run_id}")
+    def build_status(slug: str, run_id: str) -> dict[str, Any]:
+        return service.get_build_status(slug, run_id)
+
+    @app.post("/api/projects/{slug}/builds/{run_id}/cancel")
+    def cancel_build(slug: str, run_id: str, request: Request) -> dict[str, Any]:
+        return service.cancel_build(slug, run_id, actor_of(request), "http")
+
+    @app.get("/api/projects/{slug}/qa")
+    def qa_report(slug: str) -> dict[str, Any]:
+        return service.get_qa_report(slug)
 
     @app.get("/approve/{slug}", response_class=HTMLResponse)
     def approve_page(slug: str) -> str:

@@ -15,6 +15,7 @@ from typing import Any
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from studio_api.jobs import Command, Jobs
 from studio_api.models import Approval, Gap, ProjectState, Storyboard, load, storyboard_hash, to_json
 from studio_api.store import SLUG, Actor, IllegalTransition, Refused, Store, Surface
 
@@ -75,10 +76,18 @@ def _write_json(path: Path, data: Any) -> None:
 
 
 class Service:
-    def __init__(self, projects_dir: Path, node: str = "node") -> None:
+    def __init__(
+        self,
+        projects_dir: Path,
+        node: str = "node",
+        build_command: Command | None = None,
+        timeout: float = 3 * 3600,
+    ) -> None:
         self.root = projects_dir.resolve()  # Node runs from the repo root, so pass it an absolute path
         self.store = Store(self.root)
         self.node = node
+        build = build_command or (lambda slug: [node, str(ROOT / "scripts" / "studio.mjs"), "build", slug])
+        self.jobs = Jobs(self.store, build, timeout)
 
     def _storyboard_path(self, slug: str) -> Path:
         path = self.store.events_path(slug).parent / "storyboard.json"  # events_path validates the slug
@@ -232,3 +241,40 @@ class Service:
 
         self.store.apply(slug, "approve", actor, surface, payload, effect=effect)
         return written
+
+    # builds
+
+    def start_build(self, slug: str, key: str, actor: Actor, surface: Surface) -> dict[str, Any]:
+        """Build the approved storyboard. The same `key` again returns its run instead of a second build."""
+        path = self._storyboard_path(slug)
+        self._sync(slug)
+
+        def approved() -> None:  # under the project lock, so an edit can't slip in between check and start
+            approval = path.parent / "approval.json"
+            if not approval.exists() or load(Approval, approval).hash != storyboard_hash(
+                load(Storyboard, path)
+            ):
+                raise StudioError(
+                    "NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug)
+                )
+
+        return to_json(self.jobs.start(slug, key, actor, surface, approved))
+
+    def get_build_status(self, slug: str, run_id: str | None = None) -> dict[str, Any]:
+        """The project's state and one run (the latest if no run_id): stages so far, result, last output."""
+        runs = self.jobs.runs(slug)
+        run = self.jobs.get(slug, run_id) if run_id else (runs[-1] if runs else None)
+        if run_id and run is None:
+            raise StudioError("NOT_FOUND", 404, f"no build {run_id!r} in {slug!r}")
+        return {"state": self.store.state(slug).value, "run": to_json(run) if run else None}
+
+    def cancel_build(self, slug: str, run_id: str, actor: Actor, surface: Surface) -> dict[str, Any]:
+        self.jobs.cancel(slug, run_id, actor, surface)
+        return self.get_build_status(slug, run_id)
+
+    def get_qa_report(self, slug: str) -> dict[str, Any]:
+        """The QA report of the last build (qa/report.md): measured checks, pass/warn/fail."""
+        report = self._storyboard_path(slug).parent / "qa" / "report.md"
+        if not report.exists():
+            raise StudioError("NOT_FOUND", 404, f"no QA report for {slug!r} yet; build it first")
+        return {"report": report.read_text("utf8")}
