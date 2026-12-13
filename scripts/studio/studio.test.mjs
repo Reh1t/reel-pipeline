@@ -1538,3 +1538,36 @@ test("hasNumber treats every regex character in the number literally", () => {
   assert.equal(hasNumberRaw("48.6 GB", "48.6"), true);
   assert.equal(hasNumberRaw("248 GB", "48"), false);
 });
+
+import { spawnSync } from "node:child_process";
+
+test("check.mjs lists spoken numbers the research doesn't contain", () => {
+  const repo = path.resolve(import.meta.dirname, "..", "..");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-"));
+  fs.cpSync(
+    path.join(repo, "tests", "fixtures", "tally-demo"),
+    path.join(dir, "tally-demo"),
+    { recursive: true },
+  );
+  const sb = JSON.parse(
+    fs.readFileSync(path.join(dir, "tally-demo", "storyboard.json"), "utf8"),
+  );
+  const check = (board) => {
+    const r = spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, "check.mjs"), "tally-demo"],
+      {
+        input: JSON.stringify(board),
+        env: { ...process.env, STUDIO_PROJECTS_DIR: dir },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  assert.deepEqual(check(sb).unsourced, []);
+  sb.scenes[0].say = "Tally saves 73 hours a year, about 2 seconds a receipt.";
+  assert.deepEqual(check(sb).unsourced, [
+    { scene: sb.scenes[0].id, text: "73" },
+  ]);
+});

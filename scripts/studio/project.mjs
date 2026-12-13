@@ -24,7 +24,8 @@ export const ROOT = path.resolve(
   "..",
   "..",
 );
-export const PROJECTS = path.join(ROOT, "out", "projects");
+export const PROJECTS =
+  process.env.STUDIO_PROJECTS_DIR || path.join(ROOT, "out", "projects");
 const PY = fs.existsSync(path.join(ROOT, ".venv", "Scripts", "python.exe"))
   ? path.join(ROOT, ".venv", "Scripts", "python.exe")
   : path.join(ROOT, ".venv", "bin", "python");
