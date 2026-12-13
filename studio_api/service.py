@@ -16,9 +16,19 @@ from typing import Any
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from studio_api.jobs import Command, Jobs
-from studio_api.models import Approval, Gap, ProjectState, Storyboard, load, storyboard_hash, to_json
+from studio_api.models import (
+    Approval,
+    ErrorCode,
+    Gap,
+    ProjectState,
+    Storyboard,
+    load,
+    storyboard_hash,
+    to_json,
+)  # fmt: skip
 from studio_api.policy import Verdict, evaluate, load_policy
 from studio_api.store import SLUG, Actor, IllegalTransition, Refused, Store, Surface
+from studio_api.trace import read_spans, summarize
 
 ROOT = Path(__file__).parents[1]
 CHECK = ROOT / "scripts" / "studio" / "check.mjs"
@@ -28,7 +38,7 @@ API_PORT = 4318  # keep equal to API_PORT in scripts/studio/config.mjs
 class StudioError(Refused):
     """An expected failure with a stable code; surfaces turn it into problem JSON or a tool error."""
 
-    def __init__(self, code: str, status: int, message: str, detail: JsonValue = None) -> None:
+    def __init__(self, code: ErrorCode, status: int, message: str, detail: JsonValue = None) -> None:
         super().__init__(f"{code}: {message}")
         self.code, self.status, self.message, self.detail = code, status, message, detail
 
@@ -39,8 +49,9 @@ def studio_error(exc: Exception) -> StudioError:
         return exc
     if isinstance(exc, IllegalTransition):
         forbidden = " may not " in exc.event.reason
-        code, status = ("FORBIDDEN", 403) if forbidden else ("ILLEGAL_TRANSITION", 409)
-        return StudioError(code, status, exc.event.reason)
+        if forbidden:
+            return StudioError("FORBIDDEN", 403, exc.event.reason)
+        return StudioError("ILLEGAL_TRANSITION", 409, exc.event.reason)
     if isinstance(exc, ValueError):  # a bad slug from the store
         return StudioError("INVALID", 400, str(exc))
     raise exc
@@ -123,7 +134,7 @@ class Service:
         blocks = [v for v in noted if v.verdict == "block"]
         if blocks:
             unsourced = all(v.rule_id == "claims.must_cite_research" for v in blocks)
-            code = "UNSOURCED_CLAIM" if unsourced else "POLICY_BLOCK"
+            code: ErrorCode = "UNSOURCED_CLAIM" if unsourced else "POLICY_BLOCK"
             msg = "; ".join(f"{v.subject}: {v.detail} ({v.rule_id})" for v in blocks)
             raise StudioError(code, 422, msg, [v.model_dump() for v in blocks])
 
@@ -145,7 +156,7 @@ class Service:
             timeout=300,
         )
         if r.returncode:
-            raise StudioError("CHECK_FAILED", 500, "the storyboard check crashed", r.stderr[-2000:])
+            raise StudioError("CHECK_CRASHED", 500, "the storyboard check crashed", r.stderr[-2000:])
         return CheckResult.model_validate_json(r.stdout)
 
     def _sync(self, slug: str) -> None:
@@ -307,6 +318,14 @@ class Service:
     def cancel_build(self, slug: str, run_id: str, actor: Actor, surface: Surface) -> dict[str, Any]:
         self.jobs.cancel(slug, run_id, actor, surface)
         return self.get_build_status(slug, run_id)
+
+    def get_run_trace(self, slug: str, run_id: str) -> dict[str, Any]:
+        """A build's steps with their time and tokens, totals per stage, and any error codes."""
+        if self.jobs.get(slug, run_id) is None:
+            raise StudioError("NOT_FOUND", 404, f"no build {run_id!r} in {slug!r}")
+        spans, bad = read_spans(self.jobs.trace_path(slug, run_id))
+        spans_json = [s.model_dump() for s in spans]
+        return {"run_id": run_id, "spans": spans_json, "bad_lines": bad, "summary": summarize(spans)}
 
     def explain_policy(self, slug: str) -> dict[str, Any]:
         """Every rule's verdict on the current storyboard, passes included, and the policy version."""

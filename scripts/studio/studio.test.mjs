@@ -1576,3 +1576,95 @@ test("check.mjs lists spoken numbers the research doesn't contain", () => {
   assert.deepEqual(facts.words[0], { scene: sb.scenes[0].id, n: 11 });
   assert.ok(facts.est_sec > 0);
 });
+
+test("spans go to STUDIO_TRACE; Ollama stats become tokens and ms", async () => {
+  const { span, llmSpan, llmErrorCode, stageSpan } =
+    await import("./trace.mjs");
+  assert.deepEqual(stageSpan("render", 9, 1), {
+    stage: "render",
+    ms: 9,
+    ok: false,
+    error_code: "STAGE_FAILED",
+  });
+  assert.equal(stageSpan("render", 9, 0).error_code, null);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trace-"));
+  const file = path.join(dir, "runs", "r1.trace.jsonl");
+  span({ stage: "render", ms: 5 }, {}); // no STUDIO_TRACE: nothing written, no error
+  span({ stage: "render", ms: 5 }, { STUDIO_TRACE: file });
+  const done = {
+    done: true,
+    prompt_eval_count: 900,
+    eval_count: 300,
+    total_duration: 4_200_000_000,
+    load_duration: 700_000_000,
+  };
+  span(llmSpan("qwen3:14b", done, 4300, null), { STUDIO_TRACE: file });
+  const rows = fs
+    .readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l));
+  assert.deepEqual(rows[0], {
+    stage: "render",
+    model: null,
+    tokens_in: 0,
+    tokens_out: 0,
+    ms: 5,
+    ok: true,
+    error_code: null,
+  });
+  assert.deepEqual(rows[1], {
+    stage: "llm",
+    model: "qwen3:14b",
+    tokens_in: 900,
+    tokens_out: 300,
+    ms: 4200,
+    load_ms: 700,
+    ok: true,
+    error_code: null,
+  });
+  const timeout = Object.assign(new Error("x"), { name: "TimeoutError" });
+  assert.equal(llmErrorCode(timeout), "LLM_TIMEOUT");
+  assert.equal(llmErrorCode(new SyntaxError("bad")), "LLM_INVALID_JSON");
+  assert.equal(
+    llmErrorCode(new Error("can't reach Ollama")),
+    "LLM_UNREACHABLE",
+  );
+  assert.equal(llmErrorCode(new Error("Ollama HTTP 500")), "LLM_ERROR");
+  assert.equal(
+    llmSpan("m", null, 1500, "LLM_TIMEOUT").error_code,
+    "LLM_TIMEOUT",
+  );
+});
+
+test("each Ollama call adds a span to the build's trace", async () => {
+  const server = http.createServer((req, res) => {
+    res.write(JSON.stringify({ response: '{"ok":' }) + "\n");
+    res.end(
+      JSON.stringify({
+        response: "true}",
+        done: true,
+        prompt_eval_count: 12,
+        eval_count: 3,
+        total_duration: 50_000_000,
+      }) + "\n",
+    );
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llm-"));
+  const before = { ...process.env };
+  process.env.OLLAMA_HOST = `127.0.0.1:${server.address().port}`;
+  process.env.STUDIO_TRACE = path.join(dir, "t.jsonl");
+  try {
+    const { generate } = await import("./ollama.mjs?fake-server");
+    assert.equal(await generate("m", "s", "p"), '{"ok":true}');
+    const row = JSON.parse(fs.readFileSync(process.env.STUDIO_TRACE, "utf8"));
+    assert.deepEqual(
+      [row.model, row.tokens_in, row.tokens_out, row.ms, row.ok],
+      ["m", 12, 3, 50, true],
+    );
+  } finally {
+    process.env = before;
+    server.close();
+  }
+});

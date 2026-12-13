@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { span, stageSpan } from "./studio/trace.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const opts = {
@@ -53,8 +54,10 @@ function fail(msg) {
   console.error(`ERROR: ${msg}`);
   process.exit(1);
 }
-function run(cmd, args, why) {
+function run(stage, cmd, args, why) {
+  const t = Date.now();
   const r = spawnSync(cmd, args, { cwd: ROOT, stdio: "inherit" });
+  span(stageSpan(stage, Date.now() - t, r.status));
   if (r.status !== 0)
     fail(why ?? `${args[0]} failed with exit code ${r.status}`);
 }
@@ -67,12 +70,12 @@ if (!opts.noVoice) {
   if (opts.scene) args.push("--scene", opts.scene);
   if (opts.force) args.push("--force");
   if (opts.noAlign) args.push("--no-align");
-  run(py, args);
+  run("voice", py, args);
 } else {
   step(1, "Skipping voice synthesis (--no-voice), checking local clips...");
   mkdirSync(dirname(resolved), { recursive: true });
   if (!existsSync(resolved)) copyFileSync(script, resolved);
-  run(py, [
+  run("clips", py, [
     join(ROOT, "pipeline/clips.py"),
     "--script",
     script,
@@ -83,7 +86,7 @@ if (!opts.noVoice) {
 
 // Always resolve assets: a cache lookup when nothing changed; skipping it leaves CSS placeholders.
 step(2, "Generating & caching local AI visual assets (FLUX.2 / LTX-Video)...");
-run(py, [
+run("assets", py, [
   join(ROOT, "pipeline/assets.py"),
   "--script",
   script,
@@ -91,8 +94,9 @@ run(py, [
   resolved,
   ...(opts.force ? ["--force"] : []),
 ]);
-run(py, [join(ROOT, "scripts/audio/score.py"), resolved]);
+run("score", py, [join(ROOT, "scripts/audio/score.py"), resolved]);
 run(
+  "preflight",
   py,
   [join(ROOT, "scripts/qa/preflight.py"), resolved],
   "Preflight failed: AI assets are unresolved, so the render would use CSS placeholders.",
@@ -102,6 +106,7 @@ mkdirSync(dirname(out), { recursive: true });
 step(3, `Rendering Reel to ${opts.out}...`);
 // Remotion's CLI run by this Node directly: no shell, so paths with spaces stay whole.
 run(
+  "render",
   process.execPath,
   [
     join(ROOT, "node_modules/@remotion/cli/remotion-cli.js"),
@@ -115,6 +120,7 @@ run(
 
 step(4, "Mastering audio (-14 LUFS, true peak <= -1.5 dBTP)...");
 run(
+  "master",
   py,
   [join(ROOT, "scripts/master_audio.py"), out],
   "Mastering is out of spec (see the line above); the file was not accepted.",

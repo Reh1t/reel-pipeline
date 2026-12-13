@@ -4,12 +4,38 @@
  * Streams the answer: Node's fetch gives up when response headers take more than 5 minutes, and a
  * non-streamed generation on a busy or small GPU can take longer than that before the first byte.
  * Streaming sends headers at once and keeps the connection alive token by token.
+ * Each call adds a span (model, tokens in/out, ms) to the build's trace when $STUDIO_TRACE is set.
  */
+import { llmErrorCode, llmSpan, span } from "./trace.mjs";
+
 export const OLLAMA = process.env.OLLAMA_HOST
   ? `http://${process.env.OLLAMA_HOST.replace(/^https?:\/\//, "")}`
   : "http://127.0.0.1:11434";
 
-export async function generate(
+export async function generate(model, system, prompt, options = {}) {
+  const t0 = Date.now();
+  const final = {}; // Ollama's last chunk: token counts and durations
+  try {
+    const out = await stream(model, system, prompt, options, final);
+    let code = null;
+    if (options.json !== false) {
+      try {
+        JSON.parse(out);
+      } catch (err) {
+        code = llmErrorCode(err); // the caller may still recover it; the trace records that it was not JSON
+      }
+    }
+    span(llmSpan(model, final, Date.now() - t0, code));
+    return out;
+  } catch (err) {
+    span(
+      llmSpan(model, final, Date.now() - t0, llmErrorCode(err.cause ?? err)),
+    );
+    throw err;
+  }
+}
+
+async function stream(
   model,
   system,
   prompt,
@@ -19,7 +45,8 @@ export async function generate(
     numCtx = 24576,
     json = true,
     timeoutMin = 30,
-  } = {},
+  },
+  final,
 ) {
   let res;
   try {
@@ -38,6 +65,7 @@ export async function generate(
       signal: AbortSignal.timeout(timeoutMin * 60_000),
     });
   } catch (err) {
+    if (err.name === "TimeoutError") throw err;
     throw new Error(
       `can't reach Ollama at ${OLLAMA} (${err.cause?.code || err.message}). Start it with: ollama serve`,
     );
@@ -56,9 +84,14 @@ export async function generate(
       if (!line) continue;
       const msg = JSON.parse(line);
       if (msg.error) throw new Error(`Ollama: ${msg.error}`);
+      if (msg.done) Object.assign(final, msg);
       out += msg.response || "";
     }
   }
-  if (buf.trim()) out += JSON.parse(buf).response || "";
+  if (buf.trim()) {
+    const msg = JSON.parse(buf);
+    if (msg.done) Object.assign(final, msg);
+    out += msg.response || "";
+  }
   return out.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
 }
