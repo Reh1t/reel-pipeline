@@ -1638,17 +1638,16 @@ test("spans go to STUDIO_TRACE; Ollama stats become tokens and ms", async () => 
 });
 
 test("each Ollama call adds a span to the build's trace", async () => {
+  const replies = ['```json\n{"ok": true}\n```', "sorry, no JSON"];
   const server = http.createServer((req, res) => {
-    res.write(JSON.stringify({ response: '{"ok":' }) + "\n");
-    res.end(
-      JSON.stringify({
-        response: "true}",
-        done: true,
-        prompt_eval_count: 12,
-        eval_count: 3,
-        total_duration: 50_000_000,
-      }) + "\n",
-    );
+    const final = {
+      response: replies.shift(),
+      done: true,
+      prompt_eval_count: 12,
+      eval_count: 3,
+      total_duration: 50_000_000,
+    };
+    res.end(JSON.stringify(final) + "\n");
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "llm-"));
@@ -1657,11 +1656,19 @@ test("each Ollama call adds a span to the build's trace", async () => {
   process.env.STUDIO_TRACE = path.join(dir, "t.jsonl");
   try {
     const { generate } = await import("./ollama.mjs?fake-server");
-    assert.equal(await generate("m", "s", "p"), '{"ok":true}');
-    const row = JSON.parse(fs.readFileSync(process.env.STUDIO_TRACE, "utf8"));
+    await generate("m", "s", "p"); // fenced JSON: what the callers accept
+    assert.equal(await generate("m", "s", "p"), "sorry, no JSON");
+    const rows = fs
+      .readFileSync(process.env.STUDIO_TRACE, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
     assert.deepEqual(
-      [row.model, row.tokens_in, row.tokens_out, row.ms, row.ok],
-      ["m", 12, 3, 50, true],
+      rows.map((r) => [r.model, r.tokens_in, r.tokens_out, r.ms, r.error_code]),
+      [
+        ["m", 12, 3, 50, null],
+        ["m", 12, 3, 50, "LLM_INVALID_JSON"],
+      ],
     );
   } finally {
     process.env = before;

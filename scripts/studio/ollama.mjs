@@ -6,6 +6,7 @@
  * Streaming sends headers at once and keeps the connection alive token by token.
  * Each call adds a span (model, tokens in/out, ms) to the build's trace when $STUDIO_TRACE is set.
  */
+import { extractJson } from "./json.mjs";
 import { llmErrorCode, llmSpan, span } from "./trace.mjs";
 
 export const OLLAMA = process.env.OLLAMA_HOST
@@ -20,9 +21,9 @@ export async function generate(model, system, prompt, options = {}) {
     let code = null;
     if (options.json !== false) {
       try {
-        JSON.parse(out);
-      } catch (err) {
-        code = llmErrorCode(err); // the caller may still recover it; the trace records that it was not JSON
+        extractJson(out); // the same reading the callers use, so fenced JSON counts as JSON
+      } catch {
+        code = "LLM_INVALID_JSON"; // the trace records it; the caller decides what to do
       }
     }
     span(llmSpan(model, final, Date.now() - t0, code));
