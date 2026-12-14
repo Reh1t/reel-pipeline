@@ -39,7 +39,7 @@ Claude Code; a person decided every merge.
 | History is edited quietly | Hash-chained events; replay re-runs the rules | `store.py` ([ADR 0003](./adr/0003-hash-chained-event-log.md)) |
 | A crash cuts a log line in half | The cut-off line is moved aside to its own file (kept) and work goes on | `store.py` (#26) |
 | An approval covers content nobody saw | The approve page sends the hash it showed; any later change voids it | `service.py` ([ADR 0002](./adr/0002-agents-cannot-approve.md)) |
-| A file changes outside the API | Checked when the storyboard is read or edited, approval is asked or given, or a build starts; an approved storyboard goes back to review | `service.py` (#27) |
+| A file changes outside the API | Checked on `get_storyboard`, edits, stages, approval and builds; an approved storyboard goes back to review | `service.py` (#27) |
 | A double click starts two builds | An idempotency key returns the existing run | `jobs.py` (#30) |
 | An old build's late report ends a new one | Every build event names its run | `jobs.py` (#30) |
 | Changing the rules rewrites the past | Each verdict is logged with the policy version | `policy.py` (#32) |
