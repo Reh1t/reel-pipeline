@@ -1,11 +1,14 @@
+import os
 import shutil
 import sys
+import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from studio_api.models import BuildRun, ProjectState, Storyboard, load, storyboard_hash
+from studio_api.models import BuildRun, ProjectState, Storyboard, load, storyboard_hash, write_text
 from studio_api.service import BuildStatus, Service, StudioError
 from studio_api.store import IllegalTransition
 
@@ -17,6 +20,9 @@ WORKERS = {  # stand-ins for `node scripts/studio.mjs build <slug>`
     "crash": "import sys; print('==> [1/4] voice'); sys.stderr.write('voice model missing\\n'); sys.exit(3)",
     "hang": "import time; print('==> [1/4] voice', flush=True); time.sleep(60)",
     "missing": "",  # the build command can't be started at all
+    "waits": "import os, time; print('==> [1/4] voice', flush=True)\n"  # goes on once the test says so
+    "while not os.path.exists(os.path.join(os.environ['STUDIO_PROJECTS_DIR'], 'go')): time.sleep(0.05)\n"
+    "print('==> [2/4] render', flush=True)",
 }
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="the storyboard checks run in node")
@@ -34,6 +40,15 @@ def approved(service: Service) -> Service:
     sb_hash = storyboard_hash(load(Storyboard, service.root / P / "storyboard.json"))
     service.approve(P, sb_hash, "", "human", "http")
     return service
+
+
+def wait_for(ready: Callable[[], bool], what: Callable[[], str], seconds: float = 15) -> None:
+    """Poll until ready; fail with what it was waiting for (and the state then) instead of hanging CI."""
+    deadline = time.monotonic() + seconds
+    while not ready():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what()}")
+        time.sleep(0.05)
 
 
 def finished(service: Service, run_id: str) -> tuple[ProjectState, BuildRun]:
@@ -152,3 +167,63 @@ def test_a_new_process_can_cancel_a_build_it_did_not_start(tmp_path: Path) -> No
     jobs_proc = first.jobs._procs[run_id]
     jobs_proc.kill()
     jobs_proc.wait()
+
+
+def test_two_writes_of_one_file_do_not_share_a_temp_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two writers of one file at once (two threads, or two processes) each use their own temp file (#51)."""
+    target = tmp_path / "run.json"
+    real_replace = os.replace
+    interleaved = False
+
+    def replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        nonlocal interleaved
+        if not interleaved:  # the other writer writes and renames between this write and its rename
+            interleaved = True
+            write_text(target, "second\n")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    write_text(target, "first\n")
+    assert target.read_text("utf8") == "first\n"  # whole, not mixed; the last rename wins
+    assert [p.name for p in tmp_path.iterdir()] == ["run.json"]  # no temp file left behind
+
+
+def test_a_cancel_from_another_process_is_not_written_over(tmp_path: Path) -> None:
+    """The process running the build keeps reporting stages and its exit after another one cancelled it."""
+    first = approved(make(tmp_path, "waits"))
+    run_id = first.start_build(P, "k1", "agent", "mcp").run_id
+    run_file = tmp_path / P / "runs" / f"{run_id}.json"
+    wait_for(
+        lambda: bool(load(BuildRun, run_file).stages),
+        lambda: f"a first stage; run: {run_file.read_text('utf8')}",
+    )
+    Service(tmp_path).cancel_build(P, run_id, "agent", "mcp")  # a second service: no process record
+    (tmp_path / "go").touch()  # the worker prints another stage and exits 0
+    wait_for(
+        lambda: not any("_watch" in t.name for t in threading.enumerate()),
+        lambda: f"the build's watcher to end; run: {run_file.read_text('utf8')}",
+    )
+    run = load(BuildRun, run_file)
+    assert (run.state, run.error) == ("cancelled", "CANCELLED")  # not "running" again, not "succeeded"
+    assert first.store.state(P) == "failed"
+
+
+def test_a_build_that_ends_after_a_logged_cancel_is_recorded_as_cancelled(tmp_path: Path) -> None:
+    """Another process logged cancel_build, and the worker finished before it wrote the run file."""
+    first = approved(make(tmp_path, "waits"))
+    run_id = first.start_build(P, "k1", "agent", "mcp").run_id
+    run_file = tmp_path / P / "runs" / f"{run_id}.json"
+    wait_for(
+        lambda: bool(load(BuildRun, run_file).stages),
+        lambda: f"a first stage; run: {run_file.read_text('utf8')}",
+    )
+    first.store.apply(P, "cancel_build", "agent", "mcp", {"run_id": run_id})  # logged; its file write not yet
+    (tmp_path / "go").touch()
+    wait_for(
+        lambda: not any("_watch" in t.name for t in threading.enumerate()),
+        lambda: f"the build's watcher to end; run: {run_file.read_text('utf8')}",
+    )
+    run = load(BuildRun, run_file)
+    assert (run.state, run.error, run.exit_code) == ("cancelled", "CANCELLED", 0)  # what the log says

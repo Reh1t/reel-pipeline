@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
-from studio_api.models import BuildRun, load
+from studio_api.models import BuildRun, load, write_text
 from studio_api.store import Actor, IllegalTransition, Store, Surface
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -61,11 +61,13 @@ class Jobs:
         return self.store.events_path(slug).parent / "runs"
 
     def _save(self, slug: str, run: BuildRun) -> None:
+        """Write the run, unless it has already ended: a cancel from any process, or a result, is final."""
         path = self._dir(slug) / f"{run.run_id}.json"
         path.parent.mkdir(exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(run.model_dump_json(by_alias=True, indent=2) + "\n", "utf8", newline="\n")
-        os.replace(tmp, path)
+        with self.store.lock(slug):  # across processes: another service may cancel this run at any moment
+            if path.exists() and load(BuildRun, path).state != "running":
+                return
+            write_text(path, run.model_dump_json(by_alias=True, indent=2) + "\n")
 
     def trace_path(self, slug: str, run_id: str) -> Path:
         return self._dir(slug) / f"{run_id}.trace.jsonl"
@@ -141,8 +143,7 @@ class Jobs:
             if line.startswith("==> "):
                 run = run.model_copy(update={"stages": [*run.stages, line[4:].strip()]})
                 with self._lock:
-                    if run.run_id not in self._cancelled:  # never write over a cancelled run
-                        self._save(slug, run)
+                    self._save(slug, run)
         code = proc.wait()
         timer.cancel()
         with self._lock:
@@ -155,13 +156,15 @@ class Jobs:
     def _finish(self, slug: str, run: BuildRun, code: int | None, error: str | None, tail: list[str]) -> None:
         """Log the result, then write it to the run file, so the file never shows a result the log lacks."""
         payload: dict[str, JsonValue] = {"run_id": run.run_id, "exit_code": code, "error": error}
-        # Refused if this is no longer the current run: the refusal is logged, the run file keeps its result.
-        with contextlib.suppress(IllegalTransition):
+        state = "succeeded" if code == 0 else "failed"
+        try:
             self.store.apply(slug, "finish_build" if code == 0 else "fail_build", "system", "worker", payload)
+        except IllegalTransition:  # logged as refused: only a cancel (from any process) ends a run but this
+            state, error = "cancelled", "CANCELLED"
         with self._lock:
             final = run.model_copy(
-                update={"state": "succeeded" if code == 0 else "failed", "finished_at": _now(),
-                        "exit_code": code, "error": error, "output_tail": tail}
+                update={"state": state, "finished_at": _now(), "exit_code": code, "error": error,
+                        "output_tail": tail}
             )  # fmt: skip
             self._save(slug, final)
 
