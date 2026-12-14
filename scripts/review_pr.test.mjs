@@ -45,6 +45,8 @@ function fake({
             stderr: "review failed: ConnectError: Ollama is not running",
           };
     }
+    if (args[0] === "api" && args[1] === "user")
+      return { status: 0, stdout: "me\n", stderr: "" };
     if (args[0] === "api" && !args.includes("-X"))
       return { status: 0, stdout: JSON.stringify(comments), stderr: "" };
     return { status: 0, stdout: "", stderr: "" };
@@ -97,8 +99,8 @@ test("posts one comment with the findings, the model and the cost, and labels th
 test("a second run edits its earlier comment instead of adding another", () => {
   const f = fake({
     comments: [
-      { id: 7, body: "a person's comment" },
-      { id: 9, body: `${MARKER}\nold review` },
+      { id: 7, body: "a person's comment", user: { login: "someone" } },
+      { id: 9, body: `${MARKER}\nold review`, user: { login: "me" } },
     ],
   });
   reviewPr({ pr: "12", reviewerDir: f.dir, run: f.run });
@@ -108,6 +110,37 @@ test("a second run edits its earlier comment instead of adding another", () => {
   const edit = f.calls.find((c) => c.args.includes("PATCH"));
   assert.ok(edit.args.includes("repos/{owner}/{repo}/issues/comments/9"));
   assert.ok(edit.input.startsWith(MARKER));
+});
+
+test("a comment by someone else that copies the marker is left alone", () => {
+  const f = fake({
+    comments: [
+      { id: 5, body: `${MARKER}\nquoted`, user: { login: "someone" } },
+    ],
+  });
+  reviewPr({ pr: "12", reviewerDir: f.dir, run: f.run });
+  assert.ok(!f.calls.some((c) => c.args.includes("PATCH")));
+  assert.ok(f.calls.some((c) => c.args[0] === "pr" && c.args[1] === "comment"));
+});
+
+test("the clone's virtualenv python is called by its absolute path", (t) => {
+  const f = fake();
+  const rel = fs.mkdtempSync(".reviewer-test-"); // relative to the working folder, like PR_REVIEWER_DIR=tools/x
+  t.after(() => fs.rmSync(rel, { recursive: true, force: true }));
+  fs.cpSync(f.dir, rel, { recursive: true });
+  const venv = path.join(
+    rel,
+    ".venv",
+    process.platform === "win32" ? "Scripts" : "bin",
+  );
+  fs.mkdirSync(venv, { recursive: true });
+  fs.writeFileSync(
+    path.join(venv, process.platform === "win32" ? "python.exe" : "python"),
+    "",
+  );
+  reviewPr({ pr: "12", reviewerDir: rel, run: f.run });
+  const reviewer = f.calls.find((c) => c.cmd !== "gh");
+  assert.ok(path.isAbsolute(reviewer.cmd), reviewer.cmd);
 });
 
 test("no findings still says so, with the model", () => {

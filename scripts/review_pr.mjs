@@ -50,7 +50,7 @@ function pythonIn(dir) {
       path.join(dir, v, "bin", "python"),
     ])
     .find((p) => fs.existsSync(p));
-  return found ?? "python";
+  return found ? path.resolve(found) : "python"; // absolute: spawn resolves a relative path from cwd
 }
 
 /** Model output is untrusted text in a table cell: no row breaks, no HTML, no @-mentions that notify people. */
@@ -108,6 +108,10 @@ export function reviewPr({ pr, reviewerDir, model = "", run = runCommand }) {
   const result = JSON.parse(out);
   const text = body(result.model, result.findings);
 
+  const me = must(
+    run("gh", ["api", "user", "--jq", ".login"]),
+    "gh api user",
+  ).trim();
   const listed = must(
     run("gh", [
       "api",
@@ -119,7 +123,9 @@ export function reviewPr({ pr, reviewerDir, model = "", run = runCommand }) {
   );
   const earlier = JSON.parse(listed)
     .flat()
-    .find((c) => String(c.body ?? "").startsWith(MARKER));
+    .find(
+      (c) => c.user?.login === me && String(c.body ?? "").startsWith(MARKER),
+    ); // only our own comment
   if (earlier) {
     const url = `repos/{owner}/{repo}/issues/comments/${earlier.id}`;
     must(
