@@ -1,6 +1,7 @@
 name: PR size
 
-# Small PRs stay reviewable by a person and an AI reviewer. Lockfiles, test fixtures and generated schemas don't count.
+# Small PRs stay reviewable by a person and an AI reviewer. Lockfiles, test fixtures, generated schemas and eval
+# results (generated output) don't count.
 on:
   pull_request:
 
@@ -21,7 +22,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          n=$(git diff --numstat "$BASE"...HEAD -- . ':!package-lock.json' ':!*.lock' ':!tests/fixtures/**' ':!studio_api/schema/**' \
+          n=$(git diff --numstat "$BASE"...HEAD -- . ':!package-lock.json' ':!*.lock' ':!tests/fixtures/**' ':!studio_api/schema/**' ':!evals/results/**' \
             | awk '$1 != "-" { s += $1 + $2 } END { print s + 0 }')
           echo "Changed lines (excluding lockfiles and fixtures): $n"
           if [ "$n" -gt 500 ]; then

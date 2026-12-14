@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "project": "parcelwise",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Parcelwise automates shipping for small shops, printing labels and comparing carriers instantly.",
+    "audience": "Small online shop owners overwhelmed by manual order processing.",
+    "problem": "Being buried in orders, unable to ship quickly or find cheap rates.",
+    "features": [
+      {
+        "name": "Auto-order sync",
+        "detail": "Connect once and every new order appears ready to ship.",
+        "proofShot": "A file appearing instantly in the system.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Carrier comparison",
+        "detail": "Compare 4 carriers side by side to pick the cheapest rate.",
+        "proofShot": "Visualizing four options side-by-side with one selected as cheapest.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Batch printing",
+        "detail": "Print up to 50 labels in one batch.",
+        "proofShot": "A stack of printed labels or a counter reaching 50.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Free shipping cost",
+        "detail": "Starts at 0 dollars; you pay only the postage.",
+        "proofShot": "A '0' indicator next to a cost meter.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "You save time by automating label creation and carrier selection.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "Your customers receive tracking emails automatically without extra work.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Friendly, practical, efficient."
+  },
+  "story": {
+    "corePromise": "Parcelwise connects your shop to shipping instantly, letting you print up to 50 labels in one go while comparing four carriers to find the cheapest rate, all for free.",
+    "message": "Stop being buried in orders. Start shipping fast and cheap.",
+    "hook": "Small shops drowning in manual order work.",
+    "arc": [
+      "Show the pain of manual shipping.",
+      "Reveal Parcelwise's one-line promise: connect once, ship fast.",
+      "Prove it with batch printing and carrier comparison.",
+      "End with the free cost promise."
+    ],
+    "cta": "Start shipping free.",
+    "format": "16:9",
+    "targetSec": 40,
+    "styleNotes": "Calm premium pace. Use 'object-line' for metaphors (hourglass for waiting, magnet for sticking to cheap rates). Use 'file-meter' for the 0 cost claim."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "role": "hook",
+      "say": "Stop drowning in orders. It's time to ship faster.",
+      "shows": "A metaphorical hourglass (object-line) showing sand running out fast, representing the time lost on manual work.",
+      "proves": "The visual of an emptying hourglass proves the pain point: time is being wasted waiting for manual processes.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "object-line metaphor for 'time running out' or 'buried in work'",
+      "footage": ""
+    },
+    {
+      "id": 2,
+      "role": "core",
+      "say": "Connect your shop once. New orders appear ready to ship instantly.",
+      "shows": "A file icon appearing instantly on a screen (object-line or tile-line) representing the new order arriving automatically.",
+      "proves": "The instant appearance of the file proves the 'connect once, show up ready' claim without inventing UI details.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "object-line showing a file appearing instantly",
+      "footage": ""
+    },
+    {
+      "id": 3,
+      "role": "core",
+      "say": "Compare four carriers side by side and pick the cheapest rate.",
+      "shows": "Four glass cards (sky-rail or tile-line) sliding in showing different carrier names, with one highlighted as 'Cheapest'.",
+      "proves": "The visual of four distinct options proves the comparison feature exists and helps pick the best rate.",
+      "scene": "sky-rail",
+      "fit": "template",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 4,
+      "role": "core",
+      "say": "Print up to fifty labels in one batch. Customers get tracking emails automatically.",
+      "shows": "A counter ticking up to '50' on a label stack (object-line) and a small envelope icon popping off.",
+      "proves": "The counter reaching 50 proves the batch capability; the envelope icon proves the automatic email feature.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "object-line showing a counter reaching 50 and an envelope popping",
+      "footage": ""
+    },
+    {
+      "id": 5,
+      "role": "core",
+      "say": "Start at zero dollars. You pay only the postage.",
+      "shows": "A file-meter (metaphor) showing a cost meter stuck at '0' while a postage stamp grows.",
+      "proves": "The fixed '0' on the meter proves the software is free, contrasting with the growing postage cost.",
+      "scene": "file-meter",
+      "fit": "template",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 6,
+      "role": "cta",
+      "say": "Start shipping free with Parcelwise today.",
+      "shows": "The product mark drawn and filled on a dark end card (logo-draw) with the text 'Start shipping free'.",
+      "proves": "This scene proves the brand identity and directs the viewer to the specific call to action.",
+      "scene": "logo-draw",
+      "fit": "template",
+      "newSceneNeed": "",
+      "footage": ""
+    }
+  ],
+  "openQuestions": [
+    "Does 'Start shipping free' imply the software is free forever, or just a trial? Source U1 says 'Starts at 0 dollars', which implies ongoing free usage."
+  ]
+}

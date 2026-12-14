@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "project": "docklet",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Docklet lets small teams send contracts and collect signatures online without accounts.",
+    "audience": "Small teams, freelancers, startups needing quick digital signing.",
+    "problem": "Printing contracts, running out of ink, waiting for mail, or signers not having an account.",
+    "features": [
+      {
+        "name": "Online Signing",
+        "detail": "Send and collect signatures online via PDF upload.",
+        "proofShot": "Visual representation of a contract being signed digitally on a generic device frame since real footage is unavailable.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "No Account Required",
+        "detail": "Signers can sign on any phone without an account.",
+        "proofShot": "Text overlay 'No account needed' appearing over the signing action.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Audit Trail",
+        "detail": "Every signed document gets a complete audit trail.",
+        "proofShot": "A checklist card ticking off 'Audit Trail Generated'.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "You can sign from any phone without setting up an account.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "Every signed document gets a complete audit trail.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Clean, professional, efficient."
+  },
+  "story": {
+    "corePromise": "Docklet lets you send contracts and get signatures online instantly, even if the signer has no account.",
+    "message": "Stop wasting ink on printed contracts. Docklet handles everything online.",
+    "hook": "Printed contracts piling up, pen running out of ink.",
+    "arc": [
+      "Problem: Printed contracts and ink running out.",
+      "Solution: Sign online from any phone without an account."
+    ],
+    "cta": "Send your first contract.",
+    "format": "16:9",
+    "targetSec": 40,
+    "styleNotes": "Calm premium pace. Hook is visual (ink running out). Core promise shown via metaphor since real footage is unavailable."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "role": "hook",
+      "say": "Stop wasting ink on printed contracts.",
+      "shows": "A stack of paper contracts and a pen running out of ink.",
+      "proves": "Visualizes the pain point: physical paperwork is wasteful and frustrating.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "New scene needed: Visual of printed contracts and pen running out of ink (stock footage or generated).",
+      "footage": ""
+    },
+    {
+      "id": 2,
+      "role": "core",
+      "say": "Docklet lets you send contracts online. Signers sign on any phone without an account.",
+      "shows": "A generic phone frame showing a document being signed with a 'No account needed' pill overlay.",
+      "proves": "Shows the core promise: online signing accessible to anyone, regardless of account status.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "New scene needed: Metaphor phone frame showing digital signing since real app footage is unavailable.",
+      "footage": ""
+    },
+    {
+      "id": 3,
+      "role": "support",
+      "say": "Every signed document gets a complete audit trail.",
+      "shows": "A glass checklist card ticking off 'Audit Trail Generated'.",
+      "proves": "Provides proof of security and tracking capability mentioned in sources.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "New scene needed: Metaphor checklist for audit trail since real UI footage is unavailable.",
+      "footage": ""
+    },
+    {
+      "id": 4,
+      "role": "cta",
+      "say": "Send your first contract today.",
+      "shows": "Docklet logo and 'Send your first contract' button on a dark background.",
+      "proves": "Clear call to action directing the viewer to the next step.",
+      "scene": "end-card",
+      "fit": "template",
+      "newSceneNeed": "",
+      "footage": ""
+    }
+  ],
+  "openQuestions": [
+    "Is there specific footage available for the 'audit trail' visual?",
+    "Can we generate a generic phone frame for the signing scene since real app footage is unavailable?"
+  ]
+}

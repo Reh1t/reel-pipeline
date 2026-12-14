@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "project": "fernly",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Fernly recognizes your plant, sets a season-adjusting watering schedule, and tracks up to 30 plants.",
+    "audience": "Homeowners with multiple houseplants who struggle to remember watering schedules.",
+    "problem": "Plants die because users forget to water them or don't know the specific needs of different species.",
+    "features": [
+      {
+        "name": "Plant Recognition & Scheduling",
+        "detail": "Take a photo, Fernly identifies the plant and sets a schedule that adjusts for the season.",
+        "proofShot": "A photo of a specific wilting or healthy plant being identified by the app interface.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Seasonal Adjustment",
+        "detail": "Reminders automatically change based on the time of year.",
+        "proofShot": "Visual cue showing a calendar or season indicator changing alongside a watering reminder.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Multi-Plant Tracking",
+        "detail": "The system manages a collection of up to 30 different plants.",
+        "proofShot": "A view showing multiple plant cards or a count approaching the limit.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "Fernly solves the 'forgetting' problem by using AI to recognize the specific plant and its unique needs.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "It removes the guesswork of watering frequency by adapting to seasonal changes automatically.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Warm, light, calm, premium"
+  },
+  "story": {
+    "corePromise": "Fernly saves your plants by recognizing them, adjusting their care for every season, and tracking up to 30 of them.",
+    "message": "Stop guessing when to water. Let Fernly handle it.",
+    "hook": "Your wilting plant on the windowsill is a forgotten friend.",
+    "arc": [
+      "Show the pain: A dying plant due to neglect.",
+      "Show the solution: Fernly recognizes the plant and sets the right schedule.",
+      "Show the scale: Managing many plants effortlessly.",
+      "Call to action: Grow with Fernly."
+    ],
+    "cta": "Grow with Fernly",
+    "format": "16:9",
+    "targetSec": 40,
+    "styleNotes": "Warm lighting, smooth transitions between wilting and healthy states. Focus on the emotional relief of a thriving garden."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "role": "hook",
+      "say": "Your favorite plant is wilting because you forgot to water it.",
+      "shows": "A close-up shot of a sad, drooping houseplant on a windowsill in dim light.",
+      "proves": "Establishes the core problem: neglect leads to dying plants.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "Real footage or stock clip of a wilting houseplant."
+    },
+    {
+      "id": 2,
+      "role": "core",
+      "say": "Take a photo. Fernly recognizes the plant and sets the perfect schedule.",
+      "shows": "A smartphone screen showing a camera view of the plant, then transitioning to an app interface highlighting the identified plant name.",
+      "proves": "Demonstrates the core feature: AI recognition leading to immediate action (scheduling).",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "Screen recording or footage of the Fernly app identifying a plant."
+    },
+    {
+      "id": 3,
+      "role": "core",
+      "say": "It adjusts reminders automatically for every season so you never guess again.",
+      "shows": "A graphic overlay showing a calendar flipping from winter to summer, with the watering icon changing frequency (e.g., weekly to daily).",
+      "proves": "Proves the 'seasonal adjustment' feature mentioned in source U1.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "Animation or footage illustrating seasonal changes affecting plant care."
+    },
+    {
+      "id": 4,
+      "role": "support",
+      "say": "Track up to thirty different plants in one simple list.",
+      "shows": "A scrolling view of a long list of plant cards on the app interface, showing '30' or a full collection.",
+      "proves": "Shows the capacity and organization feature from source U1.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "Footage of the app list scrolling through many plants."
+    },
+    {
+      "id": 5,
+      "role": "cta",
+      "say": "Give your garden the care it deserves. Grow with Fernly.",
+      "shows": "A bright, sunlit room full of healthy, vibrant plants. The Fernly logo appears clearly over a happy home background.",
+      "proves": "Delivers the core promise: healthy plants through Fernly's help.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "Footage of a lush, healthy home garden."
+    }
+  ],
+  "openQuestions": [
+    "Do we have existing footage of the Fernly app interface for scenes 2 and 4?",
+    "Can we source stock footage for the 'wilting plant' and 'healthy garden' transitions?"
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "project": "lumawatt",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Smart plug that shows live power usage and cost per device.",
+    "audience": "Homeowners wanting to track energy waste without buying expensive hubs.",
+    "problem": "Hidden energy costs from devices left on standby or running unnecessarily.",
+    "features": [
+      {
+        "name": "Live Wattage Tracking",
+        "detail": "Shows exactly how many watts a device is using right now.",
+        "proofShot": "App interface showing live watt numbers for a plugged-in device.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Cost Calculation",
+        "detail": "Calculates the monthly cost of that specific device's usage.",
+        "proofShot": "App interface displaying the calculated monthly dollar amount.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Scheduling",
+        "detail": "Allows setting schedules to automatically switch devices off at night.",
+        "proofShot": "App interface showing a schedule being set for night-time shutdown.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "You can see exactly how much power each device uses.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "It calculates the cost of that usage for you.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "You can automate it to turn off devices when not needed.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Calm, premium, practical"
+  },
+  "story": {
+    "corePromise": "See exactly how much power your devices use and cost you, then automate them to turn off at night.",
+    "message": "Stop guessing about your energy bill. See the real watts and costs live, then set schedules to save money automatically.",
+    "hook": "Open on a dark living room full of glowing standby lights.",
+    "arc": [
+      "Show the invisible cost of glowing lights in a dark room.",
+      "Reveal the app showing the exact wattage and cost for one device.",
+      "Demonstrate setting a schedule to turn it off automatically.",
+      "End with the brand name and call to action."
+    ],
+    "cta": "Meet Lumawatt.",
+    "format": "16:9",
+    "targetSec": 40,
+    "styleNotes": "Calm premium pace. Dark lighting for the hook, bright UI for the app shots. Focus on the specific numbers shown in the app."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "role": "hook",
+      "say": "Your home is dark, but these lights are still glowing and costing you money.",
+      "shows": "Dark living room with multiple standby indicator lights visible on TV, router, console.",
+      "proves": "Establishes the problem: invisible energy waste in a dark house.",
+      "scene": "",
+      "fit": "new",
+      "newSceneNeed": "A shot of a dark room with glowing standby LEDs.",
+      "footage": ""
+    },
+    {
+      "id": 2,
+      "role": "core",
+      "say": "Plug in Lumawatt. Open the app and see exactly how many watts that device is using right now.",
+      "shows": "App screen recording showing a live wattage counter (e.g., '150 Watts') next to a device icon.",
+      "proves": "Shows the core feature: real-time power monitoring for specific devices.",
+      "scene": "",
+      "fit": "new",
+      "newSceneNeed": "Screen recording of the app showing live wattage numbers.",
+      "footage": ""
+    },
+    {
+      "id": 3,
+      "role": "core",
+      "say": "The app instantly calculates the monthly cost for that usage. No hub needed, just your Wi-Fi.",
+      "shows": "App screen showing a dollar amount (e.g., '$4.20/month') updating as the wattage is displayed.",
+      "proves": "Proves the second core feature: automatic cost calculation based on live data.",
+      "scene": "",
+      "fit": "new",
+      "newSceneNeed": "Screen recording of the app showing the monthly cost figure.",
+      "footage": ""
+    },
+    {
+      "id": 4,
+      "role": "support",
+      "say": "Set a simple schedule. Tell the plug to switch your device off automatically at night.",
+      "shows": "App interface showing a timeline or schedule being set for 'Night' with an 'Off' toggle.",
+      "proves": "Shows the automation feature: scheduling devices to turn off without manual intervention.",
+      "scene": "",
+      "fit": "new",
+      "newSceneNeed": "Screen recording of setting a schedule in the app.",
+      "footage": ""
+    },
+    {
+      "id": 5,
+      "role": "cta",
+      "say": "Meet Lumawatt. See your power, save your money.",
+      "shows": "Product logo on a dark background with the tagline or simple CTA text.",
+      "proves": "Brand sign-off and final call to action.",
+      "scene": "",
+      "fit": "new",
+      "newSceneNeed": "End card with Lumawatt logo.",
+      "footage": ""
+    }
+  ],
+  "openQuestions": [
+    "Do we have specific footage of the app interface showing wattage and cost numbers?",
+    "Can we film a dark room with visible standby lights for the opening shot?"
+  ]
+}

@@ -217,9 +217,9 @@ def main(argv: list[str] | None = None) -> None:
         )  # as judged; two if policy.yaml changed
         data = {"meta": meta, "scores": [s.model_dump() for s in scores]}
         # Saved after every case: a run stopped partway (the GPU watchdog) keeps what it finished.
-        (RESULTS / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", "utf8")
+        (RESULTS / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", "utf8", newline="\n")
         md = report(scores, meta)
-        (RESULTS / f"{name}.md").write_text(md, "utf8")
+        (RESULTS / f"{name}.md").write_text(md, "utf8", newline="\n")
     print(md)
 
 

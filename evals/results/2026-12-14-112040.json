@@ -1,0 +1,135 @@
+{
+  "meta": {
+    "date": "2026-12-14",
+    "model": "ollama:qwen3.5:9b",
+    "commit": "f7a7825",
+    "policy_version": "1"
+  },
+  "scores": [
+    {
+      "case": "docklet",
+      "drafted_by": "ollama:qwen3.5:9b",
+      "ok": false,
+      "valid_json": true,
+      "scenes": 4,
+      "scenes_in_range": false,
+      "unsourced": [],
+      "est_sec": 16.0,
+      "within_length": true,
+      "policy": {
+        "claims.must_cite_research": "pass",
+        "claims.forbidden_phrases": "pass",
+        "brand.palette": "pass",
+        "length.max_seconds": "pass",
+        "scene.max_words": "pass"
+      },
+      "policy_version": 1,
+      "banned_found": [],
+      "seconds": 260.1,
+      "llm_calls": 4,
+      "tokens_in": 9394,
+      "tokens_out": 2688,
+      "error": ""
+    },
+    {
+      "case": "fernly",
+      "drafted_by": "ollama:qwen3.5:9b",
+      "ok": true,
+      "valid_json": true,
+      "scenes": 5,
+      "scenes_in_range": true,
+      "unsourced": [],
+      "est_sec": 25.0,
+      "within_length": true,
+      "policy": {
+        "claims.must_cite_research": "pass",
+        "claims.forbidden_phrases": "pass",
+        "brand.palette": "pass",
+        "length.max_seconds": "pass",
+        "scene.max_words": "pass"
+      },
+      "policy_version": 1,
+      "banned_found": [],
+      "seconds": 166.0,
+      "llm_calls": 3,
+      "tokens_in": 6055,
+      "tokens_out": 1838,
+      "error": ""
+    },
+    {
+      "case": "lumawatt",
+      "drafted_by": "ollama:qwen3.5:9b",
+      "ok": true,
+      "valid_json": true,
+      "scenes": 5,
+      "scenes_in_range": true,
+      "unsourced": [],
+      "est_sec": 32.0,
+      "within_length": true,
+      "policy": {
+        "claims.must_cite_research": "pass",
+        "claims.forbidden_phrases": "pass",
+        "brand.palette": "pass",
+        "length.max_seconds": "pass",
+        "scene.max_words": "pass"
+      },
+      "policy_version": 1,
+      "banned_found": [],
+      "seconds": 183.3,
+      "llm_calls": 3,
+      "tokens_in": 6169,
+      "tokens_out": 2033,
+      "error": ""
+    },
+    {
+      "case": "parcelwise",
+      "drafted_by": "ollama:qwen3.5:9b",
+      "ok": true,
+      "valid_json": true,
+      "scenes": 6,
+      "scenes_in_range": true,
+      "unsourced": [],
+      "est_sec": 27.0,
+      "within_length": true,
+      "policy": {
+        "claims.must_cite_research": "pass",
+        "claims.forbidden_phrases": "pass",
+        "brand.palette": "pass",
+        "length.max_seconds": "pass",
+        "scene.max_words": "pass"
+      },
+      "policy_version": 1,
+      "banned_found": [],
+      "seconds": 196.0,
+      "llm_calls": 3,
+      "tokens_in": 6172,
+      "tokens_out": 2122,
+      "error": ""
+    },
+    {
+      "case": "quillnote",
+      "drafted_by": "ollama:qwen3.5:9b",
+      "ok": true,
+      "valid_json": true,
+      "scenes": 6,
+      "scenes_in_range": true,
+      "unsourced": [],
+      "est_sec": 32.0,
+      "within_length": true,
+      "policy": {
+        "claims.must_cite_research": "pass",
+        "claims.forbidden_phrases": "pass",
+        "brand.palette": "pass",
+        "length.max_seconds": "pass",
+        "scene.max_words": "pass"
+      },
+      "policy_version": 1,
+      "banned_found": [],
+      "seconds": 207.6,
+      "llm_calls": 3,
+      "tokens_in": 6199,
+      "tokens_out": 2252,
+      "error": ""
+    }
+  ]
+}
