@@ -138,4 +138,5 @@ renderer; this release turns it into a local launch-video studio with an approva
 - `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
 - The studio makes 16:9 videos. 9:16 reels are hand-written `video.json` files.
 
+[0.2.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.1.0
