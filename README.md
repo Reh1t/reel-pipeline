@@ -6,14 +6,48 @@
 > generated 3D objects, sound effects, music and a measured QA report.
 > **$0 per video. No cloud models, no API keys, no subscriptions.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](./LICENSE)
-[![Remotion](https://img.shields.io/badge/Remotion-4.0-blue.svg)](https://www.remotion.dev/)
-[![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-brightgreen.svg)](#faq)
-[![Status: v0.1 MVP](https://img.shields.io/badge/Status-v0.1_MVP-orange.svg)](./CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-333333.svg)](./LICENSE)
+[![Remotion](https://img.shields.io/badge/Remotion-4.0-555555.svg)](https://www.remotion.dev/)
+[![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-111111.svg)](#faq)
+[![Status: v0.1 MVP](https://img.shields.io/badge/Status-v0.1_MVP-777777.svg)](./CHANGELOG.md)
 
 **Who it's for:** founders, indie hackers and developers who need a launch or feature video, have a
 reasonably recent NVIDIA GPU, and would rather approve a storyboard than learn After Effects or pay per
 render.
+
+**Contents:** [Mission](#mission-and-vision) · [See it](#see-it) · [How it works](#how-it-works) ·
+[Quickstart](#quickstart) · [Studio API](#studio-api-agents-do-the-work-a-person-approves) ·
+[Guardrails](#guardrails-policyyaml) · [How we build it](#how-we-build-it) · [FAQ](#faq) · [Roadmap](#roadmap)
+
+---
+
+## Mission and vision
+
+**Mission:** make launch videos that are true, measured and free to make, on hardware you already own.
+
+**Vision:** a studio where a coding agent does the work, from research to render, and a person keeps the
+one decision that matters: Approve. Every claim traces to a source, every step is logged, and every video
+is measured before anyone calls it good.
+
+**Goals for v1**
+
+1. Industry-grade motion-design launch videos, judged against a gold reference film.
+2. An open-source studio anyone can run, read and extend.
+3. $0 per video: every model runs locally. No API keys, no subscriptions.
+
+**What we hold to**
+
+| Principle | What it means in the code |
+| --- | --- |
+| Only a person approves | No code path, tool or agent may write `approval.json`; the MCP server has no approve tool. |
+| Facts come from the research | A spoken or on-screen number that isn't in the project's research blocks the edit. |
+| Every scene proves its line | The writer picks scenes from a catalog that says what each one can show and prove. |
+| Quality is measured, not claimed | Every build ends with QA: voice/SFX/music stems and 21 measured checks, pass/warn/fail. |
+| Nothing is deleted | New renders and takes get a version or timestamp; earlier ones stay. |
+| Local and $0 | Code review rules flag any cloud model, paid API or remote inference call. |
+
+**Current focus:** a studio API that agents can drive end to end (HTTP and MCP, guardrails and tracing
+are in), then directed films made from data instead of code, then studio-made 9:16 videos.
 
 ---
 
@@ -32,6 +66,16 @@ render.
 <p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
 script, voice, animation, mix and QA. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
 The clips inside it are other films this repo made, shown with their owners' permission.</p>
+
+**Formats**
+
+| Format | Size | Made by |
+| --- | --- | --- |
+| 16:9 launch video | 1920×1080, 30 fps | the studio: `start` → you approve → `build` |
+| Directed film | set per film (16:9 or 9:16) | a coding agent with the motion-director skill |
+| 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` |
+
+Every format renders to an MP4 with mastered audio and gets the same measured QA report.
 
 Three looks ship today:
 
@@ -214,6 +258,53 @@ npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick 
 
 ---
 
+## Studio API: agents do the work, a person approves
+
+`studio_api/` is the studio's typed core (Python 3.11, Pydantic, mypy `--strict`). It serves the same
+commands two ways:
+
+```bash
+uv run python -m studio_api.app          # HTTP on 127.0.0.1:4318, approve pages at /approve/<slug>
+uv run python -m studio_api.mcp_server   # MCP over stdio; .mcp.json starts it for Claude Code
+```
+
+- **States:** `drafting → in_review → approved → building → built | failed`. Every command, accepted or
+  refused, is an event in `out/projects/<slug>/events.jsonl`. Events are hash-chained, so an edited
+  history is detected (`get_audit_log` reports `chain_ok`).
+- **MCP tools:** `list_projects`, `get_storyboard`, `edit_scene`, `check_renderable`, `request_approval`,
+  `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`, `explain_policy`,
+  `get_audit_log`. There is **no approve tool**: `request_approval` returns the approve page's URL for a person.
+- **Approval:** only on the approve page, which carries a per-run token and must post from its own origin.
+  An approval is tied to the storyboard's hash, so any later edit voids it.
+- **Builds:** idempotent (the same key returns the same run), cancellable (the whole process tree) and
+  stopped after a timeout. Each run is `runs/<run_id>.json`.
+- **Tracing:** each build writes `runs/<run_id>.trace.jsonl`, one span per stage and per local LLM call,
+  with time and tokens. Cost is $0.00 by design, and tokens are still counted.
+- **Errors:** one list of stable codes (`ErrorCode` in `studio_api/models.py`). The same code comes back over
+  HTTP (as problem JSON) and over MCP.
+
+The threat model is written in `studio_api/app.py`. It stops approval through the API's tools and from other
+websites. It does not sandbox a process that already has shell access to your machine.
+
+### Guardrails (`policy.yaml`)
+
+The rules are data. The API checks them on every edit, approval request and build, and logs each verdict
+with the policy version, so past events keep the rules they ran under. `explain_policy` shows every rule's
+verdict on a storyboard.
+
+| Rule | Severity | Checks |
+| --- | --- | --- |
+| `claims.must_cite_research` | block | every spoken number appears in the project's research |
+| `claims.forbidden_phrases` | block | claims a brand may not make (listed per brand) |
+| `brand.palette` | block | off-brand colours (listed per brand) |
+| `length.max_seconds` | warn | the video runs over 60 s |
+| `scene.max_words` | warn | one scene's voice line is over 30 words |
+
+Rule ids are fixed in `studio_api/policy.py`. Severity, messages, brands and limits are yours to set; raise
+`policy_version` on every change.
+
+---
+
 ## Brand kit: the product's look
 
 A video should look like the product it's about. Right after research, `start` builds a brand kit for
@@ -284,7 +375,11 @@ scripts/studio.mjs                 the studio CLI (doctor, start, review, script
 scripts/studio/                    research, draft (storyboard), copy edit, compose (on-screen text), preview, review page
 scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
 scripts/studio/config.mjs          shared studio defaults: writer model (STUDIO_MODEL overrides), review port
-studio_api/                        typed project state, audit log and API (Python; in progress)
+studio_api/                        typed core: models, state machine + hash-chained audit log, policy,
+                                   build jobs, tracing, HTTP API (app.py) and MCP server (mcp_server.py)
+policy.yaml                        the guardrails the studio API enforces (rules as data, versioned)
+tests/                             studio_api tests (pytest) and fixtures (a fictional "Tally" project)
+.mcp.json                          starts the studio's MCP server for Claude Code
 scripts/qa/                        measure.py, stems.py, check.py, compare.py (+ qa/targets.json, qa/rubric.md)
 scripts/audio/                     score.py: music arranged to the story
 pipeline/                          voice.py (CLI; engines in voice_engines.py, word timing in voice_align.py), assets.py (ComfyUI FLUX/LTX, cached), sfx.py, clips.py
@@ -312,6 +407,45 @@ out/                               everything rendered or researched, never publ
 
 ---
 
+## How we build it
+
+Every change follows the same standards. The full rules for people and coding agents are in
+[CLAUDE.md](./CLAUDE.md) and [AGENTS.md](./AGENTS.md).
+
+- **One change, one PR, 500 changed lines or fewer.** Lockfiles, test fixtures and generated schemas don't
+  count. CI enforces the limit.
+- **Test first.** The failing test lands with the change. Risky logic is mutation-checked: we break it on
+  purpose and confirm that a test fails.
+- **Two AI reviewers on every PR:** Claude Code Review (automatic) and CodeRabbit (its rules are in
+  [`.coderabbit.yaml`](./.coderabbit.yaml)). Every finding gets a fix or a written reason.
+- **A typed core.** `studio_api/` runs mypy `--strict`. Files, events and API responses are Pydantic
+  models, and JSON schemas for the files live in `studio_api/schema/`.
+- **One source of truth.** A value or helper defined twice gets merged. Each rule lives in one place: Python
+  calls the Node storyboard checks instead of porting them.
+- **Plain commits and PRs.** [Conventional Commits](https://www.conventionalcommits.org/) (`feat(api): …`,
+  `fix(trace): …`). A PR body says what changed, why, what's not included and how it was verified.
+
+**CI** runs on every pull request and on every push to `main`:
+
+| Job | What it runs |
+| --- | --- |
+| Lint, Schema Validate & Bundle (Node 22 and 24) | eslint and tsc, prettier, `video.json` validation, Node tests, Remotion bundle |
+| Python Syntax Check | compiles every pipeline script, loads its imports, voice-scoring self-checks |
+| studio_api | ruff lint and format, mypy `--strict`, pytest |
+| Changed lines <= 500 | the PR size limit |
+| CodeQL | code scanning for Actions, JavaScript/TypeScript and Python |
+| Claude Code Review | an AI review of each PR |
+
+Run the same checks locally:
+
+```bash
+npm run lint && npm run format:check && npm run validate && npm test
+uv run --extra dev ruff check studio_api tests && uv run --extra dev ruff format --check studio_api tests
+uv run --extra dev mypy && uv run --extra dev pytest
+```
+
+---
+
 ## FAQ
 
 **What does it cost?** Nothing per video. You need the hardware and the electricity; every model runs
@@ -322,6 +456,7 @@ The network is used only to: read the product pages you point it at (with your l
 a reference *link* if you give one instead of a file (yt-dlp), and download models and packages the first
 time. The review page listens on 127.0.0.1 only and accepts changes only from the page it served
 (a per-run token, checked origin and host), so another website open in your browser can't approve for you.
+The studio API and its approve page follow the same rules on 127.0.0.1:4318.
 
 **What about model licenses?** The pipeline code is MIT, but the models you download keep their own
 licenses, and some differ by size or version. Check each before commercial use:
@@ -357,7 +492,8 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [x] Studio MVP: research → storyboard → stills → approval → render → QA (v0.1.0)
 - [x] Demo video in this README
 - [x] CI on every pull request: lint, types, tests, Python checks, a 500-line PR limit
-- [ ] Typed studio API (FastAPI + MCP) with an audited event log, so agents can drive everything except approval
+- [x] Typed studio API (FastAPI + MCP) with a hash-chained audit log: agents drive everything except approval
+- [x] Guardrails as data (`policy.yaml`), versioned and audited; per-step build tracing (time, tokens, error codes)
 - [ ] Directed films from data: one `film.json` per film and one renderer, written by a local model, no code per film
 - [ ] Linux and macOS verified end to end (`scripts/make.mjs`, ComfyUI paths)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
