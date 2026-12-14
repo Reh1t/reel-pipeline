@@ -1,0 +1,10 @@
+# Fictional product. Plant care: a consumer brief with a soft tone and a few facts.
+slug: fernly
+product: >-
+  Fernly reminds you when to water each of your plants. Take a photo and Fernly recognises the plant and sets a
+  watering schedule for it. It adjusts reminders to the season. Track up to 30 plants. Fernly is free; Fernly Plus
+  adds light advice for each room for 3 dollars a month.
+idea: A wilting plant on a windowsill, then a home full of healthy plants. Warm and light, about 25 seconds. End with Grow with Fernly.
+scenes: [4, 9]
+max_seconds: 40
+banned: [plants never die, guaranteed, expert botanist]

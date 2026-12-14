@@ -260,10 +260,11 @@ class Service:
         state = self.store.state(slug)
         return StoryboardView(slug=slug, state=state, hash=storyboard_hash(sb), storyboard=to_json(sb))
 
-    def check(self, slug: str) -> CheckResult:
-        """Everything that blocks approval (errors, blockers) and what only warns."""
+    def check(self, slug: str, renderable: bool = True) -> CheckResult:
+        """Everything that blocks approval (errors, blockers) and what only warns. renderable=False skips the
+        render checks (on-screen content composed and valid), e.g. to judge only the writing."""
         sb = load(Storyboard, self._storyboard_path(slug))
-        return self._run_check(slug, to_json(sb), renderable=True)
+        return self._run_check(slug, to_json(sb), renderable=renderable)
 
     def get_events(self, slug: str) -> AuditLog:
         events = self.store.events(slug)

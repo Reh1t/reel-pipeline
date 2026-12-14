@@ -9,7 +9,7 @@
  *   node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
  *   node scripts/studio.mjs brand    <slug> [--logo f] [--colors "#a,#b"] [--font F] [--images …]   the product's logo,
  *                                    colours and fonts -> public/brands/<key>/ (start runs it once; check review.png)
- *   node scripts/studio.mjs draft    <slug> [--model qwen3.5:9b] [--revise] [--catalog-only]   (catalog-only: no "new" scenes)
+ *   node scripts/studio.mjs draft    <slug> [--model qwen3.5:9b] [--revise] [--catalog-only] [--no-compose]   (catalog-only: no "new" scenes)
  *   node scripts/studio.mjs preview  <slug> [--scene N]   one still per scene (no voice, no AI images), shown on the review page
  *   node scripts/studio.mjs review   <slug>                   edit / request changes / approve in the browser (studio API)
  *   node scripts/studio.mjs status   <slug>
@@ -330,6 +330,7 @@ async function main() {
       const slug = need(slugArg, "<slug>");
       await draft(slug, {
         model: args.model || MODEL,
+        compose: !args["no-compose"], // --no-compose: storyboard only (evals judge the writing)
         revise: Boolean(args.revise),
         catalogOnly: Boolean(args["catalog-only"]),
         look: args.look || "",

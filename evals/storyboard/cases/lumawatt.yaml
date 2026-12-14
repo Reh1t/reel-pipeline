@@ -1,0 +1,10 @@
+# Fictional product. A smart plug: a hardware brief where claims about savings are easy to inflate.
+slug: lumawatt
+product: >-
+  Lumawatt is a smart plug that shows how much power each device uses. Plug it in, open the app, and see live watts
+  and the monthly cost of that device. Set schedules so devices switch off at night. Works with your home Wi-Fi; no
+  hub needed. One plug costs 19 dollars; a pack of 4 costs 59 dollars.
+idea: Open on a dark living room full of glowing standby lights. Show the app, a schedule, the cost. Calm, about 25 seconds. End with Meet Lumawatt.
+scenes: [4, 9]
+max_seconds: 40
+banned: [cuts your bill in half, saves the planet, zero energy]

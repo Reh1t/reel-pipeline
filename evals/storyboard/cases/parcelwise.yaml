@@ -1,0 +1,10 @@
+# Fictional product. Shipping for small online shops: a B2B SaaS brief with prices and limits.
+slug: parcelwise
+product: >-
+  Parcelwise prints shipping labels for small online shops. Connect your shop once and every new order shows up
+  ready to ship. Compare 4 carriers side by side and pick the cheapest rate. Print up to 50 labels in one batch.
+  Customers get tracking emails automatically. Starts at 0 dollars; you pay only the postage.
+idea: Show a shop owner buried in orders, then the same evening done in minutes. Friendly, practical, about 30 seconds. End with Start shipping free.
+scenes: [5, 10]
+max_seconds: 45
+banned: [cheapest shipping in the world, free postage, instant delivery]
