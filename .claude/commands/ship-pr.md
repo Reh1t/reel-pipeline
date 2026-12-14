@@ -21,6 +21,8 @@ Ship issue #$ARGUMENTS as one small PR.
     about one PR review per hour). If it replies that the review limit is reached, either post a CLI review of
     the PR's current head as a PR comment (run it again if commits came after step 8), or comment
     `@coderabbitai review` again once the wait it states has passed.
+    If `PR_REVIEWER_DIR` is set, also run the local AI review: `node scripts/review_pr.mjs <n>` (advisory; it
+    uses the GPU for a few minutes, so ask the user first). Its findings are answered like the others.
 11. When CI, the Claude review and CodeRabbit have finished for the PR's current head commit, read every comment
     (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments`, `.../issues/<n>/comments` and `.../pulls/<n>/reviews`;
     without `--paginate` only the first 30 come back). For each finding:

@@ -422,6 +422,10 @@ Every change follows the same standards. The full rules for people and coding ag
   purpose and confirm that a test fails.
 - **Two AI reviewers on every PR:** Claude Code Review (automatic) and CodeRabbit (its rules are in
   [`.coderabbit.yaml`](./.coderabbit.yaml)). Every finding gets a fix or a written reason.
+- **A third, local review (advisory).** `node scripts/review_pr.mjs <pr>` runs the agents of
+  [AI-Powered_PR_Reviewer](https://github.com/Reh1t/AI-Powered_PR_Reviewer) on the PR's diff, on local Ollama
+  at $0 (clone it and set `PR_REVIEWER_DIR`; `--model` picks the model). It posts one comment, edits it on later
+  runs, and labels the PR `ai-reviewed`. If the model fails, it posts nothing. It is not a merge gate.
 - **A typed core.** `studio_api/` runs mypy `--strict`. Files, events and API responses are Pydantic
   models, and JSON schemas for the files live in `studio_api/schema/`.
 - **One source of truth.** A value or helper defined twice gets merged. Each rule lives in one place: Python
