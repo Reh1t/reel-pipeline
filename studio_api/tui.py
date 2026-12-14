@@ -12,6 +12,7 @@ import urllib.request
 import webbrowser
 from typing import ClassVar
 
+import yaml
 from textual.app import App, ComposeResult
 from textual.binding import BindingType
 from textual.containers import VerticalScroll
@@ -85,6 +86,8 @@ class Inbox(App[None]):
             log = self.service.get_events(slug)
         except (Refused, ValueError) as exc:  # e.g. a storyboard that no longer parses: say so, stay open
             return f"{slug}: {studio_error(exc)}"
+        except yaml.YAMLError as exc:  # policy.yaml mid-edit: every project shows it, the inbox stays open
+            return f"{slug}: policy.yaml does not parse: {exc}"
         lines = [f"{slug}: {state.value}"]
         if state == ProjectState.IN_REVIEW:
             lines.append(f"waiting for your click: {approve_url(slug)}  (press a)")

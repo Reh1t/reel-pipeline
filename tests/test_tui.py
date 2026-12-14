@@ -100,6 +100,20 @@ def test_a_broken_storyboard_is_reported_not_fatal(service: Service) -> None:
     drive(app, look)
 
 
+def test_a_broken_policy_file_is_reported_not_fatal(service: Service, tmp_path: Path) -> None:
+    bad = tmp_path / "policy.yaml"
+    bad.write_text("rules: [", "utf8")
+    app = Inbox(Service(service.root, policy_path=bad))
+
+    async def look(pilot: Pilot[None]) -> None:
+        assert "policy.yaml does not parse" in detail(app)
+        await pilot.press("down", "r")  # still running
+        await pilot.pause()
+        assert "policy.yaml does not parse" in detail(app)
+
+    drive(app, look)
+
+
 def test_a_opens_the_approve_page_and_approves_nothing(service: Service, opened: list[str]) -> None:
     app = Inbox(service)
     drive(app, lambda pilot: pilot.press("a"))
