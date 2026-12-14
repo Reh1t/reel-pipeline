@@ -77,7 +77,7 @@ Any change to an approved storyboard voids the approval: through the API it's an
 hand edit) the service notices on the next `get_storyboard`, edit or save, `run_stage` (compose, revise),
 `request_approval`, `approve` or `start_build`; it logs a `system` edit and sends the project back to review. Other
 operations (`list_projects`, `check_renderable`, `explain_policy`, the audit log and build queries) don't check, so
-until one of those runs a project can still show as approved.
+until a synchronizing operation runs, a project can still show as approved.
 
 ## Errors
 
