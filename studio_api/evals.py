@@ -20,13 +20,13 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from studio_api.models import Storyboard, load, to_json
-from studio_api.policy import load_policy
 from studio_api.service import ROOT, STUDIO, Service
 from studio_api.trace import read_spans, summarize
 
 CASES = ROOT / "evals" / "storyboard" / "cases"
 RESULTS = ROOT / "evals" / "results"
 _RANK = {"pass": 0, "warn": 1, "block": 2}
+TIMEOUT = 3600  # seconds per case
 
 
 class Case(BaseModel):
@@ -51,6 +51,7 @@ class Score(BaseModel):
     est_sec: float | None = None
     within_length: bool = False
     policy: dict[str, str] = {}  # rule id -> worst verdict
+    policy_version: int | None = None  # the version those verdicts were judged under
     banned_found: list[str] = []
     seconds: float
     llm_calls: int
@@ -96,7 +97,9 @@ def score(case: Case, service: Service, seconds: float, trace: Path) -> Score:
         s.error = str(e)[:500]
         return s
     check = service.check(case.slug, renderable=False)
-    for v in service.explain_policy(case.slug).verdicts:
+    judged = service.explain_policy(case.slug)
+    s.policy_version = judged.policy_version
+    for v in judged.verdicts:
         if _RANK[v.verdict] >= _RANK[s.policy.get(v.rule_id, "pass")]:
             s.policy[v.rule_id] = v.verdict
     text = json.dumps(to_json(sb)).lower()
@@ -127,12 +130,16 @@ def run_case(case: Case, model: str) -> Score:
             *(["--model", model] if model else []),
         ]
         start = time.monotonic()
-        r = subprocess.run(
-            args, env=env, cwd=ROOT, capture_output=True, text=True, encoding="utf8", timeout=3600
-        )
+        try:
+            r = subprocess.run(
+                args, env=env, cwd=ROOT, capture_output=True, text=True, encoding="utf8", timeout=TIMEOUT
+            )
+            failed = f"draft exited {r.returncode}: {(r.stdout + r.stderr)[-400:]}" if r.returncode else ""
+        except subprocess.TimeoutExpired:  # score what it left; the other cases still run and get reported
+            failed = f"draft timed out after {TIMEOUT} s"
         s = score(case, service, time.monotonic() - start, trace)
-        if r.returncode:
-            s.ok, s.error = False, (s.error or (r.stdout + r.stderr)[-500:])
+        if failed:
+            s.ok, s.error = False, failed
         return s
 
 
@@ -157,6 +164,8 @@ def report(scores: list[Score], meta: dict[str, str | int]) -> str:
             if bad
         ]
         failed += [f"policy:{rule}" for rule, v in s.policy.items() if v == "block"]
+        if s.error:
+            failed.append("error: " + s.error.strip().splitlines()[-1][:80].replace("|", "/"))
         row = [
             s.case,
             "pass" if s.ok else "fail",
@@ -186,9 +195,14 @@ def main(argv: list[str] | None = None) -> None:
     now = datetime.now(UTC)
     date = now.strftime("%Y-%m-%d")
     meta: dict[str, str | int] = {"date": date, "model": model, "commit": commit.stdout.strip()}
-    meta["policy_version"] = load_policy(ROOT / "policy.yaml").policy_version
+    versions = sorted({s.policy_version for s in scores if s.policy_version is not None})
+    meta["policy_version"] = (
+        ", v".join(map(str, versions)) or "-"
+    )  # as judged; two if policy.yaml changed mid-run
     RESULTS.mkdir(parents=True, exist_ok=True)
-    name = f"{now:%Y-%m-%d-%H%M}-{model.replace(':', '-').replace('/', '-')}"  # never overwrites a past run
+    name = f"{now:%Y-%m-%d-%H%M%S}-{model.replace(':', '-').replace('/', '-')}"
+    while (RESULTS / f"{name}.json").exists():  # never overwrite a past run
+        name += "-again"
     data = {"meta": meta, "scores": [s.model_dump() for s in scores]}
     (RESULTS / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", "utf8")
     md = report(scores, meta)
