@@ -21,7 +21,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from studio_api.models import Storyboard, load, to_json
-from studio_api.service import ROOT, STUDIO, Service
+from studio_api.service import ROOT, STUDIO, Service, write_text
 from studio_api.trace import read_spans, summarize
 
 CASES = ROOT / "evals" / "storyboard" / "cases"
@@ -197,8 +197,12 @@ def main(argv: list[str] | None = None) -> None:
         f"-{args.model.replace(':', '-').replace('/', '-')}" if args.model else ""
     )
     RESULTS.mkdir(parents=True, exist_ok=True)
-    while (RESULTS / f"{name}.json").exists():  # never overwrite a past run
-        name += "-again"
+    while True:  # reserve the run's folder: never share or overwrite another run's files
+        try:
+            (RESULTS / name).mkdir()
+            break
+        except FileExistsError:
+            name += "-again"
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
     scores: list[Score] = []
     md = ""
@@ -217,9 +221,9 @@ def main(argv: list[str] | None = None) -> None:
         )  # as judged; two if policy.yaml changed
         data = {"meta": meta, "scores": [s.model_dump() for s in scores]}
         # Saved after every case: a run stopped partway (the GPU watchdog) keeps what it finished.
-        (RESULTS / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", "utf8", newline="\n")
+        write_text(RESULTS / f"{name}.json", json.dumps(data, indent=2) + "\n")
         md = report(scores, meta)
-        (RESULTS / f"{name}.md").write_text(md, "utf8", newline="\n")
+        write_text(RESULTS / f"{name}.md", md)
     print(md)
 
 

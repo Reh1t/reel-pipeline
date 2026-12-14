@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -99,6 +100,10 @@ def test_runs_never_overwrite_each_other(tmp_path: Path, monkeypatch: pytest.Mon
     fake.write_text(FAKE_DRAFT, "utf8")
     monkeypatch.setattr("studio_api.evals.STUDIO", fake)
     monkeypatch.setattr("studio_api.evals.RESULTS", tmp_path / "results")
+    frozen = datetime(2026, 12, 14, 11, 20, 40, tzinfo=UTC)  # both runs start in the same second
+    monkeypatch.setattr(
+        "studio_api.evals.datetime", type("Clock", (), {"now": staticmethod(lambda tz: frozen)})
+    )
     main(["--case", "quillnote"])
     main(["--case", "quillnote"])
     runs = sorted((tmp_path / "results").glob("*.json"))
