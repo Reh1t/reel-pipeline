@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -42,26 +41,53 @@ def read_spans(path: Path) -> tuple[list[Span], int]:
     return spans, bad
 
 
-def summarize(spans: list[Span]) -> dict[str, Any]:
+class StageTotal(BaseModel):
+    stage: str
+    count: int
+    ms: int
+    tokens_in: int
+    tokens_out: int
+    errors: dict[ErrorCode, int]
+
+
+class TraceTotal(BaseModel):
+    spans: int
+    ms: int
+    tokens_in: int
+    tokens_out: int
+    cost_usd: float = 0.0  # local models: free, by design
+
+
+class TraceSummary(BaseModel):
+    stages: list[StageTotal]
+    total: TraceTotal
+    errors: dict[ErrorCode, int]
+
+
+def _errors(spans: list[Span]) -> dict[ErrorCode, int]:
+    return dict(Counter(s.error_code for s in spans if s.error_code))
+
+
+def summarize(spans: list[Span]) -> TraceSummary:
     """Totals per stage (in first-seen order) and overall."""
-    stages: dict[str, dict[str, Any]] = {}
+    by_stage: dict[str, list[Span]] = {}
     for s in spans:
-        empty = {"stage": s.stage, "count": 0, "ms": 0, "tokens_in": 0, "tokens_out": 0, "errors": Counter()}
-        row = stages.setdefault(s.stage, empty)
-        row["count"] += 1
-        row["ms"] += s.ms
-        row["tokens_in"] += s.tokens_in
-        row["tokens_out"] += s.tokens_out
-        if s.error_code:
-            row["errors"][s.error_code] += 1
-    for row in stages.values():
-        row["errors"] = dict(row["errors"])
-    total = {
-        "spans": len(spans),
-        "ms": sum(s.ms for s in spans),
-        "tokens_in": sum(s.tokens_in for s in spans),
-        "tokens_out": sum(s.tokens_out for s in spans),
-        "cost_usd": 0.0,
-    }
-    errors = dict(Counter(s.error_code for s in spans if s.error_code))
-    return {"stages": list(stages.values()), "total": total, "errors": errors}
+        by_stage.setdefault(s.stage, []).append(s)
+    stages = [
+        StageTotal(
+            stage=stage,
+            count=len(group),
+            ms=sum(s.ms for s in group),
+            tokens_in=sum(s.tokens_in for s in group),
+            tokens_out=sum(s.tokens_out for s in group),
+            errors=_errors(group),
+        )
+        for stage, group in by_stage.items()
+    ]
+    total = TraceTotal(
+        spans=len(spans),
+        ms=sum(s.ms for s in spans),
+        tokens_in=sum(s.tokens_in for s in spans),
+        tokens_out=sum(s.tokens_out for s in spans),
+    )
+    return TraceSummary(stages=stages, total=total, errors=_errors(spans))

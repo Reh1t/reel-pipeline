@@ -33,7 +33,12 @@ ERROR_CODES: tuple[str, ...] = get_args(ErrorCode)
 
 class _File(BaseModel):
     model_config = ConfigDict(
-        alias_generator=to_camel, validate_by_name=True, validate_by_alias=True, extra="forbid", frozen=True
+        alias_generator=to_camel,
+        validate_by_name=True,
+        validate_by_alias=True,
+        serialize_by_alias=True,  # camelCase as in the files, over HTTP and MCP alike
+        extra="forbid",
+        frozen=True,
     )
 
 

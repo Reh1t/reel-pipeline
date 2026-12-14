@@ -52,7 +52,7 @@ def test_an_unsourced_claim_is_a_tool_error_and_on_the_record(service: Service) 
             await client.call_tool(
                 "edit_scene", {"slug": P, "scene_id": 1, "changes": {"say": "Tally saves 73 hours a year."}}
             )
-        return (await client.call_tool("get_audit_log", {"slug": P})).data
+        return (await client.call_tool("get_audit_log", {"slug": P})).structured_content
 
     log = run(service, steps)
     last = log["events"][-1]
@@ -61,7 +61,7 @@ def test_an_unsourced_claim_is_a_tool_error_and_on_the_record(service: Service) 
 
 def test_the_agent_requests_approval_and_cannot_grant_it(service: Service) -> None:
     async def steps(client: Client[Any]) -> Any:
-        asked = (await client.call_tool("request_approval", {"slug": P})).data
+        asked = (await client.call_tool("request_approval", {"slug": P})).structured_content
         with pytest.raises(ToolError):
             await client.call_tool("approve", {"slug": P})
         with pytest.raises(ToolError, match=r"NOT_APPROVED|ILLEGAL_TRANSITION"):
@@ -81,7 +81,7 @@ def test_the_server_starts_over_stdio_like_mcp_json_says(service: Service) -> No
         }}}  # fmt: skip
         async with Client(config) as client:
             projects = (await client.call_tool("list_projects", {})).data
-            assert [p["slug"] for p in projects] == [P]  # it serves the folder it was given
+            assert [p.slug for p in projects] == [P]  # it serves the folder it was given
             return {t.name for t in await client.list_tools()}
 
     assert asyncio.run(tools()) == TOOLS
