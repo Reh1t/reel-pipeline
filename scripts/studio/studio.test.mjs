@@ -1636,3 +1636,36 @@ test("the review page only renders: every write goes through the studio API", as
     "http://127.0.0.1:4318/review/tally-demo/",
   );
 });
+
+test("a drafted storyboard keeps only the keys the storyboard schema has", async () => {
+  const { pruneStoryboard } = await import("./storyboard.mjs");
+  const good = JSON.parse(
+    fs.readFileSync(
+      new URL(
+        "../../tests/fixtures/tally-demo/storyboard.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const llm = structuredClone(good); // what a revise reply looked like live: extra keys at every level
+  llm.changesMade = [{ request: "shorter hook", change: "…" }];
+  llm.story.mood = "upbeat";
+  llm.findings.features[0].confidence = 0.9;
+  llm.scenes[0].notes = "made up";
+  llm.story.constructor = "invented"; // an inherited name must not count as a schema key
+  const { sb, dropped } = pruneStoryboard(llm);
+  assert.deepEqual(sb, good); // the file the typed API loads, untouched where it was valid
+  assert.deepEqual(dropped.sort(), [
+    "changesMade",
+    "findings.features[0].confidence",
+    "scenes[0].notes",
+    "story.constructor",
+    "story.mood",
+  ]);
+  const { normalize } = await import("./draft.mjs"); // every draft and repair reply goes through it
+  const logged = [];
+  const drafted = normalize(llm, "tally-demo", "m", (m) => logged.push(m));
+  assert.ok(!("changesMade" in drafted) && !("notes" in drafted.scenes[0]));
+  assert.match(logged.join(), /dropped keys.*changesMade/);
+});

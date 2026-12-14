@@ -407,10 +407,12 @@ class Service:
         failed = StudioError("STAGE_FAILED", 500, f"{stage} failed", (r.stdout + r.stderr)[-2000:])
         try:
             sb_hash = storyboard_hash(load(Storyboard, path))
-        except ValueError:
+        except ValueError as e:
             if r.returncode:  # the stage's own error says more than what it left half-done
                 raise failed from None
-            raise
+            raise StudioError(
+                "STAGE_FAILED", 500, f"{stage} left a storyboard that does not validate", str(e)[-2000:]
+            ) from None
         if path.read_bytes() != before:  # log what the stage wrote, even if it failed after writing
             drafting = self.store.state(slug) == ProjectState.DRAFTING
             command = "edit_draft" if drafting else "edit_storyboard"
