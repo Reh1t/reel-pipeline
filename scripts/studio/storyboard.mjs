@@ -497,7 +497,7 @@ function prune(v, node, dropped, at) {
   const out = {};
   for (const [k, x] of Object.entries(v)) {
     const where = at ? `${at}.${k}` : k;
-    if (k in node.properties)
+    if (Object.hasOwn(node.properties, k))
       out[k] = prune(x, node.properties[k], dropped, where);
     else if (node.additionalProperties === false) dropped.push(where);
     else out[k] = x;

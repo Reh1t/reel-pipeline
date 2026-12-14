@@ -1653,12 +1653,14 @@ test("a drafted storyboard keeps only the keys the storyboard schema has", async
   llm.story.mood = "upbeat";
   llm.findings.features[0].confidence = 0.9;
   llm.scenes[0].notes = "made up";
+  llm.story.constructor = "invented"; // an inherited name must not count as a schema key
   const { sb, dropped } = pruneStoryboard(llm);
   assert.deepEqual(sb, good); // the file the typed API loads, untouched where it was valid
   assert.deepEqual(dropped.sort(), [
     "changesMade",
     "findings.features[0].confidence",
     "scenes[0].notes",
+    "story.constructor",
     "story.mood",
   ]);
   const { normalize } = await import("./draft.mjs"); // every draft and repair reply goes through it
