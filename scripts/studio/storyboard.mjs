@@ -472,3 +472,44 @@ export function avoidProblems(sb, avoid = []) {
       : [];
   });
 }
+
+/** The storyboard schema the typed API validates against (generated from studio_api/models.py). */
+const SCHEMA = JSON.parse(
+  fs.readFileSync(
+    new URL("../../studio_api/schema/storyboard.v1.json", import.meta.url),
+    "utf8",
+  ),
+);
+
+function prune(v, node, dropped, at) {
+  if (node?.$ref) node = SCHEMA.$defs[node.$ref.split("/").pop()];
+  if (node?.anyOf)
+    node =
+      node.anyOf.find(
+        (n) => n.$ref || n.type === "object" || n.type === "array",
+      ) ?? node;
+  if (node?.$ref) node = SCHEMA.$defs[node.$ref.split("/").pop()];
+  if (Array.isArray(v))
+    return node?.items
+      ? v.map((x, i) => prune(x, node.items, dropped, `${at}[${i}]`))
+      : v;
+  if (!v || typeof v !== "object" || !node?.properties) return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) {
+    const where = at ? `${at}.${k}` : k;
+    if (k in node.properties)
+      out[k] = prune(x, node.properties[k], dropped, where);
+    else if (node.additionalProperties === false) dropped.push(where);
+    else out[k] = x;
+  }
+  return out;
+}
+
+/**
+ * Keep only the keys the storyboard schema has. An LLM reply can carry extras (a revise once left "changesMade" in
+ * storyboard.json), and the typed API refuses a file with unknown keys, which would lock the project.
+ */
+export function pruneStoryboard(sb) {
+  const dropped = [];
+  return { sb: prune(sb, SCHEMA, dropped, ""), dropped };
+}

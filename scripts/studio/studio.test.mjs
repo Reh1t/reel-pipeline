@@ -1636,3 +1636,29 @@ test("the review page only renders: every write goes through the studio API", as
     "http://127.0.0.1:4318/review/tally-demo/",
   );
 });
+
+test("a drafted storyboard keeps only the keys the storyboard schema has", async () => {
+  const { pruneStoryboard } = await import("./storyboard.mjs");
+  const good = JSON.parse(
+    fs.readFileSync(
+      new URL(
+        "../../tests/fixtures/tally-demo/storyboard.json",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const llm = structuredClone(good); // what a revise reply looked like live: extra keys at every level
+  llm.changesMade = [{ request: "shorter hook", change: "…" }];
+  llm.story.mood = "upbeat";
+  llm.findings.features[0].confidence = 0.9;
+  llm.scenes[0].notes = "made up";
+  const { sb, dropped } = pruneStoryboard(llm);
+  assert.deepEqual(sb, good); // the file the typed API loads, untouched where it was valid
+  assert.deepEqual(dropped.sort(), [
+    "changesMade",
+    "findings.features[0].confidence",
+    "scenes[0].notes",
+    "story.mood",
+  ]);
+});

@@ -21,6 +21,7 @@ import {
   coreProblems,
   footageProblems,
   skeleton,
+  pruneStoryboard,
 } from "./storyboard.mjs";
 import {
   loadFootage,
@@ -136,7 +137,7 @@ function userMessage(
     .join("\n\n");
 }
 
-function normalize(sb, slug, model) {
+function normalize(sb, slug, model, log = () => {}) {
   const base = skeleton({ slug });
   const out = {
     ...base,
@@ -157,7 +158,12 @@ function normalize(sb, slug, model) {
     if (s.scene === "phone-screen" && s.footage && s.fit === "adapt")
       Object.assign(s, { fit: "template", newSceneNeed: "" });
   out.openQuestions = (sb.openQuestions || []).filter(Boolean);
-  return out;
+  const { sb: kept, dropped } = pruneStoryboard(out); // only keys the typed API accepts
+  if (dropped.length)
+    log(
+      `[draft] dropped keys a storyboard doesn't have: ${dropped.join(", ")}`,
+    );
+  return kept;
 }
 
 /** A revision keeps the on-screen content of any scene whose type and visual are unchanged: no remaking, no drift. */
@@ -237,7 +243,7 @@ export async function draft(
       log(`[draft]   • ${c.request} → ${c.change}`);
   }
   delete raw.changesMade;
-  let sb = normalize(raw, slug, model);
+  let sb = normalize(raw, slug, model, log);
   keepScreens(sb, previous);
   let check = checkStoryboard(sb, sources, ref);
   const known = new Set(CATALOG.scenes.filter(inLook(look)).map((c) => c.id));
@@ -268,6 +274,7 @@ export async function draft(
         extractJson(await ollama(model, SYSTEM, fix)),
         slug,
         model,
+        log,
       );
       const c2 = checkStoryboard(fixed, sources, ref);
       if (

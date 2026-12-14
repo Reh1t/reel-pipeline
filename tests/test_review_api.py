@@ -26,6 +26,7 @@ const sb = JSON.parse(fs.readFileSync(f, "utf8"));
 sb.scenes[0].shows = [cmd, ...rest].join(" ");
 fs.writeFileSync(f, JSON.stringify(sb, null, 2));
 if (rest.includes("98")) { console.error("ollama went away mid-repair"); process.exit(5); } // wrote, failed
+if (rest.includes("96")) { fs.writeFileSync(f, JSON.stringify({ ...sb, changesMade: [] })); process.exit(0); }
 if (rest.includes("97")) { fs.writeFileSync(f, "{"); process.exit(6); } // left a broken file, failed
 """
 
@@ -147,6 +148,10 @@ def test_a_stage_that_fails_after_writing_still_logs_what_it_wrote(api: tuple[Te
     assert "mid-repair" in r.json()["detail"]
     logged = [(e.command, e.payload["hash"]) for e in service.store.events(P)]
     assert logged == [("edit_draft", storyboard_hash(storyboard(service)))]
+    r = client.post(
+        f"/api/projects/{P}/compose", json={"scene": 96}, headers=PAGE
+    )  # exit 0, a file it can't load
+    assert (r.status_code, r.json()["code"]) == (500, "STAGE_FAILED") and "changesMade" in r.json()["detail"]
     r = client.post(f"/api/projects/{P}/compose", json={"scene": 97}, headers=PAGE)
     assert r.json()["code"] == "STAGE_FAILED"  # not hidden behind the broken file it left
 
