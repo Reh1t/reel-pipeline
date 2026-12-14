@@ -84,6 +84,16 @@ jobs:
       - name: Set up uv (versions pinned by uv.lock)
         uses: astral-sh/setup-uv@v6
 
+      # The API runs the Node studio: storyboard checks and the review page (which loads Remotion).
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install Node dependencies
+        run: npm ci
+
       - name: Ruff lint and format
         run: uv run --locked --python 3.11 --extra dev ruff check studio_api tests && uv run --locked --extra dev ruff format --check studio_api tests
 

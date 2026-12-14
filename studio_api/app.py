@@ -18,7 +18,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, JsonValue
 
 from studio_api.models import Approval, BuildRun, Storyboard
@@ -34,7 +34,9 @@ from studio_api.service import (
     QaReport,
     RunTrace,
     Service,
+    Stage,
     StoryboardView,
+    StudioError,
     projects_dir,
     studio_error,
 )  # fmt: skip
@@ -47,6 +49,20 @@ class EditBody(BaseModel):
 
 class BuildBody(BaseModel):
     idempotency_key: str  # the same key again returns the same run
+
+
+class SaveBody(BaseModel):
+    storyboard: dict[str, JsonValue]
+    hash: str  # the storyboard the page showed; the save is refused if it changed since
+
+
+class ComposeBody(BaseModel):
+    scene: int | None = None  # 1-based; None: every scene that still needs on-screen content
+
+
+class ReviseBody(BaseModel):
+    notes: str
+    catalog_only: bool = False  # redraft with scenes from the catalog only
 
 
 class ApproveBody(BaseModel):
@@ -71,6 +87,12 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
             and h.get("content-type", "").split(";")[0].strip() == "application/json"
             and secrets.compare_digest(h.get("x-review-token", ""), token)
         )
+
+    def same_site(request: Request) -> None:
+        """Page writes start real work: refuse a browser request from another site (agents send no Origin)."""
+        origin = request.headers.get("origin")
+        if origin is not None and origin not in {f"http://{x}" for x in hosts}:
+            raise StudioError("FORBIDDEN", 403, "cross-site request")
 
     def actor_of(request: Request) -> Actor:
         return "human" if from_approve_page(request) else "agent"
@@ -101,6 +123,36 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
     @app.post("/api/projects/{slug}/scenes/{scene_id}")
     def edit_scene(slug: str, scene_id: int, body: EditBody, request: Request) -> EditResult:
         return service.edit_scene(slug, scene_id, body.changes, actor_of(request), "http")
+
+    @app.post("/api/projects/{slug}/storyboard")
+    def save_storyboard(slug: str, body: SaveBody, request: Request) -> EditResult:
+        same_site(request)
+        return service.save_storyboard(slug, body.storyboard, body.hash, actor_of(request), "http")
+
+    @app.post("/api/projects/{slug}/compose")
+    def compose(slug: str, body: ComposeBody, request: Request) -> EditResult:
+        same_site(request)
+        return service.run_stage(slug, "compose", actor_of(request), "http", scene=body.scene)
+
+    @app.post("/api/projects/{slug}/previews")
+    def previews(slug: str, request: Request) -> EditResult:
+        same_site(request)
+        return service.run_stage(slug, "previews", actor_of(request), "http")
+
+    @app.post("/api/projects/{slug}/revise")
+    def revise(slug: str, body: ReviseBody, request: Request) -> EditResult:
+        same_site(request)
+        stage: Stage = "revise-catalog" if body.catalog_only else "revise"
+        return service.run_stage(slug, stage, actor_of(request), "http", notes=body.notes)
+
+    @app.get("/review/{slug}/", response_class=HTMLResponse)
+    def review_page(slug: str) -> str:
+        """The review page, carrying this run's token: its saves are the person's."""
+        return service.review_page(slug).replace("__REVIEW_TOKEN__", token)
+
+    @app.get("/review/{slug}/files/{rel:path}")
+    def review_file(slug: str, rel: str) -> FileResponse:
+        return FileResponse(service.project_file(slug, rel))
 
     @app.post("/api/projects/{slug}/request-approval")
     def request_approval(slug: str, request: Request) -> ApprovalRequest:

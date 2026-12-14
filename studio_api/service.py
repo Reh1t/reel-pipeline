@@ -9,9 +9,11 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
@@ -33,6 +35,18 @@ from studio_api.trace import Span, TraceSummary, read_spans, summarize
 
 ROOT = Path(__file__).parents[1]
 CHECK = ROOT / "scripts" / "studio" / "check.mjs"
+STUDIO = ROOT / "scripts" / "studio.mjs"
+REVIEW_PAGE = ROOT / "scripts" / "studio" / "review-page.mjs"
+Stage = Literal["compose", "previews", "revise", "revise-catalog"]
+STAGE_TIMEOUT = 3600  # seconds; a stage marker older than this was left by a crash
+
+
+def _stage_running(folder: Path) -> bool:
+    """A stage holds .stage-running while it rewrites storyboard.json; saves and builds wait for it."""
+    marker = folder / ".stage-running"
+    return marker.exists() and time.time() - marker.stat().st_mtime < STAGE_TIMEOUT
+
+
 API_PORT = 4318  # keep equal to API_PORT in scripts/studio/config.mjs
 
 
@@ -163,7 +177,7 @@ class Service:
         self.root = projects_dir.resolve()  # Node runs from the repo root, so pass it an absolute path
         self.store = Store(self.root)
         self.node = node
-        build = build_command or (lambda slug: [node, str(ROOT / "scripts" / "studio.mjs"), "build", slug])
+        build = build_command or (lambda slug: [node, str(STUDIO), "build", slug])
         self.jobs = Jobs(self.store, build, timeout)
         self.policy_path = policy_path
 
@@ -266,15 +280,9 @@ class Service:
         self, slug: str, scene_id: int, changes: dict[str, JsonValue], actor: Actor, surface: Surface
     ) -> EditResult:
         """Change fields of one scene. A spoken number the research doesn't contain is refused."""
-        path = self._storyboard_path(slug)
-        self._sync(slug)
-        drafting = self.store.state(slug) == ProjectState.DRAFTING
-        done: dict[str, str] = {}
         payload: dict[str, JsonValue] = {"scene": scene_id, "changes": changes}
 
-        def effect() -> object:
-            snapshot = path.read_bytes()
-            data = to_json(Storyboard.model_validate_json(snapshot))
+        def change(data: dict[str, Any]) -> None:
             scene = next((s for s in data["scenes"] if s["id"] == scene_id), None)
             if scene is None:
                 raise StudioError("NOT_FOUND", 404, f"no scene {scene_id} in {slug!r}")
@@ -282,13 +290,53 @@ class Service:
                 raise StudioError("INVALID", 400, "a scene's id can't be changed")
             payload["before"] = {k: scene.get(k) for k in changes}  # the log keeps what an edit replaced
             scene.update(changes)
+
+        return self._save(slug, payload, change, actor, surface, scene=scene_id)
+
+    def save_storyboard(
+        self, slug: str, storyboard: dict[str, JsonValue], seen_hash: str, actor: Actor, surface: Surface
+    ) -> EditResult:
+        """Replace the whole storyboard (the review page's Save), with the same checks as edit_scene.
+        Refused if it changed since `seen_hash` was read, so a stale page never overwrites newer work."""
+
+        def change(data: dict[str, Any]) -> None:
+            data.clear()
+            data.update(storyboard)
+
+        return self._save(slug, {"replaced": seen_hash}, change, actor, surface, seen=seen_hash)
+
+    def _save(
+        self,
+        slug: str,
+        payload: dict[str, JsonValue],
+        change: Callable[[dict[str, Any]], None],
+        actor: Actor,
+        surface: Surface,
+        scene: int | None = None,
+        seen: str | None = None,
+    ) -> EditResult:
+        """Apply `change` to the storyboard: validated, policy-checked, written under the lock and logged."""
+        path = self._storyboard_path(slug)
+        self._sync(slug)
+        drafting = self.store.state(slug) == ProjectState.DRAFTING
+        done: dict[str, str] = {}
+
+        def effect() -> object:
+            snapshot = path.read_bytes()
+            current = Storyboard.model_validate_json(snapshot)
+            if _stage_running(path.parent):
+                raise StudioError("STALE", 409, "a stage is rewriting the storyboard; retry when it finishes")
+            if seen is not None and storyboard_hash(current) != seen:
+                raise StudioError("STALE", 409, "the storyboard changed since the page was opened; reload it")
+            data = to_json(current)
+            change(data)
             try:
                 sb = Storyboard.model_validate(data)
             except ValidationError as exc:
-                raise StudioError("INVALID", 400, "the edited scene isn't valid", str(exc)) from exc
-            self._enforce(slug, sb, payload, scene=scene_id)
-            # The review page saves storyboard.json without the store lock; refuse rather than overwrite a
-            # save made during the check. A few ms remain between this read and the write.
+                raise StudioError("INVALID", 400, "the edited storyboard isn't valid", str(exc)) from exc
+            self._enforce(slug, sb, payload, scene=scene)
+            # Stages (compose, revise) write storyboard.json without the store lock; refuse rather than
+            # overwrite a write made during the check. A few ms remain between this read and the write.
             if path.read_bytes() != snapshot:
                 raise StudioError("STALE", 409, "storyboard.json changed while checking the edit; retry")
             done["hash"] = storyboard_hash(sb)
@@ -297,6 +345,97 @@ class Service:
         command = "edit_draft" if drafting else "edit_storyboard"  # an edit after review voids the approval
         self.store.apply(slug, command, actor, surface, payload, effect=effect)
         return EditResult(state=self.store.state(slug), hash=done["hash"])
+
+    def run_stage(
+        self,
+        slug: str,
+        stage: Stage,
+        actor: Actor,
+        surface: Surface,
+        scene: int | None = None,
+        notes: str = "",
+    ) -> EditResult:
+        """Run a Node studio stage (compose, previews, revise) and log the storyboard it leaves behind.
+
+        The stage can take minutes, longer than the store lock waits, so it holds a marker instead: while it
+        runs, saves, builds and other stages on this project are refused (STALE), so none is overwritten.
+        """
+        path = self._storyboard_path(slug)
+        self._sync(slug)
+        if self.store.state(slug) == ProjectState.BUILDING:
+            raise StudioError("ILLEGAL_TRANSITION", 409, f"cannot {stage} while a build is running")
+        marker = path.parent / ".stage-running"
+        with self.store.lock(slug):  # saves check the marker under the same lock: none lands mid-stage
+            if _stage_running(path.parent):
+                raise StudioError(
+                    "STALE", 409, "another stage is running on this project; retry when it ends"
+                )
+            marker.write_text(stage, "utf8")
+        try:
+            return self._stage(slug, stage, path, actor, surface, scene, notes)
+        finally:
+            marker.unlink(missing_ok=True)
+
+    def _stage(
+        self,
+        slug: str,
+        stage: Stage,
+        path: Path,
+        actor: Actor,
+        surface: Surface,
+        scene: int | None,
+        notes: str,
+    ) -> EditResult:
+        if stage.startswith("revise"):  # draft --revise reads the notes from feedback.json
+            _write_json(path.parent / "feedback.json", {"at": datetime.now(UTC).isoformat(), "notes": notes})
+        args = {
+            "compose": ["compose", slug, *(["--scene", str(scene)] if scene else [])],
+            "previews": ["preview", slug],
+            "revise": ["draft", slug, "--revise"],
+            "revise-catalog": ["draft", slug, "--revise", "--catalog-only"],
+        }[stage]
+        before = path.read_bytes()
+        r = subprocess.run(
+            [self.node, str(STUDIO), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf8",
+            env={**os.environ, "STUDIO_PROJECTS_DIR": str(self.root)},
+            cwd=ROOT,
+            timeout=STAGE_TIMEOUT,
+        )
+        if r.returncode:
+            raise StudioError("STAGE_FAILED", 500, f"{stage} failed", (r.stdout + r.stderr)[-2000:])
+        sb_hash = storyboard_hash(load(Storyboard, path))
+        if path.read_bytes() != before:  # log what the stage wrote
+            drafting = self.store.state(slug) == ProjectState.DRAFTING
+            command = "edit_draft" if drafting else "edit_storyboard"
+            self.store.apply(slug, command, actor, surface, {"stage": stage.split("-")[0], "hash": sb_hash})
+        return EditResult(state=self.store.state(slug), hash=sb_hash)
+
+    def project_file(self, slug: str, rel: str) -> Path:
+        """A file inside the project folder (stills, research shots); anything outside it is not found."""
+        folder = self._storyboard_path(slug).parent.resolve()
+        f = (folder / rel).resolve()
+        if not f.is_relative_to(folder) or not f.is_file():
+            raise StudioError("NOT_FOUND", 404, f"no file {rel!r} in {slug!r}")
+        return f
+
+    def review_page(self, slug: str) -> str:
+        """The review page's HTML, rendered by the Node studio (one renderer); the token is a placeholder."""
+        self._storyboard_path(slug)  # a known project with a storyboard
+        r = subprocess.run(
+            [self.node, str(REVIEW_PAGE), slug],
+            capture_output=True,
+            text=True,
+            encoding="utf8",
+            env={**os.environ, "STUDIO_PROJECTS_DIR": str(self.root)},
+            cwd=ROOT,
+            timeout=300,
+        )
+        if r.returncode:
+            raise StudioError("STAGE_FAILED", 500, "the review page failed to render", r.stderr[-2000:])
+        return r.stdout
 
     def request_approval(self, slug: str, actor: Actor, surface: Surface) -> ApprovalRequest:
         """Hand the storyboard to a person. Only they can approve, on the page at approve_url."""
@@ -353,6 +492,8 @@ class Service:
                 raise StudioError(
                     "NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug)
                 )
+            if _stage_running(path.parent):
+                raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
             self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 
         return self.jobs.start(slug, key, actor, surface, approved)
