@@ -156,13 +156,15 @@ class Jobs:
     def _finish(self, slug: str, run: BuildRun, code: int | None, error: str | None, tail: list[str]) -> None:
         """Log the result, then write it to the run file, so the file never shows a result the log lacks."""
         payload: dict[str, JsonValue] = {"run_id": run.run_id, "exit_code": code, "error": error}
-        # Refused if this is no longer the current run: the refusal is logged, the run file keeps its result.
-        with contextlib.suppress(IllegalTransition):
+        state = "succeeded" if code == 0 else "failed"
+        try:
             self.store.apply(slug, "finish_build" if code == 0 else "fail_build", "system", "worker", payload)
+        except IllegalTransition:  # logged as refused: only a cancel (from any process) ends a run but this
+            state, error = "cancelled", "CANCELLED"
         with self._lock:
             final = run.model_copy(
-                update={"state": "succeeded" if code == 0 else "failed", "finished_at": _now(),
-                        "exit_code": code, "error": error, "output_tail": tail}
+                update={"state": state, "finished_at": _now(), "exit_code": code, "error": error,
+                        "output_tail": tail}
             )  # fmt: skip
             self._save(slug, final)
 

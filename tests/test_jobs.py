@@ -194,3 +194,18 @@ def test_a_cancel_from_another_process_is_not_written_over(tmp_path: Path) -> No
     run = load(BuildRun, run_file)
     assert (run.state, run.error) == ("cancelled", "CANCELLED")  # not "running" again, not "succeeded"
     assert first.store.state(P) == "failed"
+
+
+def test_a_build_that_ends_after_a_logged_cancel_is_recorded_as_cancelled(tmp_path: Path) -> None:
+    """Another process logged cancel_build, and the worker finished before it wrote the run file."""
+    first = approved(make(tmp_path, "waits"))
+    run_id = first.start_build(P, "k1", "agent", "mcp").run_id
+    run_file = tmp_path / P / "runs" / f"{run_id}.json"
+    while not load(BuildRun, run_file).stages:
+        time.sleep(0.05)
+    first.store.apply(P, "cancel_build", "agent", "mcp", {"run_id": run_id})  # logged; its file write not yet
+    (tmp_path / "go").touch()
+    while any("_watch" in t.name for t in threading.enumerate()):
+        time.sleep(0.05)
+    run = load(BuildRun, run_file)
+    assert (run.state, run.error, run.exit_code) == ("cancelled", "CANCELLED", 0)  # what the log says
