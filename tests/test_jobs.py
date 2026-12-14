@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from studio_api.models import ProjectState, Storyboard, load, storyboard_hash
-from studio_api.service import Service, StudioError
+from studio_api.models import BuildRun, ProjectState, Storyboard, load, storyboard_hash
+from studio_api.service import BuildStatus, Service, StudioError
 from studio_api.store import IllegalTransition
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
@@ -36,11 +36,12 @@ def approved(service: Service) -> Service:
     return service
 
 
-def finished(service: Service, run_id: str) -> dict[str, object]:
+def finished(service: Service, run_id: str) -> tuple[ProjectState, BuildRun]:
+    """The project's state and the run, once the run has ended."""
     for _ in range(300):
         status = service.get_build_status(P, run_id)
-        if status["run"]["state"] != "running":  # type: ignore[index]
-            return status
+        if status.run and status.run.state != "running":
+            return status.state, status.run
         time.sleep(0.05)
     raise AssertionError("the build never finished")
 
@@ -48,13 +49,12 @@ def finished(service: Service, run_id: str) -> dict[str, object]:
 def test_a_build_runs_the_worker_and_records_its_stages(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "ok"))
     run = service.start_build(P, "k1", "agent", "mcp")
-    status = finished(service, run["runId"])
-    assert status["state"] == "built"
-    assert status["run"]["state"] == "succeeded"  # type: ignore[index]
-    assert status["run"]["stages"] == ["[1/4] voice", "[2/4] render"]  # type: ignore[index]
-    assert str(service.root) in status["run"]["outputTail"]  # type: ignore[index]  # this projects dir
+    state, done = finished(service, run.run_id)
+    assert (state, done.state) == ("built", "succeeded")
+    assert done.stages == ["[1/4] voice", "[2/4] render"]
+    assert str(service.root) in done.output_tail  # this projects dir
     last = service.store.events(P)[-1]
-    assert (last.command, last.actor, last.payload["run_id"]) == ("finish_build", "system", run["runId"])
+    assert (last.command, last.actor, last.payload["run_id"]) == ("finish_build", "system", run.run_id)
     assert service.store.replay(P) == ProjectState.BUILT
 
 
@@ -62,34 +62,33 @@ def test_the_same_key_twice_starts_one_build(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "hang"))
     first = service.start_build(P, "k1", "agent", "mcp")
     again = service.start_build(P, "k1", "agent", "mcp")
-    assert again["runId"] == first["runId"]
+    assert again.run_id == first.run_id
     assert sum(e.command == "start_build" for e in service.store.events(P)) == 1
-    service.cancel_build(P, first["runId"], "agent", "mcp")
+    service.cancel_build(P, first.run_id, "agent", "mcp")
 
 
 def test_a_crashed_worker_fails_the_build_with_its_output(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "crash"))
-    status = finished(service, service.start_build(P, "k1", "agent", "mcp")["runId"])
-    run = status["run"]
-    assert status["state"] == "failed"
-    assert (run["error"], run["exitCode"]) == ("WORKER_EXIT", 3)  # type: ignore[index]
-    assert "voice model missing" in run["outputTail"]  # type: ignore[index]
+    state, run = finished(service, service.start_build(P, "k1", "agent", "mcp").run_id)
+    assert state == "failed"
+    assert (run.error, run.exit_code) == ("WORKER_EXIT", 3)
+    assert "voice model missing" in run.output_tail
 
 
 def test_cancel_stops_the_worker(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "hang"))
-    run_id = service.start_build(P, "k1", "agent", "mcp")["runId"]
+    run_id = service.start_build(P, "k1", "agent", "mcp").run_id
     service.cancel_build(P, run_id, "agent", "mcp")
-    status = finished(service, run_id)
-    assert status["state"] == "failed" and status["run"]["error"] == "CANCELLED"  # type: ignore[index]
+    state, run = finished(service, run_id)
+    assert state == "failed" and run.error == "CANCELLED"
     assert service.jobs.alive() == []  # the process tree is gone
     assert service.store.events(P)[-1].command == "cancel_build"  # its exit is not reported as a crash
 
 
 def test_a_build_that_runs_too_long_is_stopped(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "hang", timeout=1))
-    status = finished(service, service.start_build(P, "k1", "agent", "mcp")["runId"])
-    assert status["state"] == "failed" and status["run"]["error"] == "TIMEOUT"  # type: ignore[index]
+    state, run = finished(service, service.start_build(P, "k1", "agent", "mcp").run_id)
+    assert state == "failed" and run.error == "TIMEOUT"
 
 
 def test_an_unapproved_storyboard_does_not_build(tmp_path: Path) -> None:
@@ -128,28 +127,27 @@ def test_builds_over_http(tmp_path: Path) -> None:
 
 def test_a_build_that_cannot_start_is_failed_not_left_running(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "missing"))
-    run_id = service.start_build(P, "k1", "agent", "mcp")["runId"]
-    status = finished(service, run_id)
-    assert status["state"] == "failed" and status["run"]["error"] == "WORKER_EXIT"  # type: ignore[index]
+    state, run = finished(service, service.start_build(P, "k1", "agent", "mcp").run_id)
+    assert state == "failed" and run.error == "WORKER_EXIT"
 
 
 def test_status_shows_the_latest_build_and_the_qa_report(tmp_path: Path) -> None:
     service = approved(make(tmp_path, "ok"))
-    assert service.get_build_status(P) == {"state": "approved", "run": None}
-    run_id = service.start_build(P, "k1", "agent", "mcp")["runId"]
+    assert service.get_build_status(P) == BuildStatus(state=ProjectState.APPROVED, run=None)
+    run_id = service.start_build(P, "k1", "agent", "mcp").run_id
     finished(service, run_id)
-    assert service.get_build_status(P)["run"]["runId"] == run_id  # type: ignore[index]
+    assert service.get_build_status(P).run == service.jobs.get(P, run_id)
     (tmp_path / P / "qa").mkdir()
     (tmp_path / P / "qa" / "report.md").write_text("# QA\nall pass\n", "utf8")
-    assert service.get_qa_report(P) == {"report": "# QA\nall pass\n"}
+    assert service.get_qa_report(P).report == "# QA\nall pass\n"
 
 
 def test_a_new_process_can_cancel_a_build_it_did_not_start(tmp_path: Path) -> None:
     first = approved(make(tmp_path, "hang"))
-    run_id = first.start_build(P, "k1", "agent", "mcp")["runId"]
+    run_id = first.start_build(P, "k1", "agent", "mcp").run_id
     later = Service(tmp_path)  # e.g. the MCP server restarted mid-build: no process record, only the files
     status = later.cancel_build(P, run_id, "agent", "mcp")
-    assert status["state"] == "failed" and status["run"]["state"] == "cancelled"  # type: ignore[index]
+    assert status.state == "failed" and status.run and status.run.state == "cancelled"
     first.jobs._cancelled.add(run_id)  # clean up the orphan the first process still owns
     jobs_proc = first.jobs._procs[run_id]
     jobs_proc.kill()

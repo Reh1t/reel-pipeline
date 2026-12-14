@@ -18,6 +18,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from studio_api.jobs import Command, Jobs
 from studio_api.models import (
     Approval,
+    BuildRun,
     ErrorCode,
     Gap,
     ProjectState,
@@ -27,8 +28,8 @@ from studio_api.models import (
     to_json,
 )  # fmt: skip
 from studio_api.policy import Verdict, evaluate, load_policy
-from studio_api.store import SLUG, Actor, IllegalTransition, Refused, Store, Surface
-from studio_api.trace import read_spans, summarize
+from studio_api.store import SLUG, Actor, AuditEvent, IllegalTransition, Refused, Store, Surface
+from studio_api.trace import Span, TraceSummary, read_spans, summarize
 
 ROOT = Path(__file__).parents[1]
 CHECK = ROOT / "scripts" / "studio" / "check.mjs"
@@ -97,6 +98,57 @@ def _write_json(path: Path, data: Any) -> None:
     tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", "utf8", newline="\n")
     os.replace(tmp, path)
+
+
+# What each command and query returns: the HTTP API and the MCP tools publish these as their schemas.
+
+
+class ProjectSummary(BaseModel):
+    slug: str
+    state: ProjectState
+
+
+class StoryboardView(BaseModel):
+    slug: str
+    state: ProjectState
+    hash: str
+    storyboard: dict[str, JsonValue]  # the file as written: a model would add unset keys and change its hash
+
+
+class AuditLog(BaseModel):
+    events: list[AuditEvent]
+    chain_ok: bool
+
+
+class EditResult(BaseModel):
+    state: ProjectState
+    hash: str
+
+
+class ApprovalRequest(BaseModel):
+    state: ProjectState
+    approve_url: str
+
+
+class BuildStatus(BaseModel):
+    state: ProjectState
+    run: BuildRun | None
+
+
+class RunTrace(BaseModel):
+    run_id: str
+    spans: list[Span]
+    bad_lines: int
+    summary: TraceSummary
+
+
+class PolicyReport(BaseModel):
+    policy_version: int
+    verdicts: list[Verdict]
+
+
+class QaReport(BaseModel):
+    report: str
 
 
 class Service:
@@ -179,40 +231,40 @@ class Service:
 
     # queries
 
-    def list_projects(self) -> list[dict[str, str]]:
+    def list_projects(self) -> list[ProjectSummary]:
         if not self.root.exists():
             return []
         return [
-            {"slug": d.name, "state": self.store.state(d.name).value}
+            ProjectSummary(slug=d.name, state=self.store.state(d.name))
             for d in sorted(self.root.iterdir())
             if SLUG.fullmatch(d.name) and (d / "storyboard.json").exists()
         ]
 
-    def get_storyboard(self, slug: str) -> dict[str, Any]:
+    def get_storyboard(self, slug: str) -> StoryboardView:
         self._sync(slug)
         sb = load(Storyboard, self._storyboard_path(slug))
-        state = self.store.state(slug).value
-        return {"slug": slug, "state": state, "hash": storyboard_hash(sb), "storyboard": to_json(sb)}
+        state = self.store.state(slug)
+        return StoryboardView(slug=slug, state=state, hash=storyboard_hash(sb), storyboard=to_json(sb))
 
-    def check(self, slug: str) -> dict[str, Any]:
+    def check(self, slug: str) -> CheckResult:
         """Everything that blocks approval (errors, blockers) and what only warns."""
         sb = load(Storyboard, self._storyboard_path(slug))
-        return self._run_check(slug, to_json(sb), renderable=True).model_dump(mode="json")
+        return self._run_check(slug, to_json(sb), renderable=True)
 
-    def get_events(self, slug: str) -> dict[str, Any]:
-        events = [e.model_dump(mode="json") for e in self.store.events(slug)]
+    def get_events(self, slug: str) -> AuditLog:
+        events = self.store.events(slug)
         try:
             self.store.verify_chain(slug)
             chain_ok = True
         except Exception:
             chain_ok = False
-        return {"events": events, "chain_ok": chain_ok}
+        return AuditLog(events=events, chain_ok=chain_ok)
 
     # commands
 
     def edit_scene(
         self, slug: str, scene_id: int, changes: dict[str, JsonValue], actor: Actor, surface: Surface
-    ) -> dict[str, Any]:
+    ) -> EditResult:
         """Change fields of one scene. A spoken number the research doesn't contain is refused."""
         path = self._storyboard_path(slug)
         self._sync(slug)
@@ -244,27 +296,25 @@ class Service:
 
         command = "edit_draft" if drafting else "edit_storyboard"  # an edit after review voids the approval
         self.store.apply(slug, command, actor, surface, payload, effect=effect)
-        return {"state": self.store.state(slug).value, "hash": done["hash"]}
+        return EditResult(state=self.store.state(slug), hash=done["hash"])
 
-    def request_approval(self, slug: str, actor: Actor, surface: Surface) -> dict[str, str]:
+    def request_approval(self, slug: str, actor: Actor, surface: Surface) -> ApprovalRequest:
         """Hand the storyboard to a person. Only they can approve, on the page at approve_url."""
         path = self._storyboard_path(slug)
         self._sync(slug)
         payload: dict[str, JsonValue] = {}
         effect = lambda: self._enforce(slug, load(Storyboard, path), payload)  # noqa: E731
         self.store.apply(slug, "submit_for_review", actor, surface, payload, effect=effect)
-        return {"state": self.store.state(slug).value, "approve_url": approve_url(slug)}
+        return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
 
-    def approve(
-        self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface
-    ) -> dict[str, Any]:
+    def approve(self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface) -> Approval:
         """Approve the storyboard the person saw (`seen_hash`); refused if it changed since.
 
         The store refuses anyone but a human before this runs; then approval.json is written.
         """
         path = self._storyboard_path(slug)
         self._sync(slug)
-        written: dict[str, Any] = {}
+        written: list[Approval] = []
         payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
 
         def effect() -> object:
@@ -283,15 +333,15 @@ class Service:
                 gaps=c.gaps,
                 approved_by="human",
             )
-            written.update(to_json(approval))
-            return lambda: _write_json(path.parent / "approval.json", written)
+            written.append(approval)
+            return lambda: _write_json(path.parent / "approval.json", to_json(approval))
 
         self.store.apply(slug, "approve", actor, surface, payload, effect=effect)
-        return written
+        return written[0]
 
     # builds
 
-    def start_build(self, slug: str, key: str, actor: Actor, surface: Surface) -> dict[str, Any]:
+    def start_build(self, slug: str, key: str, actor: Actor, surface: Surface) -> BuildRun:
         """Build the approved storyboard. The same `key` again returns its run instead of a second build."""
         path = self._storyboard_path(slug)
         self._sync(slug)
@@ -305,36 +355,35 @@ class Service:
                 )
             self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 
-        return to_json(self.jobs.start(slug, key, actor, surface, approved))
+        return self.jobs.start(slug, key, actor, surface, approved)
 
-    def get_build_status(self, slug: str, run_id: str | None = None) -> dict[str, Any]:
+    def get_build_status(self, slug: str, run_id: str | None = None) -> BuildStatus:
         """The project's state and one run (the latest if no run_id): stages so far, result, last output."""
         runs = self.jobs.runs(slug)
         run = self.jobs.get(slug, run_id) if run_id else (runs[-1] if runs else None)
         if run_id and run is None:
             raise StudioError("NOT_FOUND", 404, f"no build {run_id!r} in {slug!r}")
-        return {"state": self.store.state(slug).value, "run": to_json(run) if run else None}
+        return BuildStatus(state=self.store.state(slug), run=run)
 
-    def cancel_build(self, slug: str, run_id: str, actor: Actor, surface: Surface) -> dict[str, Any]:
+    def cancel_build(self, slug: str, run_id: str, actor: Actor, surface: Surface) -> BuildStatus:
         self.jobs.cancel(slug, run_id, actor, surface)
         return self.get_build_status(slug, run_id)
 
-    def get_run_trace(self, slug: str, run_id: str) -> dict[str, Any]:
+    def get_run_trace(self, slug: str, run_id: str) -> RunTrace:
         """A build's steps with their time and tokens, totals per stage, and any error codes."""
         if self.jobs.get(slug, run_id) is None:
             raise StudioError("NOT_FOUND", 404, f"no build {run_id!r} in {slug!r}")
         spans, bad = read_spans(self.jobs.trace_path(slug, run_id))
-        spans_json = [s.model_dump() for s in spans]
-        return {"run_id": run_id, "spans": spans_json, "bad_lines": bad, "summary": summarize(spans)}
+        return RunTrace(run_id=run_id, spans=spans, bad_lines=bad, summary=summarize(spans))
 
-    def explain_policy(self, slug: str) -> dict[str, Any]:
+    def explain_policy(self, slug: str) -> PolicyReport:
         """Every rule's verdict on the current storyboard, passes included, and the policy version."""
         version, verdicts = self._judge(slug, load(Storyboard, self._storyboard_path(slug)))
-        return {"policy_version": version, "verdicts": [v.model_dump() for v in verdicts]}
+        return PolicyReport(policy_version=version, verdicts=verdicts)
 
-    def get_qa_report(self, slug: str) -> dict[str, Any]:
+    def get_qa_report(self, slug: str) -> QaReport:
         """The QA report of the last build (qa/report.md): measured checks, pass/warn/fail."""
         report = self._storyboard_path(slug).parent / "qa" / "report.md"
         if not report.exists():
             raise StudioError("NOT_FOUND", 404, f"no QA report for {slug!r} yet; build it first")
-        return {"report": report.read_text("utf8")}
+        return QaReport(report=report.read_text("utf8"))

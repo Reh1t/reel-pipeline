@@ -56,7 +56,7 @@ def test_a_span_with_an_unknown_error_code_is_rejected(tmp_path: Path) -> None:
 def test_totals_per_stage_and_overall_with_tokens_counted_at_zero_cost(tmp_path: Path) -> None:
     failed = {**LLM, "ok": False, "error_code": "LLM_TIMEOUT", "tokens_out": 0}
     spans, _ = read_spans(write(tmp_path / "t.jsonl", [json.dumps(r) for r in (LLM, LLM, SPAN, failed)]))
-    total = summarize(spans)
+    total = summarize(spans).model_dump()
     assert total["total"] == {"spans": 4, "ms": 13200, "tokens_in": 2700, "tokens_out": 600, "cost_usd": 0.0}
     llm = next(s for s in total["stages"] if s["stage"] == "llm")
     assert (llm["count"], llm["ms"], llm["tokens_in"], llm["errors"]) == (3, 12000, 2700, {"LLM_TIMEOUT": 1})
@@ -70,9 +70,9 @@ def built(tmp_path: Path) -> tuple[Service, str]:
     service.approve(
         P, storyboard_hash(load(Storyboard, tmp_path / P / "storyboard.json")), "", "human", "http"
     )
-    run_id: str = service.start_build(P, "k1", "agent", "mcp")["runId"]
+    run_id = service.start_build(P, "k1", "agent", "mcp").run_id
     for _ in range(300):
-        if service.get_build_status(P, run_id)["run"]["state"] != "running":
+        if service.jobs.get(P, run_id).state != "running":  # type: ignore[union-attr]
             return service, run_id
         time.sleep(0.05)
     raise AssertionError("the build never finished")
@@ -81,9 +81,9 @@ def built(tmp_path: Path) -> tuple[Service, str]:
 def test_a_build_gets_its_own_trace_file_and_the_service_sums_it(tmp_path: Path) -> None:
     service, run_id = built(tmp_path)
     trace = service.get_run_trace(P, run_id)
-    assert trace["run_id"] == run_id and trace["bad_lines"] == 0
-    assert [s["stage"] for s in trace["spans"]] == ["llm", "voice"]
-    assert trace["summary"]["total"]["tokens_in"] == 900
+    assert trace.run_id == run_id and trace.bad_lines == 0
+    assert [s.stage for s in trace.spans] == ["llm", "voice"]
+    assert trace.summary.total.tokens_in == 900
     assert (tmp_path / P / "runs" / f"{run_id}.trace.jsonl").exists()
     assert len(service.jobs.runs(P)) == 1  # the trace file is not mistaken for a run
 

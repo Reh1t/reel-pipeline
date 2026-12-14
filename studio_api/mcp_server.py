@@ -12,13 +12,28 @@ mid-build, the project stays "building" until cancel_build. Fine for one person 
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, ParamSpec, TypeVar
+from typing import ParamSpec, TypeVar
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import JsonValue
 
-from studio_api.service import Service, projects_dir, studio_error
+from studio_api.models import BuildRun
+from studio_api.service import (
+    ApprovalRequest,
+    AuditLog,
+    BuildStatus,
+    CheckResult,
+    EditResult,
+    PolicyReport,
+    ProjectSummary,
+    QaReport,
+    RunTrace,
+    Service,
+    StoryboardView,
+    projects_dir,
+    studio_error,
+)  # fmt: skip
 from studio_api.store import IllegalTransition, Refused
 
 T = TypeVar("T")
@@ -40,63 +55,63 @@ def create_server(service: Service) -> FastMCP:
             raise ToolError(f"{err.code}: {err.message}") from exc
 
     @mcp.tool
-    def list_projects() -> list[dict[str, str]]:
+    def list_projects() -> list[ProjectSummary]:
         """Every project with a storyboard, and its state (drafting, in_review, approved, building, ...)."""
         return call(service.list_projects)
 
     @mcp.tool
-    def get_storyboard(slug: str) -> dict[str, Any]:
+    def get_storyboard(slug: str) -> StoryboardView:
         """The storyboard (scenes: id, say, shows, ...), its hash and the project's state."""
         return call(service.get_storyboard, slug)
 
     @mcp.tool
-    def edit_scene(slug: str, scene_id: int, changes: dict[str, JsonValue]) -> dict[str, Any]:
+    def edit_scene(slug: str, scene_id: int, changes: dict[str, JsonValue]) -> EditResult:
         """Change fields of one scene, e.g. {"say": "..."}. A spoken number the research doesn't contain is
         refused (UNSOURCED_CLAIM). Editing an approved storyboard sends it back to review."""
         return call(service.edit_scene, slug, scene_id, changes, "agent", "mcp")
 
     @mcp.tool
-    def check_renderable(slug: str) -> dict[str, Any]:
+    def check_renderable(slug: str) -> CheckResult:
         """What blocks approval (errors, blockers) and what only warns."""
         return call(service.check, slug)
 
     @mcp.tool
-    def request_approval(slug: str) -> dict[str, str]:
+    def request_approval(slug: str) -> ApprovalRequest:
         """Hand the storyboard to a person for approval. Give them the returned approve_url."""
         return call(service.request_approval, slug, "agent", "mcp")
 
     @mcp.tool
-    def start_build(slug: str, idempotency_key: str) -> dict[str, Any]:
+    def start_build(slug: str, idempotency_key: str) -> BuildRun:
         """Build the approved storyboard (voice, images, music, render, QA). A reused key returns its run."""
         return call(service.start_build, slug, idempotency_key, "agent", "mcp")
 
     @mcp.tool
-    def get_build_status(slug: str, run_id: str | None = None) -> dict[str, Any]:
+    def get_build_status(slug: str, run_id: str | None = None) -> BuildStatus:
         """A build's stages, result and last output lines (the latest build if run_id is omitted)."""
         return call(service.get_build_status, slug, run_id)
 
     @mcp.tool
-    def cancel_build(slug: str, run_id: str) -> dict[str, Any]:
+    def cancel_build(slug: str, run_id: str) -> BuildStatus:
         """Stop a running build."""
         return call(service.cancel_build, slug, run_id, "agent", "mcp")
 
     @mcp.tool
-    def get_run_trace(slug: str, run_id: str) -> dict[str, Any]:
+    def get_run_trace(slug: str, run_id: str) -> RunTrace:
         """Where a build spent its time: each step's ms and tokens, totals per stage, errors. Cost: $0."""
         return call(service.get_run_trace, slug, run_id)
 
     @mcp.tool
-    def explain_policy(slug: str) -> dict[str, Any]:
+    def explain_policy(slug: str) -> PolicyReport:
         """Each policy rule's verdict on the storyboard (pass, warn or block) and the policy version."""
         return call(service.explain_policy, slug)
 
     @mcp.tool
-    def get_qa_report(slug: str) -> dict[str, Any]:
+    def get_qa_report(slug: str) -> QaReport:
         """The measured QA report of the last build: what passed, warned or failed."""
         return call(service.get_qa_report, slug)
 
     @mcp.tool
-    def get_audit_log(slug: str) -> dict[str, Any]:
+    def get_audit_log(slug: str) -> AuditLog:
         """Every command on the project, accepted or refused, and whether the hash chain is intact."""
         return call(service.get_events, slug)
 

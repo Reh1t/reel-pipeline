@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from pydantic import JsonValue
 
-from studio_api.models import ProjectState, Storyboard, load, storyboard_hash
+from studio_api.models import ProjectState, Storyboard, load, storyboard_hash, to_json
 from studio_api.service import Service, StudioError
 from studio_api.store import IllegalTransition
 
@@ -52,7 +52,7 @@ def test_a_sourced_edit_is_saved_and_logs_what_it_replaced(service: Service) -> 
     say = "Snap a receipt and Tally reads it in about 2 seconds."
     r = service.edit_scene(P, 1, {"say": say}, "agent", "mcp")
     sb = load(Storyboard, sb_file(service))
-    assert sb.scenes[0].say == say and r == {"state": "drafting", "hash": storyboard_hash(sb)}
+    assert sb.scenes[0].say == say and (r.state, r.hash) == ("drafting", storyboard_hash(sb))
     last = service.store.events(P)[-1]
     assert last.command == "edit_draft" and last.payload["before"] == {"say": old}
 
@@ -70,7 +70,7 @@ def test_an_agent_cannot_approve_and_the_attempt_is_logged(service: Service) -> 
 def test_a_person_approves_the_storyboard_they_saw(service: Service) -> None:
     written = approve_as_human(service)
     approval = json.loads((service.root / P / "approval.json").read_text("utf8"))
-    assert approval == written and approval["approvedBy"] == "human"
+    assert approval == to_json(written) and approval["approvedBy"] == "human"
     assert approval["hash"] == current_hash(service)
     last = service.store.events(P)[-1]
     assert (last.command, last.accepted, last.actor) == ("approve", True, "human")
@@ -99,7 +99,7 @@ def test_an_edit_made_outside_the_service_voids_the_approval(service: Service) -
     data = json.loads(sb_file(service).read_text("utf8"))
     data["scenes"][0]["shows"] = "Changed on the old review page."
     sb_file(service).write_text(json.dumps(data), "utf8")  # what review.mjs's save does
-    assert service.get_storyboard(P)["state"] == "in_review"
+    assert service.get_storyboard(P).state == "in_review"
     last = service.store.events(P)[-1]
     assert (last.command, last.actor) == ("edit_storyboard", "system")
 

@@ -164,8 +164,8 @@ def test_a_policy_edit_applies_from_then_on_and_leaves_past_events_alone(tmp_pat
 
 def test_explain_policy_lists_every_rule_with_its_verdict(tmp_path: Path) -> None:
     out = make(tmp_path).explain_policy(P)
-    assert out["policy_version"] == 1
-    assert {v["rule_id"] for v in out["verdicts"]} == {r["id"] for r in POLICY["rules"]}  # type: ignore[index, union-attr]
+    assert out.policy_version == 1
+    assert {v.rule_id for v in out.verdicts} == {r["id"] for r in POLICY["rules"]}  # type: ignore[index]
 
 
 def test_brand_keys_in_any_case_add_up_and_duplicate_yaml_keys_are_refused(tmp_path: Path) -> None:
