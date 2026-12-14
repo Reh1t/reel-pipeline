@@ -1,6 +1,7 @@
 """Build jobs: an approved storyboard becomes one run of the Node build, watched from a thread.
 
-Each run is a file (runs/<run_id>.json) and a pair of events: start_build, then finish_build or fail_build
+Each run is a file (runs/<run_id>.json; step timings in runs/<run_id>.trace.jsonl) and a pair of events:
+start_build, then finish_build or fail_build
 from the worker, or cancel_build. Every event names its run, so a late report from an old run can't end a
 new one.
 shortcut: runs live in the serving process; if it dies mid-build the project stays "building" until someone
@@ -66,6 +67,9 @@ class Jobs:
         tmp.write_text(run.model_dump_json(by_alias=True, indent=2) + "\n", "utf8", newline="\n")
         os.replace(tmp, path)
 
+    def trace_path(self, slug: str, run_id: str) -> Path:
+        return self._dir(slug) / f"{run_id}.trace.jsonl"
+
     def runs(self, slug: str) -> list[BuildRun]:
         folder = self._dir(slug)
         with self._lock:
@@ -105,7 +109,11 @@ class Jobs:
 
     def _spawn(self, slug: str, run: BuildRun) -> None:
         self._save(slug, run)
-        env = {**os.environ, "STUDIO_PROJECTS_DIR": str(self.store.root)}  # build this service's projects
+        env = {  # build this service's projects; each step appends its timing to this run's trace
+            **os.environ,
+            "STUDIO_PROJECTS_DIR": str(self.store.root),
+            "STUDIO_TRACE": str(self.trace_path(slug, run.run_id)),
+        }
         try:
             proc = subprocess.Popen(
                 self.command(slug), cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

@@ -81,6 +81,11 @@ def create_server(service: Service) -> FastMCP:
         return call(service.cancel_build, slug, run_id, "agent", "mcp")
 
     @mcp.tool
+    def get_run_trace(slug: str, run_id: str) -> dict[str, Any]:
+        """Where a build spent its time: each step's ms and tokens, totals per stage, errors. Cost: $0."""
+        return call(service.get_run_trace, slug, run_id)
+
+    @mcp.tool
     def explain_policy(slug: str) -> dict[str, Any]:
         """Each policy rule's verdict on the storyboard (pass, warn or block) and the policy version."""
         return call(service.explain_policy, slug)

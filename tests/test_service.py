@@ -166,3 +166,12 @@ def test_sync_does_not_void_an_approval_that_became_current(service: Service) ->
     n = len(service.store.events(P))
     service.get_storyboard(P)  # approval matches the storyboard: nothing to log
     assert len(service.store.events(P)) == n
+
+
+def test_a_crashed_storyboard_check_is_reported_not_trusted(
+    service: Service, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr("studio_api.service.CHECK", tmp_path / "no-such-check.mjs")
+    with pytest.raises(StudioError) as exc:
+        service.check(P)
+    assert (exc.value.code, exc.value.status) == ("CHECK_CRASHED", 500)

@@ -13,12 +13,22 @@ import json
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 from pydantic.alias_generators import to_camel
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
+
+# Every stable error code the studio reports: StudioError codes (HTTP problem JSON, MCP tool errors),
+# build-run errors and trace spans. A Literal, so mypy refuses a code that is not listed here.
+ErrorCode = Literal[
+    "NOT_FOUND", "INVALID", "FORBIDDEN", "ILLEGAL_TRANSITION", "STALE",  # requests
+    "CHECK_CRASHED", "CHECKS_FAILED", "NOT_APPROVED", "UNSOURCED_CLAIM", "POLICY_BLOCK",  # rules
+    "WORKER_EXIT", "TIMEOUT", "CANCELLED", "STAGE_FAILED",  # builds
+    "LLM_UNREACHABLE", "LLM_TIMEOUT", "LLM_ERROR", "LLM_INVALID_JSON",  # the local writer (Ollama)
+]  # fmt: skip
+ERROR_CODES: tuple[str, ...] = get_args(ErrorCode)
 
 
 class _File(BaseModel):
