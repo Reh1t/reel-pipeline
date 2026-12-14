@@ -107,11 +107,15 @@ def approve_url(slug: str) -> str:
     return f"http://127.0.0.1:{API_PORT}/approve/{slug}"
 
 
-def _write_json(path: Path, data: Any) -> None:
+def write_text(path: Path, text: str) -> None:
     """Same as writeJSON in scripts/studio/project.mjs: temp file, then rename (never half-written)."""
     tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", "utf8", newline="\n")
+    tmp.write_text(text, "utf8", newline="\n")
     os.replace(tmp, path)
+
+
+def _write_json(path: Path, data: Any) -> None:
+    write_text(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
 # What each command and query returns: the HTTP API and the MCP tools publish these as their schemas.

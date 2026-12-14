@@ -413,8 +413,8 @@ out/                               everything rendered or researched, never publ
 Every change follows the same standards. The full rules for people and coding agents are in
 [CLAUDE.md](./CLAUDE.md) and [AGENTS.md](./AGENTS.md).
 
-- **One change, one PR, 500 changed lines or fewer.** Lockfiles, test fixtures and generated schemas don't
-  count. CI enforces the limit.
+- **One change, one PR, 500 changed lines or fewer.** Lockfiles, test fixtures, generated schemas and eval
+  results don't count. CI enforces the limit.
 - **Test first.** The failing test lands with the change. Risky logic is mutation-checked: we break it on
   purpose and confirm that a test fails.
 - **Two AI reviewers on every PR:** Claude Code Review (automatic) and CodeRabbit (its rules are in
@@ -450,8 +450,14 @@ or model change made drafts worse. `uv run python -m studio_api.evals` drafts a 
 fictional briefs in [`evals/storyboard/cases/`](./evals/storyboard/cases) and scores it with the studio's own checks:
 valid storyboard, scene count, every spoken number cited, estimated length, the policy's verdicts, banned overclaims,
 plus time and tokens. Results go to `evals/results/` with the model, policy version and commit. It needs Ollama and
-a GPU (a draft takes minutes), so CI tests the scoring with a fake writer and the eval runs by hand. No results are
-committed yet.
+a GPU (a draft takes minutes), so CI tests the scoring with a fake writer and the eval runs by hand.
+
+First results (2026-12-14, `qwen3.5:9b`, policy v1, on a laptop RTX 3070 Ti): **4 of 6 briefs pass every check.**
+The two failures are real: `docklet` came out at 4 scenes and about 16 seconds for a brief asking for about 30, and
+the `stackhound` story arc promised "zero downtime", an overclaim the brief doesn't support. A case takes 3 to 5
+minutes. The run was stopped once to keep the GPU under 88 °C, so the last case ran on its own:
+[run 1](./evals/results/2026-12-14-112040.md) (5 cases), [run 2](./evals/results/2026-12-14-114344.md) (1 case).
+Each run keeps the storyboards it scored.
 
 ---
 

@@ -1,0 +1,145 @@
+{
+  "version": 1,
+  "project": "quillnote",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Quillnote turns lecture recordings into clean notes and flashcards instantly, syncing across devices and working offline.",
+    "audience": "University students who miss lectures or struggle with messy handwriting/typing.",
+    "problem": "Missing a lecture leaves you without notes; handwritten notes are messy and hard to review; syncing is needed for multi-device use.",
+    "features": [
+      {
+        "name": "Instant Note Generation",
+        "detail": "Record a lecture and get clean notes with headings within 1 minute.",
+        "proofShot": "Show recording ending, then time-lapse to clean text appearing.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Flashcard Creation",
+        "detail": "One tap turns notes into flashcards for study.",
+        "proofShot": "Visual of a note transforming into a card format.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Cross-Device Sync",
+        "detail": "Notes sync across phone, tablet, and laptop automatically.",
+        "proofShot": "Show same note on three different device frames.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Offline Mode",
+        "detail": "Works offline on the train; syncs when back online.",
+        "proofShot": "Show a train icon or 'no signal' state, then text appearing, then syncing indicator.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "You never miss a lecture again because notes are ready in 60 seconds.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "Study smarter with one-tap flashcard generation.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Calm, premium, reassuring, efficient."
+  },
+  "story": {
+    "corePromise": "Record a lecture and get clean, organized notes plus flashcards instantly, even when you have no internet.",
+    "message": "Stop panicking about missed lectures. Quillnote captures the audio, writes the headings, and builds your study deck in under a minute. Use it on the train without signal, then sync up later. It's free for ten lectures a month.",
+    "hook": "The panic of realizing you missed the lecture because your phone died or you were late.",
+    "arc": [
+      "Hook: The anxiety of missing class and having no notes.",
+      "Core: Recording ends, clean notes appear instantly with headings; flashcards generated in one tap.",
+      "Support: Syncing across devices shown; offline capability demonstrated on a train.",
+      "CTA: Get Quillnote free."
+    ],
+    "cta": "Get Quillnote free",
+    "format": "16:9",
+    "targetSec": 40,
+    "styleNotes": "Calm premium pace. Use light/dark rhythm: dark for the 'panic' hook, bright/clean for the solution scenes. Keep narration plain and spoken."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "role": "hook",
+      "say": "You missed the lecture. Your phone is dead. You have no notes.",
+      "shows": "Dark screen with a clock ticking fast or a blurred classroom background fading to black.",
+      "proves": "Establishes the pain point: missing content and lack of tools.",
+      "scene": "type-sky",
+      "fit": "template",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 2,
+      "role": "core",
+      "say": "Record the class. When it ends, clean notes with headings appear in one minute.",
+      "shows": "A recording timer stops; text lines type out quickly forming a structured document with bold headers.",
+      "proves": "Shows the core promise: instant transcription and organization from audio to text.",
+      "scene": "clip",
+      "fit": "adapt",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 3,
+      "role": "core",
+      "say": "Tap once. Your messy notes become a deck of flashcards instantly.",
+      "shows": "A finger taps a button; the text layout morphs into card-style Q&A pairs floating up.",
+      "proves": "Demonstrates the 'one tap' feature and study utility.",
+      "scene": "object-line",
+      "fit": "adapt",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 4,
+      "role": "support",
+      "say": "Open it on your tablet or laptop. The notes sync perfectly across all devices.",
+      "shows": "A phone screen showing a note wipes to a tablet and then a laptop, all displaying identical text.",
+      "proves": "Proves the cross-platform synchronization capability.",
+      "scene": "tile-line",
+      "fit": "adapt",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 5,
+      "role": "support",
+      "say": "Get on the train with no signal. Your notes keep working offline.",
+      "shows": "A train icon appears; a 'No Internet' badge shows; text continues to appear or remains visible.",
+      "proves": "Proves the offline functionality and reliability without connectivity.",
+      "scene": "object-line",
+      "fit": "adapt",
+      "newSceneNeed": "",
+      "footage": ""
+    },
+    {
+      "id": 6,
+      "role": "cta",
+      "say": "Get Quillnote free today. Record your next lecture.",
+      "shows": "End card with the product logo, tagline, and a 'Free' badge or button.",
+      "proves": "Clear call to action matching the core promise.",
+      "scene": "end-card",
+      "fit": "template",
+      "newSceneNeed": "",
+      "footage": ""
+    }
+  ],
+  "openQuestions": [
+    "Do we have specific footage of a lecture recording interface or just generic screen recordings?"
+  ]
+}

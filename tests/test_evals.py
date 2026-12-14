@@ -2,11 +2,12 @@
 
 import json
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from studio_api.evals import CASES, Case, load_cases, main, report, run_case, score
+from studio_api.evals import CASES, Case, Score, load_cases, main, report, run_case, score
 from studio_api.service import Service
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
@@ -18,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 const [cmd, slug, ...rest] = process.argv.slice(2);
 if (cmd !== "draft" || !rest.includes("--no-compose")) process.exit(9);
+if (process.env.FAKE_NO_WRITE) {{ console.error("ollama not running"); process.exit(4); }} // wrote nothing
 fs.copyFileSync({json.dumps(str(FIXTURE / "storyboard.json"))},
   path.join(process.env.STUDIO_PROJECTS_DIR, slug, "storyboard.json"));
 fs.appendFileSync(process.env.STUDIO_TRACE, JSON.stringify({{stage: "llm", model: "fake:1b", tokens_in: 900,
@@ -80,7 +82,10 @@ def test_a_policy_block_fails_the_case(tmp_path: Path) -> None:
     assert s.policy == {"scene.max_words": "block"} and s.policy_version == 7 and not s.ok
 
 
-@pytest.mark.parametrize(("env", "error"), [("FAKE_FAIL", "ollama went away"), ("FAKE_HANG", "timed out")])
+@pytest.mark.parametrize(
+    ("env", "error"),
+    [("FAKE_FAIL", "ollama went away"), ("FAKE_HANG", "timed out"), ("FAKE_NO_WRITE", "ollama not running")],
+)
 def test_a_failed_or_stalled_draft_fails_the_case_and_says_why(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, env: str, error: str
 ) -> None:
@@ -89,8 +94,14 @@ def test_a_failed_or_stalled_draft_fails_the_case_and_says_why(
     monkeypatch.setattr("studio_api.evals.STUDIO", fake)
     monkeypatch.setattr("studio_api.evals.TIMEOUT", 3)
     monkeypatch.setenv(env, "1")
-    s = run_case(TALLY, model="")
-    assert s.valid_json and not s.ok and error in s.error  # the storyboard it wrote is still scored
+    keep = tmp_path / "kept"
+    s = run_case(TALLY, model="", keep=keep)
+    assert not s.ok and error in s.error
+    kept = keep / "tally-demo.storyboard.json"
+    if env == "FAKE_NO_WRITE":  # nothing to score or keep, and still a score, not a crash
+        assert not s.valid_json and not kept.exists()
+    else:  # what it wrote is still scored and kept
+        assert s.valid_json and kept.read_bytes() == (FIXTURE / "storyboard.json").read_bytes()
     assert error in report([s], {"model": "m", "policy_version": 1, "commit": "c", "date": "d"})
 
 
@@ -99,6 +110,35 @@ def test_runs_never_overwrite_each_other(tmp_path: Path, monkeypatch: pytest.Mon
     fake.write_text(FAKE_DRAFT, "utf8")
     monkeypatch.setattr("studio_api.evals.STUDIO", fake)
     monkeypatch.setattr("studio_api.evals.RESULTS", tmp_path / "results")
+    frozen = datetime(2026, 12, 14, 11, 20, 40, tzinfo=UTC)  # both runs start in the same second
+    monkeypatch.setattr(
+        "studio_api.evals.datetime", type("Clock", (), {"now": staticmethod(lambda tz: frozen)})
+    )
+    (tmp_path / "results").mkdir()
+    (tmp_path / "results" / "2026-12-14-112040.md").write_text("an older run, saved without a folder", "utf8")
     main(["--case", "quillnote"])
     main(["--case", "quillnote"])
-    assert len(list((tmp_path / "results").glob("*.json"))) == 2
+    runs = sorted((tmp_path / "results").glob("*.json"))
+    assert len(runs) == 2 and "older run" in (tmp_path / "results" / "2026-12-14-112040.md").read_text("utf8")
+    for run in runs:  # each run keeps the storyboards it scored, so a reader can check any verdict
+        assert (run.with_suffix("") / "quillnote.storyboard.json").exists()
+
+
+def test_a_run_stopped_partway_keeps_the_cases_it_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("studio_api.evals.RESULTS", tmp_path / "results")
+    monkeypatch.setattr(
+        "studio_api.evals.load_cases", lambda: [TALLY, TALLY.model_copy(update={"slug": "two"})]
+    )
+
+    def run(case: Case, model: str, keep: Path | None = None) -> Score:
+        if case.slug == "two":
+            raise KeyboardInterrupt  # the watchdog kills the run here
+        return Score(case=case.slug, ok=True, seconds=1.0, llm_calls=1, tokens_in=1, tokens_out=1)
+
+    monkeypatch.setattr("studio_api.evals.run_case", run)
+    with pytest.raises(KeyboardInterrupt):
+        main([])
+    (saved,) = (tmp_path / "results").glob("*.json")
+    assert [s["case"] for s in json.loads(saved.read_text("utf8"))["scores"]] == ["tally-demo"]

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -20,7 +21,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict
 
 from studio_api.models import Storyboard, load, to_json
-from studio_api.service import ROOT, STUDIO, Service
+from studio_api.service import ROOT, STUDIO, Service, write_text
 from studio_api.trace import read_spans, summarize
 
 CASES = ROOT / "evals" / "storyboard" / "cases"
@@ -113,8 +114,9 @@ def score(case: Case, service: Service, seconds: float, trace: Path) -> Score:
     return s
 
 
-def run_case(case: Case, model: str) -> Score:
-    """Draft the case's storyboard on local Ollama in a throwaway projects folder, then score it."""
+def run_case(case: Case, model: str, keep: Path | None = None) -> Score:
+    """Draft the case's storyboard on local Ollama in a throwaway projects folder, then score it. With `keep`,
+    the drafted storyboard is copied there, so the verdicts can be checked later."""
     with tempfile.TemporaryDirectory(prefix=f"eval-{case.slug}-") as tmp:
         root = Path(tmp)
         setup(case, root)
@@ -138,6 +140,10 @@ def run_case(case: Case, model: str) -> Score:
         except subprocess.TimeoutExpired:  # score what it left; the other cases still run and get reported
             failed = f"draft timed out after {TIMEOUT} s"
         s = score(case, service, time.monotonic() - start, trace)
+        drafted = root / case.slug / "storyboard.json"
+        if keep and drafted.exists():
+            keep.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(drafted, keep / f"{case.slug}.storyboard.json")
         if failed:
             s.ok, s.error = False, failed
         return s
@@ -186,27 +192,42 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--case", default="", help="run one case by slug")
     args = ap.parse_args(argv)
     cases = [c for c in load_cases() if not args.case or c.slug == args.case]
-    scores = []
-    for c in cases:
-        print(f"[eval] {c.slug}…", flush=True)
-        scores.append(run_case(c, args.model))
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
-    model = next((s.drafted_by for s in scores if s.drafted_by), args.model or "unknown")
     now = datetime.now(UTC)
-    date = now.strftime("%Y-%m-%d")
-    meta: dict[str, str | int] = {"date": date, "model": model, "commit": commit.stdout.strip()}
-    versions = sorted({s.policy_version for s in scores if s.policy_version is not None})
-    meta["policy_version"] = (
-        ", v".join(map(str, versions)) or "-"
-    )  # as judged; two if policy.yaml changed mid-run
+    name = f"{now:%Y-%m-%d-%H%M%S}" + (
+        f"-{args.model.replace(':', '-').replace('/', '-')}" if args.model else ""
+    )
     RESULTS.mkdir(parents=True, exist_ok=True)
-    name = f"{now:%Y-%m-%d-%H%M%S}-{model.replace(':', '-').replace('/', '-')}"
-    while (RESULTS / f"{name}.json").exists():  # never overwrite a past run
+    while True:  # reserve the run's folder: never share or overwrite another run's files
+        try:
+            if not any(
+                (RESULTS / f"{name}{ext}").exists() for ext in (".json", ".md")
+            ):  # older runs: no folder
+                (RESULTS / name).mkdir()
+                break
+        except FileExistsError:
+            pass
         name += "-again"
-    data = {"meta": meta, "scores": [s.model_dump() for s in scores]}
-    (RESULTS / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", "utf8")
-    md = report(scores, meta)
-    (RESULTS / f"{name}.md").write_text(md, "utf8")
+    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
+    scores: list[Score] = []
+    md = ""
+    for c in cases:
+        print(f"[eval] {c.slug}...", flush=True)
+        scores.append(run_case(c, args.model, keep=RESULTS / name))
+        model = next((s.drafted_by for s in scores if s.drafted_by), args.model or "unknown")
+        meta: dict[str, str | int] = {
+            "date": f"{now:%Y-%m-%d}",
+            "model": model,
+            "commit": commit.stdout.strip(),
+        }
+        versions = sorted({s.policy_version for s in scores if s.policy_version is not None})
+        meta["policy_version"] = (
+            ", v".join(map(str, versions)) or "-"
+        )  # as judged; two if policy.yaml changed
+        data = {"meta": meta, "scores": [s.model_dump() for s in scores]}
+        # Saved after every case: a run stopped partway (the GPU watchdog) keeps what it finished.
+        write_text(RESULTS / f"{name}.json", json.dumps(data, indent=2) + "\n")
+        md = report(scores, meta)
+        write_text(RESULTS / f"{name}.md", md)
     print(md)
 
 

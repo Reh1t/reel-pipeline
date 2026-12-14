@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "project": "stackhound",
+  "draftedBy": "ollama:qwen3.5:9b",
+  "findings": {
+    "oneLiner": "Stackhound groups errors, links them to commits, and alerts in under 30 seconds.",
+    "audience": "Developers, DevOps engineers, SREs",
+    "problem": "Errors happen at odd hours (e.g., 3 AM) and cause panic because the root cause is unknown until you manually investigate logs.",
+    "features": [
+      {
+        "name": "Error Grouping & Root Cause Linking",
+        "detail": "Groups repeated errors into one issue and links each to the specific commit that caused it.",
+        "proofShot": "Shows a terminal or chat log where multiple error lines merge into a single 'Issue' card, with a link pointing to a git commit hash.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Fast Alerts",
+        "detail": "Sends alerts to team chat or email in under 30 seconds.",
+        "proofShot": "Shows a clock ticking from 0:00 to 0:30 while an alert notification appears on screen.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "name": "Server Monitoring",
+        "detail": "Watches servers and tells you why an error happened.",
+        "proofShot": "Shows a server status icon turning red, then resolving to the specific error message.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "proofPoints": [
+      {
+        "claim": "Stackhound identifies the root cause (the commit) automatically.",
+        "sources": [
+          "U1"
+        ]
+      },
+      {
+        "claim": "Alerts are delivered in under 30 seconds.",
+        "sources": [
+          "U1"
+        ]
+      }
+    ],
+    "tone": "Developer, calm, technical, efficient"
+  },
+  "story": {
+    "corePromise": "Stackhound stops the panic by instantly linking your server errors to the exact commit that broke them, so you know exactly what to fix before it spreads.",
+    "message": "Stop guessing why your server is down. Stackhound finds the root cause in seconds.",
+    "hook": "3 AM alarm rings. Panic. 'Server down!'",
+    "arc": [
+      "The problem: 3 AM error, panic, unknown cause.",
+      "The solution: Stackhound instantly links the error to the breaking commit.",
+      "The result: Fast alert, calm fix, zero downtime."
+    ],
+    "cta": "Try Stackhound free for your first project.",
+    "format": "16:9",
+    "targetSec": 40,
+    "styleNotes": "Dark terminal aesthetic. Monospace fonts. Green/Red status indicators. Fast cuts to match 'under 30 seconds' claim."
+  },
+  "scenes": [
+    {
+      "id": 1,
+      "role": "hook",
+      "say": "Three AM. Pager goes off. Server is down.",
+      "shows": "Dark screen. A digital clock reads 3:00 AM. A loud alarm sound visualizes as a red waveform. A terminal window flashes 'CRITICAL ERROR'.",
+      "proves": "Sets the high-stakes context of an overnight failure that requires immediate attention, creating the pain point.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A dark screen with a clock and alarm visualization to establish the 3 AM panic scenario."
+    },
+    {
+      "id": 2,
+      "role": "hook",
+      "say": "You don't know what broke it. Panic mode.",
+      "shows": "Cursor frantically clicking through log files. Text highlights flash red with 'Unknown Error'. A spinning loading icon represents confusion.",
+      "proves": "Illustrates the user's inability to identify the root cause, validating the need for a tool that does this automatically.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A terminal view showing chaotic log scrolling and a 'Unknown Error' highlight to represent the lack of insight."
+    },
+    {
+      "id": 3,
+      "role": "core",
+      "say": "Stackhound watches your servers. It tells you why.",
+      "shows": "A calm blue icon labeled 'Stackhound' appears over a server rack graphic. A line connects the server to a red error bubble that instantly resolves into a text explanation: 'Memory Leak'.",
+      "proves": "Visually demonstrates the core promise: monitoring and immediate root cause identification, removing the panic.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A conceptual animation showing Stackhound analyzing a server error and outputting a specific 'Why' explanation."
+    },
+    {
+      "id": 4,
+      "role": "core",
+      "say": "It groups repeated errors into one issue.",
+      "shows": "Multiple red error lines scroll rapidly. They magnetically snap together into a single card labeled 'Issue #123'. The chaotic log becomes organized.",
+      "proves": "Shows the feature of grouping, proving that Stackhound reduces noise and focuses attention on unique problems.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A terminal animation where multiple error logs merge into a single grouped issue card."
+    },
+    {
+      "id": 5,
+      "role": "core",
+      "say": "And links each one to the commit that caused it.",
+      "shows": "The 'Issue #123' card expands. A glowing arrow points from the error to a Git commit hash (e.g., 'a1b2c3d'). The commit diff highlights a specific line of code as the culprit.",
+      "proves": "Proves the linking capability, showing exactly which code change broke the build, making debugging instant.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A visual connecting an error card to a specific Git commit hash and code diff."
+    },
+    {
+      "id": 6,
+      "role": "support",
+      "say": "Alerts go to your team chat in under thirty seconds.",
+      "shows": "A clock face spins quickly. At the 30-second mark, a notification bell rings on a Slack/Discord icon next to the issue card.",
+      "proves": "Visualizes the speed claim ('under 30 seconds') by showing the time passing and the alert arriving exactly then.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A clock visualization counting up to 30 seconds, ending with a notification bell ringing."
+    },
+    {
+      "id": 7,
+      "role": "cta",
+      "say": "Setup is one line. Try Stackhound free today.",
+      "shows": "Terminal command `npm install stackhound` types itself out. The cursor hits enter. The screen fades to black with the Stackhound logo and 'Try Free' text.",
+      "proves": "Shows the ease of setup (one line) and provides the clear call to action for the viewer to try the product.",
+      "scene": "new",
+      "fit": "new",
+      "newSceneNeed": "A terminal showing a single install command followed by the product logo and 'Try Free' CTA."
+    }
+  ],
+  "openQuestions": [
+    "Do we have footage of the actual mobile app or specific UI elements to use for scene 3 instead of generating new scenes?"
+  ]
+}
