@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from studio_api.evals import CASES, Case, load_cases, main, report, run_case, score
+from studio_api.evals import CASES, Case, Score, load_cases, main, report, run_case, score
 from studio_api.service import Service
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
@@ -101,4 +101,27 @@ def test_runs_never_overwrite_each_other(tmp_path: Path, monkeypatch: pytest.Mon
     monkeypatch.setattr("studio_api.evals.RESULTS", tmp_path / "results")
     main(["--case", "quillnote"])
     main(["--case", "quillnote"])
-    assert len(list((tmp_path / "results").glob("*.json"))) == 2
+    runs = sorted((tmp_path / "results").glob("*.json"))
+    assert len(runs) == 2
+    for run in runs:  # each run keeps the storyboards it scored, so a reader can check any verdict
+        assert (run.with_suffix("") / "quillnote.storyboard.json").exists()
+
+
+def test_a_run_stopped_partway_keeps_the_cases_it_finished(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("studio_api.evals.RESULTS", tmp_path / "results")
+    monkeypatch.setattr(
+        "studio_api.evals.load_cases", lambda: [TALLY, TALLY.model_copy(update={"slug": "two"})]
+    )
+
+    def run(case: Case, model: str, keep: Path | None = None) -> Score:
+        if case.slug == "two":
+            raise KeyboardInterrupt  # the watchdog kills the run here
+        return Score(case=case.slug, ok=True, seconds=1.0, llm_calls=1, tokens_in=1, tokens_out=1)
+
+    monkeypatch.setattr("studio_api.evals.run_case", run)
+    with pytest.raises(KeyboardInterrupt):
+        main([])
+    (saved,) = (tmp_path / "results").glob("*.json")
+    assert [s["case"] for s in json.loads(saved.read_text("utf8"))["scores"]] == ["tally-demo"]
