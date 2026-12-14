@@ -45,7 +45,7 @@ function sel(p, value, options) {
     .join("")}</select>`;
 }
 
-export function renderReview(slug) {
+export function renderReview(slug, { api = false } = {}) {
   const dir = projectDir(slug);
   const project = loadProject(slug);
   const index = readJSON(path.join(dir, "research", "index.json"), {
@@ -76,7 +76,7 @@ export function renderReview(slug) {
     )
     .join("");
   const hero = fs.existsSync(path.join(dir, "research", "p1", "hero.png"))
-    ? `<img class="shot" src="/files/research/p1/hero.png" alt="product home page">`
+    ? `<img class="shot" src="files/research/p1/hero.png" alt="product home page">`
     : "";
 
   const refHtml = ref
@@ -114,7 +114,7 @@ export function renderReview(slug) {
         }</table>
         <p class="muted">Hook: ${esc(brief.hook.kind)}. Spoken rhythm (words per sentence): ${esc(brief.beats.join(", "))}. Light/dark rhythm: ${rhythm || "n/a"}</p>`;
       })()}
-      ${fs.existsSync(path.join(dir, "research", "reference", "contact.jpg")) ? `<details><summary>Show the reference frame by frame</summary><img class="sheet" src="/files/research/reference/contact.jpg" alt="reference contact sheet"></details>` : ""}
+      ${fs.existsSync(path.join(dir, "research", "reference", "contact.jpg")) ? `<details><summary>Show the reference frame by frame</summary><img class="sheet" src="files/research/reference/contact.jpg" alt="reference contact sheet"></details>` : ""}
     </section>`
     : "";
 
@@ -154,7 +154,7 @@ export function renderReview(slug) {
         : "";
       const canCompose = !(s.fit === "new" || s.scene === "new");
       const pic = fresh[i]
-        ? `<img class="pv" src="/files/previews/scene-${i + 1}.png?k=${previewKey(s)}" alt="preview of scene ${i + 1}">`
+        ? `<img class="pv" src="files/previews/scene-${i + 1}.png?k=${previewKey(s)}" alt="preview of scene ${i + 1}">`
         : `<div class="pv none">${previewErrors[i + 1] ? `Preview failed: ${esc(previewErrors[i + 1])}` : s.screen && !canComposeOnly(s) ? "No preview yet" : "No preview"}</div>`;
       return `<tr class="screenrow ${problems.length ? "bad" : ""}"><td></td><td colspan="5"><div class="srow"><div class="pvbox">${pic}</div><div class="sbody">
         <div class="screenhead"><b>Text and numbers on screen</b>${
@@ -288,6 +288,9 @@ ${body}
 </footer>
 <script>
 const SB = ${JSON.stringify(sb).replace(/</g, "\\u003c")};
+const BASE = ${JSON.stringify(api ? `/api/projects/${slug}` : "/api")};
+let SEEN = ${JSON.stringify(sb ? storyboardHash(sb) : "")}; // the storyboard this page shows
+const saveSB = async () => (SEEN = (await post(BASE + "/storyboard", { storyboard: collect(), hash: SEEN })).hash);
 const msg = (t) => (document.getElementById("msg").textContent = t);
 function setPath(o, p, v) { const k = p.split("."); let x = o; for (let i = 0; i < k.length - 1; i++) x = x[k[i]]; x[k[k.length - 1]] = v; }
 function collect() {
@@ -303,26 +306,26 @@ function collect() {
 async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-Review-Token": "__REVIEW_TOKEN__" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw new Error(j.message || j.error || r.statusText);
   return j;
 }
-async function save(reload = true) { msg("Saving…"); try { await post("/api/storyboard", collect()); if (reload) location.reload(); } catch (e) { msg("Not saved: " + e.message); } }
+async function save(reload = true) { msg("Saving…"); try { await saveSB(); if (reload) location.reload(); } catch (e) { msg("Not saved: " + e.message); } }
 function addScene(i) { collect(); SB.scenes.splice(i + 1, 0, { id: 0, say: "", shows: "", proves: "", scene: "new", fit: "new", newSceneNeed: "" }); save(); }
 function removeScene(i) { if (!confirm("Remove scene " + (i + 1) + "?")) return; collect(); SB.scenes.splice(i, 1); save(); }
 async function compose(only) {
   msg("Writing the on-screen content with the local model (a minute or two per scene)…");
   document.querySelectorAll("footer button, button").forEach((b) => (b.disabled = true));
-  try { await post("/api/storyboard", collect()); await post("/api/compose", { only }); location.reload(); }
+  try { await saveSB(); await post(BASE + "/compose", { scene: only ? only[0] + 1 : null }); location.reload(); }
   catch (e) { msg("Compose failed: " + e.message); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 async function previews() {
   msg("Rendering one still per scene (local, about 10 seconds each after the first)…");
   document.querySelectorAll("button").forEach((b) => (b.disabled = true));
-  try { await post("/api/storyboard", collect()); await post("/api/previews", {}); location.reload(); }
+  try { await saveSB(); await post(BASE + "/previews", {}); location.reload(); }
   catch (e) { msg("Previews failed: " + e.message); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
 }
 async function approve() {
-  try { await post("/api/storyboard", collect()); window.open(${JSON.stringify(approveUrl(slug))}, "_blank"); msg("Saved. Approve on the page that just opened (the studio API must be running: python -m studio_api.app)."); }
+  try { await saveSB(); window.open(${JSON.stringify(approveUrl(slug))}, "_blank"); msg("Saved. Approve on the page that just opened (the studio API must be running: python -m studio_api.app)."); }
   catch (e) { msg("Not saved: " + e.message); }
 }
 async function requestChanges(catalogOnly) {
@@ -331,7 +334,7 @@ async function requestChanges(catalogOnly) {
   if (!notes) { msg("Write what to change first."); return; }
   msg("The writer is revising the storyboard (local model, a few minutes)…");
   document.querySelectorAll("footer button").forEach((b) => (b.disabled = true));
-  try { await post("/api/storyboard", collect()); await post("/api/revise", { notes, catalogOnly: catalogOnly === true }); location.reload(); }
+  try { await saveSB(); await post(BASE + "/revise", { notes, catalog_only: catalogOnly === true }); location.reload(); }
   catch (e) { msg("Revision failed: " + e.message); document.querySelectorAll("footer button").forEach((b) => (b.disabled = false)); }
 }
 </script></body></html>`;
@@ -431,7 +434,7 @@ export function serveReview(
         return fs.createReadStream(f).pipe(res);
       }
       if (req.method === "POST" && url.pathname === "/api/storyboard") {
-        const sb = await readBody(req);
+        const sb = (await readBody(req)).storyboard;
         if (!sb || !Array.isArray(sb.scenes))
           return send(res, 400, { error: "invalid storyboard" });
         writeJSON(sbPath, sb);
@@ -444,9 +447,9 @@ export function serveReview(
           url: approveUrl(slug),
         });
       if (req.method === "POST" && url.pathname === "/api/compose") {
-        const { only = null } = await readBody(req);
+        const { scene = null } = await readBody(req);
         const r = await composeScreens(slug, {
-          only: Array.isArray(only) ? only : null,
+          only: scene ? [scene - 1] : null,
           all: false,
           log,
         });
@@ -461,7 +464,8 @@ export function serveReview(
         return send(res, 200, { ok: true, rendered: done.length });
       }
       if (req.method === "POST" && url.pathname === "/api/revise") {
-        const { notes = "", catalogOnly = false } = await readBody(req);
+        const { notes = "", catalog_only: catalogOnly = false } =
+          await readBody(req);
         writeJSON(path.join(dir, "feedback.json"), {
           at: new Date().toISOString(),
           notes,
