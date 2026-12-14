@@ -6,6 +6,20 @@
 > generated 3D objects, sound effects, music and a measured QA report.
 > **$0 per video. No cloud models, no API keys, no subscriptions.**
 
+<!--
+  Demo media (made with this repo):
+    .github/media/demo.gif  (inline preview, keep it under ~10 MB)
+    .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
+  Never use footage or frames from a reference video, and never show a brand without its owner's permission.
+-->
+<p align="center">
+  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>
+</p>
+
+<p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
+script, voice, animation, mix and QA. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
+The clips inside it are other films this repo made, shown with their owners' permission.</p>
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-333333.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-555555.svg)](https://www.remotion.dev/)
 [![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-111111.svg)](#faq)
@@ -15,7 +29,7 @@
 reasonably recent NVIDIA GPU, and would rather approve a storyboard than learn After Effects or pay per
 render.
 
-**Contents:** [Mission](#mission-and-vision) · [See it](#see-it) · [How it works](#how-it-works) ·
+**Contents:** [Mission](#mission-and-vision) · [Looks and formats](#looks-and-formats) · [How it works](#how-it-works) ·
 [Quickstart](#quickstart) · [Studio API](#studio-api-agents-do-the-work-a-person-approves) ·
 [Guardrails](#guardrails-policyyaml) · [How we build it](#how-we-build-it) · [FAQ](#faq) · [Roadmap](#roadmap)
 
@@ -51,21 +65,7 @@ are in), then directed films made from data instead of code, then studio-made 9:
 
 ---
 
-## See it
-
-<!--
-  Demo media (made with this repo):
-    .github/media/demo.gif  (inline preview, keep it under ~10 MB)
-    .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
-  Never use footage or frames from a reference video, and never show a brand without its owner's permission.
--->
-<p align="center">
-  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>
-</p>
-
-<p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
-script, voice, animation, mix and QA. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
-The clips inside it are other films this repo made, shown with their owners' permission.</p>
+## Looks and formats
 
 **Formats**
 
