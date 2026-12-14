@@ -3,6 +3,7 @@ import shutil
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,15 @@ def approved(service: Service) -> Service:
     sb_hash = storyboard_hash(load(Storyboard, service.root / P / "storyboard.json"))
     service.approve(P, sb_hash, "", "human", "http")
     return service
+
+
+def wait_for(ready: Callable[[], bool], what: Callable[[], str], seconds: float = 15) -> None:
+    """Poll until ready; fail with what it was waiting for (and the state then) instead of hanging CI."""
+    deadline = time.monotonic() + seconds
+    while not ready():
+        if time.monotonic() > deadline:
+            raise AssertionError(f"timed out waiting for {what()}")
+        time.sleep(0.05)
 
 
 def finished(service: Service, run_id: str) -> tuple[ProjectState, BuildRun]:
@@ -185,12 +195,16 @@ def test_a_cancel_from_another_process_is_not_written_over(tmp_path: Path) -> No
     first = approved(make(tmp_path, "waits"))
     run_id = first.start_build(P, "k1", "agent", "mcp").run_id
     run_file = tmp_path / P / "runs" / f"{run_id}.json"
-    while not load(BuildRun, run_file).stages:
-        time.sleep(0.05)
+    wait_for(
+        lambda: bool(load(BuildRun, run_file).stages),
+        lambda: f"a first stage; run: {run_file.read_text('utf8')}",
+    )
     Service(tmp_path).cancel_build(P, run_id, "agent", "mcp")  # a second service: no process record
     (tmp_path / "go").touch()  # the worker prints another stage and exits 0
-    while any("_watch" in t.name for t in threading.enumerate()):
-        time.sleep(0.05)
+    wait_for(
+        lambda: not any("_watch" in t.name for t in threading.enumerate()),
+        lambda: "the build's watcher to end",
+    )
     run = load(BuildRun, run_file)
     assert (run.state, run.error) == ("cancelled", "CANCELLED")  # not "running" again, not "succeeded"
     assert first.store.state(P) == "failed"
@@ -201,11 +215,15 @@ def test_a_build_that_ends_after_a_logged_cancel_is_recorded_as_cancelled(tmp_pa
     first = approved(make(tmp_path, "waits"))
     run_id = first.start_build(P, "k1", "agent", "mcp").run_id
     run_file = tmp_path / P / "runs" / f"{run_id}.json"
-    while not load(BuildRun, run_file).stages:
-        time.sleep(0.05)
+    wait_for(
+        lambda: bool(load(BuildRun, run_file).stages),
+        lambda: f"a first stage; run: {run_file.read_text('utf8')}",
+    )
     first.store.apply(P, "cancel_build", "agent", "mcp", {"run_id": run_id})  # logged; its file write not yet
     (tmp_path / "go").touch()
-    while any("_watch" in t.name for t in threading.enumerate()):
-        time.sleep(0.05)
+    wait_for(
+        lambda: not any("_watch" in t.name for t in threading.enumerate()),
+        lambda: "the build's watcher to end",
+    )
     run = load(BuildRun, run_file)
     assert (run.state, run.error, run.exit_code) == ("cancelled", "CANCELLED", 0)  # what the log says
