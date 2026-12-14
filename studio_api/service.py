@@ -404,13 +404,19 @@ class Service:
             cwd=ROOT,
             timeout=STAGE_TIMEOUT,
         )
-        if r.returncode:
-            raise StudioError("STAGE_FAILED", 500, f"{stage} failed", (r.stdout + r.stderr)[-2000:])
-        sb_hash = storyboard_hash(load(Storyboard, path))
-        if path.read_bytes() != before:  # log what the stage wrote
+        failed = StudioError("STAGE_FAILED", 500, f"{stage} failed", (r.stdout + r.stderr)[-2000:])
+        try:
+            sb_hash = storyboard_hash(load(Storyboard, path))
+        except ValueError:
+            if r.returncode:  # the stage's own error says more than what it left half-done
+                raise failed from None
+            raise
+        if path.read_bytes() != before:  # log what the stage wrote, even if it failed after writing
             drafting = self.store.state(slug) == ProjectState.DRAFTING
             command = "edit_draft" if drafting else "edit_storyboard"
             self.store.apply(slug, command, actor, surface, {"stage": stage.split("-")[0], "hash": sb_hash})
+        if r.returncode:
+            raise failed
         return EditResult(state=self.store.state(slug), hash=sb_hash)
 
     def project_file(self, slug: str, rel: str) -> Path:
