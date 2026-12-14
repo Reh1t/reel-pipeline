@@ -4,6 +4,45 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — Agents drive it, a person approves (2026-12-14)
+
+The studio gets a typed core. Agents can drive every step over MCP except the approval, every command is on a
+hash-chained log, and the draft stage is measured. How and why: [docs/WALKTHROUGH.md](./docs/WALKTHROUGH.md),
+[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md), [docs/adr/](./docs/adr/).
+
+### Added
+
+- **`studio_api`**, the typed core (Python, Pydantic, mypy `--strict`): models with versioned JSON schemas (#25),
+  a state machine with a hash-chained audit log (#26), and a service layer where every rule runs (#27, #29).
+- **HTTP API** on `127.0.0.1:4318` with the review page and an approve page only a person can use: a per-run token,
+  same-origin JSON, and an approval tied to the storyboard hash it showed (#28).
+- **MCP server** for Claude Code and other agents: 12 tools, none of them approves (#31). `.mcp.json` starts it.
+- **Build jobs:** idempotent, cancellable (the whole process tree), with a timeout (#30).
+- **Guardrails as data** in `policy.yaml`: 5 rules, block or warn, versioned, each verdict logged (#32).
+- **Tracing:** one span per build stage and per local LLM call, with time and tokens; one list of error codes,
+  the same over HTTP and MCP (#33). Typed responses for every route and tool (#34).
+- **Terminal inbox** (`python -m studio_api.tui`): projects waiting for approval first, verdicts, recent events (#50).
+- **Agent end-to-end test** over MCP, deterministic, in CI (#37).
+- **Draft-stage evals** (`python -m studio_api.evals`): 6 fictional briefs; first result 4 of 6 with `qwen3.5:9b` (#47, #48).
+- **Architecture, decision records and a walkthrough** in `docs/` (#56).
+
+### Changed
+
+- The studio API serves the review page and every save; the old review server on port 4317 is gone (#39, #41).
+- CI runs on every pull request: lint, types, tests, a 500-line limit per PR, CodeQL and an AI review (#10).
+- One JSON reader and one config for the model, port and speech rate (#11).
+
+### Fixed
+
+- The review page accepted writes from other websites (#12).
+- A revise could add keys the storyboard schema doesn't have and leave the project locked (#43).
+- Two writers could share one temp file for a build's run file, and a cancel could be written over (#52).
+
+### Security
+
+- Dependency updates for gradio, diffusers and safetensors alerts (#15, #23); two CodeQL alerts (#16).
+- The voice-stack upgrade needed for the remaining alerts is open as #24.
+
 ## [0.1.0] — Studio MVP (2026-12-07)
 
 The first public release of the studio. `reel-pipeline` started as a `video.json` → vertical reel
@@ -99,4 +138,5 @@ renderer; this release turns it into a local launch-video studio with an approva
 - `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
 - The studio makes 16:9 videos. 9:16 reels are hand-written `video.json` files.
 
+[0.2.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.1.0
