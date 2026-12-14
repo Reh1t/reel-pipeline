@@ -62,7 +62,7 @@ def test_an_agent_drives_a_project_end_to_end_and_only_a_person_approves(tmp_pat
         seen = (await call("get_storyboard", slug=P))["hash"]
         body = json.dumps({"hash": seen, "notes": ""})
         assert person.post(f"/api/projects/{P}/approve", content=body).status_code == 403  # no page token
-        # The test stands in for the person, on a temp copy of a fictional project: no real project is approved.
+        # The test stands in for the person, on a temp copy of a fictional project: nothing real is approved.
         assert person.post(f"/api/projects/{P}/approve", content=body, headers=PAGE).status_code == 200
 
         run = await call("start_build", slug=P, idempotency_key="ep-1")
