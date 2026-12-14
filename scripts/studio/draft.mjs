@@ -137,7 +137,7 @@ function userMessage(
     .join("\n\n");
 }
 
-function normalize(sb, slug, model, log = () => {}) {
+export function normalize(sb, slug, model, log = () => {}) {
   const base = skeleton({ slug });
   const out = {
     ...base,

@@ -1661,4 +1661,9 @@ test("a drafted storyboard keeps only the keys the storyboard schema has", async
     "scenes[0].notes",
     "story.mood",
   ]);
+  const { normalize } = await import("./draft.mjs"); // every draft and repair reply goes through it
+  const logged = [];
+  const drafted = normalize(llm, "tally-demo", "m", (m) => logged.push(m));
+  assert.ok(!("changesMade" in drafted) && !("notes" in drafted.scenes[0]));
+  assert.match(logged.join(), /dropped keys.*changesMade/);
 });
