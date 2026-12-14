@@ -1,12 +1,13 @@
 import os
 import shutil
 import sys
+import threading
 import time
 from pathlib import Path
 
 import pytest
 
-from studio_api.models import BuildRun, ProjectState, Storyboard, load, storyboard_hash
+from studio_api.models import BuildRun, ProjectState, Storyboard, load, storyboard_hash, write_text
 from studio_api.service import BuildStatus, Service, StudioError
 from studio_api.store import IllegalTransition
 
@@ -18,6 +19,9 @@ WORKERS = {  # stand-ins for `node scripts/studio.mjs build <slug>`
     "crash": "import sys; print('==> [1/4] voice'); sys.stderr.write('voice model missing\\n'); sys.exit(3)",
     "hang": "import time; print('==> [1/4] voice', flush=True); time.sleep(60)",
     "missing": "",  # the build command can't be started at all
+    "waits": "import os, time; print('==> [1/4] voice', flush=True)\n"  # goes on once the test says so
+    "while not os.path.exists(os.path.join(os.environ['STUDIO_PROJECTS_DIR'], 'go')): time.sleep(0.05)\n"
+    "print('==> [2/4] render', flush=True)",
 }
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="the storyboard checks run in node")
@@ -155,28 +159,38 @@ def test_a_new_process_can_cancel_a_build_it_did_not_start(tmp_path: Path) -> No
     jobs_proc.wait()
 
 
-def test_two_saves_of_one_run_do_not_share_a_temp_file(
+def test_two_writes_of_one_file_do_not_share_a_temp_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A build's watcher thread and a cancel from another service can save the same run at once (#51)."""
-    jobs = make(tmp_path, "ok").jobs
-    run = BuildRun(
-        run_id="r1", idempotency_key="k", state="running", stages=[], started_at="2026-12-14T00:00:00Z",
-        finished_at=None, exit_code=None, error=None, output_tail=[],
-    )  # fmt: skip
-    cancelled = run.model_copy(update={"state": "cancelled", "error": "CANCELLED"})
+    """Two writers of one file at once (two threads, or two processes) each use their own temp file (#51)."""
+    target = tmp_path / "run.json"
     real_replace = os.replace
     interleaved = False
 
     def replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
         nonlocal interleaved
-        if not interleaved:  # the other writer saves between this write and its rename
+        if not interleaved:  # the other writer writes and renames between this write and its rename
             interleaved = True
-            jobs._save(P, cancelled)
+            write_text(target, "second\n")
         real_replace(src, dst)
 
     monkeypatch.setattr(os, "replace", replace)
-    jobs._save(P, run)
-    runs = tmp_path / P / "runs"
-    assert load(BuildRun, runs / "r1.json") == run  # parses; the last rename wins
-    assert [p.name for p in runs.iterdir()] == ["r1.json"]  # no temp file left behind
+    write_text(target, "first\n")
+    assert target.read_text("utf8") == "first\n"  # whole, not mixed; the last rename wins
+    assert [p.name for p in tmp_path.iterdir()] == ["run.json"]  # no temp file left behind
+
+
+def test_a_cancel_from_another_process_is_not_written_over(tmp_path: Path) -> None:
+    """The process running the build keeps reporting stages and its exit after another one cancelled it."""
+    first = approved(make(tmp_path, "waits"))
+    run_id = first.start_build(P, "k1", "agent", "mcp").run_id
+    run_file = tmp_path / P / "runs" / f"{run_id}.json"
+    while not load(BuildRun, run_file).stages:
+        time.sleep(0.05)
+    Service(tmp_path).cancel_build(P, run_id, "agent", "mcp")  # a second service: no process record
+    (tmp_path / "go").touch()  # the worker prints another stage and exits 0
+    while any("_watch" in t.name for t in threading.enumerate()):
+        time.sleep(0.05)
+    run = load(BuildRun, run_file)
+    assert (run.state, run.error) == ("cancelled", "CANCELLED")  # not "running" again, not "succeeded"
+    assert first.store.state(P) == "failed"

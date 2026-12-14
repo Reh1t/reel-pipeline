@@ -61,9 +61,13 @@ class Jobs:
         return self.store.events_path(slug).parent / "runs"
 
     def _save(self, slug: str, run: BuildRun) -> None:
+        """Write the run, unless it has already ended: a cancel from any process, or a result, is final."""
         path = self._dir(slug) / f"{run.run_id}.json"
         path.parent.mkdir(exist_ok=True)
-        write_text(path, run.model_dump_json(by_alias=True, indent=2) + "\n")
+        with self.store.lock(slug):  # across processes: another service may cancel this run at any moment
+            if path.exists() and load(BuildRun, path).state != "running":
+                return
+            write_text(path, run.model_dump_json(by_alias=True, indent=2) + "\n")
 
     def trace_path(self, slug: str, run_id: str) -> Path:
         return self._dir(slug) / f"{run_id}.trace.jsonl"
@@ -139,8 +143,7 @@ class Jobs:
             if line.startswith("==> "):
                 run = run.model_copy(update={"stages": [*run.stages, line[4:].strip()]})
                 with self._lock:
-                    if run.run_id not in self._cancelled:  # never write over a cancelled run
-                        self._save(slug, run)
+                    self._save(slug, run)
         code = proc.wait()
         timer.cancel()
         with self._lock:
