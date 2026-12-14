@@ -203,7 +203,7 @@ def test_a_cancel_from_another_process_is_not_written_over(tmp_path: Path) -> No
     (tmp_path / "go").touch()  # the worker prints another stage and exits 0
     wait_for(
         lambda: not any("_watch" in t.name for t in threading.enumerate()),
-        lambda: "the build's watcher to end",
+        lambda: f"the build's watcher to end; run: {run_file.read_text('utf8')}",
     )
     run = load(BuildRun, run_file)
     assert (run.state, run.error) == ("cancelled", "CANCELLED")  # not "running" again, not "succeeded"
@@ -223,7 +223,7 @@ def test_a_build_that_ends_after_a_logged_cancel_is_recorded_as_cancelled(tmp_pa
     (tmp_path / "go").touch()
     wait_for(
         lambda: not any("_watch" in t.name for t in threading.enumerate()),
-        lambda: "the build's watcher to end",
+        lambda: f"the build's watcher to end; run: {run_file.read_text('utf8')}",
     )
     run = load(BuildRun, run_file)
     assert (run.state, run.error, run.exit_code) == ("cancelled", "CANCELLED", 0)  # what the log says
