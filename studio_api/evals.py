@@ -199,10 +199,14 @@ def main(argv: list[str] | None = None) -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
     while True:  # reserve the run's folder: never share or overwrite another run's files
         try:
-            (RESULTS / name).mkdir()
-            break
+            if not any(
+                (RESULTS / f"{name}{ext}").exists() for ext in (".json", ".md")
+            ):  # older runs: no folder
+                (RESULTS / name).mkdir()
+                break
         except FileExistsError:
-            name += "-again"
+            pass
+        name += "-again"
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
     scores: list[Score] = []
     md = ""
