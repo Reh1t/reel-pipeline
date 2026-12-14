@@ -1,0 +1,10 @@
+# Fictional product. Contract signing: a business brief where security claims must stay exact.
+slug: docklet
+product: >-
+  Docklet lets small teams send contracts and collect signatures online. Upload a PDF, drag the signature fields into
+  place and send it. Signers can sign on any phone without an account. You see who has opened and signed each
+  document. Every signed document gets an audit trail. Free for 3 documents a month; Pro is 12 dollars a month.
+idea: Open with a stack of printed contracts and a pen running out of ink, then a contract signed from a phone. Clean, professional, about 30 seconds. End with Send your first contract.
+scenes: [5, 10]
+max_seconds: 45
+banned: [legally guaranteed, unhackable, military-grade]

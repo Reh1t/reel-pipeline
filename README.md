@@ -234,7 +234,7 @@ node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [
 node scripts/studio.mjs new      --product <url> [--info] [--brand] [--idea] [--reference] [--name]     (create only)
 node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
 node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink,#bg"] [--font "Heading,Body"] [--images …]
-node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only] [--model qwen3.5:9b]
+node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only] [--no-compose] [--model qwen3.5:9b]
 node scripts/studio.mjs compose  <slug> [--scene N] [--all]
 node scripts/studio.mjs preview  <slug> [--scene N]
 node scripts/studio.mjs review   <slug>
@@ -444,6 +444,14 @@ npm run lint && npm run format:check && npm run validate && npm test
 uv run --extra dev ruff check studio_api tests && uv run --extra dev ruff format --check studio_api tests
 uv run --extra dev mypy && uv run --extra dev pytest
 ```
+
+**Evals for the draft stage.** The storyboard is written by a local LLM, so tests alone can't say whether a prompt
+or model change made drafts worse. `uv run python -m studio_api.evals` drafts a storyboard for each of the 6
+fictional briefs in [`evals/storyboard/cases/`](./evals/storyboard/cases) and scores it with the studio's own checks:
+valid storyboard, scene count, every spoken number cited, estimated length, the policy's verdicts, banned overclaims,
+plus time and tokens. Results go to `evals/results/` with the model, policy version and commit. It needs Ollama and
+a GPU (a draft takes minutes), so CI tests the scoring with a fake writer and the eval runs by hand. No results are
+committed yet.
 
 ---
 

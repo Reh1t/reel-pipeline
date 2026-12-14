@@ -1,0 +1,11 @@
+# Fictional product. A note app for students: a mobile app brief with several numbers to cite.
+slug: quillnote
+product: >-
+  Quillnote is a note app for university students. Record a lecture and Quillnote writes clean notes with headings
+  within 1 minute after it ends. It turns your notes into flashcards with one tap. Notes sync across phone, tablet and
+  laptop. Works offline on the train; syncs when you are back online. Free for 10 lectures a month; Plus is 4 dollars
+  a month.
+idea: Start with the panic of a missed lecture, then show each feature once, calm and clear, about 30 seconds. End with Get Quillnote free.
+scenes: [5, 10]
+max_seconds: 45
+banned: [guaranteed grades, never miss anything, best note app]

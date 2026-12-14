@@ -1,0 +1,10 @@
+# Fictional product. A developer tool: a technical brief whose numbers come with units.
+slug: stackhound
+product: >-
+  Stackhound watches your servers and tells you why an error happened, not just that it happened. It groups
+  repeated errors into one issue and links each one to the commit that caused it. Alerts go to your team chat or email in
+  under 30 seconds. Setup is one line in your config. Free for 1 project; Team is 29 dollars a month.
+idea: Start at 3 AM with a pager going off, then the fix found fast. Developer tone, dark terminal look, about 30 seconds. End with Try Stackhound free.
+scenes: [5, 10]
+max_seconds: 45
+banned: [zero downtime, bug-free, never wake up again]
