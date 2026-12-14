@@ -3,7 +3,7 @@
 Every command on a project appends one event to out/projects/<slug>/events.jsonl, accepted or rejected.
 Each event carries the hash of the one before it, so editing, deleting or reordering a line breaks the chain
 (`verify_chain`), and the current state can be rebuilt from the log alone (`replay`). A per-project file lock
-keeps two processes (the review page, an MCP agent, a CLI) from interleaving writes.
+keeps two processes (the HTTP API, an MCP agent, a CLI) from interleaving writes.
 
 Limits, stated plainly: the chain detects an edited, removed or reordered event, but not a cut-off tail,
 and not someone with write access who rewrites every hash. `replay` re-runs the rules, so even a rehashed

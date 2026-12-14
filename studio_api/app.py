@@ -1,9 +1,9 @@
-"""HTTP surface of the studio API, with the page where a person approves a storyboard.
+"""HTTP surface of the studio API, with the pages where a person reviews and approves a storyboard.
 
-    python -m studio_api.app        # http://127.0.0.1:4318, approve pages at /approve/<slug>
+    python -m studio_api.app        # http://127.0.0.1:4318: /review/<slug>/ and /approve/<slug>
 
-Routes map 1:1 to studio_api.service. Approve needs the per-run token that only the approve page carries,
-from that page's own origin, as JSON: the same guard as the review server (scripts/studio/review.mjs).
+Routes map 1:1 to studio_api.service. A person's writes (approve, and saves from the review page) need the
+per-run token that only these pages carry, from their own origin, as JSON.
 A request without it is treated as an agent, and the store refuses (and logs) an agent's approve.
 Threat model: this stops approval through the API's tools and from other websites. It does not sandbox a
 process with shell access to this machine, which could read the page like a browser does. Stated, not hidden.

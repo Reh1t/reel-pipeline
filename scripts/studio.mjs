@@ -11,7 +11,7 @@
  *                                    colours and fonts -> public/brands/<key>/ (start runs it once; check review.png)
  *   node scripts/studio.mjs draft    <slug> [--model qwen3.5:9b] [--revise] [--catalog-only]   (catalog-only: no "new" scenes)
  *   node scripts/studio.mjs preview  <slug> [--scene N]   one still per scene (no voice, no AI images), shown on the review page
- *   node scripts/studio.mjs review   <slug> [--port 4317]     approve / edit / request changes in the browser
+ *   node scripts/studio.mjs review   <slug>                   edit / request changes / approve in the browser (studio API)
  *   node scripts/studio.mjs status   <slug>
  *   node scripts/studio.mjs compose  <slug> [--scene N] [--all] [--model]
  *                                    make the on-screen content of each scene (done by draft; use after edits)
@@ -41,8 +41,8 @@ import {
   status,
   writeJSON,
 } from "./studio/project.mjs";
-import { serveReview } from "./studio/review.mjs";
-import { MODEL, REVIEW_PORT } from "./studio/config.mjs";
+import { openReview } from "./studio/review.mjs";
+import { MODEL } from "./studio/config.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 
@@ -55,7 +55,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
   node scripts/studio.mjs avoid    <slug> "phrase" …     phrases the product must never say (checked in voice + on-screen text)
-  node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4317)
+  node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4318/review/<slug>/)
   node scripts/studio.mjs status   <slug>                where the project is
   node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …]
                                                          the product's logo, colours, fonts (check review.png)
@@ -269,7 +269,7 @@ async function main() {
         );
       }
       printStatus(p.slug);
-      serveReview(p.slug, { port: Number(args.port) || REVIEW_PORT });
+      await openReview(p.slug);
       return;
     }
     case "footage": {
@@ -363,9 +363,7 @@ async function main() {
       return;
     }
     case "review":
-      serveReview(need(slugArg, "<slug>"), {
-        port: Number(args.port) || REVIEW_PORT,
-      });
+      await openReview(need(slugArg, "<slug>"));
       return;
     case "status":
       loadProject(need(slugArg, "<slug>")); // says so when the project doesn't exist

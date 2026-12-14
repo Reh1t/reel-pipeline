@@ -2,7 +2,7 @@
  * doctor — is this machine ready to make a video? Checks every local tool the studio uses and says
  * how to fix what is missing. Nothing here calls a paid or cloud service.
  *
- *   required: Node 20+, ffmpeg/ffprobe, the Python venv with the voice stack, Remotion's packages
+ *   required: Node 20+, ffmpeg/ffprobe, uv (studio API), the Python venv with the voice stack, Remotion's packages
  *   writer:   Ollama running with the storyboard model pulled
  *   images:   ComfyUI + ComfyUI-GGUF + FLUX.2 model files (every generated object/background; build fails without them)
  *   optional: Chrome/Edge (research), yt-dlp (reference links), faster-whisper (reference transcripts)
@@ -86,6 +86,15 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     fp.ok,
     fp.ok ? "found" : "not on PATH",
     "Comes with ffmpeg",
+  );
+
+  const uv = run("uv", ["--version"]);
+  add(
+    "required",
+    "uv (studio API)",
+    uv.ok,
+    uv.ok ? uv.out.trim().slice(0, 40) : "not on PATH",
+    "Install uv (https://docs.astral.sh/uv/): the review and approve pages run in the studio API",
   );
 
   const remotion = fs.existsSync(

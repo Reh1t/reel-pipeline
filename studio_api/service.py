@@ -226,8 +226,8 @@ class Service:
         return CheckResult.model_validate_json(r.stdout)
 
     def _sync(self, slug: str) -> None:
-        """The review page still saves storyboard.json itself: if that changed an approved storyboard, log it
-        and send it back to review, so the state never says "approved" for content nobody approved."""
+        """storyboard.json can still change outside the API (a CLI stage, a hand edit): if that changed an
+        approved storyboard, log it and send it back to review, so "approved" never covers unseen content."""
         if self.store.state(slug) != ProjectState.APPROVED:
             return
         approval = self._storyboard_path(slug).parent / "approval.json"

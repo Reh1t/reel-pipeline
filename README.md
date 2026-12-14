@@ -144,8 +144,8 @@ node scripts/studio.mjs start \
   --look metaphor
 ```
 
-`start` creates the project, researches, drafts the storyboard, renders the stills and serves the review page
-at http://127.0.0.1:4317 (open it in your browser). Approve there, then:
+`start` creates the project, researches, drafts the storyboard, renders the stills and starts the studio API,
+which serves the review page at `http://127.0.0.1:4318/review/<slug>/` (open it in your browser). Approve there, then:
 
 ```bash
 node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic, no model)
@@ -162,6 +162,7 @@ Projects live in `out/projects/<slug>/` (not in git).
 | Tool | Why | Required |
 | --- | --- | --- |
 | Node.js 20.19+ / 22.13+ / 24+ and `npm install` | Remotion render, studio | yes |
+| [uv](https://docs.astral.sh/uv/) | runs the studio API: the review and approve pages, and the MCP server | yes |
 | ffmpeg / ffprobe on PATH | encode, measure, master | yes |
 | Python 3.11 venv in `.venv` with `requirements.txt` (install PyTorch first) | Kokoro voice, SFX, mastering, QA | yes |
 | [Ollama](https://ollama.com) + `ollama pull qwen3.5:9b` | storyboard and on-screen writer | yes |
@@ -236,7 +237,7 @@ node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink,#b
 node scripts/studio.mjs draft    <slug> [--look metaphor] [--revise] [--catalog-only] [--model qwen3.5:9b]
 node scripts/studio.mjs compose  <slug> [--scene N] [--all]
 node scripts/studio.mjs preview  <slug> [--scene N]
-node scripts/studio.mjs review   <slug> [--port 4317]
+node scripts/studio.mjs review   <slug>
 node scripts/studio.mjs status   <slug>
 node scripts/studio.mjs script   <slug> [--check]
 node scripts/studio.mjs build    <slug> [--no-qa]
@@ -454,9 +455,9 @@ locally and the code is MIT.
 **Does anything leave my machine?** No product data, script, voice or image is sent to an AI service.
 The network is used only to: read the product pages you point it at (with your local Chrome/Edge), download
 a reference *link* if you give one instead of a file (yt-dlp), and download models and packages the first
-time. The review page listens on 127.0.0.1 only and accepts changes only from the page it served
-(a per-run token, checked origin and host), so another website open in your browser can't approve for you.
-The studio API and its approve page follow the same rules on 127.0.0.1:4318.
+time. The studio API, which serves the review and approve pages, listens on 127.0.0.1:4318 only and takes a
+person's changes only from the pages it served (a per-run token, checked origin and host), so another website
+open in your browser can't edit or approve for you.
 
 **What about model licenses?** The pipeline code is MIT, but the models you download keep their own
 licenses, and some differ by size or version. Check each before commercial use:
