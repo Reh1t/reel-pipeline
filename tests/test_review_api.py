@@ -115,6 +115,7 @@ def test_another_site_cannot_start_a_stage(api: tuple[TestClient, Service]) -> N
     before = (service.root / P / "storyboard.json").read_bytes()
     evil = {"Origin": "https://evil.example"}  # a form post from another site: no preflight, no body needed
     assert client.post(f"/api/projects/{P}/previews", headers=evil).status_code == 403
+    assert client.post(f"/api/projects/{P}/scenes/1", json={"changes": {}}, headers=evil).status_code == 403
     r = client.post(f"/api/projects/{P}/compose", json={"scene": 1}, headers=evil)
     assert (r.status_code, r.json()["code"]) == (403, "FORBIDDEN")
     assert (service.root / P / "storyboard.json").read_bytes() == before

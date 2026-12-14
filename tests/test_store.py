@@ -37,6 +37,8 @@ LEGAL = {
     (S.DRAFTING, "edit_draft"): S.DRAFTING,
     (S.IN_REVIEW, "edit_storyboard"): S.IN_REVIEW,
     (S.APPROVED, "edit_storyboard"): S.IN_REVIEW,
+    (S.BUILT, "edit_storyboard"): S.IN_REVIEW,  # the next version starts with an edit
+    (S.FAILED, "edit_storyboard"): S.IN_REVIEW,
     (S.IN_REVIEW, "request_changes"): S.DRAFTING,
     (S.IN_REVIEW, "approve"): S.APPROVED,
     (S.APPROVED, "start_build"): S.BUILDING,

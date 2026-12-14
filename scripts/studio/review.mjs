@@ -369,12 +369,23 @@ export async function openReview(slug, { log = console.log } = {}) {
   log(
     `[review] Starting the studio API (uv run python -m studio_api.app). Open ${url}  (Ctrl+C to stop)`,
   );
-  spawn("uv", ["run", "python", "-m", "studio_api.app"], {
+  const api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
     cwd: ROOT,
     stdio: "inherit",
-  }).on("error", () =>
-    log(
-      "[review] Could not start it: install uv (https://docs.astral.sh/uv/), then run: uv run python -m studio_api.app",
-    ),
-  );
+  });
+  await new Promise((resolve, reject) => {
+    api.on("error", () =>
+      reject(
+        new Error(
+          "could not start the studio API: install uv (https://docs.astral.sh/uv/), then run: uv run python -m studio_api.app",
+        ),
+      ),
+    );
+    // Ctrl+C stops both; any other non-zero exit is a failed start (e.g. port 4318 taken).
+    api.on("exit", (code, signal) =>
+      code && signal !== "SIGINT"
+        ? reject(new Error(`the studio API exited with code ${code}`))
+        : resolve(),
+    );
+  });
 }

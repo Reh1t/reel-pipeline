@@ -51,8 +51,9 @@ COMMANDS: dict[str, Rule] = {
     # The draft is ready for a person to look at.
     "submit_for_review": _rule({S.DRAFTING}, S.IN_REVIEW, ANYONE),
     "edit_draft": _rule({S.DRAFTING}, S.DRAFTING, ANYONE),
-    # Any edit voids an approval: the approval is tied to the storyboard's hash.
-    "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED}, S.IN_REVIEW, ANYONE),
+    # Any edit voids an approval: the approval is tied to the storyboard's hash. After a build, an edit
+    # starts the next version.
+    "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED, S.BUILT, S.FAILED}, S.IN_REVIEW, ANYONE),
     "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
     # Only a person approves. There is no agent or system path to APPROVED.
     "approve": _rule({S.IN_REVIEW}, S.APPROVED, {"human"}),

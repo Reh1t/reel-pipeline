@@ -122,6 +122,7 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 
     @app.post("/api/projects/{slug}/scenes/{scene_id}")
     def edit_scene(slug: str, scene_id: int, body: EditBody, request: Request) -> EditResult:
+        same_site(request)
         return service.edit_scene(slug, scene_id, body.changes, actor_of(request), "http")
 
     @app.post("/api/projects/{slug}/storyboard")
@@ -231,7 +232,8 @@ def main() -> None:
     import uvicorn
 
     projects = projects_dir()
-    print(f"Studio API on http://127.0.0.1:{API_PORT} (approve pages: /approve/<slug>); projects: {projects}")
+    pages = "review: /review/<slug>/, approve: /approve/<slug>"
+    print(f"Studio API on http://127.0.0.1:{API_PORT} ({pages}); projects: {projects}")
     uvicorn.run(create_app(Service(projects), secrets.token_hex(16)), host="127.0.0.1", port=API_PORT)
 
 
