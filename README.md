@@ -262,11 +262,12 @@ npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick 
 ## Studio API: agents do the work, a person approves
 
 `studio_api/` is the studio's typed core (Python 3.11, Pydantic, mypy `--strict`). It serves the same
-commands two ways:
+commands three ways:
 
 ```bash
 uv run python -m studio_api.app          # HTTP on 127.0.0.1:4318, approve pages at /approve/<slug>
 uv run python -m studio_api.mcp_server   # MCP over stdio; .mcp.json starts it for Claude Code
+uv run python -m studio_api.tui          # approvals inbox in the terminal
 ```
 
 - **States:** `drafting → in_review → approved → building → built | failed`. Every command, accepted or
@@ -275,6 +276,8 @@ uv run python -m studio_api.mcp_server   # MCP over stdio; .mcp.json starts it f
 - **MCP tools:** `list_projects`, `get_storyboard`, `edit_scene`, `check_renderable`, `request_approval`,
   `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`, `explain_policy`,
   `get_audit_log`. There is **no approve tool**: `request_approval` returns the approve page's URL for a person.
+- **Inbox:** the terminal lists every project (waiting for approval first), its policy verdicts and recent
+  events. `a` opens the approve page; the inbox itself cannot approve.
 - **Approval:** only on the approve page, which carries a per-run token and must post from its own origin.
   An approval is tied to the storyboard's hash, so any later edit voids it.
 - **Builds:** idempotent (the same key returns the same run), cancellable (the whole process tree) and

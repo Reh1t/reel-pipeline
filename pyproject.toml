@@ -11,6 +11,7 @@ dependencies = [
     "uvicorn>=0.32",
     "fastmcp>=4.2,<5",
     "pyyaml>=6",
+    "textual>=8,<9",
 ]
 
 [project.optional-dependencies]
