@@ -35,11 +35,11 @@ Claude Code; a person decided every merge.
 | Risk | What prevents it | Where |
 | --- | --- | --- |
 | A crash leaves a half-written file | Writes go to a unique temp file, then replace the target in one step | `models.write_text` (#12, #52) |
-| Two processes write one project | A per-project file lock; readers wait for it too | `store.py` (#26) |
+| Two API processes write one project | A per-project file lock; readers wait for it too. Node stages don't take it: while one runs through the API, saves get `STALE` | `store.py` (#26), `service.py` |
 | History is edited quietly | Hash-chained events; replay re-runs the rules | `store.py` ([ADR 0003](./adr/0003-hash-chained-event-log.md)) |
 | A crash cuts a log line in half | The cut-off line is moved aside to its own file (kept) and work goes on | `store.py` (#26) |
 | An approval covers content nobody saw | The approve page sends the hash it showed; any later change voids it | `service.py` ([ADR 0002](./adr/0002-agents-cannot-approve.md)) |
-| A file changes outside the API | Checked on the next command; an approved storyboard goes back to review | `service.py` (#27) |
+| A file changes outside the API | Checked when the storyboard is read or edited, approval is asked or given, or a build starts; an approved storyboard goes back to review | `service.py` (#27) |
 | A double click starts two builds | An idempotency key returns the existing run | `jobs.py` (#30) |
 | An old build's late report ends a new one | Every build event names its run | `jobs.py` (#30) |
 | Changing the rules rewrites the past | Each verdict is logged with the policy version | `policy.py` (#32) |
@@ -83,7 +83,10 @@ Every number here comes from a command you can rerun.
 ## Known limits
 
 - LLM calls made by `studio start` aren't traced; only builds write a trace.
-- A storyboard changed outside the API is logged only if the project was approved.
+- A storyboard changed outside the API is logged only if the project was approved, and a CLI stage can still
+  overwrite a save in the few milliseconds after its last check.
+- A cancel from a different process (HTTP cancelling an MCP build) records the run as cancelled but leaves its
+  worker running until it ends or times out.
 - If the API process dies mid-build, cancelling from a new process fixes the record, not a worker left running
   ([ADR 0005](./adr/0005-what-was-cut.md)).
 - Approval is guarded against the studio's tools and other websites, not against a process with shell access
