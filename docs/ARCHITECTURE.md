@@ -26,7 +26,9 @@ reasons behind each choice are in the [decision records](./adr/).
 ```
 
 Every surface creates its own `Service` over the same project folders. They never talk to each other; they share
-files, and the store's per-project lock (a file lock) keeps two processes from writing one project at once.
+files. The store's per-project lock (a file lock) keeps two API processes from writing a project's events and files
+at once. The Node stages write `storyboard.json` without that lock, so the service checks the file again before it
+saves and refuses (`STALE`) if a stage changed it ([ADR 0004](./adr/0004-workers-stay-as-they-are.md)).
 
 ## Modules
 
