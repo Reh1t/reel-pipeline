@@ -138,6 +138,66 @@ def test_refresh_picks_up_a_new_request(service: Service) -> None:
     drive(app, steps)
 
 
+def test_when_no_browser_opens_it_gives_the_url(
+    service: Service, opened: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(studio_api.tui.webbrowser, "open", lambda url: False)
+    said = drive(Inbox(service), lambda pilot: pilot.press("a"))
+    assert any("No browser opened" in s and approve_url(WAITING) in s for s in said)
+
+
+def test_a_refused_command_and_a_broken_chain_are_shown(service: Service) -> None:
+    with pytest.raises(Exception, match="may not"):
+        service.approve(WAITING, "", "", "agent", "mcp")  # refused, and logged
+    app = Inbox(service)
+
+    async def look(pilot: Pilot[None]) -> None:
+        assert "refused:" in detail(app) and "chain ok" in detail(app)
+        log = service.root / WAITING / "events.jsonl"
+        log.write_text(log.read_text("utf8").replace("agent", "human", 1), "utf8")  # history edited by hand
+        await pilot.press("r")
+        await pilot.pause()
+        assert "CHAIN BROKEN" in detail(app)
+
+    drive(app, look)
+
+
+def test_an_empty_projects_folder(tmp_path: Path, opened: list[str]) -> None:
+    app = Inbox(Service(tmp_path))
+
+    async def steps(pilot: Pilot[None]) -> None:
+        assert detail(app) == "No projects yet."
+        await pilot.press("a")
+
+    drive(app, steps)
+    assert opened == []
+
+
+class Answer:
+    def __init__(self, status: int) -> None:
+        self.status = status
+
+    def __enter__(self) -> "Answer":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+@pytest.mark.parametrize(
+    ("answer", "up"), [(Answer(200), True), (Answer(503), False), (OSError("refused"), False)]
+)
+def test_api_up_asks_the_api(answer: object, up: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    def urlopen(url: str, timeout: float) -> object:
+        assert url.endswith(":4318/api/projects")
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(studio_api.tui.urllib.request, "urlopen", urlopen)
+    assert studio_api.tui.api_up() is up
+
+
 def test_the_inbox_never_approves() -> None:
     """Approval is a person's click on the approve page (ADR-0002). The inbox may only open that page."""
     source = inspect.getsource(studio_api.tui)

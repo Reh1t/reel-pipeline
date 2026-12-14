@@ -14,6 +14,7 @@ from typing import ClassVar
 
 from textual.app import App, ComposeResult
 from textual.binding import BindingType
+from textual.containers import VerticalScroll
 from textual.widgets import DataTable, Footer, Header, Static
 
 from studio_api.models import ProjectState
@@ -49,7 +50,8 @@ class Inbox(App[None]):
     def compose(self) -> ComposeResult:
         yield Header()
         yield DataTable(cursor_type="row", zebra_stripes=True)
-        yield Static(id="detail", markup=False)  # rule details and reasons are data, not markup
+        with VerticalScroll():  # tab to it and scroll when the events don't fit
+            yield Static(id="detail", markup=False)  # rule details and reasons are data, not markup
         yield Footer()
 
     def on_mount(self) -> None:
@@ -104,9 +106,10 @@ class Inbox(App[None]):
             self.notify(f"{slug} is not waiting for approval", severity="warning")
         elif not api_up():
             self.notify(f"The approve page needs the studio API. Start it: {START_API}", severity="warning")
-        else:
-            webbrowser.open(approve_url(slug))
+        elif webbrowser.open(approve_url(slug)):
             self.notify(f"Opened the approve page for {slug}")
+        else:
+            self.notify(f"No browser opened. Open it yourself: {approve_url(slug)}", severity="warning")
 
 
 def main() -> None:
