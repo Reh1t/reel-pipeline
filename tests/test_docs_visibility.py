@@ -17,6 +17,7 @@ def ignored(path: str) -> bool:
 @pytest.mark.parametrize("path", ["docs/ARCHITECTURE.md", "docs/adr/0001-server-owns-state.md"])
 def test_public_docs_are_tracked(path: str) -> None:
     assert not ignored(path)
+    assert (ROOT / path).is_file()  # in CI's fresh checkout, a public doc left out of the commit fails here
 
 
 @pytest.mark.parametrize(
