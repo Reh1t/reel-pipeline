@@ -28,6 +28,7 @@ from studio_api.models import (
     load,
     storyboard_hash,
     to_json,
+    write_text,
 )  # fmt: skip
 from studio_api.policy import Verdict, evaluate, load_policy
 from studio_api.store import SLUG, Actor, AuditEvent, IllegalTransition, Refused, Store, Surface
@@ -105,13 +106,6 @@ def projects_dir() -> Path:
 
 def approve_url(slug: str) -> str:
     return f"http://127.0.0.1:{API_PORT}/approve/{slug}"
-
-
-def write_text(path: Path, text: str) -> None:
-    """Same as writeJSON in scripts/studio/project.mjs: temp file, then rename (never half-written)."""
-    tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
-    tmp.write_text(text, "utf8", newline="\n")
-    os.replace(tmp, path)
 
 
 def _write_json(path: Path, data: Any) -> None:

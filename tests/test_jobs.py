@@ -1,3 +1,4 @@
+import os
 import shutil
 import sys
 import time
@@ -152,3 +153,30 @@ def test_a_new_process_can_cancel_a_build_it_did_not_start(tmp_path: Path) -> No
     jobs_proc = first.jobs._procs[run_id]
     jobs_proc.kill()
     jobs_proc.wait()
+
+
+def test_two_saves_of_one_run_do_not_share_a_temp_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A build's watcher thread and a cancel from another service can save the same run at once (#51)."""
+    jobs = make(tmp_path, "ok").jobs
+    run = BuildRun(
+        run_id="r1", idempotency_key="k", state="running", stages=[], started_at="2026-12-14T00:00:00Z",
+        finished_at=None, exit_code=None, error=None, output_tail=[],
+    )  # fmt: skip
+    cancelled = run.model_copy(update={"state": "cancelled", "error": "CANCELLED"})
+    real_replace = os.replace
+    interleaved = False
+
+    def replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        nonlocal interleaved
+        if not interleaved:  # the other writer saves between this write and its rename
+            interleaved = True
+            jobs._save(P, cancelled)
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", replace)
+    jobs._save(P, run)
+    runs = tmp_path / P / "runs"
+    assert load(BuildRun, runs / "r1.json") == run  # parses; the last rename wins
+    assert [p.name for p in runs.iterdir()] == ["r1.json"]  # no temp file left behind

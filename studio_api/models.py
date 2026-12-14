@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import uuid
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
@@ -172,6 +174,17 @@ SCHEMAS: dict[str, type[_File]] = {
 
 def load(model: type[M], path: Path) -> M:
     return model.model_validate_json(path.read_text("utf8"))
+
+
+def write_text(path: Path, text: str) -> None:
+    """Temp file, then rename, so a reader never sees a half-written file. Each write has its own temp file:
+    two writers of one file (two threads, or two processes) never share one."""
+    tmp = path.with_name(f"{path.name}.tmp-{uuid.uuid4().hex}")
+    try:
+        tmp.write_text(text, "utf8", newline="\n")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)  # only left if the write or rename failed
 
 
 def to_json(model: _File) -> dict[str, Any]:

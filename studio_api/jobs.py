@@ -25,7 +25,7 @@ from pathlib import Path
 
 from pydantic import JsonValue
 
-from studio_api.models import BuildRun, load
+from studio_api.models import BuildRun, load, write_text
 from studio_api.store import Actor, IllegalTransition, Store, Surface
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,9 +63,7 @@ class Jobs:
     def _save(self, slug: str, run: BuildRun) -> None:
         path = self._dir(slug) / f"{run.run_id}.json"
         path.parent.mkdir(exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(run.model_dump_json(by_alias=True, indent=2) + "\n", "utf8", newline="\n")
-        os.replace(tmp, path)
+        write_text(path, run.model_dump_json(by_alias=True, indent=2) + "\n")
 
     def trace_path(self, slug: str, run_id: str) -> Path:
         return self._dir(slug) / f"{run_id}.trace.jsonl"

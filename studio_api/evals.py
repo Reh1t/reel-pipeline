@@ -20,8 +20,8 @@ from pathlib import Path
 import yaml
 from pydantic import BaseModel, ConfigDict
 
-from studio_api.models import Storyboard, load, to_json
-from studio_api.service import ROOT, STUDIO, Service, write_text
+from studio_api.models import Storyboard, load, to_json, write_text
+from studio_api.service import ROOT, STUDIO, Service
 from studio_api.trace import read_spans, summarize
 
 CASES = ROOT / "evals" / "storyboard" / "cases"
