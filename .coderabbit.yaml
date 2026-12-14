@@ -31,8 +31,13 @@ reviews:
         - A value or helper defined twice should be merged into one place.
     - path: "scripts/studio/review.mjs"
       instructions: |
-        Local review server. Every write must keep the Host/Origin/Content-Type/token checks in writeRefusal and the
-        body size limit. Flag any new endpoint that skips them.
+        Renders the review page only; the studio API serves it and runs every write. Flag any write of project
+        state (storyboard.json, feedback.json, approval.json), HTTP server or request here that bypasses the API.
+        checkRenderable's video.preview.json is a derived scratch file for the schema validator, not state.
+    - path: "studio_api/app.py"
+      instructions: |
+        A person's writes need the page token, the same origin and a JSON body (from_approve_page); routes that
+        start work refuse other sites (same_site). Flag any new write route that skips them.
     - path: "studio_api/**/*.py"
       instructions: |
         Typed core (Pydantic, mypy --strict). Flag Any, unchecked casts, untyped dicts crossing module boundaries,

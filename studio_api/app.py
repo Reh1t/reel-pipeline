@@ -1,9 +1,9 @@
-"""HTTP surface of the studio API, with the page where a person approves a storyboard.
+"""HTTP surface of the studio API, with the pages where a person reviews and approves a storyboard.
 
-    python -m studio_api.app        # http://127.0.0.1:4318, approve pages at /approve/<slug>
+    python -m studio_api.app        # http://127.0.0.1:4318: /review/<slug>/ and /approve/<slug>
 
-Routes map 1:1 to studio_api.service. Approve needs the per-run token that only the approve page carries,
-from that page's own origin, as JSON: the same guard as the review server (scripts/studio/review.mjs).
+Routes map 1:1 to studio_api.service. A person's writes (approve, and saves from the review page) need the
+per-run token that only these pages carry, from their own origin, as JSON.
 A request without it is treated as an agent, and the store refuses (and logs) an agent's approve.
 Threat model: this stops approval through the API's tools and from other websites. It does not sandbox a
 process with shell access to this machine, which could read the page like a browser does. Stated, not hidden.
@@ -122,6 +122,7 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 
     @app.post("/api/projects/{slug}/scenes/{scene_id}")
     def edit_scene(slug: str, scene_id: int, body: EditBody, request: Request) -> EditResult:
+        same_site(request)
         return service.edit_scene(slug, scene_id, body.changes, actor_of(request), "http")
 
     @app.post("/api/projects/{slug}/storyboard")
@@ -231,7 +232,8 @@ def main() -> None:
     import uvicorn
 
     projects = projects_dir()
-    print(f"Studio API on http://127.0.0.1:{API_PORT} (approve pages: /approve/<slug>); projects: {projects}")
+    pages = "review: /review/<slug>/, approve: /approve/<slug>"
+    print(f"Studio API on http://127.0.0.1:{API_PORT} ({pages}); projects: {projects}")
     uvicorn.run(create_app(Service(projects), secrets.token_hex(16)), host="127.0.0.1", port=API_PORT)
 
 

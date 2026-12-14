@@ -1464,61 +1464,6 @@ test("extractJson finds JSON in prose, fences and think blocks", () => {
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { serveReview } from "./review.mjs";
-
-test("review server refuses writes that did not come from its own page", async () => {
-  const server = serveReview("no-such-project-test", {
-    port: 0,
-    log: () => {},
-  });
-  await new Promise((r) => server.once("listening", r));
-  const port = server.address().port;
-  const token = server.reviewToken;
-  const post = (headers, url = "/api/approve") =>
-    new Promise((resolve, reject) => {
-      const req = http.request(
-        {
-          host: "127.0.0.1",
-          port,
-          path: url,
-          method: "POST",
-          headers,
-        },
-        (res) => {
-          res.resume();
-          res.on("end", () => resolve(res.statusCode));
-        },
-      );
-      req.on("error", reject);
-      req.end("{}");
-    });
-  const good = {
-    host: `127.0.0.1:${port}`,
-    origin: `http://127.0.0.1:${port}`,
-    "content-type": "application/json",
-    "x-review-token": token,
-  };
-  try {
-    // Control: the page's own request passes the guard and reaches routing.
-    assert.equal(await post(good, "/api/no-such-route"), 404);
-    // Approval moved to the studio API: this server no longer writes approval.json.
-    assert.equal(await post(good), 410);
-    // A form on another site posts text/plain with its own Origin and no token.
-    assert.equal(await post({ ...good, "content-type": "text/plain" }), 403);
-    assert.equal(await post({ ...good, origin: "https://evil.example" }), 403);
-    assert.equal(
-      await post({ ...good, host: `attacker.example:${port}` }),
-      403,
-    ); // DNS rebinding
-    assert.equal(await post({ ...good, "x-review-token": "" }), 403);
-    assert.equal(
-      await post({ ...good, "x-review-token": "0".repeat(32) }),
-      403,
-    );
-  } finally {
-    server.close();
-  }
-});
 
 test("writeJSON never leaves a half-written file", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "writejson-"));
@@ -1674,4 +1619,20 @@ test("each Ollama call adds a span to the build's trace", async () => {
     process.env = before;
     server.close();
   }
+});
+
+test("the review page only renders: every write goes through the studio API", async () => {
+  const src = fs.readFileSync(new URL("./review.mjs", import.meta.url), "utf8");
+  for (const write of [
+    "writeJSON",
+    "writeFileSync",
+    "createServer",
+    'approval.json",',
+  ])
+    assert.ok(!src.includes(write), `review.mjs still has ${write}`);
+  const { reviewUrl } = await import("./config.mjs");
+  assert.equal(
+    reviewUrl("tally-demo"),
+    "http://127.0.0.1:4318/review/tally-demo/",
+  );
 });

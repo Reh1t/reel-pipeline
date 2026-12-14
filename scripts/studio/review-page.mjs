@@ -5,4 +5,4 @@
  */
 import { renderReview } from "./review.mjs";
 
-process.stdout.write(renderReview(process.argv[2], { api: true }));
+process.stdout.write(renderReview(process.argv[2]));

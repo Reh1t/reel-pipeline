@@ -1,16 +1,14 @@
 /**
- * Step 4 — the approval page: what we found, the story, the storyboard, and the checks.
- * Served on 127.0.0.1 only. Edits save to storyboard.json; "Approve" opens the studio API's approve page
- * (it writes approval.json); "Request changes" saves feedback.json and has the writer revise.
+ * Step 4 — the review page: what we found, the story, the storyboard, and the checks.
+ * Rendered here, served by the studio API (/review/<slug>/), which runs every save and stage the page asks for
+ * and logs it. "Approve" opens the API's approve page; only a person approves there.
  */
-import crypto from "node:crypto";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
-import { REVIEW_PORT, approveUrl } from "./config.mjs";
-import http from "node:http";
+import { API_PORT, approveUrl, reviewUrl } from "./config.mjs";
 import path from "node:path";
-import { checkRenderable, composeScreens, screenLeaves } from "./compose.mjs";
-import { draft } from "./draft.mjs";
-import { freshPreviews, previewKey, renderPreviews } from "./preview.mjs";
+import { checkRenderable, screenLeaves } from "./compose.mjs";
+import { freshPreviews, previewKey } from "./preview.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 import { CATALOG, checkStoryboard, storyboardHash } from "./storyboard.mjs";
 import {
@@ -18,9 +16,9 @@ import {
   loadReference,
   loadSources,
   projectDir,
+  ROOT,
   readJSON,
   status,
-  writeJSON,
 } from "./project.mjs";
 
 const esc = (s) =>
@@ -45,7 +43,7 @@ function sel(p, value, options) {
     .join("")}</select>`;
 }
 
-export function renderReview(slug, { api = false } = {}) {
+export function renderReview(slug) {
   const dir = projectDir(slug);
   const project = loadProject(slug);
   const index = readJSON(path.join(dir, "research", "index.json"), {
@@ -288,7 +286,7 @@ ${body}
 </footer>
 <script>
 const SB = ${JSON.stringify(sb).replace(/</g, "\\u003c")};
-const BASE = ${JSON.stringify(api ? `/api/projects/${slug}` : "/api")};
+const BASE = ${JSON.stringify(`/api/projects/${slug}`)};
 let SEEN = ${JSON.stringify(sb ? storyboardHash(sb) : "")}; // the storyboard this page shows
 let DIRTY = false; // save only real edits: an untouched draft must never block a stage (e.g. revise fixing it)
 document.addEventListener("input", (e) => { if (e.target.closest("[data-path]")) DIRTY = true; });
@@ -347,154 +345,47 @@ async function requestChanges(catalogOnly) {
 </script></body></html>`;
 }
 
-const MAX_BODY = 1024 * 1024; // a storyboard is a few KB; anything near this is not from the page
-
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    let s = "";
-    req.on("data", (d) => {
-      s += d;
-      if (s.length > MAX_BODY) {
-        req.destroy();
-        reject(new Error("request body too large"));
-      }
-    });
-    req.on("end", () => {
-      try {
-        resolve(s ? JSON.parse(s) : {});
-      } catch (e) {
-        reject(e);
-      }
-    });
-    req.on("error", reject);
-  });
+/** True when the studio API answers on its port (it serves the review page). */
+async function apiUp() {
+  try {
+    return (
+      await fetch(`http://127.0.0.1:${API_PORT}/api/projects`, {
+        signal: AbortSignal.timeout(1500),
+      })
+    ).ok;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Why a POST must be refused, or null when it came from this server's own page.
- * Host blocks DNS rebinding, Origin blocks other sites, the JSON content type forces a CORS preflight
- * (which this server never answers), and the token proves the sender read the page.
+ * The review page lives in the studio API (it checks, saves and logs every edit). Start the API if it isn't
+ * running, then say where to open the page.
  */
-export function writeRefusal(req, port, token) {
-  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
-  if (!hosts.includes(req.headers.host)) return "wrong host";
-  const origin = req.headers.origin;
-  if (origin && !hosts.some((h) => origin === `http://${h}`))
-    return "cross-site request";
-  if (!/^application\/json\b/.test(req.headers["content-type"] || ""))
-    return "JSON only";
-  const got = Buffer.from(String(req.headers["x-review-token"] || ""));
-  const want = Buffer.from(token);
-  if (got.length !== want.length || !crypto.timingSafeEqual(got, want))
-    return "missing or wrong review token";
-  return null;
-}
-
-const TYPES = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".json": "application/json",
-};
-
-export function serveReview(
-  slug,
-  { port = REVIEW_PORT, log = (m) => process.stderr.write(`${m}\n`) } = {},
-) {
-  const dir = projectDir(slug);
-  const sbPath = path.join(dir, "storyboard.json");
-  const send = (res, code, body, type = "application/json") => {
-    res.writeHead(code, {
-      "Content-Type": `${type}; charset=utf-8`,
-      "Cache-Control": "no-store",
-    });
-    res.end(type === "application/json" ? JSON.stringify(body) : body);
-  };
-  // Per-run secret, given only to the page this server serves. Another site open in the same browser
-  // can send a POST to 127.0.0.1 but cannot read the page, so it cannot learn the token.
-  const token = crypto.randomBytes(16).toString("hex");
-  const server = http.createServer(async (req, res) => {
-    try {
-      const url = new URL(req.url, "http://127.0.0.1");
-      if (req.method === "POST") {
-        const refused = writeRefusal(req, server.address().port, token);
-        if (refused) return send(res, 403, { error: refused });
-      }
-      if (req.method === "GET" && url.pathname === "/") {
-        const html = renderReview(slug);
-        fs.writeFileSync(path.join(dir, "review.html"), html, "utf8"); // saved copy has no token
-        return send(
-          res,
-          200,
-          html.replace("__REVIEW_TOKEN__", token),
-          "text/html",
-        );
-      }
-      if (req.method === "GET" && url.pathname.startsWith("/files/")) {
-        const f = path.resolve(dir, decodeURIComponent(url.pathname.slice(7)));
-        if (!f.startsWith(path.resolve(dir) + path.sep) || !fs.existsSync(f))
-          return send(res, 404, { error: "not found" });
-        res.writeHead(200, {
-          "Content-Type":
-            TYPES[path.extname(f).toLowerCase()] || "application/octet-stream",
-        });
-        return fs.createReadStream(f).pipe(res);
-      }
-      if (req.method === "POST" && url.pathname === "/api/storyboard") {
-        const sb = (await readBody(req)).storyboard;
-        if (!sb || !Array.isArray(sb.scenes))
-          return send(res, 400, { error: "invalid storyboard" });
-        writeJSON(sbPath, sb);
-        return send(res, 200, { ok: true, hash: storyboardHash(sb) });
-      }
-      if (req.method === "POST" && url.pathname === "/api/approve")
-        // One writer of approval.json: the studio API, which logs who approved (python -m studio_api.app).
-        return send(res, 410, {
-          error: "Approve on the studio API's approve page",
-          url: approveUrl(slug),
-        });
-      if (req.method === "POST" && url.pathname === "/api/compose") {
-        const { scene = null } = await readBody(req);
-        const r = await composeScreens(slug, {
-          only: scene ? [scene - 1] : null,
-          all: false,
-          log,
-        });
-        return send(res, 200, {
-          ok: true,
-          composed: r.composed.length,
-          left: r.left.length,
-        });
-      }
-      if (req.method === "POST" && url.pathname === "/api/previews") {
-        const done = await renderPreviews(slug, { log });
-        return send(res, 200, { ok: true, rendered: done.length });
-      }
-      if (req.method === "POST" && url.pathname === "/api/revise") {
-        const { notes = "", catalog_only: catalogOnly = false } =
-          await readBody(req);
-        writeJSON(path.join(dir, "feedback.json"), {
-          at: new Date().toISOString(),
-          notes,
-        });
-        log(`[review] Change requests saved; revising…`);
-        const r = await draft(slug, {
-          revise: true,
-          catalogOnly: Boolean(catalogOnly),
-          log,
-        });
-        return send(res, 200, { ok: true, errors: r.check.errors.length });
-      }
-      return send(res, 404, { error: "not found" });
-    } catch (err) {
-      log(`[review] ERROR ${err.stack || err.message}`);
-      return send(res, 500, { error: err.message });
-    }
-  });
-  server.reviewToken = token; // for tests
-  server.requestTimeout = 0;
-  server.listen(port, "127.0.0.1", () =>
-    log(`[review] Open http://127.0.0.1:${port}/  (Ctrl+C to stop)`),
+export async function openReview(slug, { log = console.log } = {}) {
+  loadProject(slug); // a missing project fails here, not in the browser
+  const url = reviewUrl(slug);
+  if (await apiUp()) return log(`[review] Open ${url}`);
+  log(
+    `[review] Starting the studio API (uv run python -m studio_api.app). Open ${url}  (Ctrl+C to stop)`,
   );
-  return server;
+  const api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
+  await new Promise((resolve, reject) => {
+    api.on("error", () =>
+      reject(
+        new Error(
+          "could not start the studio API: install uv (https://docs.astral.sh/uv/), then run: uv run python -m studio_api.app",
+        ),
+      ),
+    );
+    // Ctrl+C stops both; any other non-zero exit is a failed start (e.g. port 4318 taken).
+    api.on("exit", (code, signal) =>
+      code && signal !== "SIGINT"
+        ? reject(new Error(`the studio API exited with code ${code}`))
+        : resolve(),
+    );
+  });
 }

@@ -3,7 +3,7 @@
 Every command on a project appends one event to out/projects/<slug>/events.jsonl, accepted or rejected.
 Each event carries the hash of the one before it, so editing, deleting or reordering a line breaks the chain
 (`verify_chain`), and the current state can be rebuilt from the log alone (`replay`). A per-project file lock
-keeps two processes (the review page, an MCP agent, a CLI) from interleaving writes.
+keeps two processes (the HTTP API, an MCP agent, a CLI) from interleaving writes.
 
 Limits, stated plainly: the chain detects an edited, removed or reordered event, but not a cut-off tail,
 and not someone with write access who rewrites every hash. `replay` re-runs the rules, so even a rehashed
@@ -51,8 +51,9 @@ COMMANDS: dict[str, Rule] = {
     # The draft is ready for a person to look at.
     "submit_for_review": _rule({S.DRAFTING}, S.IN_REVIEW, ANYONE),
     "edit_draft": _rule({S.DRAFTING}, S.DRAFTING, ANYONE),
-    # Any edit voids an approval: the approval is tied to the storyboard's hash.
-    "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED}, S.IN_REVIEW, ANYONE),
+    # Any edit voids an approval: the approval is tied to the storyboard's hash. After a build, an edit
+    # starts the next version.
+    "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED, S.BUILT, S.FAILED}, S.IN_REVIEW, ANYONE),
     "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
     # Only a person approves. There is no agent or system path to APPROVED.
     "approve": _rule({S.IN_REVIEW}, S.APPROVED, {"human"}),
