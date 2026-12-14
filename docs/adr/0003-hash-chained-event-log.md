@@ -9,7 +9,9 @@ an edited history has to be noticed. A status field that gets overwritten can't 
 
 ## Decision
 
-Every command is an event in `out/projects/<slug>/events.jsonl`, whether it was accepted or refused:
+Every command that reaches the store is an event in `out/projects/<slug>/events.jsonl`, whether it was accepted or
+refused. A few refusals happen before that (a stage while another stage or a build runs) and leave no event. Each
+event holds:
 sequence number, time, actor, surface, command, accepted, reason, state before and after, payload. Each event stores
 the hash of the event before it (`prev_event_hash`) and its own hash, SHA-256 over the event's canonical JSON.
 

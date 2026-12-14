@@ -21,7 +21,8 @@ Left out on purpose, each with what replaces it and when to revisit:
 
 ## Consequences
 
-- Setup is `uv` plus `npm`, no services to run.
+- No database or queue to run. Drafting needs a local Ollama server (`ollama serve`); the other tools are in the
+  [README's prerequisites](../../README.md#prerequisites).
 - If the serving process dies mid-build, the run stays `building` until someone cancels it. That works from a new
   process (`test_a_new_process_can_cancel_a_build_it_did_not_start`), but only the run's record: a worker the dead
   process left running has to be stopped by hand, because the new process has no handle to it.

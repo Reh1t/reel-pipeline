@@ -13,12 +13,14 @@ person is saying "yes, render this". A rule in a prompt ("don't approve") is a r
   approve page's URL for a person. A test fails if the tool list changes or a tool name contains "approve" (other
   than `request_approval`).
 - **Approval needs a person's page.** `POST /api/projects/<slug>/approve` needs a token made fresh each time the API
-  starts (`secrets.token_hex(16)`), which only the review and approve pages carry. The request must come from the
-  page's own origin, as JSON. A request without the token is treated as an agent, and the store refuses (and logs)
-  an approve from anyone but a human.
+  starts (`secrets.token_hex(16)`), which only the review and approve pages carry, sent as JSON to the API's own
+  host. If the request has an `Origin` header it must be the page's own; a request without one is judged by the
+  token. A request without the token is treated as an agent, and the store refuses (and logs) an approve from anyone
+  but a human.
 - **Approval covers what the person saw.** The page sends the hash of the storyboard it showed. If the storyboard
-  changed since, the approval is refused (`STALE`). Any later edit voids it, and a build checks the approval's hash
-  against the current storyboard first (`NOT_APPROVED`).
+  changed since, the approval is refused (`STALE`). Any later edit voids it. A build is refused two ways: a change
+  made outside the API sends the project back to review first, so the build is an illegal transition
+  (`ILLEGAL_TRANSITION`); otherwise the approval's hash must match the current storyboard (`NOT_APPROVED`).
 
 ## Consequences
 

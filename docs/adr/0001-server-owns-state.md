@@ -10,9 +10,12 @@ writer would have meant a third copy of every rule.
 
 ## Decision
 
-Every rule, state change and check runs in `studio_api/service.py`. The surfaces (MCP server, HTTP API with the
-review and approve pages, terminal inbox) only translate a request into a service call and the answer back. Each
-command carries who sent it (`actor`) and from where (`surface`).
+Every rule runs inside `studio_api`, never in a surface's client. `service.py` runs each command: it checks the
+policy and the storyboard, and asks the store for the transition. `store.py` holds the state machine and decides
+which transitions are allowed, and for whom. The HTTP layer (`app.py`) decides who a request comes from: a person
+only with the page's token and origin, otherwise an agent. The other surfaces (MCP server, terminal inbox) only
+translate a request into a service call and the answer back. Each command carries who sent it (`actor`) and from
+where (`surface`).
 
 The review page became a client of the API (#39, #41): the old server on port 4317 is gone, and the API serves the
 page and every save.

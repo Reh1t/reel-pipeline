@@ -43,7 +43,7 @@ STAGE_TIMEOUT = 3600  # seconds; a stage marker older than this was left by a cr
 
 
 def _stage_running(folder: Path) -> bool:
-    """A stage holds .stage-running while it rewrites storyboard.json; saves and builds wait for it."""
+    """A stage holds .stage-running while it rewrites storyboard.json; saves and builds then get STALE."""
     marker = folder / ".stage-running"
     return marker.exists() and time.time() - marker.stat().st_mtime < STAGE_TIMEOUT
 

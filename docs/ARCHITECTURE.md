@@ -27,18 +27,20 @@ reasons behind each choice are in the [decision records](./adr/).
 
 Every surface creates its own `Service` over the same project folders. They never talk to each other; they share
 files. The store's per-project lock (a file lock) keeps two API processes from writing a project's events and files
-at once. The Node stages write `storyboard.json` without that lock, so the service checks the file again before it
-saves and refuses (`STALE`) if a stage changed it ([ADR 0004](./adr/0004-workers-stay-as-they-are.md)).
+at once. The Node stages write `storyboard.json` without that lock. While a stage started through the API runs,
+saves and builds are refused (`STALE`) and the caller retries. For a stage started from the CLI, the service reads the
+file again just before it saves and refuses if it changed; a write that lands in the few milliseconds after that
+check can still be overwritten ([ADR 0004](./adr/0004-workers-stay-as-they-are.md)).
 
 ## Modules
 
 | Module | Job |
 | --- | --- |
 | `studio_api/models.py` | Pydantic types for every file and response (project, storyboard, approval, build run), the storyboard hash, `ErrorCode`. Schemas are exported to `studio_api/schema/`. |
-| `studio_api/store.py` | The state machine and the audit log: `events.jsonl`, one hash-chained event per command, accepted or refused. Replays the log to get a project's state. |
+| `studio_api/store.py` | The state machine and its transition rules, and the audit log: `events.jsonl`, one hash-chained event per command that reaches the store, accepted or refused. Replays the log to get a project's state. |
 | `studio_api/policy.py` | Loads `policy.yaml` and returns one verdict per rule, with the policy version. |
 | `studio_api/service.py` | Commands and queries. Checks the policy, asks the store for the transition, and runs the Node stages. The one writer of `approval.json`. |
-| `studio_api/jobs.py` | Builds: idempotency keys, a watcher thread per run, cancel (the whole process tree), timeout. |
+| `studio_api/jobs.py` | Builds: idempotency keys, a watcher thread per run, cancel, timeout. Cancel stops the whole process tree only in the process that started the build; from another process (HTTP cancelling an MCP build) it records the run as cancelled, and the worker runs until it exits or its own process's timeout stops it. |
 | `studio_api/trace.py` | One span per build stage and per local LLM call: time, tokens, cost ($0.00), error code. |
 | `studio_api/app.py` | FastAPI on `127.0.0.1:4318`: the JSON API, the review page and the approve page. |
 | `studio_api/mcp_server.py` | FastMCP over stdio: 12 tools, none of them approves. |
@@ -55,7 +57,7 @@ project.json        product, reference, idea, look
 research/           the sources every spoken number must come from
 storyboard.json     the scenes; written by the stages and by edits through the API
 approval.json       written only after a person approves; holds the storyboard hash it covers
-events.jsonl        the audit log: who did what, from which surface, accepted or refused, and why
+events.jsonl        the audit log: each command that reached the store, who sent it, from where, accepted or refused, why
 runs/<run_id>.json  one build: stages, state, error;  runs/<run_id>.trace.jsonl: its spans
 ```
 
@@ -72,7 +74,9 @@ runs/<run_id>.json  one build: stages, state, error;  runs/<run_id>.trace.jsonl:
 6. `get_qa_report` and `get_audit_log` show the result and the full history; `chain_ok` says the log is intact.
 
 Any change to an approved storyboard voids the approval: through the API it's an edit; outside the API (a stage, a
-hand edit) the service notices on the next command, logs it as a `system` edit and sends the project back to review.
+hand edit) the service notices the next time the storyboard is read or edited, a stage runs, approval is requested
+or given, or a build starts; it logs a `system` edit and sends the project back to review. `list_projects` and
+`check_renderable` don't check, so until then a project can still show as approved.
 
 ## Errors
 
