@@ -23,6 +23,7 @@ the hash of the event before it (`prev_event_hash`) and its own hash, SHA-256 ov
 ## Consequences
 
 - Refusals are visible: an agent's refused edit or approve is in the log with the reason.
-- The chain shows that history was edited, not who edited it; anyone with write access to the folder can rewrite the
-  whole file and its hashes. It's a tamper alarm for a local tool, not a signed ledger.
+- The chain detects an edited, removed or reordered event, but not events cut off the end of the file, and not someone
+  with write access who rewrites every hash. Replay re-runs the rules, so even a rewritten log can't show an agent
+  approving. It's an audit trail for a local tool, not a signed ledger (the same limits are in `store.py`).
 - The log only grows. For one person's projects that's small; it would need compaction at much larger scale.
