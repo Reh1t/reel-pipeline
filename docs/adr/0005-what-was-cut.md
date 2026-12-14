@@ -1,0 +1,27 @@
+# 0005. What was cut
+
+Status: accepted.
+
+## Context
+
+The studio is a local tool for one person, at $0. Server-grade parts would make it look bigger and work worse for
+that person.
+
+## Decision
+
+Left out on purpose, each with what replaces it and when to revisit:
+
+| Cut | Instead | Revisit when |
+| --- | --- | --- |
+| A database server | Files per project, a file lock per project, the event log as the source of truth | Several people or machines share projects |
+| Cloud models and paid APIs | Local Ollama, Kokoro, ComfyUI; cost is $0.00, tokens are still counted | Never for the runtime; it's a product rule |
+| Accounts and multi-user auth | One person per machine; a token per API run for the approve page | The studio is served to more than one person |
+| A job queue and worker processes | Builds are watched from a thread in the serving process (`jobs.py` says so in a `shortcut:` note) | Several API processes serve the same projects |
+| Evals in CI | The draft-stage evals need Ollama and a GPU, so they run by hand; CI tests the scoring with a fake writer | A GPU runner is available |
+
+## Consequences
+
+- Setup is `uv` plus `npm`, no services to run.
+- If the serving process dies mid-build, the run stays `building` until someone cancels it. That works without the
+  process.
+- None of these is hidden: each is in this table, and the code marks its shortcut where one exists.

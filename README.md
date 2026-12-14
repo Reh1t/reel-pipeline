@@ -415,6 +415,8 @@ out/                               everything rendered or researched, never publ
 
 Every change follows the same standards. The full rules for people and coding agents are in
 [CLAUDE.md](./CLAUDE.md) and [AGENTS.md](./AGENTS.md).
+How the parts fit is in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md), and why they were built this way in the
+[decision records](./docs/adr/).
 
 - **One change, one PR, 500 changed lines or fewer.** Lockfiles, test fixtures, generated schemas and eval
   results don't count. CI enforces the limit.

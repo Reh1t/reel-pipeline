@@ -35,7 +35,10 @@ out/
 Thumbs.db
 
 # ---- Local-only work: planning docs, QA runs, design history ----------------
-docs/
+# docs/ is private, except the architecture and decision records (tests/test_docs_visibility.py).
+docs/*
+!docs/ARCHITECTURE.md
+!docs/adr/
 qa/golden/*
 !qa/golden/README.md
 
