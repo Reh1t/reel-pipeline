@@ -290,7 +290,14 @@ ${body}
 const SB = ${JSON.stringify(sb).replace(/</g, "\\u003c")};
 const BASE = ${JSON.stringify(api ? `/api/projects/${slug}` : "/api")};
 let SEEN = ${JSON.stringify(sb ? storyboardHash(sb) : "")}; // the storyboard this page shows
-const saveSB = async () => (SEEN = (await post(BASE + "/storyboard", { storyboard: collect(), hash: SEEN })).hash);
+let DIRTY = false; // save only real edits: an untouched draft must never block a stage (e.g. revise fixing it)
+document.addEventListener("input", (e) => { if (e.target.closest("[data-path]")) DIRTY = true; });
+document.addEventListener("change", (e) => { if (e.target.closest("[data-path]")) DIRTY = true; });
+async function saveSB() {
+  if (!DIRTY) return;
+  SEEN = (await post(BASE + "/storyboard", { storyboard: collect(), hash: SEEN })).hash;
+  DIRTY = false;
+}
 const msg = (t) => (document.getElementById("msg").textContent = t);
 function setPath(o, p, v) { const k = p.split("."); let x = o; for (let i = 0; i < k.length - 1; i++) x = x[k[i]]; x[k[k.length - 1]] = v; }
 function collect() {
@@ -310,8 +317,8 @@ async function post(url, body) {
   return j;
 }
 async function save(reload = true) { msg("Saving…"); try { await saveSB(); if (reload) location.reload(); } catch (e) { msg("Not saved: " + e.message); } }
-function addScene(i) { collect(); SB.scenes.splice(i + 1, 0, { id: 0, say: "", shows: "", proves: "", scene: "new", fit: "new", newSceneNeed: "" }); save(); }
-function removeScene(i) { if (!confirm("Remove scene " + (i + 1) + "?")) return; collect(); SB.scenes.splice(i, 1); save(); }
+function addScene(i) { DIRTY = true; collect(); SB.scenes.splice(i + 1, 0, { id: 0, say: "", shows: "", proves: "", scene: "new", fit: "new", newSceneNeed: "" }); save(); }
+function removeScene(i) { if (!confirm("Remove scene " + (i + 1) + "?")) return; DIRTY = true; collect(); SB.scenes.splice(i, 1); save(); }
 async function compose(only) {
   msg("Writing the on-screen content with the local model (a minute or two per scene)…");
   document.querySelectorAll("footer button, button").forEach((b) => (b.disabled = true));

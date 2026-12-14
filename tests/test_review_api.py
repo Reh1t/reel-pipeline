@@ -1,6 +1,7 @@
 """The review page is a client of the studio API (issue #38): it serves the page, saves and runs stages."""
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from studio_api.app import create_app
 from studio_api.models import ProjectState, Storyboard, load, storyboard_hash
-from studio_api.service import Service
+from studio_api.service import Service, StudioError
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
 P, TOKEN, BASE = "tally-demo", "t" * 32, "http://127.0.0.1:4318"
@@ -106,6 +107,34 @@ def test_stages_run_through_the_api_and_their_changes_are_logged(api: tuple[Test
     assert client.post(f"/api/projects/{P}/previews", headers=PAGE).status_code == 200  # stills only
     logged = [(e.command, e.actor, e.payload["stage"]) for e in service.store.events(P)]
     assert logged == [("edit_draft", "human", "compose"), ("edit_draft", "human", "revise")]
+    assert not (service.root / P / ".stage-running").exists()  # each stage let go of the project
+
+
+def test_another_site_cannot_start_a_stage(api: tuple[TestClient, Service]) -> None:
+    client, service = api
+    before = (service.root / P / "storyboard.json").read_bytes()
+    evil = {"Origin": "https://evil.example"}  # a form post from another site: no preflight, no body needed
+    assert client.post(f"/api/projects/{P}/previews", headers=evil).status_code == 403
+    r = client.post(f"/api/projects/{P}/compose", json={"scene": 1}, headers=evil)
+    assert (r.status_code, r.json()["code"]) == (403, "FORBIDDEN")
+    assert (service.root / P / "storyboard.json").read_bytes() == before
+
+
+def test_while_a_stage_runs_saves_stages_and_builds_wait(api: tuple[TestClient, Service]) -> None:
+    client, service = api
+    marker = service.root / P / ".stage-running"
+    marker.write_text("compose", "utf8")  # a compose is rewriting the storyboard
+    assert save(client, service, PAGE, "Snap and save.") == 409
+    assert (
+        client.post(f"/api/projects/{P}/revise", json={"notes": "x"}, headers=PAGE).json()["code"] == "STALE"
+    )
+    assert not (service.root / P / "feedback.json").exists()  # its notes never overwrote the running one's
+    service.request_approval(P, "agent", "mcp")
+    service.approve(P, storyboard_hash(storyboard(service)), "", "human", "http")
+    with pytest.raises(StudioError, match="STALE"):
+        service.start_build(P, "k1", "agent", "mcp")
+    os.utime(marker, (0, 0))  # left by a crash long ago: ignored
+    assert save(client, service, PAGE, "Snap and save.") == 200
 
 
 def test_a_failed_stage_or_one_during_a_build_is_refused(api: tuple[TestClient, Service]) -> None:
