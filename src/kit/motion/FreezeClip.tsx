@@ -6,6 +6,7 @@ import {
   Sequence,
   staticFile,
   useCurrentFrame,
+  useVideoConfig,
 } from "remotion";
 import { freezeSegments } from "./overlayMath";
 import { mix, prog } from "./time";
@@ -39,15 +40,18 @@ export const FreezeClip: React.FC<{
   volume = 1,
 }) => {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  // Source frames are used as composition frames (startFrom, segment lengths), which only holds at 30 fps.
+  if (fps !== 30) {
+    throw new Error(`FreezeClip needs a 30 fps composition (got ${fps})`);
+  }
   const seg = freezeSegments({ inFrame, freezeAt, hold, outFrame });
   const url = /^https?:/.test(src) ? src : staticFile(src);
   // Push in over the hold, ease back out over the first 10 frames of the resume.
-  const zoomIn = prog(
-    frame,
-    seg.hold.from,
-    seg.hold.durationInFrames,
-    EASE.soft,
-  );
+  const zoomIn =
+    hold > 0
+      ? prog(frame, seg.hold.from, seg.hold.durationInFrames, EASE.soft)
+      : 0; // no hold, no push (prog would still ramp over its 1-frame minimum)
   const zoomOut = prog(frame, seg.resume.from, 10, EASE.inOut);
   const scale = 1 + push * mix(zoomOut, zoomIn, 0);
   const video = (startFrom: number, muted: boolean) => (
