@@ -4,6 +4,11 @@
 writes, Kokoro speaks, ComfyUI/FLUX makes objects and backgrounds, Remotion renders, Python masters and
 measures. Do not add cloud models or paid APIs.
 
+**Use our own tool first.** Every video job goes through this repo (the NollaFrame reel-pipeline: the studio
+flow, the films, the motion kit and its scripts). Don't reach for another editor, service or one-off
+pipeline when this one can do it; if it can't yet, extend it here. Prefer local models through Ollama for
+any writing, scoring or checking step, as much as possible, before anything else.
+
 ## The studio flow (default way to make a video)
 
 ```bash
