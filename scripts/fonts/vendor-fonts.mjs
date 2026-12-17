@@ -23,6 +23,7 @@ const WANT = [
   ["VarelaRound", "normal", ["400"]],
   ["JetBrainsMono", "normal", ["400", "500", "600", "700"]],
   ["InstrumentSerif", "italic", ["400"]],
+  ["Fraunces", "normal", ["500", "600", "700"]],
 ];
 
 fs.mkdirSync(OUT, { recursive: true });
