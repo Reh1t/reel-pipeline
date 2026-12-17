@@ -139,7 +139,8 @@ def main(slug: str, lines_path: str) -> None:
         y = y[max(0, nz[0][0] - int(0.04 * sr)): min(len(y), nz[-1][1] + int(0.1 * sr))]
         tmp, final = out_dir / f"_{id_}.wav", out_dir / f"{id_}.wav"
         sf.write(tmp, y, sr)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", "loudnorm=I=-16:TP=-2:LRA=7",
+        tempo = float(voice.get("tempo", 1.0))  # pitch-preserving speed-up for the whole voice (1.0 = as generated)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(tmp), "-af", (f"atempo={tempo}," if tempo != 1.0 else "") + "loudnorm=I=-16:TP=-2:LRA=7",
                         "-ar", "48000", str(final)], check=True)
         tmp.unlink()
         y, sr = sf.read(final)
