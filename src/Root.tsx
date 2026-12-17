@@ -41,7 +41,7 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="MotionKitSampler"
         component={MotionKitSampler}
-        durationInFrames={307}
+        durationInFrames={381}
         fps={30}
         width={1080}
         height={1920}

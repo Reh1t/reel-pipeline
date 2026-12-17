@@ -6,18 +6,24 @@ import {
   Button,
   Camera,
   Chip,
+  Choices,
+  Countdown,
   Counter,
   Cursor,
+  DotTracker,
   EASE,
   KineticLine,
+  LabelBox,
   Object3D,
   Phone,
   Place,
   Ring,
   Surface,
   ThemeProvider,
+  TintFlash,
   Toggle,
   TypeField,
+  UiCallout,
   bloom,
   pushUp,
   useFormat,
@@ -88,6 +94,60 @@ const UiBeat: React.FC = () => {
           { frame: 60, x: width * 0.42, y: height * 0.63, tap: true },
         ]}
       />
+    </>
+  );
+};
+
+const QuizBeat: React.FC = () => {
+  const fmt = useFormat();
+  const [yes, no] = ["#1F9D55", "#D64545"];
+  return (
+    <>
+      <Beat>
+        <Countdown at={0} from={3} per={20} size={200} />
+        <div
+          style={{
+            position: "relative",
+            width: fmt.s(520),
+            height: fmt.s(130),
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Choices
+            at={4}
+            answer={0}
+            revealAt={62}
+            options={[
+              { label: "Yes", color: yes },
+              { label: "No", color: no },
+            ]}
+          />
+          <UiCallout
+            x={0}
+            y={0}
+            w={fmt.s(520)}
+            h={fmt.s(130)}
+            at={40}
+            color="#FFFFFF"
+          />
+        </div>
+        <LabelBox
+          text="Will it land?"
+          revealAt={62}
+          revealText="Yes!"
+          revealColor={yes}
+        />
+        <DotTracker
+          count={5}
+          label="ROUND 1/5"
+          results={[{ at: 62, state: "hit" }]}
+          hitColor={yes}
+          missColor={no}
+        />
+      </Beat>
+      <TintFlash at={62} color="#FFFFFF" />
     </>
   );
 };
@@ -192,6 +252,13 @@ export const MotionKitSampler: React.FC = () => {
                 />
               </Sequence>
             </Beat>
+          </TransitionSeries.Sequence>
+          <TransitionSeries.Transition
+            presentation={pushUp()}
+            timing={linearTiming({ durationInFrames: 16, easing: EASE.inOut })}
+          />
+          <TransitionSeries.Sequence durationInFrames={90}>
+            <QuizBeat />
           </TransitionSeries.Sequence>
         </TransitionSeries>
       </AbsoluteFill>
