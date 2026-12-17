@@ -121,6 +121,16 @@ resumes to `outFrame` with the clip's own audio. Its length is `freezeSegments(.
 rounds end to end. `countdownAt(frame, start, from, per)` and `dotStatesAt(results, frame, count)` give the
 countdown value and score dots for your own overlays. Source frames are the clip's own (30 fps recordings) and are used as composition frames, so the film must be 30 fps (it throws otherwise).
 
+## 8d. Game overlays (`GameOverlays.tsx`)
+
+For quiz and "guess the result" reels over a `FreezeClip`. All take `at` (entrance frame); sizes are 1080-wide px.
+- `<Countdown at from=3 per=24 size=180 color?>`: ring that drains each step, number ticks down to 00.
+- `<Choices options={[{ label, color }]} at answer? revealAt? size=52>`: buttons pop in; at `revealAt` the `answer` index gets a ring, the rest fade.
+- `<LabelBox text at revealAt? revealText? revealColor? color? size=64>`: question box that flips to the answer.
+- `<TintFlash at color dur=14 strength=0.45>`: full-frame flash on a reveal.
+- `<DotTracker count results={[{ at, state: "hit"|"miss" }]} label? hitColor missColor size=34>`: the score so far.
+- `<UiCallout x y w h at color shape="box"|"circle" thickness=8 dur=12>`: outline that traces on around a region (composition px).
+
 ## 9. Film architectures
 
 Start from `src/motion/films/_template/` (plan.ts, Film.tsx, beats/). Pick one architecture:
