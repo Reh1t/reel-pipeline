@@ -161,7 +161,7 @@ Projects live in `out/projects/<slug>/` (not in git).
 
 | Tool | Why | Required |
 | --- | --- | --- |
-| Node.js 20.19+ / 22.13+ / 24+ and `npm install` | Remotion render, studio | yes |
+| Node.js 22.18+ / 24+ and `npm install` | Remotion render, studio | yes |
 | [uv](https://docs.astral.sh/uv/) | runs the studio API: the review and approve pages, and the MCP server | yes |
 | ffmpeg / ffprobe on PATH | encode, measure, master | yes |
 | Python 3.11 venv in `.venv` with `requirements.txt` (install PyTorch first) | Kokoro voice, SFX, mastering, QA | yes |

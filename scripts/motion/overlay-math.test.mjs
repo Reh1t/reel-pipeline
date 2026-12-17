@@ -1,4 +1,4 @@
-// Timing logic of the game overlays (src/kit/motion/overlayMath.ts). Node strips the TS types itself.
+// Timing logic of the game overlays (src/kit/motion/overlayMath.ts). Node strips the TS types itself (22.18+, see engines).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
