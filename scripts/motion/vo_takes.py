@@ -45,7 +45,16 @@ def pick(rows: list[dict], forced: int | None) -> dict:
     return next((r for r in rows if r["take"] == forced), None) or max(rows, key=lambda r: r["score"])
 
 
+def owners(say: str) -> list[int]:
+    """For each spoken (ASR) word, the index of the script word it belongs to ("heads-up" -> HEADS, UP -> one word)."""
+    out = []
+    for i, w in enumerate(say.split()):
+        out += [i] * len(re.sub(r"[^A-Za-z' ]", " ", w).split())
+    return out
+
+
 def check() -> None:
+    assert owners("Plus a heads-up two days.") == [0, 1, 2, 2, 3, 4]
     assert cer("Hello there.", "HELLO THERE") == 0
     assert abs(cer("abcd", "abed") - 0.25) < 1e-9
     clean_lively = score(0.0, 4.0, 3.0, 0.2)
@@ -158,19 +167,18 @@ def main(slug: str, lines_path: str) -> None:
             elif t != 0:
                 spans[-1][2] = f
             prev = t
-        words, cur, disp = [], None, say.split()
+        disp, own = say.split(), owners(say)
+        words, k = [], -1
         for ti, f0_, f1 in spans:
             if seq[ti] == "|":
-                if cur:
-                    words.append(cur)
-                    cur = None
                 continue
-            if cur is None:
-                cur = {"word": disp[len(words)], "start": round(f0_ * ratio, 3), "end": round(f1 * ratio, 3)}
-            else:
-                cur["end"] = round(f1 * ratio, 3)
-        if cur:
-            words.append(cur)
+            if ti == 0 or seq[ti - 1] == "|":
+                k += 1  # a new spoken word starts; the second part of "heads-up" extends the first
+                if not words or words[-1]["i"] != own[k]:
+                    words.append({"i": own[k], "word": disp[own[k]], "start": round(f0_ * ratio, 3)})
+            words[-1]["end"] = round(f1 * ratio, 3)
+        words = [{x: w[x] for x in ("word", "start", "end")} for w in words]
+        disp = [disp[i] for i in sorted(set(own))]
         assert len(words) == len(disp), f"{id_}: aligned {len(words)} of {len(disp)} words"
         result.append({"id": id_, "say": say, "src": f"motion/{slug}/vo/{id_}.wav",
                        "durationSec": round(len(y) / sr, 3), "words": words})
