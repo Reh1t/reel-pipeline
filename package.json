@@ -11,9 +11,6 @@
     "url": "git+https://github.com/Reh1t/reel-pipeline.git"
   },
   "license": "MIT",
-  "engines": {
-    "node": "^20.19.0 || ^22.13.0 || >=24"
-  },
   "keywords": [
     "launch-video",
     "product-video",
@@ -32,7 +29,7 @@
     "reels"
   ],
   "engines": {
-    "node": "^20.19.0 || ^22.13.0 || >=24"
+    "node": "^22.18.0 || >=24"
   },
   "private": false,
   "dependencies": {
@@ -71,7 +68,7 @@
     "validate": "node scripts/validate-script.mjs",
     "new": "node scripts/new-video.mjs",
     "make": "node scripts/make.mjs",
-    "test": "node --test scripts/studio/studio.test.mjs",
+    "test": "node --test scripts/studio/studio.test.mjs scripts/motion/overlay-math.test.mjs",
     "studio": "node scripts/studio.mjs",
     "doctor": "node scripts/studio.mjs doctor",
     "device": "node scripts/device/android.mjs",

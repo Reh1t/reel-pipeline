@@ -113,6 +113,14 @@ shadow. `keys: [{ frame, rx?, ry?, rz?, x?, y?, z?, scale? }]` (degrees / world 
 `poseAt(keys, frame)` gives the pose for your own 3D code. Films with 3D render with `--gl=angle`.
 Full workflow and rules: `3d.md`. Example model: `public/library/models/padlock.glb` (source `assets/models/padlock.sculta`).
 
+## 8c. Freeze a recorded clip (`FreezeClip.tsx`, `overlayMath.ts`)
+
+`<FreezeClip src inFrame freezeAt hold outFrame anchorY=0.5 push=0.06 volume=1>`: plays a recording (a
+`public/` path or URL) from `inFrame`, holds a still of `freezeAt` for `hold` frames with a slow push-in, then
+resumes to `outFrame` with the clip's own audio. Its length is `freezeSegments(...).total`; read that to lay
+rounds end to end. `countdownAt(frame, start, from, per)` and `dotStatesAt(results, frame, count)` give the
+countdown value and score dots for your own overlays. Source frames are the clip's own (30 fps recordings) and are used as composition frames, so the film must be 30 fps (it throws otherwise).
+
 ## 9. Film architectures
 
 Start from `src/motion/films/_template/` (plan.ts, Film.tsx, beats/). Pick one architecture:
