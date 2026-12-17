@@ -14,3 +14,5 @@ export * from "./World";
 export * from "./transitions";
 export * from "./Sound";
 export * from "./Object3D";
+export * from "./overlayMath";
+export * from "./FreezeClip";
