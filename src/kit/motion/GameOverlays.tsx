@@ -101,7 +101,15 @@ export const Choices: React.FC<{
   const { s } = useFormat();
   const shown = revealAt !== undefined && frame >= revealAt;
   return (
-    <div style={{ display: "flex", gap: s(24) }}>
+    <div
+      style={{
+        display: "flex",
+        flexWrap: "wrap", // four or more options, or long labels, wrap instead of leaving the frame
+        justifyContent: "center",
+        gap: s(24),
+        maxWidth: s(960),
+      }}
+    >
       {options.map((o, i) => {
         const inP = pop(frame, at + i * 3, fps);
         const win = shown && i === answer;
@@ -121,6 +129,9 @@ export const Choices: React.FC<{
               fontWeight: 800,
               fontSize: s(size),
               letterSpacing: "0.02em",
+              maxWidth: s(960),
+              textAlign: "center",
+              overflowWrap: "anywhere",
               opacity: lose ? 0.3 : 1,
               transform: `scale(${inP * bump})`,
               boxShadow: win ? `0 0 0 ${s(6)}px #FFFFFF` : "none",
@@ -174,7 +185,9 @@ export const LabelBox: React.FC<{
         fontSize: s(size),
         textTransform: "uppercase",
         letterSpacing: "0.03em",
-        whiteSpace: "nowrap",
+        maxWidth: s(960), // long questions or answers wrap inside the portrait frame
+        textAlign: "center",
+        overflowWrap: "anywhere",
         transform: `scale(${pop(frame, at, fps)}) scaleY(${squash})`,
         boxShadow: `0 ${s(10)}px ${s(30)}px ${alpha("#000000", 0.35)}`,
       }}
@@ -290,7 +303,6 @@ export const UiCallout: React.FC<{
   if (p <= 0) return null;
   const t = s(thickness);
   const rx = shape === "circle" ? Math.min(w, h) / 2 : s(18);
-  const per = shape === "circle" ? (Math.PI * (w + h)) / 2 : 2 * (w + h); // ellipse perimeter ≈ π(a+b)
   return (
     <svg
       style={{
@@ -313,7 +325,8 @@ export const UiCallout: React.FC<{
         fill="none"
         stroke={color}
         strokeWidth={t}
-        strokeDasharray={`${per * p} ${per}`}
+        pathLength={1} // exact for any shape, so the traced outline always closes
+        strokeDasharray={`${p} 1`}
         style={{
           transform: `scale(${mix(p, 1.15, 1)})`,
           transformOrigin: "center",
