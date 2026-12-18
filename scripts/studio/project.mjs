@@ -280,7 +280,25 @@ export function loadFootage(slug) {
   const list = readJSON(path.resolve(ROOT, project.footage), {});
   return (list.items || [])
     .filter((x) => x && x.id && x.file && x.shows)
-    .map((x) => ({
+    .map((x) => ({ ...footageItem(x), abs: path.resolve(ROOT, x.file) }));
+}
+
+const KINDS = ["moment", "screen", "fact", "quote", "metric"];
+const num = (v) =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
+
+/** One footage/evidence list item, cleaned: unknown or malformed fields are dropped. */
+export function footageItem(x) {
+  const extra = {
+    kind: KINDS.includes(x.kind) ? x.kind : undefined,
+    // From the moments finder (scripts/evidence/moments.py): the moment ends, peaks (the hit) and how strong it is.
+    end: num(x.end),
+    peak: num(x.peak),
+    peak_strength: num(x.peak_strength),
+    numbers: Array.isArray(x.numbers) ? x.numbers.map(String) : undefined,
+  };
+  return {
+    ...{
       id: String(x.id),
       file: String(x.file),
       shows: String(x.shows),
@@ -297,9 +315,20 @@ export function loadFootage(slug) {
       (typeof x.textAt === "number" && x.textAt >= 0 && x.textAt <= 1)
         ? { textAt: x.textAt }
         : {}),
-      abs: path.resolve(ROOT, x.file),
-    }));
+    },
+    ...Object.fromEntries(
+      Object.entries(extra).filter(([, v]) => v !== undefined),
+    ),
+  };
 }
+
+/** A footage item as evidence for the skeleton: a kind (stills are screens) and a start time. */
+export const toEvidence = (f) => ({
+  ...f,
+  kind:
+    f.kind || (/\.(png|jpe?g|webp)$/i.test(f.file || "") ? "screen" : "moment"),
+  at: f.startAtSec ?? 0,
+});
 
 export function loadReference(slug) {
   const dir = path.join(projectDir(slug), "research");

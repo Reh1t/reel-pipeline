@@ -37,6 +37,7 @@ import {
 } from "./storyboard.mjs";
 import {
   loadFootage,
+  toEvidence,
   loadProject,
   loadReference,
   loadSources,
@@ -279,7 +280,7 @@ export async function draft(
   const ref = loadReference(slug);
   const footage = loadFootage(slug);
   // The format's skeleton (empty for free-form formats): code fixes order, clips and end cards.
-  const evidence = footage.map((f) => ({ ...f, at: f.startAtSec ?? 0 }));
+  const evidence = footage.map(toEvidence);
   const skel = buildSkeleton(story, evidence, project);
   if (skel.missing.length)
     throw new Error(
