@@ -13,7 +13,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyBudget, copyLint, lineSec, words } from "./copy.mjs";
+import { copyBudget, copyLint, lineSec, narrationSec, words } from "./copy.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -512,4 +512,28 @@ function prune(v, node, dropped, at) {
 export function pruneStoryboard(sb) {
   const dropped = [];
   return { sb: prune(sb, SCHEMA, dropped, ""), dropped };
+}
+
+/** The user's format and length (project.json "format", "seconds") override what the writer put in the story. */
+export function applyFormat(sb, { format, seconds } = {}) {
+  if (!format && !seconds) return sb;
+  return {
+    ...sb,
+    story: {
+      ...sb.story,
+      ...(format ? { format } : {}),
+      ...(seconds ? { targetSec: seconds } : {}),
+    },
+  };
+}
+
+/** A storyboard whose narration runs past the user's length (15 % slack) needs cutting. */
+export function formatProblems(sb, { seconds } = {}) {
+  if (!seconds) return [];
+  const est = narrationSec(sb);
+  return est > seconds * 1.15
+    ? [
+        `the narration runs about ${est} s but the user asked for at most ${seconds} s: cut words or scenes`,
+      ]
+    : [];
 }

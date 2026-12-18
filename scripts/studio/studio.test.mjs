@@ -1669,3 +1669,48 @@ test("a drafted storyboard keeps only the keys the storyboard schema has", async
   assert.ok(!("changesMade" in drafted) && !("notes" in drafted.scenes[0]));
   assert.match(logged.join(), /dropped keys.*changesMade/);
 });
+
+// --- Format and length the user asks for (start --aspect / --seconds) ---
+import { formatProblems, applyFormat } from "./storyboard.mjs";
+import { formatText } from "./style.mjs";
+
+test("the user's format and length win over the writer's", () => {
+  const sb = { story: { format: "16:9", targetSec: 40 }, scenes: [] };
+  const out = applyFormat(sb, { format: "9:16", seconds: 20 });
+  assert.equal(out.story.format, "9:16");
+  assert.equal(out.story.targetSec, 20);
+  assert.equal(sb.story.format, "16:9", "input is not changed");
+  assert.deepEqual(applyFormat(sb, {}), sb, "no choice, no change");
+});
+
+test("a storyboard longer than the user's length is a problem the fix pass sees", () => {
+  const line = "one two three four five six seven eight nine ten";
+  const sb = { scenes: [1, 2, 3, 4].map((id) => ({ id, say: line })) };
+  const [p] = formatProblems(sb, { seconds: 10 });
+  assert.match(p, /about \d+ s.*at most 10 s/);
+  assert.deepEqual(formatProblems(sb, { seconds: 60 }), []);
+  assert.deepEqual(formatProblems(sb, {}), [], "no length asked, no problem");
+});
+
+test("the writer is told the format and a word budget", () => {
+  const t = formatText({ format: "9:16", seconds: 20 });
+  assert.match(t, /9:16/);
+  assert.match(t, /20 s/);
+  assert.match(t, /\d+ spoken words/);
+  assert.equal(formatText({}), "");
+});
+
+import { lookRule, lookScenes } from "./draft.mjs";
+
+test("the game look writes from footage only and opens on gameplay with the stakes", () => {
+  assert.deepEqual(lookScenes("game"), ["phone-screen", "end-card"]);
+  const rule = lookRule("game");
+  assert.match(rule, /Scene 1 is phone-screen/);
+  assert.match(rule, /stakes/);
+  assert.match(rule, /end-card/);
+  assert.equal(
+    lookScenes("metaphor"),
+    null,
+    "other looks keep their catalog family",
+  );
+});

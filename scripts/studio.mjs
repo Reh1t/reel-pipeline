@@ -53,6 +53,8 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                 [--reference <video file | url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
+                                [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and its longest length
+                                [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
   node scripts/studio.mjs avoid    <slug> "phrase" …     phrases the product must never say (checked in voice + on-screen text)
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4318/review/<slug>/)
@@ -237,6 +239,29 @@ function storesArg(v) {
     : [];
 }
 
+/** "--aspect 9:16" -> a format the renderer knows, else "" (the writer or reference decides). */
+function aspectArg(v) {
+  if (v === undefined) return "";
+  if (["9:16", "16:9", "1:1"].includes(v)) return v;
+  throw new Error(`--aspect must be 9:16, 16:9 or 1:1 (got ${v})`);
+}
+
+/** "--seconds 20" -> a length between 6 and 180 s, else 0 (no limit). */
+function secondsArg(v) {
+  if (v === undefined) return 0;
+  const n = Number(v);
+  if (Number.isInteger(n) && n >= 6 && n <= 180) return n;
+  throw new Error(`--seconds must be a whole number from 6 to 180 (got ${v})`);
+}
+
+/** "--drafts 3" -> write 1-5 storyboards and keep the one with the fewest problems. */
+function draftsArg(v) {
+  if (v === undefined) return 1;
+  const n = Number(v);
+  if (Number.isInteger(n) && n >= 1 && n <= 5) return n;
+  throw new Error(`--drafts must be a whole number from 1 to 5 (got ${v})`);
+}
+
 async function main() {
   switch (cmd) {
     case "new":
@@ -251,6 +276,8 @@ async function main() {
         voice: ["kokoro", "chatterbox"].includes(args.voice) ? args.voice : "",
         footage: args.footage === true ? "" : args.footage || "",
         stores: storesArg(args.stores),
+        format: aspectArg(args.aspect),
+        seconds: secondsArg(args.seconds),
       });
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;
@@ -260,6 +287,7 @@ async function main() {
         model: args.model || MODEL,
         catalogOnly: Boolean(args["catalog-only"]),
         look: args.look || "",
+        drafts: draftsArg(args.drafts),
       });
       try {
         await renderPreviews(p.slug, {});
@@ -334,6 +362,7 @@ async function main() {
         revise: Boolean(args.revise),
         catalogOnly: Boolean(args["catalog-only"]),
         look: args.look || "",
+        drafts: draftsArg(args.drafts),
       });
       return;
     }

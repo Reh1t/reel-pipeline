@@ -66,6 +66,8 @@ export function createProject({
   voice = "",
   footage = "",
   stores = [],
+  format = "",
+  seconds = 0,
 }) {
   if (!product && !info)
     throw new Error(
@@ -91,6 +93,8 @@ export function createProject({
     ...(voice ? { voice } : {}),
     ...(footage ? { footage } : {}),
     ...(stores.length ? { stores } : {}),
+    ...(format ? { format } : {}),
+    ...(seconds ? { seconds } : {}),
   };
   writeJSON(path.join(dir, "project.json"), project);
   return project;

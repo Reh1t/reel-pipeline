@@ -13,13 +13,15 @@ import { composeScreens, screenKey } from "./compose.mjs";
 import { MODEL } from "./config.mjs";
 import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
-import { styleBrief, styleText } from "./style.mjs";
+import { formatText, styleBrief, styleText } from "./style.mjs";
 import {
+  applyFormat,
   avoidProblems,
   CATALOG,
   checkStoryboard,
   coreProblems,
   footageProblems,
+  formatProblems,
   skeleton,
   pruneStoryboard,
 } from "./storyboard.mjs";
@@ -68,7 +70,13 @@ Rules:
   "openQuestions": [""]
 }`;
 
-const inLook = (look) => (s) => !look || s.family === look;
+/** Looks built from a fixed set of scenes instead of one catalog family. */
+const LOOK_SCENES = { game: ["phone-screen", "end-card"] };
+export const lookScenes = (look) => LOOK_SCENES[look] || null;
+
+const inLook = (look) => (s) =>
+  !look ||
+  (lookScenes(look) ? lookScenes(look).includes(s.id) : s.family === look);
 
 function catalogText(look) {
   return CATALOG.scenes
@@ -82,6 +90,9 @@ function catalogText(look) {
 
 /** The LOOK line of the writer prompt. The type-sky/end-card opener and object-line rhythm exist only in the metaphor family. */
 export function lookRule(look) {
+  if (look === "game") {
+    return `LOOK: "game" (a gameplay reel). Scene 1 is phone-screen on the most dramatic FOOTAGE item: its headline states the stakes exactly as that item describes them (score, balls left, what is needed), and its voice line is a dare or a question in at most 8 words. Every middle scene is phone-screen on a different FOOTAGE item, its headline at most 5 words about that moment (a result in one word is best). The last scene is end-card: the product name and one short call to action. No scene explains features in general; each one shows one moment of play.`;
+  }
   if (look === "metaphor") {
     return `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`;
   }
@@ -118,6 +129,10 @@ function userMessage(
     `PRODUCT: ${project.product.url || "(no website)"}`,
     `USER IDEA: ${project.idea || "(none: propose the strongest angle from the sources)"}`,
     `STYLE BRIEF (from the user's reference video):\n${styleText(styleBrief(ref))}`,
+    formatText({
+      ...project,
+      format: project.format || (look === "game" ? "9:16" : ""),
+    }),
     `CATALOG (existing scenes):\n${catalogText(look)}`,
     `SOURCES:\n${src}`,
     footageText(footage),
@@ -188,6 +203,7 @@ export async function draft(
     copyEdit = true,
     catalogOnly = false,
     look = "",
+    drafts = 1,
     log = (m) => process.stderr.write(`${m}\n`),
   } = {},
 ) {
@@ -243,9 +259,13 @@ export async function draft(
       log(`[draft]   • ${c.request} → ${c.change}`);
   }
   delete raw.changesMade;
-  let sb = normalize(raw, slug, model, log);
+  // A gameplay reel is vertical unless the user chose otherwise.
+  const fmt = {
+    ...project,
+    format: project.format || (look === "game" ? "9:16" : ""),
+  };
+  let sb = applyFormat(normalize(raw, slug, model, log), fmt);
   keepScreens(sb, previous);
-  let check = checkStoryboard(sb, sources, ref);
   const known = new Set(CATALOG.scenes.filter(inLook(look)).map((c) => c.id));
   const gapErrors = (x) =>
     catalogOnly || look
@@ -258,29 +278,82 @@ export async function draft(
       : [];
   // A new draft must be built around one promise (old storyboards only get warnings).
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
-  const storyErrors = (x) => [
+  const storyErrors = async (x) => [
     ...coreProblems(x).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
     ...avoidProblems(x, avoid),
+    ...formatProblems(x, fmt),
   ];
-  const problems = [...check.errors, ...gapErrors(sb), ...storyErrors(sb)];
+  const problemCount = async (x) =>
+    checkStoryboard(x, sources, ref).errors.length +
+    gapErrors(x).length +
+    (await storyErrors(x)).length;
+  // Best of N: a small model's drafts vary a lot; keep the one the checks like most (new drafts only).
+  if (!revise && drafts > 1) {
+    const counts = [await problemCount(sb)];
+    for (let k = 2; k <= drafts; k++) {
+      try {
+        const next = applyFormat(
+          normalize(
+            extractJson(
+              await ollama(
+                model,
+                SYSTEM,
+                userMessage(
+                  project,
+                  sources,
+                  ref,
+                  feedback,
+                  previous,
+                  catalogOnly,
+                  look,
+                  footage,
+                ),
+              ),
+            ),
+            slug,
+            model,
+            log,
+          ),
+          fmt,
+        );
+        const n = await problemCount(next);
+        counts.push(n);
+        if (n < Math.min(...counts.slice(0, -1))) sb = next;
+      } catch (err) {
+        log(`[draft] draft ${k} failed (${err.message})`);
+      }
+    }
+    log(
+      `[draft] ${counts.length} drafts, problems ${counts.join(" / ")}; keeping the one with ${Math.min(...counts)}`,
+    );
+  }
+  let check = checkStoryboard(sb, sources, ref);
+  const problems = [
+    ...check.errors,
+    ...gapErrors(sb),
+    ...(await storyErrors(sb)),
+  ];
   if (problems.length) {
     log(
       `[draft] ${problems.length} problem(s); asking the writer to fix them once…`,
     );
     const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look, footage)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
     try {
-      const fixed = normalize(
-        extractJson(await ollama(model, SYSTEM, fix)),
-        slug,
-        model,
-        log,
+      const fixed = applyFormat(
+        normalize(
+          extractJson(await ollama(model, SYSTEM, fix)),
+          slug,
+          model,
+          log,
+        ),
+        fmt,
       );
       const c2 = checkStoryboard(fixed, sources, ref);
       if (
         c2.errors.length +
           gapErrors(fixed).length +
-          storyErrors(fixed).length <=
+          (await storyErrors(fixed)).length <=
         problems.length
       ) {
         keepScreens(fixed, previous);
@@ -304,13 +377,14 @@ export async function draft(
         ollama(model, system, prompt, { numPredict: 3000, temperature: 0.3 }),
     });
     // The editor may not bring back a line the product must never say, or break a footage rule.
-    if (
-      copy.accepted &&
-      storyErrors(copy.storyboard).length > storyErrors(sb).length
-    ) {
-      log(
-        `[copy] edit dropped: it adds ${storyErrors(copy.storyboard).length - storyErrors(sb).length} story problem(s)`,
-      );
+    const [after, before] = copy.accepted
+      ? [
+          (await storyErrors(copy.storyboard)).length,
+          (await storyErrors(sb)).length,
+        ]
+      : [0, 0];
+    if (copy.accepted && after > before) {
+      log(`[copy] edit dropped: it adds ${after - before} story problem(s)`);
       copy.accepted = false;
     }
     if (copy.accepted) {

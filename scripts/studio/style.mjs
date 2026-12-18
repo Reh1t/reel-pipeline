@@ -150,3 +150,19 @@ export function compareToBrief(sb, b, estSec) {
   }
   return rows;
 }
+
+/** The user's own format and length (start --aspect / --seconds), as writer instructions that override any brief. */
+export function formatText({ format, seconds } = {}) {
+  if (!format && !seconds) return "";
+  return [
+    "THE USER'S FORMAT (overrides the style brief):",
+    format
+      ? `- format ${format}${format === "9:16" ? " (vertical, for phones)" : ""}`
+      : "",
+    seconds
+      ? `- total length at most ${seconds} s: about ${Math.round(seconds * 2.2)} spoken words in all, fewer scenes rather than rushed lines`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
