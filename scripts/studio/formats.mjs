@@ -95,3 +95,14 @@ export function formatErrors(f) {
 /** A project's story format: the one it names, else the one its look implies (older projects). */
 export const projectFormat = (project) =>
   loadFormat(project?.storyFormat || formatForLook(project?.look));
+
+let profiles = null;
+/** A format's voice settings (formats/voice-profiles.json); "default" is {} (today's voice). */
+export function voiceProfile(name) {
+  profiles ||= JSON.parse(
+    fs.readFileSync(path.join(DIR, "voice-profiles.json"), "utf8"),
+  );
+  if (name.startsWith("_") || !profiles[name])
+    throw new Error(`unknown voice profile "${name}"`);
+  return profiles[name];
+}

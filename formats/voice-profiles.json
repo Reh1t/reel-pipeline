@@ -1,0 +1,10 @@
+{
+  "_about": "Voice settings a format's voice_profile names (compose.mjs topLevel). The user's own --voice choice wins. Commentator: Chatterbox built-in (exaggeration capped at 0.6 in voice.py), best of 3 takes; confirm by ear before a client video.",
+  "default": {},
+  "commentator": {
+    "tts": "chatterbox",
+    "voicePrompt": "builtin",
+    "emotion": "hyped",
+    "voiceTakes": 3
+  }
+}

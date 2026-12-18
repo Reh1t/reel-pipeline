@@ -21,7 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { findObject } from "./library.mjs";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
-import { projectFormat } from "./formats.mjs";
+import { projectFormat, voiceProfile } from "./formats.mjs";
 import {
   loadFootage,
   loadProject,
@@ -528,6 +528,7 @@ export function topLevel(project, sb, brandName) {
   const brand = brandKit(brandName);
   const own = readJSON(path.join(ROOT, "examples", `${slug}.json`));
   const story = sb.story || {};
+  const fmt = projectFormat(project);
   const base = own
     ? (({ scenes, title, ...rest }) => rest)(own)
     : {
@@ -537,6 +538,8 @@ export function topLevel(project, sb, brandName) {
         ...(project.voice === "chatterbox"
           ? { tts: "chatterbox", voicePrompt: "builtin" }
           : { tts: "kokoro", voiceSpeaker: "af_heart" }),
+        // The format's voice, unless the user chose one (--voice).
+        ...(project.voice ? {} : voiceProfile(fmt.voice_profile)),
         theme: "studio-light",
         accent: brand.uiAccent || "#2563EB",
         autoContrast: false,
@@ -552,11 +555,16 @@ export function topLevel(project, sb, brandName) {
         voiceLeadSec: 0.25,
         sfxMix: "under-voice",
         brand,
-        music: {
-          track: "library/music/space-120bpm.wav",
-          volume: 0.3,
-          duckVolume: 0.11,
-        },
+        // "evidence-first" (moment format): the recording's own sound carries it, no music bed.
+        ...(fmt.mix_profile === "evidence-first"
+          ? {}
+          : {
+              music: {
+                track: "library/music/space-120bpm.wav",
+                volume: 0.3,
+                duckVolume: 0.11,
+              },
+            }),
       };
   // Project opt-ins: captions (true or a caption style) and a music bed from the library.
   const extra = {
