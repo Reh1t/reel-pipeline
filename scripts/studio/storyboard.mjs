@@ -527,15 +527,16 @@ export function applyFormat(sb, { format, seconds } = {}) {
   };
 }
 
-/** The narration should land near the user's length: at most 15 % over, at least 60 % (the end card adds a hold). */
-export function formatProblems(sb, { seconds } = {}) {
+/** The narration should land near the user's length; the story format sets the range (default 60-115 %). */
+export function formatProblems(sb, { seconds } = {}, fmt = null) {
   if (!seconds) return [];
+  const [lo, hi] = fmt?.rules?.length || [0.6, 1.15];
   const est = narrationSec(sb);
-  if (est > seconds * 1.15)
+  if (est > seconds * hi)
     return [
       `the narration runs about ${est} s but the user asked for at most ${seconds} s: cut words or scenes`,
     ];
-  if (est < seconds * 0.6)
+  if (est < seconds * lo)
     return [
       `the narration runs about ${est} s but the user asked for about ${seconds} s: add a scene on another FOOTAGE moment, or say more about what is on screen`,
     ];
@@ -571,7 +572,7 @@ export function footageFitProblems(sb, footage = [], sims = {}) {
  * A story that opens on one session (one match, one run) stays in it while that session has clips left:
  * jumping to another match's result breaks the stakes the opener set.
  */
-export function sessionProblems(sb, footage = [], look = "") {
+export function sessionProblems(sb, footage = [], fmt = null) {
   const byId = new Map(footage.map((f) => [f.id, f]));
   const shots = (sb.scenes || []).filter(
     (s) => s.scene === "phone-screen" && byId.has(String(s.footage || "")),
@@ -589,14 +590,14 @@ export function sessionProblems(sb, footage = [], look = "") {
       : [];
   });
   const sessionOf = (s) => byId.get(String(s.footage)).session;
-  // A gameplay reel's match is the first one it shows, and it opens inside a match (the stakes), not on a menu.
-  const game = look === "game";
+  // A one-session format's session is the first one it shows, and it opens inside it (the stakes), not on a menu.
+  const game = Boolean(fmt?.rules?.one_session);
   const start = game ? shots.findIndex(sessionOf) : 0;
   const open = start >= 0 && shots[start] ? sessionOf(shots[start]) : undefined;
   const opener =
     game && open && start > 0
       ? [
-          `scene ${shots[0].id}: a gameplay reel opens inside one match (its stakes), not on ${shots[0].footage}; open on a "${open}" item`,
+          `scene ${shots[0].id}: this story opens inside one session (its stakes), not on ${shots[0].footage}; open on a "${open}" item`,
         ]
       : [];
   if (!open) return order;
@@ -609,11 +610,11 @@ export function sessionProblems(sb, footage = [], look = "") {
       const other = sessionOf(s);
       if (game && !other)
         return [
-          `scene ${s.id}: ${s.footage} is not part of the "${open}" match; a gameplay reel stays inside its match (use a "${open}" item or drop the scene)`,
+          `scene ${s.id}: ${s.footage} is not part of the "${open}" session; this story stays inside that session (use a "${open}" item or drop the scene)`,
         ];
       if (!other || other === open) return [];
       // A gameplay reel's stakes belong to one match: another match's scoreboard contradicts them.
-      if (look === "game")
+      if (game)
         return [
           `scene ${s.id}: the story opened in session "${open}" but this clip is from "${other}" (another match, another score). Use only "${open}" items${left.length ? ` (${left.map((f) => f.id).join(", ")})` : ""}, or drop the scene`,
         ];
@@ -626,20 +627,29 @@ export function sessionProblems(sb, footage = [], look = "") {
   ];
 }
 
-/** The game look's shape: it opens on gameplay, and its one end card is the last scene. */
-export function lookProblems(sb, look) {
-  if (look !== "game") return [];
+/** The format's shape: where it opens, and how many end cards it has (only ever as the last scene). */
+export function shapeProblems(sb, fmt = null) {
+  const r = fmt?.rules || {};
   const scenes = sb.scenes || [];
   const out = [];
-  if (scenes[0] && scenes[0].scene !== "phone-screen")
+  if (
+    r.first_frame === "evidence" &&
+    scenes[0] &&
+    scenes[0].scene !== "phone-screen"
+  )
     out.push(
-      `scene ${scenes[0].id}: a gameplay reel opens on gameplay (phone-screen on the match's stakes), not on ${scenes[0].scene}`,
+      `scene ${scenes[0].id}: this story opens on its evidence (phone-screen on the stakes), not on ${scenes[0].scene}`,
     );
-  scenes.forEach((s, i) => {
-    if (i > 0 && s.scene === "end-card" && i < scenes.length - 1)
+  if (r.end_cards > 0) {
+    const cards = scenes.filter((s) => s.scene === "end-card");
+    scenes.forEach((s, i) => {
+      if (i > 0 && s.scene === "end-card" && i < scenes.length - 1)
+        out.push(`scene ${s.id}: the end card comes only as the last scene`);
+    });
+    if (cards.length > r.end_cards)
       out.push(
-        `scene ${s.id}: the end card comes only once, as the last scene`,
+        `this story has ${cards.length} end cards; it has at most ${r.end_cards}`,
       );
-  });
+  }
   return out;
 }

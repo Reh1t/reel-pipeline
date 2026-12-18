@@ -45,12 +45,13 @@ import { openReview } from "./studio/review.mjs";
 import { MODEL } from "./studio/config.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
+import { loadFormat } from "./studio/formats.mjs";
 
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
 
   node scripts/studio.mjs doctor                         is this machine ready?
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
-                                [--reference <video file | url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
+                                [--reference <video file | url>] [--name slug] [--look metaphor] [--story-format launch|moment] [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
                                 [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and length (narration within 60-115 % of N)
@@ -272,6 +273,13 @@ function draftsArg(v) {
   throw new Error(`--drafts must be a whole number from 1 to 5 (got ${v})`);
 }
 
+/** --story-format <id>: a file in formats/ (checked now, so a typo fails before research). */
+function storyFormatArg(v) {
+  if (!v || v === true) return "";
+  loadFormat(v);
+  return v;
+}
+
 async function main() {
   switch (cmd) {
     case "new":
@@ -289,6 +297,7 @@ async function main() {
         format: aspectArg(args.aspect),
         seconds: secondsArg(args.seconds),
         footageVolume: volumeArg(args["footage-volume"]),
+        storyFormat: storyFormatArg(args["story-format"]),
       });
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;

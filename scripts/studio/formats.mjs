@@ -91,3 +91,7 @@ export function formatErrors(f) {
     out.push("qa must be an object");
   return out;
 }
+
+/** A project's story format: the one it names, else the one its look implies (older projects). */
+export const projectFormat = (project) =>
+  loadFormat(project?.storyFormat || formatForLook(project?.look));
