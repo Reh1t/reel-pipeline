@@ -243,6 +243,28 @@ def script_say(script: Path | None) -> str | None:
     return " ".join(s.get("say", "") for s in d.get("scenes", []))
 
 
+def peak_sync(resolved: dict | None, words: list[dict]) -> float | None:
+    """Worst distance (s) from an "on-peak" scene's peak, in video time, to the nearest spoken word onset.
+    None when no scene is timed to a peak (story formats, pipeline/timing.py)."""
+    if not resolved or not words:
+        return None
+    t, gaps = 0.0, []
+    for sc in resolved.get("scenes", []):
+        if sc.get("lands") == "on-peak" and sc.get("peakAtSec") is not None:
+            at = t + float(sc["peakAtSec"]) - float(sc.get("startAtSec") or 0)
+            gaps.append(min(abs(float(w["start"]) - at) for w in words))
+        t += float(sc.get("seconds") or 0)
+    return round(max(gaps), 2) if gaps else None
+
+
+def check() -> None:
+    res = {"scenes": [{"seconds": 3.0}, {"seconds": 2.0, "lands": "on-peak", "startAtSec": 16.4, "peakAtSec": 17.4}]}
+    words = [{"start": 0.3}, {"start": 3.95}, {"start": 4.4}]
+    assert peak_sync(res, words) == 0.05, peak_sync(res, words)  # peak at 3.0 + 1.0 = 4.0 s in the video
+    assert peak_sync({"scenes": [{"seconds": 2.0}]}, words) is None
+    print("measure check ok")
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
@@ -251,6 +273,7 @@ def main() -> None:
     ap.add_argument("--script", type=Path, help="video.json used to render it (enables script match)")
     ap.add_argument("--cut", type=float, default=0.28)
     ap.add_argument("--stems", type=Path, help="dir with stem-voice/sfx/music.wav from stems.py")
+    ap.add_argument("--resolved", type=Path, help="video.resolved.json from voice.py (enables peak sync)")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
 
@@ -279,6 +302,10 @@ def main() -> None:
         if tr:
             speech = speech_metrics(tr, bd["cuts"], script_say(a.script), script_brand(a.script))
         sfx = sfx_vs_speech(sp, words)
+        if a.resolved and a.resolved.is_file() and words:
+            ps = peak_sync(json.loads(a.resolved.read_text(encoding="utf-8")), words)
+            if ps is not None:
+                speech["peak_sync_max"] = ps
         for k in ("beat_times", "onset_times", "rms_db_4hz", "rms_times_4hz"):
             audio.pop(k, None)
 
@@ -345,4 +372,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if "--check" in sys.argv:
+        check()
+    else:
+        main()

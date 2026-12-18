@@ -194,6 +194,8 @@ function qa(slug) {
     path.join(dir, "video.json"),
     "--stems",
     path.join(qaDir, "stems"),
+    "--resolved",
+    path.join("public", "build", "video.resolved.json"),
   ]);
   const status = run([
     path.join("scripts", "qa", "check.py"),

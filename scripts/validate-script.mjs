@@ -871,6 +871,21 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (phone-screen) 'continues' must be true or false.`,
           );
+        if (
+          scene.lands !== undefined &&
+          !["during", "on-peak", "before"].includes(scene.lands)
+        )
+          errors.push(
+            `${label} (phone-screen) 'lands' must be during, on-peak or before.`,
+          );
+        for (const k of ["peakAtSec", "momentEndSec", "voiceLeadSec"])
+          if (
+            scene[k] !== undefined &&
+            !(typeof scene[k] === "number" && scene[k] >= 0)
+          )
+            errors.push(
+              `${label} (phone-screen) '${k}' must be a number of seconds (0 or more).`,
+            );
         break;
       default:
         break;
