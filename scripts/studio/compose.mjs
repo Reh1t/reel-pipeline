@@ -202,10 +202,21 @@ export function sharedRun(a, b) {
 const GAME_HEADLINE_WORDS = 5;
 
 /** The game look: after the opener, each moment's headline reads at a glance (5 words or fewer). Per scene. */
+const GAME_TAGLINE_WORDS = 6;
+const wordCount = (t) =>
+  String(t || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+
 export function gameScreenProblems(sb, look) {
   return (sb.scenes || []).map((s, i) => {
-    const h = String(s.screen?.headline || "").trim();
-    const n = h ? h.split(/\s+/).length : 0;
+    const n = wordCount(s.screen?.headline);
+    const t = wordCount(s.screen?.tagline);
+    if (look === "game" && s.scene === "end-card" && t > GAME_TAGLINE_WORDS)
+      return [
+        `'tagline' has ${t} words: the end card's line reads in at most ${GAME_TAGLINE_WORDS}`,
+      ];
     return look === "game" &&
       i > 0 &&
       s.scene === "phone-screen" &&
