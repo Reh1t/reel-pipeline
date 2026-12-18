@@ -607,6 +607,10 @@ export function sessionProblems(sb, footage = [], look = "") {
     ...order,
     ...shots.slice(start + 1).flatMap((s) => {
       const other = sessionOf(s);
+      if (game && !other)
+        return [
+          `scene ${s.id}: ${s.footage} is not part of the "${open}" match; a gameplay reel stays inside its match (use a "${open}" item or drop the scene)`,
+        ];
       if (!other || other === open) return [];
       // A gameplay reel's stakes belong to one match: another match's scoreboard contradicts them.
       if (look === "game")
@@ -620,4 +624,22 @@ export function sessionProblems(sb, footage = [], look = "") {
         : [];
     }),
   ];
+}
+
+/** The game look's shape: it opens on gameplay, and its one end card is the last scene. */
+export function lookProblems(sb, look) {
+  if (look !== "game") return [];
+  const scenes = sb.scenes || [];
+  const out = [];
+  if (scenes[0] && scenes[0].scene !== "phone-screen")
+    out.push(
+      `scene ${scenes[0].id}: a gameplay reel opens on gameplay (phone-screen on the match's stakes), not on ${scenes[0].scene}`,
+    );
+  scenes.forEach((s, i) => {
+    if (i > 0 && s.scene === "end-card" && i < scenes.length - 1)
+      out.push(
+        `scene ${s.id}: the end card comes only once, as the last scene`,
+      );
+  });
+  return out;
 }

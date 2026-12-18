@@ -24,6 +24,7 @@ import {
   footageProblems,
   formatProblems,
   sessionProblems,
+  lookProblems,
   skeleton,
   pruneStoryboard,
 } from "./storyboard.mjs";
@@ -328,6 +329,7 @@ export async function draft(
     ...coreProblems(x).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
     ...sessionProblems(x, footage, look),
+    ...lookProblems(x, look),
     ...avoidProblems(x, avoid),
     ...formatProblems(x, fmt),
   ];

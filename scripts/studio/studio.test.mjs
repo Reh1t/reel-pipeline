@@ -1868,7 +1868,7 @@ test("game-look moments after the opener read in five words or fewer", () => {
         scene: "end-card",
         screen: {
           name: "Lumic",
-          tagline: "Play it free, offline, anywhere you go",
+          tagline: "Play it free, offline",
         },
       },
     ],
@@ -1984,4 +1984,71 @@ test("a gameplay reel can't dodge the one-match rule by opening on a menu clip",
   const out = sessionProblems(sb, footage, "game");
   assert.match(out[0], /^scene 1: .*opens inside one match/);
   assert.match(out[1], /^scene 3: .*"match1".*"semi-final"/);
+});
+
+import { lookProblems } from "./storyboard.mjs";
+
+test("a gameplay reel opens on gameplay and ends on one end card", () => {
+  const scenes = (...ids) => ({
+    scenes: ids.map((scene, i) => ({ id: i + 1, scene })),
+  });
+  assert.deepEqual(
+    lookProblems(scenes("phone-screen", "phone-screen", "end-card"), "game"),
+    [],
+  );
+  const out = lookProblems(
+    scenes("end-card", "phone-screen", "end-card"),
+    "game",
+  );
+  assert.match(out[0], /^scene 1: .*opens on gameplay/);
+  assert.match(
+    lookProblems(scenes("phone-screen", "end-card", "phone-screen"), "game")[0],
+    /^scene 2: .*only.*last/,
+  );
+  assert.deepEqual(
+    lookProblems(scenes("end-card", "phone-screen"), "metaphor"),
+    [],
+    "other looks unchanged",
+  );
+});
+
+test("a gameplay reel doesn't cut from the match to a clip from outside it", () => {
+  const footage = [
+    { id: "F7b", shows: "SIX", session: "semi-final" },
+    { id: "F1", shows: "Menu" },
+    { id: "F7d", shows: "Winning six", session: "semi-final" },
+  ];
+  const sb = {
+    scenes: ["F7b", "F1", "F7d"].map((f, i) => ({
+      id: i + 1,
+      scene: "phone-screen",
+      footage: f,
+    })),
+  };
+  const [p] = sessionProblems(sb, footage, "game");
+  assert.match(p, /^scene 2: F1 is not part of the "semi-final" match/);
+  assert.deepEqual(
+    sessionProblems(sb, footage),
+    [],
+    "launch tours may show a menu",
+  );
+});
+
+test("a gameplay reel's end card tagline reads at a glance", () => {
+  const sb = {
+    scenes: [
+      { id: 1, scene: "phone-screen", screen: { headline: "Need 9 off 6" } },
+      {
+        id: 2,
+        scene: "end-card",
+        screen: {
+          name: "Lumic",
+          tagline:
+            "Offline cricket game: T20 batting, smash sixes and win tournaments",
+        },
+      },
+    ],
+  };
+  assert.match(gameScreenProblems(sb, "game")[1][0], /'tagline' has \d+ words/);
+  assert.deepEqual(gameScreenProblems(sb, "metaphor")[1], []);
 });
