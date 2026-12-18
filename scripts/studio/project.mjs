@@ -268,7 +268,8 @@ export function loadSources(slug) {
 
 /**
  * The project's own footage of the product (screen recordings, screenshots), listed in a JSON file
- * named by project.json "footage": { "items": [{ "id": "F1", "file": "out/…/home.png", "shows": "…", "session"?: "…" }] }.
+ * named by project.json "footage": { "items": [{ "id": "F1", "file": "out/…/home.png", "shows": "…", "session"?: "…",
+ * "startAtSec"?: 16, "textAt"?: "middle" }] }. Several items may be moments of one recording (same file, own start).
  * The writer may only build product shots from these items; files are copied into public/ by compose.
  */
 export function loadFootage(slug) {
@@ -283,6 +284,12 @@ export function loadFootage(slug) {
       shows: String(x.shows),
       // Items with the same session are one continuous recording (one match, one run).
       ...(x.session ? { session: String(x.session) } : {}),
+      // A moment inside a longer recording: the clip starts here (seconds).
+      ...(Number(x.startAtSec) >= 0 &&
+      x.startAtSec !== null &&
+      x.startAtSec !== ""
+        ? { startAtSec: Number(x.startAtSec) }
+        : {}),
       // Where full-screen text goes, clear of the recording's HUD: "top" | "middle" | "bottom" | 0..1.
       ...(["top", "middle", "bottom"].includes(x.textAt) ||
       (typeof x.textAt === "number" && x.textAt >= 0 && x.textAt <= 1)

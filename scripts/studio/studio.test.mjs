@@ -1912,3 +1912,58 @@ test("a story that opens on one match doesn't jump to another while that match h
   );
   assert.match(footageText(footage), /F1 \(session final\)/);
 });
+
+test("a gameplay reel never leaves the opener's match, even when that match has no clips left", () => {
+  const footage = [
+    { id: "F1", shows: "Need 9 off 6", session: "final" },
+    { id: "F2", shows: "Need 5 off 19 in another game", session: "group" },
+  ];
+  const sb = {
+    scenes: [
+      { id: 1, scene: "phone-screen", footage: "F1" },
+      { id: 2, scene: "phone-screen", footage: "F2" },
+    ],
+  };
+  assert.deepEqual(
+    sessionProblems(sb, footage),
+    [],
+    "a launch tour may mix sessions",
+  );
+  const [p] = sessionProblems(sb, footage, "game");
+  assert.match(p, /^scene 2: .*"final".*"group"/);
+});
+
+test("moments of one recording play in the order they happened", () => {
+  const footage = [
+    {
+      id: "F1",
+      file: "o.mp4",
+      shows: "Need 9 off 6",
+      session: "s",
+      startAtSec: 11,
+    },
+    { id: "F2", file: "o.mp4", shows: "SIX", session: "s", startAtSec: 16 },
+  ];
+  const sb = {
+    scenes: [
+      { id: 1, scene: "phone-screen", footage: "F2" },
+      { id: 2, scene: "phone-screen", footage: "F1" },
+    ],
+  };
+  assert.match(
+    sessionProblems(sb, footage, "game")[0],
+    /^scene 2: .*before.*F2/,
+  );
+  sb.scenes.reverse();
+  assert.deepEqual(sessionProblems(sb, footage, "game"), []);
+});
+
+import { footageFields } from "./compose.mjs";
+
+test("a footage moment starts its clip where the moment starts, with its text placement", () => {
+  assert.deepEqual(footageFields({ id: "F1", startAtSec: 16, textAt: 0.49 }), {
+    startAtSec: 16,
+    textAt: 0.49,
+  });
+  assert.deepEqual(footageFields({ id: "F2" }), {});
+});

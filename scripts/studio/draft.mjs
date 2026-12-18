@@ -93,7 +93,7 @@ function catalogText(look) {
 /** The LOOK line of the writer prompt. The type-sky/end-card opener and object-line rhythm exist only in the metaphor family. */
 export function lookRule(look) {
   if (look === "game") {
-    return `LOOK: "game" (a gameplay reel). Scene 1 is phone-screen on the most dramatic FOOTAGE item: its headline states the stakes exactly as that item describes them (score, balls left, what is needed), and its voice line is a dare or a question in at most 8 words. Every middle scene is phone-screen on a different FOOTAGE item, its headline at most 5 words about that moment (a result in one word is best). The last scene is end-card: the product name and one short call to action. No scene explains features in general; each one shows one moment of play.`;
+    return `LOOK: "game" (a gameplay reel). Scene 1 is phone-screen on the most dramatic FOOTAGE item: its headline states the stakes exactly as that item describes them (score, balls left, what is needed), and its voice line is a dare or a question in at most 8 words. Every middle scene is phone-screen on a different FOOTAGE item, its headline at most 5 words about that moment (a result in one word is best). The last scene is end-card: the product name and one short call to action. No scene explains features in general; each one shows one moment of play. When FOOTAGE items have sessions, every phone-screen scene uses the opener's session, in the order the moments happened (stakes, then the shot, then the result): one match, one story. Every number you say or show (runs, balls, score) is one that item's description gives.`;
   }
   if (look === "metaphor") {
     return `LOOK: "${look}". Use only the catalog scenes above. Scene 1 is a type-sky hook question that names the product as {chip} (or an end-card title with name and tagline). Never use the same scene id more than twice (object-line up to four times, each with a different object and layout). Alternate object-line, tile-line and end-card with the other scenes so no two neighbours look alike.`;
@@ -327,7 +327,7 @@ export async function draft(
     ...footageFitProblems(x, footage, await footageSims(x, footage, log)),
     ...coreProblems(x).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
-    ...sessionProblems(x, footage),
+    ...sessionProblems(x, footage, look),
     ...avoidProblems(x, avoid),
     ...formatProblems(x, fmt),
   ];

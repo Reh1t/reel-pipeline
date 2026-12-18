@@ -676,6 +676,12 @@ export const footageSound = ({ footageVolume, look } = {}) => ({
   ...(look === "game" ? { fullScreen: true } : {}),
 });
 
+/** What a footage item sets on its scene: where the moment starts in the recording, and where text goes. */
+export const footageFields = ({ startAtSec, textAt }) => ({
+  ...(startAtSec !== undefined ? { startAtSec } : {}),
+  ...(textAt !== undefined ? { textAt } : {}),
+});
+
 /** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
 export function applyAppProject(script, project, brand) {
   const app = Boolean(project.footage || project.stores?.length);
@@ -713,7 +719,7 @@ export function assemble(project, sb, brandName, examples) {
       (x) => x.id === String(sb.scenes[map[j]].footage || ""),
     );
     if (item) scene.src = footageSrc(project.slug, item);
-    if (item?.textAt !== undefined) scene.textAt = item.textAt;
+    if (item) Object.assign(scene, footageFields(item));
     Object.assign(scene, footageSound(project));
   });
   return { script, map };
