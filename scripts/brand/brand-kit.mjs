@@ -439,6 +439,12 @@ export function isStorePage(url) {
   }
 }
 
+/** The project's research screenshot of the product page, unless that page is a store listing (the store's colours). */
+export function projectHero(dir, url) {
+  const hero = path.join(dir, "research", "p1", "hero.png");
+  return !isStorePage(url) && fs.existsSync(hero) ? [hero] : [];
+}
+
 /** Build the kit. Returns the brand.json object (also written to public/brands/<key>/brand.json). */
 export async function makeBrandKit({
   name,
@@ -645,8 +651,7 @@ if (
     url = url || p.product?.url || "";
     const domFile = path.join(dir, "research", "p1", "dom.html");
     if (fs.existsSync(domFile)) dom = fs.readFileSync(domFile, "utf8");
-    const hero = path.join(dir, "research", "p1", "hero.png");
-    if (fs.existsSync(hero)) opts.images.unshift(hero);
+    opts.images.unshift(...projectHero(dir, url));
   }
   if (!name) {
     console.log(
