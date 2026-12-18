@@ -1700,6 +1700,26 @@ test("the writer is told the format and a word budget", () => {
   assert.equal(formatText({}), "");
 });
 
+import { footageSound } from "./compose.mjs";
+
+test("the game look shows footage full screen", () => {
+  assert.deepEqual(footageSound({ look: "game" }), { fullScreen: true });
+  assert.deepEqual(footageSound({ look: "game", footageVolume: 0.6 }), {
+    volume: 0.6,
+    sfx: false,
+    fullScreen: true,
+  });
+});
+
+test("footage plays its own sound only when the project asks, and then drops the swipe SFX", () => {
+  assert.deepEqual(footageSound({}), {});
+  assert.deepEqual(footageSound({ footageVolume: 0 }), {});
+  assert.deepEqual(footageSound({ footageVolume: 0.6 }), {
+    volume: 0.6,
+    sfx: false,
+  });
+});
+
 import { lookRule, lookScenes } from "./draft.mjs";
 
 test("the game look writes from footage only and opens on gameplay with the stakes", () => {

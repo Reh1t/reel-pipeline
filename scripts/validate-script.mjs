@@ -834,6 +834,24 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (phone-screen) 'chip' must be at most 4 words.`,
           );
+        if (
+          scene.volume !== undefined &&
+          !(
+            typeof scene.volume === "number" &&
+            scene.volume >= 0 &&
+            scene.volume <= 1
+          )
+        )
+          errors.push(
+            `${label} (phone-screen) 'volume' must be a number from 0 to 1.`,
+          );
+        if (
+          scene.fullScreen !== undefined &&
+          typeof scene.fullScreen !== "boolean"
+        )
+          errors.push(
+            `${label} (phone-screen) 'fullScreen' must be true or false.`,
+          );
         break;
       default:
         break;

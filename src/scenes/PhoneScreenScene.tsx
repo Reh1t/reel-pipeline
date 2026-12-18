@@ -10,7 +10,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { Sfx } from "../kit/audio/mix";
+import { Sfx, useDuckedVolume } from "../kit/audio/mix";
 import { useBrand } from "../brand";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
@@ -36,8 +36,10 @@ const Screen: React.FC<{
   readonly src: string;
   readonly startAtSec?: number;
   readonly playbackRate?: number;
-}> = ({ src, startAtSec, playbackRate = 1 }) => {
+  readonly volume?: number;
+}> = ({ src, startAtSec, playbackRate = 1, volume = 0 }) => {
   const { fps } = useVideoConfig();
+  const ducked = useDuckedVolume(volume);
   const url = /^https?:\/\//i.test(src)
     ? src
     : staticFile(src.replace(/^\/+/, ""));
@@ -51,7 +53,8 @@ const Screen: React.FC<{
   return (
     <Video
       src={url}
-      muted
+      muted={!(volume > 0)}
+      volume={volume > 0 ? ducked : 0}
       loop
       playbackRate={playbackRate}
       trimBefore={
@@ -62,13 +65,145 @@ const Screen: React.FC<{
   );
 };
 
+/** The recording fills the frame, headline on a soft shade at the top (scene.fullScreen). */
+const FullScreen: React.FC<{
+  readonly scene: PhoneScreenSceneData;
+  readonly captionsOn: boolean;
+}> = ({ scene, captionsOn }) => {
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const D = useSceneDurationInFrames();
+  const vertical = height > width;
+  const colW = height * PHONE_SCREEN_ASPECT; // 16:9: the recording as a centred column
+  const colLeft = (width - colW) / 2;
+  const f = scene.focus;
+  const zoom = interpolate(
+    frame,
+    [0, D],
+    [1, Math.min(1.6, Math.max(1, f?.scale ?? 1.05))],
+    {
+      easing: Easing.inOut(Easing.quad),
+      ...clamp,
+    },
+  );
+  const origin = `${(f?.x ?? 0.5) * 100}% ${(f?.y ?? 0.5) * 100}%`;
+  const words =
+    vertical && captionsOn
+      ? []
+      : (scene.headline ?? "").split(/\s+/).filter(Boolean);
+  const headSize = vertical ? 88 : Math.round(height * 0.075);
+  const screen = (
+    <Screen
+      src={scene.src}
+      startAtSec={scene.startAtSec}
+      playbackRate={scene.playbackRate}
+      volume={scene.volume}
+    />
+  );
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        overflow: "hidden",
+        background: "#000",
+      }}
+    >
+      {vertical ? null : (
+        // The same column, scaled to cover the frame and blurred: fills the sides with the clip's own colours.
+        <div
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: colLeft,
+            width: colW,
+            transform: `scale(${(width / colW) * 1.15})`,
+            filter: "blur(28px) brightness(0.6)",
+          }}
+        >
+          <Screen
+            src={scene.src}
+            startAtSec={scene.startAtSec}
+            playbackRate={scene.playbackRate}
+          />
+        </div>
+      )}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: vertical ? 0 : colLeft,
+          width: vertical ? width : colW,
+          transform: `scale(${zoom})`,
+          transformOrigin: origin,
+        }}
+      >
+        {screen}
+      </div>
+      {words.length ? (
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            padding: vertical ? "150px 70px 120px" : "60px 80px 90px",
+            background: "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0))",
+            textAlign: "center",
+            fontFamily: DISPLAY_FONT,
+            fontWeight: 800,
+            fontSize: headSize,
+            lineHeight: 1.05,
+            letterSpacing: "-0.02em",
+            color: "#FFFFFF",
+            textShadow: "0 4px 18px rgba(0,0,0,0.55)",
+          }}
+        >
+          {words.map((w, i) => {
+            const p = interpolate(frame, [2 + i * 3, 12 + i * 3], [0, 1], {
+              easing: Easing.out(Easing.cubic),
+              ...clamp,
+            });
+            return (
+              <span
+                key={i}
+                style={{
+                  display: "inline-block",
+                  marginRight: "0.24em",
+                  opacity: p,
+                  transform: `scale(${0.8 + 0.2 * p})`,
+                }}
+              >
+                {w}
+              </span>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
 export const PhoneScreenScene: React.FC<{
   readonly scene: PhoneScreenSceneData;
   readonly palette: ResolvedPalette;
   readonly sfxEnabled?: boolean;
   /** Captions are shown; in 9:16 they replace the headline (the voice line says it). */
   readonly captionsOn?: boolean;
-}> = ({ scene, sfxEnabled = true, captionsOn = false }) => {
+}> = ({ scene, sfxEnabled = true, captionsOn = false }) =>
+  scene.fullScreen ? (
+    <FullScreen scene={scene} captionsOn={captionsOn} />
+  ) : (
+    <PhoneFrame scene={scene} sfxEnabled={sfxEnabled} captionsOn={captionsOn} />
+  );
+
+const PhoneFrame: React.FC<{
+  readonly scene: PhoneScreenSceneData;
+  readonly sfxEnabled: boolean;
+  readonly captionsOn: boolean;
+}> = ({ scene, sfxEnabled, captionsOn }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
@@ -290,6 +425,7 @@ export const PhoneScreenScene: React.FC<{
               src={scene.src}
               startAtSec={scene.startAtSec}
               playbackRate={scene.playbackRate}
+              volume={scene.volume}
             />
           </div>
           {/* Punch-hole camera, drawn over the status bar. */}
