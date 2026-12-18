@@ -16,6 +16,7 @@ import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
 import type { EndCardSceneData } from "../types";
 import { toneFor } from "./ObjectLineScene";
+import { Screen } from "./PhoneScreenScene";
 
 /** Official badge artwork (not in git: public/brands/stores/ is ignored). Google Play: play.google.com/intl/en_us/badges (PNG, padding trimmed); App Store: developer.apple.com/app-store/marketing/guidelines (SVG). */
 export const STORE_BADGE_FILES = {
@@ -99,6 +100,28 @@ export const EndCardScene: React.FC<{
         fontFamily: INTER_FONT,
       }}
     >
+      {scene.over ? (
+        // The world keeps going under the card: the last clip plays on, blurred, behind a white veil.
+        <>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              transform: "scale(1.12)",
+              filter: "blur(22px) saturate(0.85)",
+            }}
+          >
+            <Screen src={scene.over.src} startAtSec={scene.over.atSec} />
+          </div>
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              background: "rgba(255,255,255,0.74)",
+            }}
+          />
+        </>
+      ) : null}
       {sfxEnabled ? (
         <>
           <Sequence from={2} durationInFrames={30} layout="none">

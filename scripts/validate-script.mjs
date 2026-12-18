@@ -691,6 +691,18 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (end-card) 'tone' must be mist, sky, paper or brand.`,
           );
+        if (
+          scene.over !== undefined &&
+          !(
+            typeof scene.over?.src === "string" &&
+            scene.over.src &&
+            (scene.over.atSec === undefined ||
+              (typeof scene.over.atSec === "number" && scene.over.atSec >= 0))
+          )
+        )
+          errors.push(
+            `${label} (end-card) 'over' must be { src: "<clip>", atSec?: seconds ≥ 0 }.`,
+          );
         if (scene.stores !== undefined) {
           const files = {
             "google-play": "brands/stores/google-play.png",
@@ -886,6 +898,8 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (phone-screen) 'lands' must be during, on-peak or before.`,
           );
+        if (scene.slam !== undefined && typeof scene.slam !== "boolean")
+          errors.push(`${label} (phone-screen) 'slam' must be true or false.`);
         for (const k of ["peakAtSec", "momentEndSec", "voiceLeadSec"])
           if (
             scene[k] !== undefined &&

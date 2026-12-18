@@ -32,7 +32,8 @@ export const PHONE_SCREEN_ASPECT = 1080 / 2400;
 /** 9:16 with captions on: the captions take the headline's place above the phone (below the platforms' top bar). */
 export const PHONE_CAPTION_TOP = 236;
 
-const Screen: React.FC<{
+/** The recording itself (muted unless volume > 0, ducked under the voice); also the end card's background. */
+export const Screen: React.FC<{
   readonly src: string;
   readonly startAtSec?: number;
   readonly playbackRate?: number;
@@ -71,7 +72,7 @@ const FullScreen: React.FC<{
   readonly captionsOn: boolean;
 }> = ({ scene, captionsOn }) => {
   const frame = useCurrentFrame();
-  const { width, height } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const D = useSceneDurationInFrames();
   const vertical = height > width;
   const colW = height * PHONE_SCREEN_ASPECT; // 16:9: the recording as a centred column
@@ -92,6 +93,7 @@ const FullScreen: React.FC<{
       ? []
       : (scene.headline ?? "").split(/\s+/).filter(Boolean);
   const headSize = vertical ? 88 : Math.round(height * 0.075);
+  const slamAt = Math.round((scene.voiceLeadSec ?? 0) * fps);
   // Where the headline sits: clear of the recording's own HUD (scoreboard, buttons).
   const at = scene.textAt ?? "top";
   const pad = vertical ? "150px 70px 120px" : "60px 80px 90px";
@@ -183,10 +185,16 @@ const FullScreen: React.FC<{
           }}
         >
           {words.map((w, i) => {
-            const p = interpolate(frame, [2 + i * 3, 12 + i * 3], [0, 1], {
-              easing: Easing.out(Easing.cubic),
-              ...clamp,
-            });
+            // A result call ("SIX!") slams in with the voice, all at once: scale 1.4 -> 1 over 6 frames.
+            const p = scene.slam
+              ? interpolate(frame, [slamAt, slamAt + 6], [0, 1], {
+                  easing: Easing.out(Easing.back(1.6)),
+                  ...clamp,
+                })
+              : interpolate(frame, [2 + i * 3, 12 + i * 3], [0, 1], {
+                  easing: Easing.out(Easing.cubic),
+                  ...clamp,
+                });
             return (
               <span
                 key={i}
@@ -194,7 +202,7 @@ const FullScreen: React.FC<{
                   display: "inline-block",
                   marginRight: "0.24em",
                   opacity: p,
-                  transform: `scale(${0.8 + 0.2 * p})`,
+                  transform: `scale(${scene.slam ? 1.4 - 0.4 * p : 0.8 + 0.2 * p})`,
                 }}
               >
                 {w}
