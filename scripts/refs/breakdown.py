@@ -22,6 +22,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -71,6 +72,42 @@ def detect_cuts(scores, thresh: float, min_gap: float = 0.25) -> list[float]:
         if s >= thresh and (not cuts or t - cuts[-1] >= min_gap):
             cuts.append(round(t, 3))
     return cuts
+
+
+def luma_cuts(luma: list[float], fps: float = SAMPLE_FPS, jump: float = 40, window_sec: float = 0.5) -> list[float]:
+    """Cuts the scene score misses: a quick fade to or from a flat card (brightness jumps by `jump` within
+    window_sec). A slow fade over seconds is not a cut."""
+    w = max(1, round(window_sec * fps))
+    cuts: list[float] = []
+    i = 0
+    while i + w < len(luma):
+        if abs(luma[i + w] - luma[i]) >= jump:
+            # the cut is where the change is fastest inside the window
+            k = max(range(i, i + w), key=lambda j: abs(luma[j + 1] - luma[j]))
+            t = round((k + 1) / fps, 2)
+            if not cuts or t - cuts[-1] > window_sec:  # one fade is one cut
+                cuts.append(t)
+            i += w + 1
+        else:
+            i += 1
+    return cuts
+
+
+def merge_cuts(a: list[float], b: list[float], min_gap: float = 0.4) -> list[float]:
+    out: list[float] = []
+    for t in sorted(a + b):
+        if not out or t - out[-1] >= min_gap:
+            out.append(t)
+    return out
+
+
+def self_check() -> None:
+    flat = [245.0] * 20 + [245 - 125 * k / 3 for k in range(1, 4)] + [120.0] * 20  # 0.3 s fade to a card
+    assert len(luma_cuts(flat)) == 1 and abs(luma_cuts(flat)[0] - 2.1) < 0.25, luma_cuts(flat)
+    slow = [245 - 125 * k / 30 for k in range(31)] + [120.0] * 10  # a 3 s fade is not a cut
+    assert luma_cuts(slow) == [], luma_cuts(slow)
+    assert merge_cuts([1.0, 5.0], [1.2, 3.0]) == [1.0, 3.0, 5.0]
+    print("breakdown check ok")
 
 
 def extract_frames(video: Path, tmp: Path) -> list[Path]:
@@ -184,6 +221,7 @@ def analyze(video: Path, out: Path, cut: float = 0.28, sheet_fps: float = 0, cro
         frames = extract_frames(a.video, tmp)
         arrs = [np.asarray(Image.open(f).convert("L"), dtype=np.float32) for f in frames]
         luma = [float(x.mean()) for x in arrs]
+        cuts = merge_cuts(cuts, luma_cuts(luma))
         motion = [0.0] + [float(np.abs(arrs[i] - arrs[i - 1]).mean()) for i in range(1, len(arrs))]
         # Busiest region of a 4x4 grid: a line drawing across one corner of a white frame is motion a viewer
         # sees, even though it barely moves the whole-frame average.
@@ -279,4 +317,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if "--check" in sys.argv:
+        self_check()
+    else:
+        main()
