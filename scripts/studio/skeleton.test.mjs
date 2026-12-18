@@ -121,3 +121,26 @@ test("a result's follow-up may stay on its call's clip; other repeats are still 
   assert.deepEqual(footageProblems(sb("follow"), footage), []);
   assert.match(footageProblems(sb(), footage)[0], /already shown in scene 1/);
 });
+
+import { storyBlockers } from "./storyboard.mjs";
+import { brandRequest } from "./draft.mjs";
+
+test("story problems are approval blockers in a structured format, not in launch", () => {
+  const sb = {
+    scenes: [
+      { id: 1, scene: "end-card", say: "Play now" },
+      { id: 2, scene: "phone-screen", footage: "M1", say: "Need nine off six" },
+    ],
+  };
+  assert.ok(storyBlockers(sb, ev, MOMENT, { seconds: 20 }).length > 0);
+  assert.deepEqual(
+    storyBlockers(sb, ev, loadFormat("launch"), { seconds: 20 }),
+    [],
+  );
+});
+
+test("logo and colour requests are recognised", () => {
+  assert.equal(brandRequest("use the proper game logo"), true);
+  assert.equal(brandRequest("the colours are wrong"), true);
+  assert.equal(brandRequest("shorter line in scene 2"), false);
+});

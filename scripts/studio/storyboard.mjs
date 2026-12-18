@@ -654,3 +654,16 @@ export function shapeProblems(sb, fmt = null) {
   }
   return out;
 }
+
+/**
+ * Story problems that still block approval after the writer's fix pass. Only structured formats (with beats):
+ * free-form launch storyboards keep these as draft-time hints, as before.
+ */
+export function storyBlockers(sb, footage = [], fmt = null, { seconds } = {}) {
+  if (!fmt?.beats?.length) return [];
+  return [
+    ...shapeProblems(sb, fmt),
+    ...sessionProblems(sb, footage, fmt),
+    ...formatProblems(sb, { seconds }, fmt),
+  ];
+}
