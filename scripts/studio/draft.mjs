@@ -15,7 +15,12 @@ import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { formatText, styleBrief, styleText } from "./style.mjs";
 import { projectFormat } from "./formats.mjs";
-import { buildSkeleton, mergeFill, skeletonText } from "./skeleton.mjs";
+import {
+  buildSkeleton,
+  mergeFill,
+  skeletonText,
+  slotProblems,
+} from "./skeleton.mjs";
 import {
   applyFormat,
   avoidProblems,
@@ -353,6 +358,7 @@ export async function draft(
     ...footageProblems(x, footage),
     ...sessionProblems(x, footage, story),
     ...shapeProblems(x, story),
+    ...slotProblems(x, story),
     ...avoidProblems(x, avoid),
     ...formatProblems(x, fmt, story),
   ];

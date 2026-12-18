@@ -144,3 +144,20 @@ test("logo and colour requests are recognised", () => {
   assert.equal(brandRequest("the colours are wrong"), true);
   assert.equal(brandRequest("shorter line in scene 2"), false);
 });
+
+import { slotProblems } from "./skeleton.mjs";
+
+test("a slot's line keeps to its word limit; a result call is one or two words", () => {
+  const sk = buildSkeleton(MOMENT, ev, {}).scenes;
+  const sb = mergeFill(sk, {
+    scenes: sk.map((s) => ({
+      say:
+        s.part === "call"
+          ? "Second ball. Another six. Back to back."
+          : "Short line.",
+    })),
+  });
+  const out = slotProblems(sb, MOMENT);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /^scene 3: the result call is 1-2 words/);
+});

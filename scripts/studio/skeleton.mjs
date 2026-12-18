@@ -158,3 +158,29 @@ export function skeletonText(sk, evidence = []) {
     ...sk.map(line),
   ].join("\n");
 }
+
+const wordsIn = (t) =>
+  String(t || "")
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+/** Lines longer than their slot allows (the format's max_words; a result call is 1-2 words). */
+export function slotProblems(sb, fmt) {
+  const beats = new Map((fmt?.beats || []).map((b) => [b.id, b]));
+  return (sb.scenes || []).flatMap((s) => {
+    const b = beats.get(s.beat);
+    if (!b) return [];
+    const [max, what] =
+      s.part === "call"
+        ? [
+            2,
+            `the ${s.beat} call is 1-2 words said on the hit (e.g. the result in one word)`,
+          ]
+        : [
+            b.voice.max_words,
+            `the ${s.beat} line is at most ${b.voice.max_words} words`,
+          ];
+    const n = wordsIn(s.say);
+    return n > max ? [`scene ${s.id}: ${what}; it has ${n}`] : [];
+  });
+}
