@@ -7,6 +7,7 @@
  * asset step runs after approval; the review page says so. The bundle is built once and reused until
  * src/ changes. Everything is local (Remotion's own headless browser).
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { bundle } from "@remotion/bundler";
@@ -30,26 +31,42 @@ import {
 const FPS = 30;
 const BUNDLE_DIR = path.join(ROOT, "out", "preview-bundle");
 
-/** Newest modification time under src/, public/*.json and branding(.local).json: when it changes, rebundle. */
-function sourceStamp() {
-  let newest = 0;
+/**
+ * A stamp of every file under `dirs`: path, size and modification time. Paths count too, because a
+ * copied file keeps its source's time (Windows), so new footage can be older than the last bundle.
+ */
+export function treeStamp(dirs) {
+  const parts = [];
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
-      else newest = Math.max(newest, fs.statSync(p).mtimeMs);
+      else {
+        const st = fs.statSync(p);
+        parts.push(`${p}|${st.size}|${Math.round(st.mtimeMs)}`);
+      }
     }
   };
-  walk(path.join(ROOT, "src"));
+  for (const d of dirs) if (fs.existsSync(d)) walk(d);
+  return crypto
+    .createHash("sha1")
+    .update(parts.sort().join("\n"))
+    .digest("hex");
+}
+
+/** src/, the public/ folders the bundle copies, and branding(.local).json: when any changes, rebundle. */
+function sourceStamp() {
   // The bundle carries a copy of public/: new brand kits, library items or project footage need a rebundle.
-  for (const d of ["brands", "library", path.join("build", "footage")])
-    if (fs.existsSync(path.join(ROOT, "public", d)))
-      walk(path.join(ROOT, "public", d));
-  for (const f of ["branding.json", "branding.local.json"]) {
-    if (fs.existsSync(path.join(ROOT, f)))
-      newest = Math.max(newest, fs.statSync(path.join(ROOT, f)).mtimeMs);
-  }
-  return String(Math.round(newest));
+  const tree = treeStamp([
+    path.join(ROOT, "src"),
+    ...["brands", "library", path.join("build", "footage")].map((d) =>
+      path.join(ROOT, "public", d),
+    ),
+  ]);
+  const branding = ["branding.json", "branding.local.json"]
+    .filter((f) => fs.existsSync(path.join(ROOT, f)))
+    .map((f) => Math.round(fs.statSync(path.join(ROOT, f)).mtimeMs));
+  return `${tree}|${branding.join(",")}`;
 }
 
 async function serveUrl(log) {

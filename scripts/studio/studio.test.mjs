@@ -2052,3 +2052,18 @@ test("a gameplay reel's end card tagline reads at a glance", () => {
   assert.match(gameScreenProblems(sb, "game")[1][0], /'tagline' has \d+ words/);
   assert.deepEqual(gameScreenProblems(sb, "metaphor")[1], []);
 });
+
+import { treeStamp } from "./preview.mjs";
+
+test("the preview bundle is rebuilt when footage is copied in with an old timestamp", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "stamp-"));
+  fs.writeFileSync(path.join(dir, "a.mp4"), "a");
+  const old = new Date("2026-01-01");
+  fs.utimesSync(path.join(dir, "a.mp4"), old, old);
+  const before = treeStamp([dir]);
+  fs.mkdirSync(path.join(dir, "new-project"));
+  fs.writeFileSync(path.join(dir, "new-project", "b.mp4"), "b");
+  fs.utimesSync(path.join(dir, "new-project", "b.mp4"), old, old); // a copy keeps its source's time
+  assert.notEqual(treeStamp([dir]), before);
+  assert.equal(treeStamp([dir]), treeStamp([dir]), "same tree, same stamp");
+});
