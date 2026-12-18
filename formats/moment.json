@@ -1,0 +1,60 @@
+{
+  "id": "moment",
+  "fits": "One real moment with stakes from a single recording: a game play, a sports clip, a live demo.",
+  "beats": [
+    {
+      "id": "stakes",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "first",
+      "voice": { "max_words": 8, "lands": "during" },
+      "screen": { "headline_words": 5 }
+    },
+    {
+      "id": "action",
+      "needs": "moment",
+      "count": [0, 2],
+      "pick": "in-order",
+      "voice": { "max_words": 6, "lands": "on-peak" },
+      "screen": { "headline_words": 5 }
+    },
+    {
+      "id": "result",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "strongest",
+      "split_result": true,
+      "voice": { "max_words": 6, "lands": "on-peak", "pause_after_sec": 0.8 },
+      "screen": { "headline_words": 5 }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "dur_sec": [1.2, 2.5],
+      "voice": {
+        "max_words": 10,
+        "lands": "during",
+        "kind": "question from the stakes"
+      },
+      "screen": { "tagline_words": 6 }
+    }
+  ],
+  "rules": {
+    "one_session": true,
+    "chronological": true,
+    "numbers_from_evidence": true,
+    "first_frame": "evidence",
+    "end_cards": 1,
+    "length": [0.9, 1.15]
+  },
+  "voice_profile": "commentator",
+  "mix_profile": "evidence-first",
+  "qa": {
+    "evidence_share": 0.75,
+    "end_card_max_sec": 2.5,
+    "peak_sync_sec": 0.3
+  }
+}

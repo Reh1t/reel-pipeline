@@ -1,0 +1,10 @@
+# Story formats
+
+A format is a story's shape as data: its beats in order, what each beat needs from the evidence, voice and on-screen limits, rules, and QA targets. Code builds the skeleton from a format and the user's evidence; the local model only writes the slot text. Any format can use any look (scene catalog family).
+
+| id       | fits                                                                            | beats                                          |
+| -------- | ------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `launch` | product launches and explainers shaped freely from research (today's behaviour) | free-form                                      |
+| `moment` | one real moment with stakes from one recording (games, sports, live demos)      | stakes → action → result (call + follow) → ask |
+
+Fields: see `scripts/studio/formats.mjs` (`formatErrors` is the validator). `end_cards: 0` means not checked.
