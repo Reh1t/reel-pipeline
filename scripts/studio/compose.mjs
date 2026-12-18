@@ -624,6 +624,15 @@ export function footageSrc(slug, item) {
   return rel;
 }
 
+/**
+ * How footage plays. Its own sound (project.json "footageVolume", 0..1) plays ducked under the voice
+ * and replaces the phone's swipe SFX; the "game" look shows it full screen.
+ */
+export const footageSound = ({ footageVolume, look } = {}) => ({
+  ...(footageVolume > 0 ? { volume: footageVolume, sfx: false } : {}),
+  ...(look === "game" ? { fullScreen: true } : {}),
+});
+
 /** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
 export function applyAppProject(script, project, brand) {
   const app = Boolean(project.footage || project.stores?.length);
@@ -661,6 +670,7 @@ export function assemble(project, sb, brandName, examples) {
       (x) => x.id === String(sb.scenes[map[j]].footage || ""),
     );
     if (item) scene.src = footageSrc(project.slug, item);
+    Object.assign(scene, footageSound(project));
   });
   return { script, map };
 }

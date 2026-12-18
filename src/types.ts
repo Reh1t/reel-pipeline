@@ -662,6 +662,10 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   chip?: string;
   startAtSec?: number;
   playbackRate?: number;
+  /** The recording's own sound, 0..1 (default 0 = muted); ducked under the voice. */
+  volume?: number;
+  /** The recording fills the frame (no phone): gameplay reels. 16:9 shows it over a blurred copy. */
+  fullScreen?: boolean;
 };
 
 export type InteractiveGridWidgets = {

@@ -9,17 +9,21 @@
  */
 import { Audio } from "@remotion/media";
 import React, { createContext, useContext } from "react";
-import { Sequence, staticFile, useCurrentFrame } from "remotion";
+import {
+  Sequence,
+  staticFile,
+  useCurrentFrame,
+  type VolumeProp,
+} from "remotion";
 import { REEL_FPS } from "../../theme";
 import type { ResolvedScene, ResolvedVideoScript } from "../../types";
+import { duckFactor, type SpeechWindow } from "./duck";
 
 const SFX_DUCK = 0.2; // -14 dB under speech
 /** Transition SFX level in "under-voice" mode vs the gold's (0.78 -> ~0.44, about -5 dB). */
 export const UNDER_VOICE_SFX_TRIM = 0.56;
-const DUCK_PRE_FRAMES = 3; // start ducking this many frames before speech
-const DUCK_RAMP_FRAMES = 3;
 
-export type SpeechWindow = { startFrame: number; endFrame: number };
+export type { SpeechWindow };
 
 type LeadScene = ResolvedScene & { voiceLeadSec?: number };
 type LeadScript = ResolvedVideoScript & { _voiceLeadApplied?: boolean };
@@ -65,25 +69,22 @@ export function voiceLeadFrames(scene: ResolvedScene): number {
 }
 
 /** 1 = full SFX volume, SFX_DUCK = under speech, with short ramps around each line. */
-export function sfxDuckFactor(
+export const sfxDuckFactor = (
   absFrame: number,
   windows: readonly SpeechWindow[],
-): number {
-  let factor = 1;
-  for (const w of windows) {
-    const duckStart = w.startFrame - DUCK_PRE_FRAMES;
-    if (absFrame >= duckStart && absFrame <= w.endFrame) {
-      const t = Math.min(1, (absFrame - duckStart + 1) / DUCK_RAMP_FRAMES);
-      factor = Math.min(factor, 1 - t * (1 - SFX_DUCK));
-    } else if (
-      absFrame > w.endFrame &&
-      absFrame <= w.endFrame + DUCK_RAMP_FRAMES
-    ) {
-      const t = (absFrame - w.endFrame) / DUCK_RAMP_FRAMES;
-      factor = Math.min(factor, SFX_DUCK + t * (1 - SFX_DUCK));
-    }
-  }
-  return factor;
+): number => duckFactor(absFrame, windows, SFX_DUCK);
+
+/** The footage's own sound (game audio, app sounds) under speech: about -12 dB. */
+const FOOTAGE_DUCK = 0.25;
+
+/**
+ * A volume for a clip that starts at this component's frame 0: `base` in the gaps, ducked while
+ * someone speaks (whatever the SFX mix mode), so the voice always stays on top.
+ */
+export function useDuckedVolume(base: number): VolumeProp {
+  const { absFrame, windows } = useContext(MixContext);
+  const start = absFrame - useCurrentFrame();
+  return (f) => base * duckFactor(start + f, windows, FOOTAGE_DUCK);
 }
 
 type MixState = {

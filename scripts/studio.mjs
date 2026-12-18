@@ -55,6 +55,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
                                 [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and its longest length
                                 [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
+                                [--footage-volume 0..1]   play the footage's own sound (games), ducked under the voice
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
   node scripts/studio.mjs avoid    <slug> "phrase" …     phrases the product must never say (checked in voice + on-screen text)
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4318/review/<slug>/)
@@ -254,6 +255,14 @@ function secondsArg(v) {
   throw new Error(`--seconds must be a whole number from 6 to 180 (got ${v})`);
 }
 
+/** "--footage-volume 0.6" -> the footage's own sound level 0..1, else 0 (muted). */
+function volumeArg(v) {
+  if (v === undefined) return 0;
+  const n = Number(v);
+  if (n >= 0 && n <= 1) return n;
+  throw new Error(`--footage-volume must be a number from 0 to 1 (got ${v})`);
+}
+
 /** "--drafts 3" -> write 1-5 storyboards and keep the one with the fewest problems. */
 function draftsArg(v) {
   if (v === undefined) return 1;
@@ -278,6 +287,7 @@ async function main() {
         stores: storesArg(args.stores),
         format: aspectArg(args.aspect),
         seconds: secondsArg(args.seconds),
+        footageVolume: volumeArg(args["footage-volume"]),
       });
       console.log(`Created project "${p.slug}" in ${projectDir(p.slug)}`);
       if (cmd === "new") return;
