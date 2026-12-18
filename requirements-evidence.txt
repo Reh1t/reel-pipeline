@@ -1,0 +1,4 @@
+# Optional: OCR for scripts/evidence/moments.py (reads the score / HUD after each moment). Local, CPU, $0.
+# Install with numpy held at the main requirements' version:
+#   pip install -r requirements-evidence.txt -c requirements.txt
+rapidocr-onnxruntime==1.4.4
