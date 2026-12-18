@@ -537,3 +537,28 @@ export function formatProblems(sb, { seconds } = {}) {
       ]
     : [];
 }
+
+/** How far below the best-fitting clip a scene's own clip may score before its line is sent back. */
+const FIT_MARGIN = 0.04;
+
+/**
+ * Lines that don't fit the footage under them. `sims[sceneId][footageId]` is the similarity of the
+ * voice line to each clip's description (local embeddings, see draft.mjs). Relative, not absolute:
+ * a line is sent back when another clip fits it clearly better than its own.
+ */
+export function footageFitProblems(sb, footage = [], sims = {}) {
+  const out = [];
+  for (const s of sb.scenes || []) {
+    const row = sims[s.id];
+    const own = row?.[s.footage];
+    if (own === undefined) continue;
+    const best = Math.max(...Object.values(row));
+    if (best - own > FIT_MARGIN) {
+      const item = footage.find((f) => f.id === s.footage);
+      out.push(
+        `scene ${s.id}: the line doesn't match its footage ${s.footage} ("${item?.shows || ""}"). Rewrite the line about what ${s.footage} shows, or use the footage that shows the line`,
+      );
+    }
+  }
+  return out;
+}

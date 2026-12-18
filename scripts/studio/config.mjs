@@ -2,6 +2,8 @@
 
 /** Local Ollama model that writes storyboards and copy. Override per machine with STUDIO_MODEL. */
 export const MODEL = process.env.STUDIO_MODEL || "qwen3.5:9b";
+/** Local embedding model for "does this line fit this clip" (ollama pull nomic-embed-text). */
+export const EMBED_MODEL = process.env.STUDIO_EMBED_MODEL || "nomic-embed-text";
 
 /** Port of the studio API (python -m studio_api.app); keep equal to PORT in studio_api/app.py. */
 export const API_PORT = 4318;
