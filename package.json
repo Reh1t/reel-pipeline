@@ -68,7 +68,7 @@
     "validate": "node scripts/validate-script.mjs",
     "new": "node scripts/new-video.mjs",
     "make": "node scripts/make.mjs",
-    "test": "node --test scripts/studio/studio.test.mjs scripts/motion/overlay-math.test.mjs scripts/motion/duck.test.mjs scripts/studio/formats.test.mjs",
+    "test": "node --test scripts/studio/studio.test.mjs scripts/motion/overlay-math.test.mjs scripts/motion/duck.test.mjs scripts/studio/formats.test.mjs scripts/studio/skeleton.test.mjs",
     "studio": "node scripts/studio.mjs",
     "doctor": "node scripts/studio.mjs doctor",
     "device": "node scripts/device/android.mjs",
