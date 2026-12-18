@@ -7,10 +7,10 @@
  * editor tightens the voice lines to the reference's budgets (copyedit.mjs; kept only if the checks
  * improve). The user's change requests (feedback.json) are applied when revising.
  */
-import { generate } from "./ollama.mjs";
+import { embed, generate } from "./ollama.mjs";
 import path from "node:path";
 import { composeScreens, screenKey } from "./compose.mjs";
-import { MODEL } from "./config.mjs";
+import { EMBED_MODEL, MODEL } from "./config.mjs";
 import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { formatText, styleBrief, styleText } from "./style.mjs";
@@ -20,6 +20,7 @@ import {
   CATALOG,
   checkStoryboard,
   coreProblems,
+  footageFitProblems,
   footageProblems,
   formatProblems,
   skeleton,
@@ -152,6 +153,41 @@ function userMessage(
     .join("\n\n");
 }
 
+const cosine = (a, b) => {
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  return dot / Math.sqrt(na * nb);
+};
+
+/** sims[sceneId][footageId] for scenes on footage, from local embeddings; {} when the model is missing. */
+async function footageSims(sb, footage, log) {
+  const scenes = sb.scenes.filter((s) => s.footage);
+  if (!scenes.length || footage.length < 2) return {};
+  try {
+    const v = await embed(EMBED_MODEL, [
+      ...scenes.map((s) => `search_query: ${s.say}`),
+      ...footage.map((f) => `search_document: ${f.shows}`),
+    ]);
+    return Object.fromEntries(
+      scenes.map((s, i) => [
+        s.id,
+        Object.fromEntries(
+          footage.map((f, j) => [f.id, cosine(v[i], v[scenes.length + j])]),
+        ),
+      ]),
+    );
+  } catch (err) {
+    log(`[draft] line-to-footage check skipped (${err.message})`);
+    return {};
+  }
+}
+
 export function normalize(sb, slug, model, log = () => {}) {
   const base = skeleton({ slug });
   const out = {
@@ -279,6 +315,7 @@ export async function draft(
   // A new draft must be built around one promise (old storyboards only get warnings).
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
   const storyErrors = async (x) => [
+    ...footageFitProblems(x, footage, await footageSims(x, footage, log)),
     ...coreProblems(x).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
     ...avoidProblems(x, avoid),

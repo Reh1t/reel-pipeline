@@ -13,6 +13,17 @@ export const OLLAMA = process.env.OLLAMA_HOST
   ? `http://${process.env.OLLAMA_HOST.replace(/^https?:\/\//, "")}`
   : "http://127.0.0.1:11434";
 
+/** One embedding vector per text, from a local embedding model. */
+export async function embed(model, texts) {
+  const res = await fetch(`${OLLAMA}/api/embed`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, input: texts }),
+  });
+  if (!res.ok) throw new Error(`embed ${model}: HTTP ${res.status}`);
+  return (await res.json()).embeddings;
+}
+
 export async function generate(model, system, prompt, options = {}) {
   const t0 = Date.now();
   const final = {}; // Ollama's last chunk: token counts and durations

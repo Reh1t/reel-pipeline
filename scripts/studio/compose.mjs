@@ -176,6 +176,29 @@ export const NOT_ON_SCREEN = new Set([
   "stores",
 ]);
 
+const SHARED_RUN_WORDS = 4;
+const runWords = (t) =>
+  String(t || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+
+/** The longest run of 4+ words two on-screen texts share ("" if none): the viewer reads it twice. */
+export function sharedRun(a, b) {
+  const x = runWords(a);
+  const y = runWords(b);
+  let best = [];
+  for (let i = 0; i < x.length; i++)
+    for (let j = 0; j < y.length; j++) {
+      let n = 0;
+      while (x[i + n] !== undefined && x[i + n] === y[j + n]) n++;
+      if (n > best.length) best = x.slice(i, i + n);
+    }
+  return best.length >= SHARED_RUN_WORDS ? best.join(" ") : "";
+}
+
 /** Every string the viewer will read in a scene, as [key, text]. */
 export function onScreenText(value, key = "") {
   if (NOT_ON_SCREEN.has(key)) return [];
@@ -892,28 +915,21 @@ export function checkRenderable(
       perScene[i].push(`footage ${item.id} file is missing: ${item.file}`);
   });
   // On-screen text: no phrase the product must never say, nothing copied word for word from the example,
-  // and no headline that an earlier scene already showed (each scene says its own thing).
+  // and no text an earlier scene (or this one) already showed: each fact is read once.
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
-  const shown = new Map();
-  const norm = (t) =>
-    t
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim();
+  const shown = []; // [{ id, key, text }] read so far
   sb.scenes.forEach((s, i) => {
     if (!s.screen) return;
     for (const [key, text] of onScreenText(s.screen)) {
-      if (
-        !["headline", "line", "lead", "title"].includes(key) ||
-        text.trim().split(/\s+/).length < 2
-      )
-        continue;
-      const k = norm(text);
-      if (shown.has(k))
+      const id = sb.scenes[i].id ?? i + 1;
+      const twice = shown
+        .map((p) => ({ ...p, run: sharedRun(text, p.text) }))
+        .find((p) => p.run);
+      if (twice)
         perScene[i].push(
-          `'${key}' repeats scene ${shown.get(k)} (${JSON.stringify(text)}): say what this scene shows`,
+          `'${key}' repeats "${twice.run}" from ${twice.id === id ? "this scene" : `scene ${twice.id}`} ('${twice.key}'): say something new or leave it out`,
         );
-      else shown.set(k, sb.scenes[i].id ?? i + 1);
+      shown.push({ id, key, text });
     }
     const ex = examples[s.scene] || {};
     for (const [key, text] of onScreenText(s.screen)) {

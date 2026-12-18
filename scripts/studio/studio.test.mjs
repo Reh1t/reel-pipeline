@@ -1720,6 +1720,68 @@ test("footage plays its own sound only when the project asks, and then drops the
   });
 });
 
+import { footageFitProblems } from "./storyboard.mjs";
+
+test("a line whose footage fits worse than another clip is sent back (similarities from local embeddings)", () => {
+  const sb = {
+    scenes: [
+      { id: 3, say: "Time it to smash a six.", footage: "F3" },
+      { id: 4, say: "Quick gully matches.", footage: "F7" },
+      { id: 6, say: "Download now." },
+    ],
+  };
+  const footage = [
+    { id: "F1", shows: "Pick your team" },
+    { id: "F3", shows: "SIX, textbook" },
+    { id: "F7", shows: "Semi-final last over" },
+  ];
+  // sims[sceneId][footageId]: cosine of the line against each clip's description
+  const sims = {
+    3: { F1: 0.64, F3: 0.68, F7: 0.67 },
+    4: { F1: 0.67, F3: 0.53, F7: 0.55 },
+  };
+  const out = footageFitProblems(sb, footage, sims);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /^scene 4: .*F7.*Semi-final last over/);
+  assert.deepEqual(
+    footageFitProblems(sb, footage, {}),
+    [],
+    "no similarities, no verdict",
+  );
+});
+
+import { sharedRun } from "./compose.mjs";
+
+test("on-screen repeats are found inside longer lines, not only as exact copies", () => {
+  assert.equal(
+    sharedRun(
+      "No wifi, no sign-up: pick your shot and smash.",
+      "No Wifi. No Sign-Up.",
+    ),
+    "no wifi no sign up",
+  );
+  assert.equal(
+    sharedRun(
+      "Perfect timing sends the ball flying for six.",
+      "perfect timing sends the ball flying for six",
+    ),
+    "perfect timing sends the ball flying for six",
+  );
+  assert.equal(
+    sharedRun(
+      "Perfect timing makes every shot a six",
+      "Perfect timing sends the ball",
+    ),
+    "",
+    "two shared words are fine",
+  );
+  assert.equal(
+    sharedRun("Offline Play", "Offline Play"),
+    "",
+    "short labels may repeat",
+  );
+});
+
 import { lookRule, lookScenes } from "./draft.mjs";
 
 test("the game look writes from footage only and opens on gameplay with the stakes", () => {
