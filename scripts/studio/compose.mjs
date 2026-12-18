@@ -523,6 +523,7 @@ export function topLevel(project, sb, brandName) {
     ...(project.music
       ? { music: { ...(base.music || {}), track: project.music } }
       : {}),
+    ...(project.pronounce ? { pronounce: project.pronounce } : {}),
   };
   return {
     title: `${brandName} — ${story.message || "launch"}`.slice(0, 120),

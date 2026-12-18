@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "refs"))
 from breakdown import analyze, run  # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts" / "qa"))
-from prosody import script_match  # noqa: E402
+from prosody import name_heard, script_match  # noqa: E402
 
 WHISPER_PY = ROOT / ".venv-whisper" / "Scripts" / "python.exe"
 SR = 22050
@@ -101,7 +101,9 @@ def transcribe(video: Path, out: Path) -> dict | None:
     return json.loads(tj.read_text(encoding="utf-8"))
 
 
-def speech_metrics(tr: dict, cuts: list[float], script_text: str | None) -> dict:
+def speech_metrics(
+    tr: dict, cuts: list[float], script_text: str | None, brand: str = ""
+) -> dict:
     words = tr["words"]
     if not words:
         return {"word_count": 0}
@@ -129,6 +131,9 @@ def speech_metrics(tr: dict, cuts: list[float], script_text: str | None) -> dict
         m["cuts_on_word_share"] = round(sum(on) / len(on), 2)
     if script_text:
         m["script_word_match"], m["script_missing"] = script_match(script_text, tr["text"])
+        heard, said = name_heard(brand, script_text, tr["text"]) if brand else (0, 0)
+        if said:
+            m["brand_heard_share"] = round(heard / said, 2)
     return m
 
 
@@ -223,6 +228,14 @@ def stem_metrics(stems: Path, words: list[dict] | None = None) -> dict:
 
 
 # ---------------------------------------------------------------- main
+def script_brand(script: Path | None) -> str:
+    """The product name the voice says (video.json brand.name), "" without one."""
+    if not script:
+        return ""
+    brand = json.loads(script.read_text(encoding="utf-8")).get("brand") or {}
+    return str(brand.get("name") or "") if isinstance(brand, dict) else ""
+
+
 def script_say(script: Path | None) -> str | None:
     if not script:
         return None
@@ -264,7 +277,7 @@ def main() -> None:
         tr = transcribe(a.video, a.out)
         words = tr["words"] if tr else []
         if tr:
-            speech = speech_metrics(tr, bd["cuts"], script_say(a.script))
+            speech = speech_metrics(tr, bd["cuts"], script_say(a.script), script_brand(a.script))
         sfx = sfx_vs_speech(sp, words)
         for k in ("beat_times", "onset_times", "rms_db_4hz", "rms_times_4hz"):
             audio.pop(k, None)
@@ -313,6 +326,8 @@ def main() -> None:
                 f"- cuts on a word (word -0.15..+0.40 s from cut): {s.get('cuts_on_word_share')}"]
         if "script_word_match" in s:
             rep.append(f"- script word match {s['script_word_match']} · missing: {s['script_missing'][:8]}")
+        if "brand_heard_share" in s:
+            rep.append(f"- product name heard (by sound) {s['brand_heard_share']}")
         rep.append("")
     st = metrics["stems"]
     if st:
