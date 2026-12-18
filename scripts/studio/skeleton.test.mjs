@@ -227,3 +227,28 @@ test("a moment's peak and end reach the video script for voice timing", () => {
   });
   assert.deepEqual(footageFields({ startAtSec: 3 }), { startAtSec: 3 });
 });
+
+import { footageFitProblems } from "./storyboard.mjs";
+
+test("the fit check leaves one-word result calls alone, and still checks other lines", () => {
+  const footage = [
+    { id: "M2", shows: "First SIX" },
+    { id: "M3", shows: "Winning SIX, match won" },
+  ];
+  const sims = { 1: { M2: 0.9, M3: 0.5 }, 2: { M2: 0.9, M3: 0.5 } };
+  const sb = {
+    scenes: [
+      {
+        id: 1,
+        scene: "phone-screen",
+        footage: "M3",
+        part: "call",
+        say: "Six.",
+      },
+      { id: 2, scene: "phone-screen", footage: "M3", say: "Another one." },
+    ],
+  };
+  const out = footageFitProblems(sb, footage, sims);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /^scene 2:/);
+});

@@ -555,6 +555,8 @@ const FIT_MARGIN = 0.04;
 export function footageFitProblems(sb, footage = [], sims = {}) {
   const out = [];
   for (const s of sb.scenes || []) {
+    // A result call ("Six.") is too short to match a clip; the skeleton chose its clip.
+    if (s.part === "call") continue;
     const row = sims[s.id];
     const own = row?.[s.footage];
     if (own === undefined) continue;
