@@ -852,6 +852,18 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (phone-screen) 'fullScreen' must be true or false.`,
           );
+        if (
+          scene.textAt !== undefined &&
+          !["top", "middle", "bottom"].includes(scene.textAt) &&
+          !(
+            typeof scene.textAt === "number" &&
+            scene.textAt >= 0 &&
+            scene.textAt <= 1
+          )
+        )
+          errors.push(
+            `${label} (phone-screen) 'textAt' must be top, middle, bottom or a number from 0 to 1.`,
+          );
         break;
       default:
         break;

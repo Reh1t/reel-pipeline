@@ -713,6 +713,7 @@ export function assemble(project, sb, brandName, examples) {
       (x) => x.id === String(sb.scenes[map[j]].footage || ""),
     );
     if (item) scene.src = footageSrc(project.slug, item);
+    if (item?.textAt !== undefined) scene.textAt = item.textAt;
     Object.assign(scene, footageSound(project));
   });
   return { script, map };
