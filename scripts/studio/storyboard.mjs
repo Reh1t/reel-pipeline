@@ -588,14 +588,25 @@ export function sessionProblems(sb, footage = [], look = "") {
         ]
       : [];
   });
-  const open = byId.get(String(shots[0]?.footage || ""))?.session;
+  const sessionOf = (s) => byId.get(String(s.footage)).session;
+  // A gameplay reel's match is the first one it shows, and it opens inside a match (the stakes), not on a menu.
+  const game = look === "game";
+  const start = game ? shots.findIndex(sessionOf) : 0;
+  const open = start >= 0 && shots[start] ? sessionOf(shots[start]) : undefined;
+  const opener =
+    game && open && start > 0
+      ? [
+          `scene ${shots[0].id}: a gameplay reel opens inside one match (its stakes), not on ${shots[0].footage}; open on a "${open}" item`,
+        ]
+      : [];
   if (!open) return order;
   const used = new Set(shots.map((s) => String(s.footage)));
   const left = footage.filter((f) => f.session === open && !used.has(f.id));
   return [
+    ...opener,
     ...order,
-    ...shots.slice(1).flatMap((s) => {
-      const other = byId.get(String(s.footage)).session;
+    ...shots.slice(start + 1).flatMap((s) => {
+      const other = sessionOf(s);
       if (!other || other === open) return [];
       // A gameplay reel's stakes belong to one match: another match's scoreboard contradicts them.
       if (look === "game")

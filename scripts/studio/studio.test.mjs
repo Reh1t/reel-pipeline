@@ -1967,3 +1967,21 @@ test("a footage moment starts its clip where the moment starts, with its text pl
   });
   assert.deepEqual(footageFields({ id: "F2" }), {});
 });
+
+test("a gameplay reel can't dodge the one-match rule by opening on a menu clip", () => {
+  const footage = [
+    { id: "F1", shows: "Pick your team" },
+    { id: "F3", shows: "A six", session: "match1" },
+    { id: "F7d", shows: "Winning six", session: "semi-final" },
+  ];
+  const sb = {
+    scenes: ["F1", "F3", "F7d"].map((f, i) => ({
+      id: i + 1,
+      scene: "phone-screen",
+      footage: f,
+    })),
+  };
+  const out = sessionProblems(sb, footage, "game");
+  assert.match(out[0], /^scene 1: .*opens inside one match/);
+  assert.match(out[1], /^scene 3: .*"match1".*"semi-final"/);
+});
