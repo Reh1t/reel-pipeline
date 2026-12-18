@@ -268,7 +268,7 @@ export function loadSources(slug) {
 
 /**
  * The project's own footage of the product (screen recordings, screenshots), listed in a JSON file
- * named by project.json "footage": { "items": [{ "id": "F1", "file": "out/…/home.png", "shows": "…" }] }.
+ * named by project.json "footage": { "items": [{ "id": "F1", "file": "out/…/home.png", "shows": "…", "session"?: "…" }] }.
  * The writer may only build product shots from these items; files are copied into public/ by compose.
  */
 export function loadFootage(slug) {
@@ -281,6 +281,8 @@ export function loadFootage(slug) {
       id: String(x.id),
       file: String(x.file),
       shows: String(x.shows),
+      // Items with the same session are one continuous recording (one match, one run).
+      ...(x.session ? { session: String(x.session) } : {}),
       abs: path.resolve(ROOT, x.file),
     }));
 }

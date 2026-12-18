@@ -1883,3 +1883,32 @@ test("game-look moments after the opener read in five words or fewer", () => {
     "other looks unchanged",
   );
 });
+
+import { sessionProblems } from "./storyboard.mjs";
+import { footageText } from "./draft.mjs";
+
+test("a story that opens on one match doesn't jump to another while that match has clips left", () => {
+  const footage = [
+    { id: "F1", shows: "Need 9 off 6", session: "final" },
+    { id: "F2", shows: "First ball, a dot", session: "final" },
+    { id: "F3", shows: "A six in another game", session: "group" },
+    { id: "F4", shows: "Menu" },
+  ];
+  const sb = {
+    scenes: [
+      { id: 1, scene: "phone-screen", footage: "F1" },
+      { id: 2, scene: "phone-screen", footage: "F3" },
+      { id: 3, scene: "phone-screen", footage: "F4" },
+    ],
+  };
+  const out = sessionProblems(sb, footage);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /^scene 2: .*"final".*F2/);
+  sb.scenes[1].footage = "F2";
+  assert.deepEqual(
+    sessionProblems(sb, footage),
+    [],
+    "same session, or no session, is fine",
+  );
+  assert.match(footageText(footage), /F1 \(session final\)/);
+});
