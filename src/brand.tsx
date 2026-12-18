@@ -5,7 +5,7 @@
  * product's artwork lives in tracked code.
  */
 import React, { createContext, useContext } from "react";
-import { staticFile } from "remotion";
+import { Img, staticFile } from "remotion";
 
 /** A mark drawn as round-capped strokes (no fill), e.g. a monoline logo. */
 export type BrandStrokeMark = {
@@ -68,6 +68,8 @@ export type Brand = {
   paper?: string;
   /** "wordmark": the logo already spells the name, so cards show it alone instead of mark + typed name. */
   logoKind?: "mark" | "wordmark";
+  /** "color": draw the logo file in its own colours (app icons, illustrations) instead of as a one-colour mask. */
+  logoStyle?: "mask" | "color";
 };
 
 /** The demo brand's name, used wherever a scene needs a product name and the script gives none. */
@@ -215,6 +217,21 @@ export const BrandMark: React.FC<{
     );
   }
   const w = Math.round(h * (brand.logoAspect ?? 1.18));
+  if (brand.logoStyle === "color" && brand.logo) {
+    // A picture logo needs more room than a flat mark to read: 1.6x the mark's height.
+    const ch = Math.round(h * 1.6);
+    return (
+      <Img
+        aria-label={`${brand.name ?? "brand"} mark`}
+        src={staticFile(brand.logo)}
+        style={{
+          width: Math.round(ch * (brand.logoAspect ?? 1)),
+          height: ch,
+          objectFit: "contain",
+        }}
+      />
+    );
+  }
   const url = `url("${staticFile(brand.logo ?? "")}")`;
   return (
     <div
