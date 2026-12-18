@@ -1,0 +1,83 @@
+{
+  "id": "episode",
+  "fits": "A build-in-public episode: where we were, the problem, the change, the result, what is next.",
+  "beats": [
+    {
+      "id": "then",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "type-sky",
+      "voice": {
+        "max_words": 12,
+        "lands": "during"
+      }
+    },
+    {
+      "id": "problem",
+      "needs": "moment",
+      "count": [0, 1],
+      "pick": "first",
+      "voice": {
+        "max_words": 12,
+        "lands": "during"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "change",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "strongest",
+      "voice": {
+        "max_words": 10,
+        "lands": "on-peak"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "result",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "stat",
+      "voice": {
+        "max_words": 12,
+        "lands": "during"
+      }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "voice": {
+        "max_words": 10,
+        "lands": "during",
+        "kind": "what is next (follow for it)"
+      },
+      "dur_sec": [1.2, 2.5],
+      "screen": {
+        "tagline_words": 6
+      }
+    }
+  ],
+  "rules": {
+    "one_session": false,
+    "chronological": true,
+    "numbers_from_evidence": false,
+    "first_frame": "any",
+    "end_cards": 1,
+    "length": [0.6, 1.15]
+  },
+  "voice_profile": "default",
+  "mix_profile": "default",
+  "qa": {
+    "end_card_max_sec": 2.5
+  }
+}

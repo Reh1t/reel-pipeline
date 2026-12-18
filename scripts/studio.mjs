@@ -51,7 +51,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
 
   node scripts/studio.mjs doctor                         is this machine ready?
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
-                                [--reference <video file | url>] [--name slug] [--look metaphor] [--story-format launch|moment] [--voice kokoro|chatterbox]
+                                [--reference <video file | url>] [--name slug] [--look metaphor] [--story-format launch|moment|tutorial|…] (formats/README.md) [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
                                 [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and length (narration within 60-115 % of N)

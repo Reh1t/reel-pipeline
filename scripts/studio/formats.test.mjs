@@ -30,7 +30,7 @@ test("a format with an unknown beat need is invalid", () => {
 });
 
 test("unknown format names the known ones", () => {
-  assert.throws(() => loadFormat("nope"), /known: launch, moment/);
+  assert.throws(() => loadFormat("nope"), /known: .*launch, moment/);
 });
 
 test("the game look maps to the moment format", () => {
@@ -78,4 +78,24 @@ test("the video script names its story format (QA adds the format's targets)", (
     topLevel({ slug: "lumic-x-test" }, sb, "Lumic").storyFormat,
     undefined,
   );
+});
+
+import { buildSkeleton } from "./skeleton.mjs";
+
+test("every format can be built from one ordinary recording", () => {
+  // Six moments of one Lumic session, as the moments finder writes them.
+  const ev = [1, 2, 3, 4, 5, 6].map((k) => ({
+    id: `M${k}`,
+    kind: "moment",
+    file: "lumic.mp4",
+    session: "s1",
+    at: k * 4,
+    peak_strength: k === 4 ? 0.9 : 0.5,
+    shows: `moment ${k}`,
+  }));
+  for (const { id } of listFormats()) {
+    const sk = buildSkeleton(loadFormat(id), ev, { seconds: 30 });
+    assert.deepEqual(sk.missing, [], `${id} can't be built: ${sk.missing}`);
+    if (id !== "launch") assert.ok(sk.scenes.length >= 3, id);
+  }
 });

@@ -1,0 +1,73 @@
+{
+  "id": "top-n",
+  "fits": "A countdown of the best moments or features, the strongest last.",
+  "beats": [
+    {
+      "id": "hook",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "type-sky",
+      "voice": {
+        "max_words": 8,
+        "lands": "during"
+      }
+    },
+    {
+      "id": "item",
+      "needs": "moment",
+      "count": [3, 5],
+      "pick": "in-order",
+      "voice": {
+        "max_words": 8,
+        "lands": "during"
+      },
+      "screen": {
+        "headline_words": 4
+      }
+    },
+    {
+      "id": "best",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "strongest",
+      "voice": {
+        "max_words": 8,
+        "lands": "on-peak"
+      },
+      "screen": {
+        "headline_words": 4
+      }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "voice": {
+        "max_words": 10,
+        "lands": "during",
+        "kind": "which one is yours (comment)"
+      },
+      "dur_sec": [1.2, 2.5],
+      "screen": {
+        "tagline_words": 6
+      }
+    }
+  ],
+  "rules": {
+    "one_session": false,
+    "chronological": false,
+    "numbers_from_evidence": false,
+    "first_frame": "any",
+    "end_cards": 1,
+    "length": [0.6, 1.15]
+  },
+  "voice_profile": "default",
+  "mix_profile": "default",
+  "qa": {
+    "evidence_share": 0.65,
+    "end_card_max_sec": 2.5
+  }
+}
