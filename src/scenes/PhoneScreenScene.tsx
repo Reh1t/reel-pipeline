@@ -92,6 +92,29 @@ const FullScreen: React.FC<{
       ? []
       : (scene.headline ?? "").split(/\s+/).filter(Boolean);
   const headSize = vertical ? 88 : Math.round(height * 0.075);
+  // Where the headline sits: clear of the recording's own HUD (scoreboard, buttons).
+  const at = scene.textAt ?? "top";
+  const pad = vertical ? "150px 70px 120px" : "60px 80px 90px";
+  const centre = at === "middle" ? 0.5 : typeof at === "number" ? at : null;
+  const place: React.CSSProperties =
+    centre !== null
+      ? {
+          top: `${centre * 100}%`,
+          transform: "translateY(-50%)",
+          padding: vertical ? "40px 70px" : "24px 80px",
+          background: "rgba(0,0,0,0.42)",
+        }
+      : at === "bottom"
+        ? {
+            bottom: 0,
+            padding: pad.split(" ").reverse().join(" "),
+            background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.62))",
+          }
+        : {
+            top: 0,
+            padding: pad,
+            background: "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0))",
+          };
   const screen = (
     <Screen
       src={scene.src}
@@ -148,9 +171,7 @@ const FullScreen: React.FC<{
             position: "absolute",
             left: 0,
             right: 0,
-            top: 0,
-            padding: vertical ? "150px 70px 120px" : "60px 80px 90px",
-            background: "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0))",
+            ...place,
             textAlign: "center",
             fontFamily: DISPLAY_FONT,
             fontWeight: 800,

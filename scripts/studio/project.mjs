@@ -283,6 +283,11 @@ export function loadFootage(slug) {
       shows: String(x.shows),
       // Items with the same session are one continuous recording (one match, one run).
       ...(x.session ? { session: String(x.session) } : {}),
+      // Where full-screen text goes, clear of the recording's HUD: "top" | "middle" | "bottom" | 0..1.
+      ...(["top", "middle", "bottom"].includes(x.textAt) ||
+      (typeof x.textAt === "number" && x.textAt >= 0 && x.textAt <= 1)
+        ? { textAt: x.textAt }
+        : {}),
       abs: path.resolve(ROOT, x.file),
     }));
 }
