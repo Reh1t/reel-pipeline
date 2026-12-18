@@ -160,7 +160,7 @@ export function formatText({ format, seconds } = {}) {
       ? `- format ${format}${format === "9:16" ? " (vertical, for phones)" : ""}`
       : "",
     seconds
-      ? `- total length at most ${seconds} s: about ${Math.round(seconds * 2.2)} spoken words in all, fewer scenes rather than rushed lines`
+      ? `- total length about ${seconds} s (never over by more than 15 %): about ${Math.round(seconds * 2.2)} spoken words in all; fill it with more scenes, not longer or rushed lines`
       : "",
   ]
     .filter(Boolean)

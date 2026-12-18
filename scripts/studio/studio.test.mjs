@@ -1700,7 +1700,7 @@ test("a storyboard longer than the user's length is a problem the fix pass sees"
   const sb = { scenes: [1, 2, 3, 4].map((id) => ({ id, say: line })) };
   const [p] = formatProblems(sb, { seconds: 10 });
   assert.match(p, /about \d+ s.*at most 10 s/);
-  assert.deepEqual(formatProblems(sb, { seconds: 60 }), []);
+  assert.deepEqual(formatProblems(sb, { seconds: 20 }), [], "18 s fits 20 s");
   assert.deepEqual(formatProblems(sb, {}), [], "no length asked, no problem");
 });
 
@@ -1836,5 +1836,50 @@ test("a store listing's research screenshot never feeds the brand palette", () =
   assert.deepEqual(
     projectHero(dir, "https://play.google.com/store/apps/details?id=x"),
     [],
+  );
+});
+
+test("a storyboard far shorter than the user's length is sent back too", () => {
+  const sb = {
+    scenes: [{ id: 1, say: "Last over. Nine needed off six balls." }],
+  };
+  const [p] = formatProblems(sb, { seconds: 20 });
+  assert.match(p, /about \d+ s.*about 20 s/);
+});
+
+import { gameScreenProblems } from "./compose.mjs";
+
+test("game-look moments after the opener read in five words or fewer", () => {
+  const sb = {
+    scenes: [
+      {
+        id: 1,
+        scene: "phone-screen",
+        screen: { headline: "Nine needed off six balls, last over" },
+      },
+      {
+        id: 2,
+        scene: "phone-screen",
+        screen: { headline: "Smash it into the crowd for a six." },
+      },
+      { id: 3, scene: "phone-screen", screen: { headline: "SIX!" } },
+      {
+        id: 4,
+        scene: "end-card",
+        screen: {
+          name: "Lumic",
+          tagline: "Play it free, offline, anywhere you go",
+        },
+      },
+    ],
+  };
+  const out = gameScreenProblems(sb, "game");
+  assert.equal(out[0].length, 0, "the opener states the stakes");
+  assert.match(out[1][0], /8 words.*at most 5/);
+  assert.deepEqual([out[2], out[3]], [[], []]);
+  assert.deepEqual(
+    gameScreenProblems(sb, "metaphor").flat(),
+    [],
+    "other looks unchanged",
   );
 });

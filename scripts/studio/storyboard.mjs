@@ -527,15 +527,19 @@ export function applyFormat(sb, { format, seconds } = {}) {
   };
 }
 
-/** A storyboard whose narration runs past the user's length (15 % slack) needs cutting. */
+/** The narration should land near the user's length: at most 15 % over, at least 60 % (the end card adds a hold). */
 export function formatProblems(sb, { seconds } = {}) {
   if (!seconds) return [];
   const est = narrationSec(sb);
-  return est > seconds * 1.15
-    ? [
-        `the narration runs about ${est} s but the user asked for at most ${seconds} s: cut words or scenes`,
-      ]
-    : [];
+  if (est > seconds * 1.15)
+    return [
+      `the narration runs about ${est} s but the user asked for at most ${seconds} s: cut words or scenes`,
+    ];
+  if (est < seconds * 0.6)
+    return [
+      `the narration runs about ${est} s but the user asked for about ${seconds} s: add a scene on another FOOTAGE moment, or say more about what is on screen`,
+    ];
+  return [];
 }
 
 /** How far below the best-fitting clip a scene's own clip may score before its line is sent back. */

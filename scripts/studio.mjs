@@ -53,7 +53,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                 [--reference <video file | url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
-                                [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and its longest length
+                                [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and length (narration within 60-115 % of N)
                                 [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
                                 [--footage-volume 0..1]   play the footage's own sound (games), ducked under the voice
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
