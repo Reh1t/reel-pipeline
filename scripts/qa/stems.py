@@ -11,6 +11,7 @@ import argparse
 import copy
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -26,9 +27,24 @@ def variant(script: dict, voice: bool, sfx: bool, music: bool) -> dict:
     for sc in s.get("scenes", []):
         if not sfx:
             sc["sfx"] = False
+            sc.pop("volume", None)  # footage's own sound (game audio) counts as SFX, not voice or music
         if not voice:
             sc.pop("audio", None)  # audioDuration stays, so timing and music ducking are unchanged
     return s
+
+
+def check() -> None:
+    """Self-check: python scripts/qa/stems.py --check"""
+    script = {"music": {"track": "m.wav"}, "scenes": [
+        {"type": "phone-screen", "audio": "a.wav", "volume": 0.6},
+        {"type": "end-card", "audio": "b.wav"}]}
+    sfx = variant(script, False, True, False)
+    assert sfx["scenes"][0]["volume"] == 0.6, "footage sound belongs with the SFX"
+    for name, flags in {"voice": (True, False, False), "music": (False, False, True)}.items():
+        s = variant(script, *flags)
+        assert s["scenes"][0].get("volume", 0) == 0, f"footage sound leaks into the {name} stem"
+    assert script["scenes"][0]["volume"] == 0.6, "input unchanged"
+    print("stems: ok")
 
 
 def main() -> None:
@@ -58,4 +74,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    check() if sys.argv[1:] == ["--check"] else main()

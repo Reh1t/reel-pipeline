@@ -72,7 +72,7 @@ jobs:
           done
 
       - name: Voice take scoring self-checks
-        run: python scripts/motion/vo_takes.py --check && python scripts/qa/prosody.py --check && python pipeline/pronounce.py --check
+        run: python scripts/motion/vo_takes.py --check && python scripts/qa/prosody.py --check && python pipeline/pronounce.py --check && python scripts/qa/stems.py --check
 
   studio-api:
     name: studio_api (ruff, mypy --strict, pytest)
