@@ -48,7 +48,7 @@
     "numbers_from_evidence": true,
     "first_frame": "evidence",
     "end_cards": 1,
-    "length": [0.9, 1.15]
+    "length": [0.5, 1.0]
   },
   "voice_profile": "commentator",
   "mix_profile": "evidence-first",

@@ -2123,9 +2123,10 @@ test("a project without a format keeps today's checks", () => {
 });
 
 test("length range comes from the format", () => {
-  // 16 s of narration (40 words at 2.5 words/s) against a 20 s ask: fine for launch (floor 12 s), short for moment (18 s).
-  const say = Array(40).fill("word").join(" ");
+  // 22 s of narration (55 words at 2.5 words/s) against a 20 s ask: fine for launch (up to 115 %),
+  // too long for moment (voice at most 100 %, so the gameplay breathes).
+  const say = Array(55).fill("word").join(" ");
   const sb = { scenes: [{ id: 1, say }] };
   assert.deepEqual(formatProblems(sb, { seconds: 20 }, LAUNCH), []);
-  assert.equal(formatProblems(sb, { seconds: 20 }, MOMENT).length, 1);
+  assert.match(formatProblems(sb, { seconds: 20 }, MOMENT)[0], /at most 20 s/);
 });
