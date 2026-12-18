@@ -460,6 +460,7 @@ export function brandKit(name) {
           ? { paper: kit.colors.background.hex }
           : {}),
         ...(kit.logoKind === "wordmark" ? { logoKind: "wordmark" } : {}),
+        ...(kit.logoStyle === "color" ? { logoStyle: "color" } : {}),
       };
     }
     const rel = `brands/${key}/logo-mark.svg`;

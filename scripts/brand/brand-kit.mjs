@@ -10,6 +10,7 @@
  * Overrides (win over anything found): --logo <svg|png>, --colors "#accent,#ink,#background",
  * --font "Heading Font[,Body Font]", --images <screens...> (app screens, screenshots),
  * --wordmark (the logo spells the product's name: cards show it alone).
+ * --full-color (draw the logo in its own colours, e.g. an app icon; default is a one-colour mask).
  *
  * Writes brand.json, logo.svg or logo.png, and review.png: look at review.png before using the kit.
  * Only the product's own site is contacted (same domain and its subdomains). Use it for products you
@@ -427,6 +428,23 @@ export function pickColors({
   };
 }
 
+const STORE_HOSTS = new Set(["play.google.com", "apps.apple.com"]);
+
+/** An app-store listing: its styles, fonts and logos are the store's, never the product's. */
+export function isStorePage(url) {
+  try {
+    return STORE_HOSTS.has(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** The project's research screenshot of the product page, unless that page is a store listing (the store's colours). */
+export function projectHero(dir, url) {
+  const hero = path.join(dir, "research", "p1", "hero.png");
+  return !isStorePage(url) && fs.existsSync(hero) ? [hero] : [];
+}
+
 /** Build the kit. Returns the brand.json object (also written to public/brands/<key>/brand.json). */
 export async function makeBrandKit({
   name,
@@ -438,6 +456,7 @@ export async function makeBrandKit({
   images = [],
   outDir = "",
   wordmark = false,
+  fullColor = false,
 }) {
   if (!name) throw new Error("--name is required (or --project <slug>)");
   const key = brandKey(name);
@@ -447,6 +466,13 @@ export async function makeBrandKit({
   let html = dom;
   // The site research is working material: out/, never public/ (which the renderer serves).
   const siteDir = path.join(ROOT, "out", "brands", key);
+  if (isStorePage(url)) {
+    notes.push(
+      "the product URL is an app-store listing: its colours, fonts and logo are the store's, so none are taken from it. Give --logo and --colors, or the product's own website.",
+    );
+    url = "";
+    html = "";
+  }
   if (url && !html) {
     const r = await researchPage(url, {
       label: `${name} brand`,
@@ -527,6 +553,8 @@ export async function makeBrandKit({
     logoAspect: mark?.aspect ?? null,
     // The logo already spells the name (a wordmark), so cards show it alone, without the typed name.
     ...(wordmark && mark ? { logoKind: "wordmark" } : {}),
+    // A full-colour logo (an app icon, an illustration) is drawn as it is, not as a one-colour mask.
+    ...(fullColor && mark ? { logoStyle: "color" } : {}),
     colors: picked,
     fonts: {
       heading: { name: heading || "(none found)", use: closestFont(heading) },
@@ -623,8 +651,7 @@ if (
     url = url || p.product?.url || "";
     const domFile = path.join(dir, "research", "p1", "dom.html");
     if (fs.existsSync(domFile)) dom = fs.readFileSync(domFile, "utf8");
-    const hero = path.join(dir, "research", "p1", "hero.png");
-    if (fs.existsSync(hero)) opts.images.unshift(hero);
+    opts.images.unshift(...projectHero(dir, url));
   }
   if (!name) {
     console.log(
@@ -653,6 +680,7 @@ if (
       fonts: split(opts.font),
       images: opts.images,
       wordmark: Boolean(opts.wordmark),
+      fullColor: Boolean(opts["full-color"]),
     });
     const dir = path.join("public", "brands", kit.key);
     console.log(`Brand kit for ${kit.name} -> ${dir}`);

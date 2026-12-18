@@ -61,7 +61,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs pronounce <slug> "Word=Loo mick" …  how the voice says names it gets wrong ("Word=/phonemes/" for Kokoro)
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4318/review/<slug>/)
   node scripts/studio.mjs status   <slug>                where the project is
-  node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …]
+  node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …] [--full-color]
                                                          the product's logo, colours, fonts (check review.png)
   node scripts/studio.mjs draft    <slug> [--revise]     (re)write the storyboard with the local model
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content

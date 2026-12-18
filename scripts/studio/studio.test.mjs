@@ -1796,3 +1796,33 @@ test("the game look writes from footage only and opens on gameplay with the stak
     "other looks keep their catalog family",
   );
 });
+
+import { isStorePage } from "../brand/brand-kit.mjs";
+
+test("an app-store listing is the store's page, not the product's brand", () => {
+  assert.equal(
+    isStorePage(
+      "https://play.google.com/store/apps/details?id=com.example.app",
+    ),
+    true,
+  );
+  assert.equal(
+    isStorePage("https://apps.apple.com/us/app/example/id123"),
+    true,
+  );
+  assert.equal(isStorePage("https://example.com"), false);
+  assert.equal(isStorePage(""), false);
+});
+
+import { projectHero } from "../brand/brand-kit.mjs";
+
+test("a store listing's research screenshot never feeds the brand palette", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hero-"));
+  fs.mkdirSync(path.join(dir, "research", "p1"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "research", "p1", "hero.png"), "");
+  assert.equal(projectHero(dir, "https://example.com").length, 1);
+  assert.deepEqual(
+    projectHero(dir, "https://play.google.com/store/apps/details?id=x"),
+    [],
+  );
+});
