@@ -748,6 +748,7 @@ export function assemble(project, sb, brandName, examples) {
     );
     if (item) scene.src = footageSrc(project.slug, item);
     if (item) Object.assign(scene, footageFields(item));
+    if (sb.scenes[map[j]].part === "follow") scene.continues = true;
     Object.assign(scene, footageSound(project));
   });
   return { script, map };

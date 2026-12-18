@@ -864,6 +864,13 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (phone-screen) 'textAt' must be top, middle, bottom or a number from 0 to 1.`,
           );
+        if (
+          scene.continues !== undefined &&
+          typeof scene.continues !== "boolean"
+        )
+          errors.push(
+            `${label} (phone-screen) 'continues' must be true or false.`,
+          );
         break;
       default:
         break;

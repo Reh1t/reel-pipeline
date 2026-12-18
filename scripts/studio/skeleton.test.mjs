@@ -102,3 +102,22 @@ test("the slot text tells the writer what each slot holds", () => {
   assert.match(t, /do not add, remove or reorder/);
   assert.match(t, /M3.*1–2 word result call/);
 });
+
+import { footageProblems } from "./storyboard.mjs";
+
+test("a result's follow-up may stay on its call's clip; other repeats are still caught", () => {
+  const footage = [{ id: "M3", shows: "Winning SIX" }];
+  const sb = (part) => ({
+    scenes: [
+      { id: 1, scene: "phone-screen", footage: "M3", part: "call" },
+      {
+        id: 2,
+        scene: "phone-screen",
+        footage: "M3",
+        ...(part ? { part } : {}),
+      },
+    ],
+  });
+  assert.deepEqual(footageProblems(sb("follow"), footage), []);
+  assert.match(footageProblems(sb(), footage)[0], /already shown in scene 1/);
+});

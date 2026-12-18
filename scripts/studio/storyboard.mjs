@@ -434,7 +434,8 @@ export function footageProblems(sb, footage = []) {
         ];
       const out = [];
       const id = String(s.footage);
-      if (used.has(id))
+      // A result's follow-up plays on in the clip its call scene showed (see skeleton.mjs).
+      if (used.has(id) && s.part !== "follow")
         out.push(
           `${tag}: footage ${id} is already shown in scene ${used.get(id)}; pick another FOOTAGE item or a text scene`,
         );
