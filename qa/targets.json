@@ -22,6 +22,7 @@
 
     {"id": "voice_starts_fast", "path": "speech.first_word_t", "op": "<=", "value": 0.8, "severity": "should", "why": "references speak or type the hook within the first second"},
     {"id": "script_fully_spoken", "path": "speech.script_word_match", "op": ">=", "value": 0.9, "severity": "must", "why": "every scripted word is said clearly (TTS dropped or garbled words)"},
+    {"id": "product_name_heard", "path": "speech.brand_heard_share", "op": ">=", "value": 1.0, "severity": "should", "why": "every time the voice says the product name, it sounds like the name (compared by sound: Whisper spells new names by ear)"},
     {"id": "speaking_rate", "path": "speech.wpm", "op": "between", "value": [130, 200], "severity": "should", "why": "draft range; calibrate from references"},
     {"id": "no_dead_air", "path": "speech.longest_pause", "op": "<=", "value": 1.0, "severity": "should", "why": "pauses longer than ~1 s feel like a stall unless a visual beat fills them"},
     {"id": "cuts_on_words", "path": "speech.cuts_on_word_share", "op": ">=", "value": 0.5, "severity": "should", "why": "references cut on a spoken word; draft value, calibrate from references"}

@@ -752,6 +752,8 @@ export type ResolvedVideoScript = {
   tts?: TtsBackendPreset;
   /** Default takes per line for qwen3; the best-scoring take is kept (see voice.py). */
   voiceTakes?: number;
+  /** How the voice says names it gets wrong: { "Lumic": "Loo mick" } or Kokoro phonemes "/…/" (pipeline/pronounce.py). */
+  pronounce?: Record<string, string>;
   /** Seconds the voice waits after an audible transition (0/absent = gold behaviour). */
   voiceLeadSec?: number;
   /** "under-voice" ducks every SFX under speech; absent/"legacy" = gold behaviour. */

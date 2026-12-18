@@ -24,6 +24,7 @@ import soundfile as sf
 import torch
 
 from clips import prepare_scenes_clips
+from pronounce import tts_text
 from sfx import ensure_music_pack, ensure_sfx_pack
 from voice_align import align_scenes_words
 from voice_engines import (
@@ -404,6 +405,8 @@ def main(argv: list[str] | None = None) -> int:
         say_text = str(scene.get("say", "")).strip()
         if not say_text:
             raise ValueError(f"Scene {idx} is missing a non-empty 'say' field.")
+        # What the engine reads (pronunciations applied); the key follows it, so unchanged lines keep their cache.
+        tts_say = tts_text(say_text, root_data.get("pronounce"), tts_backend)
 
         emotion = str(scene.get("emotion", default_emotion)).strip() or DEFAULT_EMOTION
         if emotion not in EMOTION_PROFILES:
@@ -428,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
             prepared_wav = None
             prompt_label = f"{speaker} (Kokoro-82M)"
             cache_key = compute_scene_cache_key(
-                say_text,
+                tts_say,
                 tts_backend,
                 emotion,
                 f"kokoro-v1:{speaker}",
@@ -452,7 +455,7 @@ def main(argv: list[str] | None = None) -> int:
                       "seed": TAKE_SEED_BASE, "pick": TAKE_PICK_VERSION}
             )
             cache_key = compute_scene_cache_key(
-                say_text,
+                tts_say,
                 tts_backend,
                 emotion,
                 f"{args.qwen_model}:{speaker}",
@@ -480,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
                 # heard at 0.5, 83/90 at 0.8), so keep its delivery expressive but clear.
                 params = {**params, "exaggeration": min(float(params["exaggeration"]), 0.6)}
             cache_key = compute_scene_cache_key(
-                say_text,
+                tts_say,
                 tts_backend,
                 emotion,
                 ref_hash,
@@ -508,6 +511,7 @@ def main(argv: list[str] | None = None) -> int:
                 "idx": idx,
                 "scene": scene,
                 "say": say_text,
+                "tts_say": tts_say,
                 "emotion": emotion,
                 "speaker": speaker,
                 "speed": speed,

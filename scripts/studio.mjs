@@ -58,6 +58,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                 [--footage-volume 0..1]   play the footage's own sound (games), ducked under the voice
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
   node scripts/studio.mjs avoid    <slug> "phrase" …     phrases the product must never say (checked in voice + on-screen text)
+  node scripts/studio.mjs pronounce <slug> "Word=Loo mick" …  how the voice says names it gets wrong ("Word=/phonemes/" for Kokoro)
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4318/review/<slug>/)
   node scripts/studio.mjs status   <slug>                where the project is
   node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink"] [--font Name] [--images …]
@@ -345,6 +346,32 @@ async function main() {
         });
       console.log(
         `Never say (${slug}): ${(phrases.length ? phrases : p.avoid || []).map((x) => JSON.stringify(x)).join(", ") || "(none)"}`,
+      );
+      return;
+    }
+    case "pronounce": {
+      // How the voice says names it gets wrong: node scripts/studio.mjs pronounce <slug> "Lumic=Loo mick" ["Word=/kokoro phonemes/"]
+      const slug = need(slugArg, "<slug>");
+      const p = loadProject(slug);
+      const pairs = args._.slice(2).map(String);
+      const pronounce = { ...(p.pronounce || {}) };
+      for (const pair of pairs) {
+        const [word, how] = pair.split("=").map((s) => s.trim());
+        if (!word || !how)
+          throw new Error(`Write each as Word=how it sounds (got ${pair})`);
+        pronounce[word] = how;
+      }
+      if (pairs.length)
+        writeJSON(path.join(projectDir(slug), "project.json"), {
+          ...p,
+          pronounce,
+        });
+      console.log(
+        `Pronounce (${slug}): ${
+          Object.entries(pronounce)
+            .map(([w, h]) => `${w} = ${h}`)
+            .join(", ") || "(none)"
+        }`,
       );
       return;
     }

@@ -148,7 +148,7 @@ def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: 
                     )
                 active_cond_state = cond_key
 
-            chunks = split_speech_chunks(item["say"])
+            chunks = split_speech_chunks(item.get("tts_say") or item["say"])
             print(
                 f"[{idx}/{total_count}] Synthesizing {item['filename']} "
                 f"(chatterbox:{item['emotion']}, {len(chunks)} chunk(s)): {item['say']!r}"
@@ -204,7 +204,7 @@ def _synthesize_with_qwen3(
                 )
 
             instruct = item["instruct"]
-            chunks = split_speech_chunks(item["say"])
+            chunks = split_speech_chunks(item.get("tts_say") or item["say"])
             print(
                 f"[{idx}/{total_count}] Synthesizing {item['filename']} "
                 f"(qwen3:{speaker}, {len(chunks)} chunk(s)): {item['say']!r}"
@@ -333,7 +333,7 @@ def _synthesize_with_kokoro(dirty_items: list[dict[str, Any]], total_count: int)
             idx = item["idx"]
             voice = str(item["speaker"]).strip() or DEFAULT_KOKORO_VOICE
             speed = float(item["speed"])
-            chunks = split_speech_chunks(item["say"])
+            chunks = split_speech_chunks(item.get("tts_say") or item["say"])
             print(
                 f"[{idx}/{total_count}] Synthesizing {item['filename']} "
                 f"(kokoro:{voice}, speed={speed:.2f}, {len(chunks)} chunk(s)): {item['say']!r}"

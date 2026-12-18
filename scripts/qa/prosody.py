@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import difflib
 import re
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,25 @@ def norm(word: str) -> str:
 
 def norm_words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9']+", text.lower().replace("’", "'"))
+
+
+def _sound(word: str) -> str:
+    """A rough sound key: Whisper spells a new name by ear ("Lumic" -> "Lumik"), so compare sounds."""
+    w = word.lower()
+    for a, b in (("ck", "k"), ("ph", "f"), ("q", "k"), ("x", "ks"), ("z", "s")):
+        w = w.replace(a, b)
+    w = re.sub(r"c(?=[aou]|$|[^eiy])", "k", w)
+    w = re.sub(r"c(?=[eiy])", "s", w)
+    return re.sub(r"(.)\1+", r"\1", w)
+
+
+def name_heard(name: str, script_text: str, heard_text: str) -> tuple[int, int]:
+    """(times the name was heard, times the script says it), by sound. Two heard words may form it ("loo mick")."""
+    key = _sound("".join(norm_words(name)))
+    said = sum(1 for w in norm_words(script_text) if _sound(w) == key)
+    hyp = [_sound(w) for w in norm_words(heard_text)]
+    heard = sum(1 for w in hyp if w == key) + sum(1 for a, b in pairwise(hyp) if a + b == key)
+    return min(heard, said), said
 
 
 def script_match(script_text: str, heard_text: str) -> tuple[float, list[str]]:
@@ -119,6 +139,11 @@ def _check() -> None:
     assert pick_best(takes) == 1, "a wrong word must lose to any take with every word right"
     assert pick_best(takes[:1] + takes[2:]) == 1
     assert pick_best([{"match": 1.0, "stress": 0.5, "clarity": 0.7}, {"match": 1.0, "stress": 0.5, "clarity": 0.9}]) == 1
+    script = "Play Lumic now. Lumic is free."
+    assert name_heard("Lumic", script, "Play Lumik now. Lumik is free.") == (2, 2), "Whisper's spelling"
+    assert name_heard("Lumic", script, "Play lu mick now. Lumic is free.") == (2, 2), "split in two"
+    assert name_heard("Lumic", script, "Play Lumen now. Lumik is free.") == (1, 2), "another word"
+    assert name_heard("Lumic", "No name here.", "No name here.") == (0, 0)
     print("prosody self-check ok")
 
 
