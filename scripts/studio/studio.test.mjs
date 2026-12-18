@@ -2067,3 +2067,29 @@ test("the preview bundle is rebuilt when footage is copied in with an old timest
   assert.notEqual(treeStamp([dir]), before);
   assert.equal(treeStamp([dir]), treeStamp([dir]), "same tree, same stamp");
 });
+
+import { sceneResearch } from "./compose.mjs";
+
+test("a number the scene's own footage shows is a fact for that scene, not for others", () => {
+  const footage = [
+    { id: "F7a", shows: "Last over: chasing 166, need 9 off 6" },
+    { id: "F7b", shows: "SIX, now need 3 off 5" },
+  ];
+  const screen = { type: "phone-screen", headline: "Chasing 166" };
+  const own = sceneResearch(
+    "Lumic is a cricket game.",
+    { scene: "phone-screen", footage: "F7a" },
+    footage,
+  );
+  assert.deepEqual(factProblems(screen, {}, own), []);
+  const other = sceneResearch(
+    "Lumic is a cricket game.",
+    { scene: "phone-screen", footage: "F7b" },
+    footage,
+  );
+  assert.match(
+    factProblems(screen, {}, other)[0],
+    /"166".*not in the research/,
+  );
+  assert.equal(sceneResearch("R", { scene: "end-card" }, footage), "R");
+});

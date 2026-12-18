@@ -280,6 +280,15 @@ export function cleanText(v) {
   return v;
 }
 
+/** The facts a scene may show: the research, plus what its own footage item shows (the clip is the proof). */
+export function sceneResearch(research, s, footage = []) {
+  const item =
+    s.scene === "phone-screen"
+      ? footage.find((f) => f.id === String(s.footage || ""))
+      : null;
+  return item ? `${research}\n${item.shows}` : research;
+}
+
 /**
  * Fact checks the schema can't do: on-screen text copied from the example (another product's
  * content), numbers that aren't in the research, and shell commands that aren't in the research.
@@ -933,7 +942,13 @@ export function checkRenderable(
           perScene[i].push(
             e.replace(/^scenes\[\d+\]\s*(\([^)]*\))?:?\s*/, "") || e,
           );
-      perScene[i].push(...factProblems(scene, examples[scene.type], research));
+      perScene[i].push(
+        ...factProblems(
+          scene,
+          examples[scene.type],
+          sceneResearch(research, sb.scenes[i], loadFootage(slug)),
+        ),
+      );
     });
     const global = v.errors.filter((e) => !e.startsWith("scenes["));
     if (global.length) perScene[0]?.push(...global.map((e) => `script: ${e}`));
