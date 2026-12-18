@@ -571,21 +571,53 @@ export function footageFitProblems(sb, footage = [], sims = {}) {
  * A story that opens on one session (one match, one run) stays in it while that session has clips left:
  * jumping to another match's result breaks the stakes the opener set.
  */
-export function sessionProblems(sb, footage = []) {
+export function sessionProblems(sb, footage = [], look = "") {
   const byId = new Map(footage.map((f) => [f.id, f]));
   const shots = (sb.scenes || []).filter(
     (s) => s.scene === "phone-screen" && byId.has(String(s.footage || "")),
   );
-  const open = byId.get(String(shots[0]?.footage || ""))?.session;
-  if (!open) return [];
-  const used = new Set(shots.map((s) => String(s.footage)));
-  const left = footage.filter((f) => f.session === open && !used.has(f.id));
-  return shots.slice(1).flatMap((s) => {
-    const other = byId.get(String(s.footage)).session;
-    return other && other !== open && left.length
+  // Moments of one recording (same file) must keep the order they happened in.
+  const order = shots.slice(1).flatMap((s, k) => {
+    const a = byId.get(String(shots[k].footage));
+    const b = byId.get(String(s.footage));
+    return a.file &&
+      a.file === b.file &&
+      (b.startAtSec ?? 0) < (a.startAtSec ?? 0)
       ? [
-          `scene ${s.id}: the story opened in session "${open}" but this clip is from "${other}"; use ${left.map((f) => f.id).join(" or ")} from "${open}"`,
+          `scene ${s.id}: ${b.id} happens before ${a.id} in the same recording; show the moments in the order they happened`,
         ]
       : [];
   });
+  const sessionOf = (s) => byId.get(String(s.footage)).session;
+  // A gameplay reel's match is the first one it shows, and it opens inside a match (the stakes), not on a menu.
+  const game = look === "game";
+  const start = game ? shots.findIndex(sessionOf) : 0;
+  const open = start >= 0 && shots[start] ? sessionOf(shots[start]) : undefined;
+  const opener =
+    game && open && start > 0
+      ? [
+          `scene ${shots[0].id}: a gameplay reel opens inside one match (its stakes), not on ${shots[0].footage}; open on a "${open}" item`,
+        ]
+      : [];
+  if (!open) return order;
+  const used = new Set(shots.map((s) => String(s.footage)));
+  const left = footage.filter((f) => f.session === open && !used.has(f.id));
+  return [
+    ...opener,
+    ...order,
+    ...shots.slice(start + 1).flatMap((s) => {
+      const other = sessionOf(s);
+      if (!other || other === open) return [];
+      // A gameplay reel's stakes belong to one match: another match's scoreboard contradicts them.
+      if (look === "game")
+        return [
+          `scene ${s.id}: the story opened in session "${open}" but this clip is from "${other}" (another match, another score). Use only "${open}" items${left.length ? ` (${left.map((f) => f.id).join(", ")})` : ""}, or drop the scene`,
+        ];
+      return left.length
+        ? [
+            `scene ${s.id}: the story opened in session "${open}" but this clip is from "${other}"; use ${left.map((f) => f.id).join(" or ")} from "${open}"`,
+          ]
+        : [];
+    }),
+  ];
 }
