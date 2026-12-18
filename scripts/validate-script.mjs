@@ -260,6 +260,14 @@ function validateScriptFile(filePath) {
   if (data.voiceTakes !== undefined && !validTakes(data.voiceTakes)) {
     errors.push("'voiceTakes' must be an integer from 1 to 12.");
   }
+  if (
+    data.storyFormat !== undefined &&
+    !(
+      typeof data.storyFormat === "string" &&
+      /^[a-z0-9-]+$/.test(data.storyFormat)
+    )
+  )
+    errors.push("'storyFormat' must be a format id (formats/<id>.json).");
 
   data.scenes.forEach((scene, index) => {
     const label = `scenes[${index}]`;

@@ -67,3 +67,15 @@ test("the moment format's profiles reach the video script; launch keeps today's"
   );
   assert.equal(own.tts, "kokoro", "the user's own voice choice wins");
 });
+
+test("the video script names its story format (QA adds the format's targets)", () => {
+  const sb = { story: {}, scenes: [] };
+  assert.equal(
+    topLevel({ slug: "lumic-x-test", look: "game" }, sb, "Lumic").storyFormat,
+    "moment",
+  );
+  assert.equal(
+    topLevel({ slug: "lumic-x-test" }, sb, "Lumic").storyFormat,
+    undefined,
+  );
+});

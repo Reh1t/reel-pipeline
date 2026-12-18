@@ -585,6 +585,7 @@ export function topLevel(project, sb, brandName) {
     ...base,
     ...extra,
     aspect: story.format || base.aspect,
+    ...(fmt.beats.length ? { storyFormat: fmt.id } : {}),
   };
 }
 

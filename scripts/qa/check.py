@@ -41,6 +41,39 @@ def ok(v, op: str, target) -> bool:
     }[op]()
 
 
+def format_checks(metrics: dict, checks: list[dict]) -> list[dict]:
+    """The story format's own targets (formats/<id>.json "qa" and rules) on top of the general ones."""
+    story = metrics.get("story") or {}
+    f = ROOT / "formats" / f"{story.get('format', '')}.json"
+    if not story.get("format") or not f.is_file():
+        return checks
+    fmt = json.loads(f.read_text(encoding="utf-8"))
+    qa, out = fmt.get("qa") or {}, []
+    for c in checks:  # the format may tighten or loosen a general target
+        out.append({**c, "value": qa["peak_sync_sec"]} if c["id"] == "peak_sync" and "peak_sync_sec" in qa else c)
+    why = f"the {fmt['id']} format"
+    if "evidence_share" in qa:
+        out.append({"id": "evidence_share", "path": "story.evidence_share", "op": ">=", "value": qa["evidence_share"],
+                    "severity": "should", "why": f"{why}: most of the time shows the real evidence"})
+    if "end_card_max_sec" in qa:
+        out.append({"id": "end_card_short", "path": "story.end_card_sec", "op": "<=", "value": qa["end_card_max_sec"],
+                    "severity": "should", "why": f"{why}: the end card is a short ask, not a hold"})
+    if fmt.get("rules", {}).get("first_frame") == "evidence":
+        out.append({"id": "opens_on_evidence", "path": "story.first_scene_type", "op": "==", "value": "phone-screen",
+                    "severity": "must", "why": f"{why}: the first frame is the evidence (the stakes), not a card"})
+    return out
+
+
+def self_check() -> None:
+    base = [{"id": "peak_sync", "path": "speech.peak_sync_max", "op": "<=", "value": 0.3}]
+    got = format_checks({"story": {"format": "moment"}}, base)
+    ids = [c["id"] for c in got]
+    assert ids == ["peak_sync", "evidence_share", "end_card_short", "opens_on_evidence"], ids
+    assert format_checks({"story": {"format": "launch"}}, base) == base, "launch adds nothing"
+    assert format_checks({}, base) == base
+    print("check.py self-check ok")
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
@@ -50,8 +83,8 @@ def main() -> None:
     ap.add_argument("--profile", default="standard", help="run checks tagged with this profile (and untagged ones)")
     a = ap.parse_args()
     m = json.loads(a.metrics.read_text(encoding="utf-8"))
-    checks = [c for c in json.loads(a.targets.read_text(encoding="utf-8"))["checks"]
-              if c.get("profile", a.profile) == a.profile]
+    checks = format_checks(m, [c for c in json.loads(a.targets.read_text(encoding="utf-8"))["checks"]
+                               if c.get("profile", a.profile) == a.profile])
 
     rows, must_fail = [], 0
     for c in checks:
@@ -77,4 +110,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    if "--check" in sys.argv:
+        self_check()
+    else:
+        main()
