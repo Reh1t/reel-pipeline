@@ -1,17 +1,22 @@
 """Find the moments in a screen recording (a game, a demo): the hits, and what the screen says after each.
 
-  .venv/Scripts/python.exe scripts/evidence/moments.py <video> --session NAME --out FILE [--top 12] [--prefix M]
+  .venv/Scripts/python.exe scripts/evidence/moments.py <video> --session NAME --out FILE [--top 12] [--prefix M] [--captions]
   .venv/Scripts/python.exe scripts/evidence/moments.py --check
 
 Peaks come from the sound (onset strength: bat hits, crowd, UI clicks), moment ends from picture cuts, and
 `shows`/`numbers` from OCR of the frame just after the peak (requirements-evidence.txt; skipped if missing).
 Writes a footage list (same format as the studio's --footage lists) with peak, end and peak_strength.
+--captions: `shows` is one sentence from a local vision model (STUDIO_VISION_MODEL, Ollama); OCR text is kept
+as screen_text.
 """
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import os
 import re
+import urllib.request
 import subprocess
 import sys
 import tempfile
@@ -78,7 +83,23 @@ def read_text(video: Path, t: float, tmp: Path) -> str:
     return " ".join(r[1] for r in (result or []) if r[2] >= 0.6)
 
 
-def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: str = "") -> list[dict]:
+OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+CAPTION_PROMPT = ("One sentence: what just happened in this game or app moment, with any score or number shown. "
+                  "Only what the frames show.")
+
+
+def caption(frames: list[Path], model: str) -> str:
+    """One sentence about the moment from a local vision model (Ollama), from frames around the peak."""
+    body = json.dumps({"model": model, "prompt": CAPTION_PROMPT, "stream": False, "think": False,
+                       "images": [base64.b64encode(f.read_bytes()).decode() for f in frames],
+                       "options": {"temperature": 0.2}}).encode()
+    req = urllib.request.Request(f"{OLLAMA}/api/generate", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return " ".join(json.loads(r.read())["response"].split())
+
+
+def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: str = "",
+            vision: str = "") -> list[dict]:
     info = probe(video)
     dur = info["duration"]
     with tempfile.TemporaryDirectory() as d:
@@ -90,11 +111,21 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
             nxt = [c for c in cuts if c > peak + 0.3]
             end = round(min(nxt[0] if nxt else dur, peak + TAIL_SEC, dur), 2)
             text = read_text(video, min(peak + 0.5, dur - 0.05), tmp)
+            said = ""
+            if vision:  # the build-up, the hit and just after it
+                shots = []
+                for k2, t in enumerate((max(0.0, peak - 1.0), peak, min(peak + 0.6, dur - 0.05))):
+                    f = tmp / f"c{k}_{k2}.jpg"
+                    run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1",
+                         "-vf", "scale=-2:720", str(f)])
+                    shots += [f] if f.exists() else []
+                said = caption(shots, vision)
             out.append({
                 "id": f"{prefix}{k}",
                 "file": rel or str(video),
                 "kind": "moment",
-                "shows": text or f"moment at {peak:.1f} s",
+                "shows": said or text or f"moment at {peak:.1f} s",
+                **({"screen_text": text} if said and text else {}),
                 **({"session": session} if session else {}),
                 "startAtSec": round(max(0.0, peak - LEAD_SEC), 2),
                 "peak": peak,
@@ -118,6 +149,11 @@ def check() -> None:
             assert m["startAtSec"] < m["peak"] < m["end"] <= 12, m
             assert m["session"] == "s1" and m["kind"] == "moment", m
             assert m["end"] <= m["peak"] + TAIL_SEC, "no cut in a long take still ends the moment"
+    # --captions needs a local vision model named in STUDIO_VISION_MODEL; without one it says so (exit 2).
+    env = {k: v for k, v in os.environ.items() if k != "STUDIO_VISION_MODEL"}
+    r = subprocess.run([sys.executable, __file__, str(clip), "--out", str(Path(d) / "x.json"), "--captions"],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode == 2 and "STUDIO_VISION_MODEL" in r.stderr, (r.returncode, r.stderr[-300:])
     print("moments check ok")
 
 
@@ -128,9 +164,16 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--top", type=int, default=12)
     ap.add_argument("--prefix", default="M")
+    ap.add_argument("--captions", action="store_true",
+                    help="describe each moment with the local vision model in STUDIO_VISION_MODEL (Ollama)")
     a = ap.parse_args()
+    vision = os.environ.get("STUDIO_VISION_MODEL", "") if a.captions else ""
+    if a.captions and not vision:
+        print("--captions: set STUDIO_VISION_MODEL to a local Ollama vision model (e.g. one you pulled)",
+              file=sys.stderr)
+        sys.exit(2)
     rel = a.video.resolve().relative_to(ROOT).as_posix() if a.video.resolve().is_relative_to(ROOT) else str(a.video)
-    items = moments(a.video, a.session, a.top, a.prefix, rel)
+    items = moments(a.video, a.session, a.top, a.prefix, rel, vision)
     if a.out.exists():
         sys.exit(f"{a.out} exists; never overwritten (pick a new name)")
     a.out.parent.mkdir(parents=True, exist_ok=True)
