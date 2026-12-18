@@ -207,13 +207,6 @@ async function footageSims(sb, footage, log) {
   }
 }
 
-/** Logos, colours and fonts aren't the writer's job: such requests go to the brand step. */
-export const brandRequest = (text) =>
-  /\b(logo|icon|colou?rs?|font|brand(ing)?)\b/i.test(String(text || ""));
-
-export const BRAND_HINT =
-  'logo, colour and font requests are made with: node scripts/studio.mjs brand <slug> --logo <file> [--colors "#accent,#ink"] [--font Name] [--full-color]';
-
 export function normalize(sb, slug, model, log = () => {}) {
   const base = skeleton({ slug });
   const out = {
@@ -299,7 +292,6 @@ export async function draft(
     ? readJSON(path.join(dir, "feedback.json"))?.notes || ""
     : "";
   const previous = revise ? readJSON(path.join(dir, "storyboard.json")) : null;
-  if (brandRequest(feedback)) log(`[draft] ${BRAND_HINT}`);
 
   log(
     `[draft] ${revise ? "Revising" : "Writing"} the storyboard with ${model} (local)…`,

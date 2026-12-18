@@ -123,7 +123,6 @@ test("a result's follow-up may stay on its call's clip; other repeats are still 
 });
 
 import { storyBlockers } from "./storyboard.mjs";
-import { brandRequest } from "./draft.mjs";
 
 test("story problems are approval blockers in a structured format, not in launch", () => {
   const sb = {
@@ -137,12 +136,6 @@ test("story problems are approval blockers in a structured format, not in launch
     storyBlockers(sb, ev, loadFormat("launch"), { seconds: 20 }),
     [],
   );
-});
-
-test("logo and colour requests are recognised", () => {
-  assert.equal(brandRequest("use the proper game logo"), true);
-  assert.equal(brandRequest("the colours are wrong"), true);
-  assert.equal(brandRequest("shorter line in scene 2"), false);
 });
 
 import { slotProblems } from "./skeleton.mjs";
