@@ -199,6 +199,24 @@ export function sharedRun(a, b) {
   return best.length >= SHARED_RUN_WORDS ? best.join(" ") : "";
 }
 
+const GAME_HEADLINE_WORDS = 5;
+
+/** The game look: after the opener, each moment's headline reads at a glance (5 words or fewer). Per scene. */
+export function gameScreenProblems(sb, look) {
+  return (sb.scenes || []).map((s, i) => {
+    const h = String(s.screen?.headline || "").trim();
+    const n = h ? h.split(/\s+/).length : 0;
+    return look === "game" &&
+      i > 0 &&
+      s.scene === "phone-screen" &&
+      n > GAME_HEADLINE_WORDS
+      ? [
+          `'headline' has ${n} words: a gameplay moment reads in at most ${GAME_HEADLINE_WORDS} (one word for a result is best)`,
+        ]
+      : [];
+  });
+}
+
 /** Every string the viewer will read in a scene, as [key, text]. */
 export function onScreenText(value, key = "") {
   if (NOT_ON_SCREEN.has(key)) return [];
@@ -868,7 +886,7 @@ export function checkRenderable(
 ) {
   const project = loadProject(slug);
   const dir = projectDir(slug);
-  const perScene = (sb.scenes || []).map(() => []);
+  const perScene = gameScreenProblems(sb, project.look);
   (sb.scenes || []).forEach((s, i) => {
     const gap = gapReason(s, examples);
     if (gap) perScene[i].push(gap);
