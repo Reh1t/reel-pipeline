@@ -151,6 +151,18 @@ test("decorative scenes carrying a feature are warned about", () => {
   );
 });
 
+test("an app-store listing's own links are the store's pages, never read as product research", () => {
+  const links = [
+    { url: "https://play.google.com/about/giftcards", text: "Gift cards" },
+    {
+      url: "https://support.google.com/googleplay/?p=about_play",
+      text: "About Google Play",
+    },
+  ];
+  const store = "https://play.google.com/store/apps/details?id=com.example.app";
+  assert.deepEqual(pickPages(links, store), []);
+});
+
 test("pickPages prefers docs/about/faq and skips legal and login pages", () => {
   const links = [
     { url: "https://x.com/privacy/", text: "Privacy" },

@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { isStorePage } from "../brand/brand-kit.mjs";
 import { researchPage } from "../research/local-browser.mjs";
 import { storyboardHash } from "./storyboard.mjs";
 
@@ -127,6 +128,8 @@ const WANT = [
 
 /** Pick up to `max` same-site pages worth reading after the home page. Exported for tests. */
 export function pickPages(links, homeUrl, max = 4) {
+  // A store listing links to the store's own pages (gift cards, help), never the product's.
+  if (isStorePage(homeUrl)) return [];
   const home = homeUrl.replace(/\/$/, "");
   return links
     .filter((l) => l.url.replace(/\/$/, "") !== home && !SKIP.test(l.url))
