@@ -95,7 +95,13 @@ def caption(frames: list[Path], model: str) -> str:
                        "options": {"temperature": 0.2}}).encode()
     req = urllib.request.Request(f"{OLLAMA}/api/generate", data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=300) as r:
-        return " ".join(json.loads(r.read())["response"].split())
+        return clean_caption(json.loads(r.read())["response"])
+
+
+def clean_caption(text: str) -> str:
+    """One line, without the model's preamble ("Based on the three images provided, here is …:")."""
+    text = " ".join(text.split())
+    return re.sub(r"^(based on [^,:]*,\s*)?here is [^:]*:\s*", "", text, flags=re.I)
 
 
 def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: str = "",
@@ -154,6 +160,9 @@ def check() -> None:
     r = subprocess.run([sys.executable, __file__, str(clip), "--out", str(Path(d) / "x.json"), "--captions"],
                        capture_output=True, text=True, env=env)
     assert r.returncode == 2 and "STUDIO_VISION_MODEL" in r.stderr, (r.returncode, r.stderr[-300:])
+    assert clean_caption("Based on the three images provided, here is a single sentence: The batter hit a six.") \
+        == "The batter hit a six."
+    assert clean_caption("The batter hit\n a six.") == "The batter hit a six."
     print("moments check ok")
 
 
