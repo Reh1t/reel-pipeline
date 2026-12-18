@@ -23,6 +23,7 @@ import {
   footageFitProblems,
   footageProblems,
   formatProblems,
+  sessionProblems,
   skeleton,
   pruneStoryboard,
 } from "./storyboard.mjs";
@@ -105,9 +106,17 @@ export function footageText(footage) {
   if (!footage.length) return "";
   return [
     "FOOTAGE (real screen recordings and screenshots of the product's app; the ONLY product shots that exist):",
-    ...footage.map((f) => `- ${f.id}: ${f.shows}`),
+    ...footage.map(
+      (f) =>
+        `- ${f.id}${f.session ? ` (session ${f.session})` : ""}: ${f.shows}`,
+    ),
+    footage.some((f) => f.session)
+      ? "Items with the same session are one continuous recording (one match, one run): tell the story inside one session, and never resolve one session's stakes with a result from another."
+      : "",
     'Every scene that shows the app is scene "phone-screen" with "footage" set to the ONE id above that shows what the scene needs; write "shows" from that item\'s description. Never describe an app screen, a person, a place or an action that no FOOTAGE item shows: a beat with no footage (a question, a feeling, the closer) uses a light text scene from the catalog instead (word-swap, checklist, end-card; no AI images, no sky scenes, no made-up phone screens). Each FOOTAGE item at most once. Leave "footage" empty on other scenes.',
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function userMessage(
@@ -318,6 +327,7 @@ export async function draft(
     ...footageFitProblems(x, footage, await footageSims(x, footage, log)),
     ...coreProblems(x).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
+    ...sessionProblems(x, footage),
     ...avoidProblems(x, avoid),
     ...formatProblems(x, fmt),
   ];

@@ -566,3 +566,26 @@ export function footageFitProblems(sb, footage = [], sims = {}) {
   }
   return out;
 }
+
+/**
+ * A story that opens on one session (one match, one run) stays in it while that session has clips left:
+ * jumping to another match's result breaks the stakes the opener set.
+ */
+export function sessionProblems(sb, footage = []) {
+  const byId = new Map(footage.map((f) => [f.id, f]));
+  const shots = (sb.scenes || []).filter(
+    (s) => s.scene === "phone-screen" && byId.has(String(s.footage || "")),
+  );
+  const open = byId.get(String(shots[0]?.footage || ""))?.session;
+  if (!open) return [];
+  const used = new Set(shots.map((s) => String(s.footage)));
+  const left = footage.filter((f) => f.session === open && !used.has(f.id));
+  return shots.slice(1).flatMap((s) => {
+    const other = byId.get(String(s.footage)).session;
+    return other && other !== open && left.length
+      ? [
+          `scene ${s.id}: the story opened in session "${open}" but this clip is from "${other}"; use ${left.map((f) => f.id).join(" or ")} from "${open}"`,
+        ]
+      : [];
+  });
+}
