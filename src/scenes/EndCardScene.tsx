@@ -13,7 +13,7 @@ import { Sfx } from "../kit/audio/mix";
 import { BrandMark, useBrand } from "../brand";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
-import type { ResolvedPalette } from "../theme";
+import { needsDarkText, type ResolvedPalette } from "../theme";
 import type { EndCardSceneData } from "../types";
 import { toneFor } from "./ObjectLineScene";
 import { Screen } from "./PhoneScreenScene";
@@ -274,7 +274,7 @@ export const EndCardScene: React.FC<{
                 borderRadius: 999,
                 background: `linear-gradient(180deg, ${tone.accent} 0%, ${tone.accent}E6 100%)`,
                 boxShadow: `0 18px 36px ${tone.accent}55, inset 0 1px 0 rgba(255,255,255,0.45)`,
-                color: "#FFFFFF",
+                color: needsDarkText(tone.accent) ? "#090D16" : "#FFFFFF",
                 fontSize: 38,
                 fontWeight: 600,
                 letterSpacing: "-0.01em",
