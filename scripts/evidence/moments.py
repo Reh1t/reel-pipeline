@@ -84,8 +84,9 @@ def read_text(video: Path, t: float, tmp: Path) -> str:
 
 
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-CAPTION_PROMPT = ("One sentence: what just happened in this game or app moment, with any score or number shown. "
-                  "Only what the frames show.")
+# Vision models misread scores and counts; OCR reads them, so the caption says the action only.
+CAPTION_PROMPT = ("One short sentence, at most 15 words: the action that just happened in this game or app moment. "
+                  "No scores, counts or other numbers. Only what the frames show.")
 
 
 def caption(frames: list[Path], model: str) -> str:
@@ -99,9 +100,13 @@ def caption(frames: list[Path], model: str) -> str:
 
 
 def clean_caption(text: str) -> str:
-    """One line, without the model's preamble ("Based on the three images provided, here is …:")."""
+    """One line, without the model's preamble ("Based on the three images provided, here is …:"),
+    without clauses that carry digits (numbers come from OCR), at most 15 words."""
     text = " ".join(text.split())
-    return re.sub(r"^(based on [^,:]*,\s*)?here is [^:]*:\s*", "", text, flags=re.I)
+    text = re.sub(r"^(based on [^,:]*,\s*)?here is [^:]*:\s*", "", text, flags=re.I)
+    clauses = [c for c in re.split(r"\s*[,;]\s*", text.rstrip(".!?")) if c and not re.search(r"\d", c)]
+    words = ", ".join(clauses).split()[:15]
+    return " ".join(words).rstrip(",;") + "." if words else ""
 
 
 def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: str = "",
@@ -163,6 +168,12 @@ def check() -> None:
     assert clean_caption("Based on the three images provided, here is a single sentence: The batter hit a six.") \
         == "The batter hit a six."
     assert clean_caption("The batter hit\n a six.") == "The batter hit a six."
+    # Numbers come from OCR only: clauses with digits go, and the caption stays at most 15 words.
+    assert clean_caption("The player taps Start, the score goes from 169/5 to 175/5, and the crowd cheers.") \
+        == "The player taps Start, and the crowd cheers."
+    assert clean_caption("3 balls remaining.") == ""
+    long = clean_caption("The player " + "runs and " * 20 + "stops.")
+    assert len(long.split()) == 15 and long.endswith("."), long
     print("moments check ok")
 
 
