@@ -20,6 +20,7 @@ import urllib.request
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -88,8 +89,31 @@ CAPTION_PROMPT = ("One sentence: what just happened in this game or app moment, 
                   "Only what the frames show.")
 
 
+def gpu_temp() -> int | None:
+    """The hottest NVIDIA GPU in °C, or None with no NVIDIA GPU or no nvidia-smi."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10, check=True).stdout
+        return max(int(t) for t in out.split())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def wait_for_cool_gpu(read_temp=gpu_temp, sleep=time.sleep, max_c: int | None = None, cool_c: int = 75) -> None:
+    """Same guard as the studio's ollama.mjs: at or above STUDIO_GPU_MAX_C (88), wait until 75 °C."""
+    max_c = max_c or int(os.environ.get("STUDIO_GPU_MAX_C") or 88)
+    t = read_temp()
+    if t is None or t < max_c:
+        return
+    print(f"GPU at {t} °C (limit {max_c} °C): waiting for it to cool to {cool_c} °C", file=sys.stderr)
+    while t is not None and t > cool_c:
+        sleep(15)
+        t = read_temp()
+
+
 def caption(frames: list[Path], model: str) -> str:
     """One sentence about the moment from a local vision model (Ollama), from frames around the peak."""
+    wait_for_cool_gpu()
     body = json.dumps({"model": model, "prompt": CAPTION_PROMPT, "stream": False, "think": False,
                        "images": [base64.b64encode(f.read_bytes()).decode() for f in frames],
                        "options": {"temperature": 0.2}}).encode()
@@ -163,6 +187,11 @@ def check() -> None:
     assert clean_caption("Based on the three images provided, here is a single sentence: The batter hit a six.") \
         == "The batter hit a six."
     assert clean_caption("The batter hit\n a six.") == "The batter hit a six."
+    temps, slept = [91, 84, 74, 60], []
+    wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
+    assert len(slept) == 2 and temps == [60], (slept, temps)
+    for t in (87, None):  # cool, or no NVIDIA GPU: no wait, no error
+        wait_for_cool_gpu(lambda: t, lambda s: (_ for _ in ()).throw(AssertionError("slept")), max_c=88)
     print("moments check ok")
 
 

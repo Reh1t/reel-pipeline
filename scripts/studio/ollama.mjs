@@ -5,7 +5,10 @@
  * non-streamed generation on a busy or small GPU can take longer than that before the first byte.
  * Streaming sends headers at once and keeps the connection alive token by token.
  * Each call adds a span (model, tokens in/out, ms) to the build's trace when $STUDIO_TRACE is set.
+ * Each call first waits while the GPU is at or above $STUDIO_GPU_MAX_C (default 88 °C) until it is at 75 °C.
  */
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { extractJson } from "./json.mjs";
 import { llmErrorCode, llmSpan, span } from "./trace.mjs";
 
@@ -13,8 +16,45 @@ export const OLLAMA = process.env.OLLAMA_HOST
   ? `http://${process.env.OLLAMA_HOST.replace(/^https?:\/\//, "")}`
   : "http://127.0.0.1:11434";
 
+/** The hottest NVIDIA GPU in °C, or null with no NVIDIA GPU or no nvidia-smi. */
+export async function gpuTemp(cmd = "nvidia-smi") {
+  try {
+    const { stdout } = await promisify(execFile)(
+      cmd,
+      ["--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+      { timeout: 10_000, windowsHide: true },
+    );
+    const temps = stdout.split(/\s+/).filter(Boolean).map(Number);
+    return temps.length && temps.every(Number.isFinite)
+      ? Math.max(...temps)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A long draft held the GPU at 91-95 °C and the laptop powered off: let it cool between calls. */
+export async function waitForCoolGpu({
+  readTemp = gpuTemp,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  log = (m) => console.error(m),
+  maxC = Number(process.env.STUDIO_GPU_MAX_C) || 88,
+  coolC = 75,
+} = {}) {
+  let t = await readTemp();
+  if (t == null || t < maxC) return;
+  log(
+    `GPU at ${t} °C (limit ${maxC} °C): waiting for it to cool to ${coolC} °C`,
+  );
+  while (t != null && t > coolC) {
+    await sleep(15_000);
+    t = await readTemp();
+  }
+}
+
 /** One embedding vector per text, from a local embedding model. */
 export async function embed(model, texts) {
+  await waitForCoolGpu();
   const res = await fetch(`${OLLAMA}/api/embed`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -25,6 +65,7 @@ export async function embed(model, texts) {
 }
 
 export async function generate(model, system, prompt, options = {}) {
+  await waitForCoolGpu();
   const t0 = Date.now();
   const final = {}; // Ollama's last chunk: token counts and durations
   try {
