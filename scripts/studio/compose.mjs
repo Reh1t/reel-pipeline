@@ -1113,15 +1113,17 @@ async function fillContent(
     SYSTEM,
     sceneMessage(s, example, facts, brandName, problems),
   );
-  const screen = fixEnums(
-    cleanText(
-      Object.fromEntries(
-        Object.entries(got).filter(
-          ([k]) => k in example && k !== "say" && k !== "type",
+  const screen = currencyFirst(
+    fixEnums(
+      cleanText(
+        Object.fromEntries(
+          Object.entries(got).filter(
+            ([k]) => k in example && k !== "say" && k !== "type",
+          ),
         ),
       ),
+      example,
     ),
-    example,
   );
   // An optional slot copied word for word from the example says nothing about this scene: leave it out.
   for (const k of CATALOG.scenes.find((x) => x.id === s.scene)?.optional ||
@@ -1140,6 +1142,21 @@ async function fillContent(
     );
     if (item) screen.src = footageSrc(slug, item);
     else delete screen.src;
+  }
+  return screen;
+}
+
+/** A currency symbol the writer put in `unit` ("0 $") moves to `prefix` ("$0"), on the stat and its tiles. */
+const CURRENCY = new Set(["$", "€", "£", "¥", "₹", "Rs"]);
+export function currencyFirst(screen) {
+  for (const s of [
+    screen,
+    ...(Array.isArray(screen.stats) ? screen.stats : []),
+  ]) {
+    if (s && CURRENCY.has(String(s.unit ?? "").trim()) && !s.prefix) {
+      s.prefix = s.unit.trim();
+      delete s.unit;
+    }
   }
   return screen;
 }
