@@ -177,7 +177,7 @@ export function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-export function isLightHex(hex: string): boolean {
+function hexRgb(hex: string): [number, number, number] | null {
   const cleaned = hex.replace("#", "").trim();
   const full =
     cleaned.length === 3
@@ -186,12 +186,41 @@ export function isLightHex(hex: string): boolean {
           .map((c) => c + c)
           .join("")
       : cleaned;
-  if (!/^[0-9a-fA-F]{6}$/.test(full)) return false;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return null;
+  return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
+}
+
+export function isLightHex(hex: string): boolean {
+  const rgb = hexRgb(hex);
+  if (!rgb) return false;
+  const [r, g, b] = rgb;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return lum > 0.62;
+}
+
+/** WCAG 2 relative luminance (0 black .. 1 white); unparseable colours count as black. */
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = (hexRgb(hex) ?? [0, 0, 0]).map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort(
+    (x, y) => y - x,
+  );
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Text on this fill should be dark: white falls under WCAG's 3:1 for large text (button and chip labels are large and bold). */
+export function needsDarkText(fill: string): boolean {
+  return contrastRatio("#FFFFFF", fill) < 3;
 }
 
 export function resolvePalette(options: {
@@ -203,10 +232,10 @@ export function resolvePalette(options: {
     THEME_PRESETS[options.theme ?? "midnight"] ?? THEME_PRESETS.midnight;
   const baseAccent = options.accent?.trim() || preset.defaultAccent;
   const mode = options.surface ?? preset.defaultSurface;
-  const onAccent = isLightHex(baseAccent) ? "#090D16" : "#F8FAFC";
+  const onAccent = needsDarkText(baseAccent) ? "#090D16" : "#F8FAFC";
 
   if (mode === "accent") {
-    const lightAccent = isLightHex(baseAccent);
+    const lightAccent = needsDarkText(baseAccent);
     const ink = lightAccent ? "#0B0F17" : "#FFFFFF";
     const subInk = lightAccent
       ? "rgba(11,15,23,0.75)"
