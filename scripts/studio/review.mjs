@@ -11,6 +11,7 @@ import { checkRenderable, screenLeaves } from "./compose.mjs";
 import { freshPreviews, previewKey } from "./preview.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 import { CATALOG, checkStoryboard, storyboardHash } from "./storyboard.mjs";
+import { BRAND_HINT, brandRequest } from "./draft.mjs";
 import {
   loadProject,
   loadReference,
@@ -269,8 +270,11 @@ ul.err{color:#b91c1c;font-size:13px;padding-left:18px;margin:6px 0 0}
 </section>
 ${(() => {
   const fb = readJSON(path.join(dir, "feedback.json"));
-  if (!fb?.changesMade?.length) return "";
-  return `<section><h2>Last revision</h2><p class="muted">You asked: ${esc(fb.notes)}</p>
+  const hint = brandRequest(fb?.notes)
+    ? `<p class="muted">${esc(BRAND_HINT)}</p>`
+    : "";
+  if (!fb?.changesMade?.length) return hint;
+  return `${hint}<section><h2>Last revision</h2><p class="muted">You asked: ${esc(fb.notes)}</p>
     <table><tr><th>Request</th><th>What the writer says it changed (check it below)</th></tr>
     ${fb.changesMade.map((c) => `<tr><td>${esc(c.request)}</td><td>${esc(c.change)}</td></tr>`).join("")}</table></section>`;
 })()}
