@@ -235,7 +235,7 @@ export function resolvePalette(options: {
   const onAccent = needsDarkText(baseAccent) ? "#090D16" : "#F8FAFC";
 
   if (mode === "accent") {
-    const lightAccent = isLightHex(baseAccent);
+    const lightAccent = needsDarkText(baseAccent);
     const ink = lightAccent ? "#0B0F17" : "#FFFFFF";
     const subInk = lightAccent
       ? "rgba(11,15,23,0.75)"
