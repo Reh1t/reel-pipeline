@@ -257,11 +257,33 @@ def peak_sync(resolved: dict | None, words: list[dict]) -> float | None:
     return round(max(gaps), 2) if gaps else None
 
 
+def story_metrics(resolved: dict | None) -> dict:
+    """How the video spends its time: share on evidence (phone-screen), end cards, what it opens on."""
+    scenes = (resolved or {}).get("scenes") or []
+    total = sum(float(sc.get("seconds") or 0) for sc in scenes)
+    if not total:
+        return {}
+    cards = [float(sc.get("seconds") or 0) for sc in scenes if sc.get("type") == "end-card"]
+    ev = sum(float(sc.get("seconds") or 0) for sc in scenes if sc.get("type") == "phone-screen")
+    return {
+        "format": resolved.get("storyFormat") or "launch",
+        "evidence_share": round(ev / total, 3),
+        "end_cards": len(cards),
+        "end_card_sec": round(max(cards, default=0.0), 2),
+        "first_scene_type": scenes[0].get("type"),
+    }
+
+
 def check() -> None:
     res = {"scenes": [{"seconds": 3.0}, {"seconds": 2.0, "lands": "on-peak", "startAtSec": 16.4, "peakAtSec": 17.4}]}
     words = [{"start": 0.3}, {"start": 3.95}, {"start": 4.4}]
     assert peak_sync(res, words) == 0.05, peak_sync(res, words)  # peak at 3.0 + 1.0 = 4.0 s in the video
     assert peak_sync({"scenes": [{"seconds": 2.0}]}, words) is None
+    sm = story_metrics({"storyFormat": "moment", "scenes": [
+        {"type": "end-card", "seconds": 2}, {"type": "phone-screen", "seconds": 3},
+        {"type": "phone-screen", "seconds": 2}, {"type": "end-card", "seconds": 6}]})
+    assert sm == {"format": "moment", "evidence_share": 0.385, "end_cards": 2, "end_card_sec": 6.0,
+                  "first_scene_type": "end-card"}, sm
     print("measure check ok")
 
 
@@ -277,6 +299,7 @@ def main() -> None:
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
 
+    resolved = json.loads(a.resolved.read_text(encoding="utf-8")) if a.resolved and a.resolved.is_file() else None
     bd = analyze(a.video, a.out, a.cut)
     bd.pop("_report", None)
     vx = black_and_freeze(a.video)
@@ -302,8 +325,8 @@ def main() -> None:
         if tr:
             speech = speech_metrics(tr, bd["cuts"], script_say(a.script), script_brand(a.script))
         sfx = sfx_vs_speech(sp, words)
-        if a.resolved and a.resolved.is_file() and words:
-            ps = peak_sync(json.loads(a.resolved.read_text(encoding="utf-8")), words)
+        if resolved and words:
+            ps = peak_sync(resolved, words)
             if ps is not None:
                 speech["peak_sync_max"] = ps
         for k in ("beat_times", "onset_times", "rms_db_4hz", "rms_times_4hz"):
@@ -325,7 +348,7 @@ def main() -> None:
             "light_dark_flips": ld["flips"], "dark_share": ld["dark_share"],
             "shots": bd["shots"],
         },
-        "audio": audio, "speech": speech, "sfx": sfx,
+        "audio": audio, "speech": speech, "sfx": sfx, "story": story_metrics(resolved),
         "stems": stem_metrics(a.stems, words) if a.stems else {},
     }
     (a.out / "metrics.json").write_text(json.dumps(metrics, indent=1), encoding="utf-8")

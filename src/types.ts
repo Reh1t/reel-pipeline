@@ -767,6 +767,8 @@ export type ResolvedVideoScript = {
   pronounce?: Record<string, string>;
   /** Seconds the voice waits after an audible transition (0/absent = gold behaviour). */
   voiceLeadSec?: number;
+  /** The studio story format this video was built with (formats/<id>.json); QA adds its targets. */
+  storyFormat?: string;
   /** "under-voice" ducks every SFX under speech; absent/"legacy" = gold behaviour. */
   sfxMix?: "legacy" | "under-voice";
   /** Product brand for the cloud-os scenes (logo or stroke mark, mascot, Dock icon, stickers); see src/brand.tsx.
