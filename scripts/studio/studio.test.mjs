@@ -1762,6 +1762,37 @@ test("a line whose footage fits worse than another clip is sent back (similariti
   );
 });
 
+import { footageSims } from "./draft.mjs";
+
+test("the line-to-clip check reads spelled numbers and digits as the same words", async () => {
+  // Stand-in for the embedding model: bag of words, so "nine" and "9" only match if normalised.
+  const fakeEmbed = async (_model, texts) => {
+    const toks = texts.map((t) =>
+      t
+        .replace(/^search_\w+: /, "")
+        .toLowerCase()
+        .match(/[a-z0-9]+/g),
+    );
+    const vocab = [...new Set(toks.flat())];
+    return toks.map((ts) => vocab.map((w) => ts.filter((t) => t === w).length));
+  };
+  const sb = {
+    scenes: [
+      { id: 1, say: "Need nine off six balls?", footage: "F1" },
+      { id: 2, say: "Pick your team.", footage: "F1" },
+    ],
+  };
+  const footage = [
+    { id: "F1", shows: "need 9 off 6 balls" },
+    { id: "F2", shows: "Six balls, nine runs" },
+    { id: "F3", shows: "Pick your team" },
+  ];
+  const sims = await footageSims(sb, footage, () => {}, fakeEmbed);
+  const out = footageFitProblems(sb, footage, sims);
+  assert.equal(out.length, 1, out.join("\n"));
+  assert.match(out[0], /^scene 2: /, "an unrelated clip is still flagged");
+});
+
 import { sharedRun } from "./compose.mjs";
 
 test("on-screen repeats are found inside longer lines, not only as exact copies", () => {

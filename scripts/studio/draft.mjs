@@ -30,6 +30,7 @@ import {
   footageFitProblems,
   footageProblems,
   formatProblems,
+  numbersAsDigits,
   sessionProblems,
   shapeProblems,
   skeleton,
@@ -186,13 +187,13 @@ const cosine = (a, b) => {
 };
 
 /** sims[sceneId][footageId] for scenes on footage, from local embeddings; {} when the model is missing. */
-async function footageSims(sb, footage, log) {
+export async function footageSims(sb, footage, log, embedFn = embed) {
   const scenes = sb.scenes.filter((s) => s.footage);
   if (!scenes.length || footage.length < 2) return {};
   try {
-    const v = await embed(EMBED_MODEL, [
-      ...scenes.map((s) => `search_query: ${s.say}`),
-      ...footage.map((f) => `search_document: ${f.shows}`),
+    const v = await embedFn(EMBED_MODEL, [
+      ...scenes.map((s) => `search_query: ${numbersAsDigits(s.say)}`),
+      ...footage.map((f) => `search_document: ${numbersAsDigits(f.shows)}`),
     ]);
     return Object.fromEntries(
       scenes.map((s, i) => [
