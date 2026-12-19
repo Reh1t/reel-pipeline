@@ -1743,6 +1743,33 @@ test("spans go to STUDIO_TRACE; Ollama stats become tokens and ms", async () => 
   );
 });
 
+test("a hot GPU waits until it cools before a local model call", async () => {
+  const { waitForCoolGpu } = await import("./ollama.mjs");
+  const temps = [91, 84, 74, 60];
+  const slept = [];
+  const logs = [];
+  await waitForCoolGpu({
+    readTemp: async () => temps.shift(),
+    sleep: async (ms) => slept.push(ms),
+    log: (m) => logs.push(m),
+    maxC: 88,
+  });
+  assert.equal(slept.length, 2); // 91 waits, 84 still waits, 74 is cool
+  assert.equal(temps.length, 1);
+  assert.match(logs[0], /91 °C.*75 °C/);
+  // cool, or no NVIDIA GPU / no nvidia-smi: no wait, no error
+  for (const t of [87, null]) {
+    await waitForCoolGpu({
+      readTemp: async () => t,
+      sleep: async () => assert.fail("slept"),
+      log: () => assert.fail("logged"),
+      maxC: 88,
+    });
+  }
+  const { gpuTemp } = await import("./ollama.mjs");
+  assert.equal(await gpuTemp("no-such-nvidia-smi"), null);
+});
+
 test("each Ollama call adds a span to the build's trace", async () => {
   const replies = ['```json\n{"ok": true}\n```', "sorry, no JSON"];
   const server = http.createServer((req, res) => {
@@ -1760,6 +1787,7 @@ test("each Ollama call adds a span to the build's trace", async () => {
   const before = { ...process.env };
   process.env.OLLAMA_HOST = `127.0.0.1:${server.address().port}`;
   process.env.STUDIO_TRACE = path.join(dir, "t.jsonl");
+  process.env.STUDIO_GPU_MAX_C = "999"; // never wait on this machine's real GPU in a test
   try {
     const { generate } = await import("./ollama.mjs?fake-server");
     await generate("m", "s", "p"); // fenced JSON: what the callers accept
