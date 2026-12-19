@@ -500,9 +500,9 @@ export function brandNameOf(slug, dir) {
   if (own) return own;
   const project = readJSON(path.join(dir, "project.json"), {});
   if (project.brand) return project.brand;
-  // Facts given as text: "Acme Ledger is a local-first expense tracker…" → "Acme Ledger".
+  // Facts given as text: "Acme Ledger is a…", "Acme studio turns…" → "Acme Ledger", "Acme"; "The app helps…" is no name.
   const lead =
-    /^\s*([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})\s+(?:is|helps|lets|makes|turns)\s/.exec(
+    /^\s*(?!(?:The|This|That|These|Those|Our|Your|Its|It|We|A|An|My|Their)\b)([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})(?:\s+[a-z]+)?\s+(?:is|helps|lets|makes|turns)\s/.exec(
       project.product?.info || "",
     );
   if (lead && !project.product?.url) return lead[1];
@@ -513,6 +513,9 @@ export function brandNameOf(slug, dir) {
   const name = title.split(/\s+[|—–:-]\s+|\s+is\s+|\.\s/)[0].trim();
   return name && name.split(/\s+/).length <= 3 ? name : slug;
 }
+
+export const brandFallbackHint = (slug) =>
+  `no product name found; the folder name "${slug}" stands in. Set it: add "brand": "Name" to project.json (or start with --brand "Name"), then run: node scripts/studio.mjs brand ${slug}`;
 
 /**
  * The product's brand for the video: its name, plus what public/brands/<key>/ holds for it.
@@ -791,6 +794,11 @@ export function applyAppProject(script, project, brand) {
 
 /** The whole script from the scenes whose screens are current. map[j] = index of that scene in the storyboard. */
 export function assemble(project, sb, brandName, examples) {
+  // brandNameOf fell back to the folder name: the name the writer put on the end card is the better guess.
+  if (brandName === project.slug)
+    brandName =
+      sb.scenes.find((s) => s.scene === "end-card" && s.screen?.name)?.screen
+        .name || brandName;
   const script = { ...topLevel(project, sb, brandName), scenes: [] };
   const map = [];
   sb.scenes.forEach((s, i) => {
@@ -887,6 +895,39 @@ const pickOther = (list, want, avoid) =>
     ? want
     : list.find((x) => x !== avoid);
 
+const textKey = (x) =>
+  String(x || "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * End-card problems seen only after assemble fills the name and button: the button repeating the tagline
+ * (one fact, once), and a name wider than the frame. The name renders at 132px bold beside a ~90px mark
+ * on a 1080px (portrait) or 1920px (landscape) stage that pushes in to 1.05x.
+ * shortcut: width is estimated at 0.56em a character (no font metrics in Node); measure if names near the limit misfit.
+ */
+export function endCardProblems(scene, script) {
+  if (scene.type !== "end-card") return [];
+  const out = [];
+  if (scene.cta && textKey(scene.cta) === textKey(scene.tagline))
+    out.push(
+      `'tagline' is the same as the button ("${scene.cta}"): give the tagline a different fact`,
+    );
+  const wordmark = script.brand?.logoKind === "wordmark" && script.brand?.logo;
+  const [w, h] = String(script.aspect || "16:9")
+    .split(":")
+    .map(Number);
+  const stage = h > w ? 1080 : 1920; // EndCardScene: portrait frames get a 1080-wide stage
+  const room = stage / 1.05 - 90 - 26 - 80;
+  const width = Array.from(scene.name || "").length * 132 * 0.56;
+  if (!wordmark && width > room)
+    out.push(
+      `the end card's name "${scene.name}" is too wide for the frame (~${Math.round(width)}px of ${Math.round(room)}px): use the product's short name`,
+    );
+  return out;
+}
+
 export function polish(
   script,
   { cta = "", brand = "", useLibrary = true } = {},
@@ -908,14 +949,9 @@ export function polish(
     if (s.type === "end-card" && s.cta) s.cta = buttonText(s.cta, 40, brand);
     // The tagline doesn't repeat the button.
     if (s.type === "end-card" && s.cta && s.tagline) {
-      const key = (x) =>
-        x
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}]+/gu, " ")
-          .trim();
       const kept = s.tagline
         .split(/(?<=[.!?])\s+/)
-        .filter((x) => key(x) !== key(s.cta));
+        .filter((x) => textKey(x) !== textKey(s.cta));
       if (kept.length) s.tagline = kept.join(" ").replace(/\.$/, "");
     }
     if (
@@ -1023,6 +1059,7 @@ export function checkRenderable(
           perScene[i].push(
             e.replace(/^scenes\[\d+\]\s*(\([^)]*\))?:?\s*/, "") || e,
           );
+      perScene[i].push(...endCardProblems(scene, script));
       perScene[i].push(
         ...factProblems(
           scene,
@@ -1203,6 +1240,7 @@ export async function composeScreens(
   const examples = sceneExamples();
   const facts = factsText(sb, sources);
   const brandName = brandNameOf(slug, dir);
+  if (brandName === slug) log(`[compose] WARN: ${brandFallbackHint(slug)}`);
   const research = Object.values(sources).join("\n");
 
   const todo = sb.scenes

@@ -9,7 +9,12 @@
  */
 import { embed, generate } from "./ollama.mjs";
 import path from "node:path";
-import { composeScreens, screenKey } from "./compose.mjs";
+import {
+  brandFallbackHint,
+  brandNameOf,
+  composeScreens,
+  screenKey,
+} from "./compose.mjs";
 import { EMBED_MODEL, MODEL } from "./config.mjs";
 import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
@@ -296,6 +301,8 @@ export async function draft(
   const slots = skel.scenes.length ? skeletonText(skel.scenes, evidence) : "";
   const fill = (x) => (skel.scenes.length ? mergeFill(skel.scenes, x) : x);
   const dir = projectDir(slug);
+  if (brandNameOf(slug, dir) === slug)
+    log(`[draft] WARN: ${brandFallbackHint(slug)}`);
   const feedback = revise
     ? readJSON(path.join(dir, "feedback.json"))?.notes || ""
     : "";

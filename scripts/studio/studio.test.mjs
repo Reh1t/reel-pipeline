@@ -830,7 +830,76 @@ test("brandNameOf: a product given as text is named from its first sentence", as
       product: { url: "", info: "it tracks things" },
     }),
   );
-  assert.equal(brandNameOf("x", dir), "Northwind");
+  // A lowercase word before the verb: "Acme studio turns…" → "Acme".
+  fs.writeFileSync(
+    path.join(dir, "project.json"),
+    JSON.stringify({
+      product: { url: "", info: "Lumic studio turns a link into a video." },
+    }),
+  );
+  assert.equal(brandNameOf("lumic-run1", dir), "Lumic");
+  // An ordinary sentence is not a name: "The app helps…" → research title or slug.
+  for (const info of [
+    "The app helps you track spending.",
+    "This tool lets teams ship.",
+    "Our studio turns links into video.",
+  ]) {
+    fs.writeFileSync(
+      path.join(dir, "project.json"),
+      JSON.stringify({ product: { url: "", info } }),
+    );
+    assert.equal(brandNameOf("lumic-run1", dir), "lumic-run1", info);
+  }
+});
+
+test("end card: the writer's name beats the folder name; a button that repeats the tagline and a name too wide for the frame are problems", () => {
+  tempProject((slug) => {
+    const endCard = (screen) =>
+      withScreen(
+        {
+          id: 1,
+          say: "Ship videos on your own laptop.",
+          shows: "the product name and a button",
+          proves: "it is free",
+          scene: "end-card",
+          fit: "template",
+          newSceneNeed: "",
+        },
+        screen,
+      );
+    const sb = good();
+    sb.story = { ...sb.story, cta: "Ship videos fast" };
+    sb.scenes = [
+      endCard({ name: "Lumic", tagline: "Ship videos fast", tone: "mist" }),
+    ];
+    const research = "Lumic. Ship videos fast.";
+    const r = checkRenderable(slug, sb, { sources: { P1: research } });
+    const script = JSON.parse(
+      fs.readFileSync(`${projectDir(slug)}/video.preview.json`, "utf8"),
+    );
+    assert.equal(script.scenes[0].name, "Lumic");
+    assert.equal(script.brand.name, "Lumic");
+    assert.ok(
+      r.perScene[0].some((p) => p.includes("button")),
+      r.perScene[0].join("\n"),
+    );
+    assert.ok(!r.perScene[0].some((p) => p.includes("too wide")));
+
+    sb.scenes = [
+      endCard({
+        name: "Lumic Extraordinary Studio",
+        tagline: "Videos on your laptop",
+        tone: "mist",
+      }),
+    ];
+    const wide = checkRenderable(slug, sb, {
+      sources: { P1: "Lumic Extraordinary Studio. Videos on your laptop." },
+    });
+    assert.ok(
+      wide.perScene[0].some((p) => p.includes("too wide")),
+      wide.perScene[0].join("\n"),
+    );
+  });
 });
 
 test("coreProblems: the core promise must come early, get enough narration and return in the closer", async () => {
