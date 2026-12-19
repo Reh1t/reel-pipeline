@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { loadFormat } from "./formats.mjs";
+import { buildSkeleton, mergeFill, skeletonText } from "./skeleton.mjs";
+
+const MOMENT = loadFormat("moment");
+const ev = [
+  { id: "M9", kind: "moment", session: "group", at: 2, shows: "Group game" },
+  { id: "M1", kind: "moment", session: "final", at: 11, shows: "Need 9 off 6" },
+  {
+    id: "M2",
+    kind: "moment",
+    session: "final",
+    at: 16,
+    peak_strength: 0.6,
+    shows: "SIX",
+  },
+  {
+    id: "M3",
+    kind: "moment",
+    session: "final",
+    at: 23.5,
+    peak_strength: 0.9,
+    shows: "Winning SIX",
+  },
+];
+
+test("one match becomes stakes → action → result call + follow → ask", () => {
+  const sk = buildSkeleton(MOMENT, ev, {});
+  assert.equal(sk.session, "final");
+  assert.deepEqual(sk.missing, []);
+  assert.deepEqual(
+    sk.scenes.map((s) => s.beat),
+    ["stakes", "action", "result", "result", "ask"],
+  );
+  assert.deepEqual(
+    sk.scenes.map((s) => s.footage),
+    ["M1", "M2", "M3", "M3", ""],
+  );
+  assert.deepEqual(
+    sk.scenes.map((s) => s.part),
+    [undefined, undefined, "call", "follow", undefined],
+  );
+  assert.deepEqual(
+    sk.scenes.map((s) => s.scene),
+    [
+      "phone-screen",
+      "phone-screen",
+      "phone-screen",
+      "phone-screen",
+      "end-card",
+    ],
+  );
+});
+
+test("buildSkeleton reports missing beats", () => {
+  const sk = buildSkeleton(MOMENT, [ev[1]], {});
+  assert.match(sk.missing.join("\n"), /beat result: needs a moment/);
+  assert.ok(sk.scenes.every((s) => s.footage === "" || s.footage === "M1"));
+});
+
+test("the launch format has no skeleton", () => {
+  assert.deepEqual(buildSkeleton(loadFormat("launch"), ev, {}).scenes, []);
+});
+
+test("mergeFill keeps the skeleton's structure", () => {
+  const sk = buildSkeleton(MOMENT, ev, {}).scenes;
+  const written = {
+    story: { core: "x" },
+    scenes: [
+      { id: 1, scene: "end-card", footage: "", say: "a" },
+      { id: 2, scene: "phone-screen", footage: "M9", say: "b" },
+      { id: 3, scene: "phone-screen", footage: "M9", say: "c" },
+      { id: 4, scene: "phone-screen", footage: "M2", say: "d" },
+      { id: 5, scene: "phone-screen", footage: "M1", say: "e" },
+      { id: 6, scene: "end-card", say: "extra" },
+    ],
+  };
+  const out = mergeFill(sk, written);
+  assert.equal(out.scenes.length, sk.length);
+  assert.deepEqual(
+    out.scenes.map((s) => s.scene),
+    sk.map((s) => s.scene),
+  );
+  assert.deepEqual(
+    out.scenes.map((s) => s.footage || ""),
+    sk.map((s) => s.footage),
+  );
+  assert.deepEqual(
+    out.scenes.map((s) => s.say),
+    ["a", "b", "c", "d", "e"],
+  );
+  assert.deepEqual(out.story, { core: "x" });
+  assert.deepEqual(
+    out.scenes.map((s) => s.id),
+    [1, 2, 3, 4, 5],
+  );
+});
+
+test("the slot text tells the writer what each slot holds", () => {
+  const t = skeletonText(buildSkeleton(MOMENT, ev, {}).scenes, ev);
+  assert.match(t, /do not add, remove or reorder/);
+  assert.match(t, /M3.*1–2 word result call/);
+});
+
+import { footageProblems } from "./storyboard.mjs";
+
+test("a result's follow-up may stay on its call's clip; other repeats are still caught", () => {
+  const footage = [{ id: "M3", shows: "Winning SIX" }];
+  const sb = (part) => ({
+    scenes: [
+      { id: 1, scene: "phone-screen", footage: "M3", part: "call" },
+      {
+        id: 2,
+        scene: "phone-screen",
+        footage: "M3",
+        ...(part ? { part } : {}),
+      },
+    ],
+  });
+  assert.deepEqual(footageProblems(sb("follow"), footage), []);
+  assert.match(footageProblems(sb(), footage)[0], /already shown in scene 1/);
+});
+
+import { storyBlockers } from "./storyboard.mjs";
+
+test("story problems are approval blockers in a structured format, not in launch", () => {
+  const sb = {
+    scenes: [
+      { id: 1, scene: "end-card", say: "Play now" },
+      { id: 2, scene: "phone-screen", footage: "M1", say: "Need nine off six" },
+    ],
+  };
+  assert.ok(storyBlockers(sb, ev, MOMENT, { seconds: 20 }).length > 0);
+  assert.deepEqual(
+    storyBlockers(sb, ev, loadFormat("launch"), { seconds: 20 }),
+    [],
+  );
+});
+
+import { slotProblems } from "./skeleton.mjs";
+
+test("a slot's line keeps to its word limit; a result call is one or two words", () => {
+  const sk = buildSkeleton(MOMENT, ev, {}).scenes;
+  const sb = mergeFill(sk, {
+    scenes: sk.map((s) => ({
+      say:
+        s.part === "call"
+          ? "Second ball. Another six. Back to back."
+          : "Short line.",
+    })),
+  });
+  const out = slotProblems(sb, MOMENT);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /^scene 3: the result call is 1-2 words/);
+});

@@ -25,6 +25,7 @@ import torch
 
 from clips import prepare_scenes_clips
 from pronounce import tts_text
+from timing import continue_clips
 from sfx import ensure_music_pack, ensure_sfx_pack
 from voice_align import align_scenes_words
 from voice_engines import (
@@ -630,6 +631,7 @@ def main(argv: list[str] | None = None) -> int:
         elif isinstance(item["cached_entry"], dict) and not item["needs_tts"]                 and item["cached_entry"].get("takePick"):
             cache[filename]["takePick"] = item["cached_entry"]["takePick"]
 
+    continue_clips(resolved_scenes)
     prepare_scenes_clips(resolved_scenes, script_dir=input_path.parent, dry_run=False)
     save_cache(cache)
 

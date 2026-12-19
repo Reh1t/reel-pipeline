@@ -31,7 +31,7 @@ import {
   ROOT,
   writeJSON,
 } from "./project.mjs";
-import { avoidHits, footageProblems } from "./storyboard.mjs";
+import { avoidHits, footageProblems, storyBlockers } from "./storyboard.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
 // Canonical scripts first: the first example of each scene type wins. A local gold master
@@ -748,6 +748,7 @@ export function assemble(project, sb, brandName, examples) {
     );
     if (item) scene.src = footageSrc(project.slug, item);
     if (item) Object.assign(scene, footageFields(item));
+    if (sb.scenes[map[j]].part === "follow") scene.continues = true;
     Object.assign(scene, footageSound(project));
   });
   return { script, map };
@@ -1014,9 +1015,12 @@ export function checkRenderable(
       }
     }
   });
-  const blockers = perScene.flatMap((list, i) =>
-    list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`),
-  );
+  const blockers = [
+    ...perScene.flatMap((list, i) =>
+      list.map((p) => `Scene ${sb.scenes[i].id ?? i + 1}: ${p}`),
+    ),
+    ...storyBlockers(sb, loadFootage(slug), projectFormat(project), project),
+  ];
   return { perScene, blockers, ready: blockers.length === 0 };
 }
 

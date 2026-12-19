@@ -434,7 +434,8 @@ export function footageProblems(sb, footage = []) {
         ];
       const out = [];
       const id = String(s.footage);
-      if (used.has(id))
+      // A result's follow-up plays on in the clip its call scene showed (see skeleton.mjs).
+      if (used.has(id) && s.part !== "follow")
         out.push(
           `${tag}: footage ${id} is already shown in scene ${used.get(id)}; pick another FOOTAGE item or a text scene`,
         );
@@ -652,4 +653,17 @@ export function shapeProblems(sb, fmt = null) {
       );
   }
   return out;
+}
+
+/**
+ * Story problems that still block approval after the writer's fix pass. Only structured formats (with beats):
+ * free-form launch storyboards keep these as draft-time hints, as before.
+ */
+export function storyBlockers(sb, footage = [], fmt = null, { seconds } = {}) {
+  if (!fmt?.beats?.length) return [];
+  return [
+    ...shapeProblems(sb, fmt),
+    ...sessionProblems(sb, footage, fmt),
+    ...formatProblems(sb, { seconds }, fmt),
+  ];
 }

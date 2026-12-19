@@ -668,6 +668,8 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   fullScreen?: boolean;
   /** Full screen only: where the headline sits, clear of the recording's own HUD (default "top"); a number 0..1 is the band's centre as a share of the height ("middle" = 0.5). */
   textAt?: "top" | "middle" | "bottom" | number;
+  /** Plays on from where the scene before it stopped in the same clip (a result's follow-up); voice.py sets startAtSec. */
+  continues?: boolean;
 };
 
 export type InteractiveGridWidgets = {

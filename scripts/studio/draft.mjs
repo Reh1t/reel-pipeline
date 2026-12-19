@@ -16,6 +16,12 @@ import { copyEditPass } from "./copyedit.mjs";
 import { formatText, styleBrief, styleText } from "./style.mjs";
 import { projectFormat } from "./formats.mjs";
 import {
+  buildSkeleton,
+  mergeFill,
+  skeletonText,
+  slotProblems,
+} from "./skeleton.mjs";
+import {
   applyFormat,
   avoidProblems,
   CATALOG,
@@ -130,6 +136,7 @@ function userMessage(
   catalogOnly = false,
   look = "",
   footage = [],
+  slots = "",
 ) {
   const src = Object.entries(sources)
     .map(([id, text]) => `[${id}]\n${text.slice(0, SOURCE_CHARS)}`)
@@ -158,6 +165,7 @@ function userMessage(
     catalogOnly
       ? 'CATALOG ONLY: every scene MUST use one catalog id (never "new", never empty). Write each scene\'s "shows" so it is what that catalog scene can really show, and say in "proves" how it backs the voice line.'
       : "",
+    slots,
     "Write the storyboard JSON now.",
   ]
     .filter(Boolean)
@@ -270,6 +278,15 @@ export async function draft(
     );
   const ref = loadReference(slug);
   const footage = loadFootage(slug);
+  // The format's skeleton (empty for free-form formats): code fixes order, clips and end cards.
+  const evidence = footage.map((f) => ({ ...f, at: f.startAtSec ?? 0 }));
+  const skel = buildSkeleton(story, evidence, project);
+  if (skel.missing.length)
+    throw new Error(
+      `can't build a "${story.id}" story from this footage: ${skel.missing.join("; ")}`,
+    );
+  const slots = skel.scenes.length ? skeletonText(skel.scenes, evidence) : "";
+  const fill = (x) => (skel.scenes.length ? mergeFill(skel.scenes, x) : x);
   const dir = projectDir(slug);
   const feedback = revise
     ? readJSON(path.join(dir, "feedback.json"))?.notes || ""
@@ -292,6 +309,7 @@ export async function draft(
         catalogOnly,
         look,
         footage,
+        slots,
       ),
     ),
   );
@@ -312,7 +330,7 @@ export async function draft(
     ...project,
     format: project.format || (look === "game" ? "9:16" : ""),
   };
-  let sb = applyFormat(normalize(raw, slug, model, log), fmt);
+  let sb = applyFormat(fill(normalize(raw, slug, model, log)), fmt);
   keepScreens(sb, previous);
   const known = new Set(CATALOG.scenes.filter(inLook(look)).map((c) => c.id));
   const gapErrors = (x) =>
@@ -332,6 +350,7 @@ export async function draft(
     ...footageProblems(x, footage),
     ...sessionProblems(x, footage, story),
     ...shapeProblems(x, story),
+    ...slotProblems(x, story),
     ...avoidProblems(x, avoid),
     ...formatProblems(x, fmt, story),
   ];
@@ -345,26 +364,29 @@ export async function draft(
     for (let k = 2; k <= drafts; k++) {
       try {
         const next = applyFormat(
-          normalize(
-            extractJson(
-              await ollama(
-                model,
-                SYSTEM,
-                userMessage(
-                  project,
-                  sources,
-                  ref,
-                  feedback,
-                  previous,
-                  catalogOnly,
-                  look,
-                  footage,
+          fill(
+            normalize(
+              extractJson(
+                await ollama(
+                  model,
+                  SYSTEM,
+                  userMessage(
+                    project,
+                    sources,
+                    ref,
+                    feedback,
+                    previous,
+                    catalogOnly,
+                    look,
+                    footage,
+                    slots,
+                  ),
                 ),
               ),
+              slug,
+              model,
+              log,
             ),
-            slug,
-            model,
-            log,
           ),
           fmt,
         );
@@ -389,14 +411,16 @@ export async function draft(
     log(
       `[draft] ${problems.length} problem(s); asking the writer to fix them once…`,
     );
-    const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look, footage)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
+    const fix = `${userMessage(project, sources, ref, feedback, sb, catalogOnly, look, footage, slots)}\n\nFIX THESE PROBLEMS and return the full corrected storyboard JSON:\n- ${problems.join("\n- ")}`;
     try {
       const fixed = applyFormat(
-        normalize(
-          extractJson(await ollama(model, SYSTEM, fix)),
-          slug,
-          model,
-          log,
+        fill(
+          normalize(
+            extractJson(await ollama(model, SYSTEM, fix)),
+            slug,
+            model,
+            log,
+          ),
         ),
         fmt,
       );
@@ -439,7 +463,7 @@ export async function draft(
       copy.accepted = false;
     }
     if (copy.accepted) {
-      sb = copy.storyboard;
+      sb = fill(copy.storyboard);
       check = checkStoryboard(sb, sources, ref);
     }
   }
@@ -455,8 +479,10 @@ export async function draft(
     }
     sb = readJSON(path.join(dir, "storyboard.json"));
   }
+  const left = await storyErrors(sb);
   log(
-    `[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${check.warnings.length} warnings · ${check.gaps.length} gaps`,
+    `[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${left.length} story problems · ${check.warnings.length} warnings · ${check.gaps.length} gaps`,
   );
+  for (const p of left) log(`[draft]   ! ${p}`);
   return { storyboard: sb, check, copy };
 }
