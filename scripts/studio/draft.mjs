@@ -455,6 +455,7 @@ export async function draft(
     copy = await copyEditPass(sb, {
       sources,
       ref,
+      format: story,
       feedback,
       log,
       llm: (system, prompt) =>

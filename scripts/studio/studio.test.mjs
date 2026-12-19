@@ -882,7 +882,13 @@ import {
   narrationSec,
   rawNumbers,
 } from "./copy.mjs";
-import { applyCopy, copyEditPass, judgeCopyEdit } from "./copyedit.mjs";
+import {
+  applyCopy,
+  budgetFor,
+  copyEditPass,
+  copyMetrics,
+  judgeCopyEdit,
+} from "./copyedit.mjs";
 import { numberSourced } from "./storyboard.mjs";
 
 // The edited, accepted copy of a 36 s launch video: the quality bar.
@@ -1109,6 +1115,56 @@ test("copy-edit gate: invented numbers, a lost core promise, emptied lines or no
     emptied.reasons.some((r) => r.includes("storyboard errors")),
     emptied.reasons.join("; "),
   );
+});
+
+// A made-up "Lumic" reel on the moment format: 24 words, about 12 s for a 20 s target.
+const momentSb = (call = "Six!") => ({
+  story: { targetSec: 20, cta: "" },
+  scenes: [
+    { id: 1, beat: "stakes", say: "Last ball of the match, four to win." },
+    { id: 2, beat: "result", part: "call", say: call },
+    {
+      id: 3,
+      beat: "result",
+      part: "follow",
+      say: "Textbook drive, clean over long off.",
+    },
+    {
+      id: 4,
+      beat: "ask",
+      say: "Could you clear that rope with one ball left?",
+    },
+  ],
+});
+
+test("copy budget follows the story format's length and slot limits; launch keeps today's", () => {
+  const moment = loadFormat("moment");
+  const b = budgetFor(momentSb(), null, moment);
+  assert.equal(b.minSec, 10);
+  assert.equal(b.maxSec, 20);
+  const m = copyMetrics(momentSb(), { format: moment });
+  assert.equal(m.gap, 0, m.problems.join("; ")); // a 1-word call and 8-word stakes are fine
+  assert.ok(
+    !m.problems.some((p) => /narration|words;|hook is/.test(p)),
+    m.problems.join("; "),
+  );
+  assert.equal(
+    copyMetrics(momentSb("Six, what a shot"), { format: moment }).gap,
+    2, // a call is 1-2 words
+  );
+  assert.deepEqual(
+    budgetFor(momentSb(), null, loadFormat("launch")),
+    budgetFor(momentSb(), null),
+  );
+  assert.ok(copyMetrics(momentSb()).gap > 0); // 12 s is under today's 17-23 s window
+});
+
+test("copy-edit gate says under when the edit is further under the length", () => {
+  const shorter = momentSb();
+  shorter.scenes[2].say = "Textbook.";
+  const v = judgeCopyEdit(momentSb(), shorter);
+  const r = v.reasons.find((x) => x.includes("further from the budget"));
+  assert.ok(r?.includes("under") && !r.includes("over"), v.reasons.join("; "));
 });
 
 test("applyCopy changes only voice lines, by id; ids, roles, scenes and screens stay", () => {
