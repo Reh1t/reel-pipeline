@@ -11,6 +11,7 @@ import { embed, generate } from "./ollama.mjs";
 import path from "node:path";
 import {
   brandFallbackHint,
+  brandKit,
   brandNameOf,
   composeScreens,
   screenKey,
@@ -262,6 +263,23 @@ function keepScreens(sb, previous) {
   }
 }
 
+/** The draft's closing lines: the counts, then each story problem (!) and each warning (~). */
+export function draftSummary({ slug, scenes, check, left, hasKit }) {
+  const warnings = [
+    ...check.warnings,
+    ...(hasKit
+      ? []
+      : [
+          `no brand kit: the default look is used; run: node scripts/studio.mjs brand ${slug}`,
+        ]),
+  ];
+  return [
+    `[draft] storyboard.json: ${scenes} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${left.length} story problems · ${warnings.length} warnings · ${check.gaps.length} gaps`,
+    ...left.map((p) => `[draft]   ! ${p}`),
+    ...warnings.map((w) => `[draft]   ~ ${w}`),
+  ];
+}
+
 export async function draft(
   slug,
   {
@@ -497,9 +515,11 @@ export async function draft(
     sb = readJSON(path.join(dir, "storyboard.json"));
   }
   const left = await storyErrors(sb);
-  log(
-    `[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${left.length} story problems · ${check.warnings.length} warnings · ${check.gaps.length} gaps`,
+  // brandKit gives only {name} when public/brands/ has nothing for this product.
+  const hasKit =
+    Object.keys(brandKit(brandNameOf(slug, projectDir(slug)))).length > 1;
+  draftSummary({ slug, scenes: sb.scenes.length, check, left, hasKit }).forEach(
+    (l) => log(l),
   );
-  for (const p of left) log(`[draft]   ! ${p}`);
   return { storyboard: sb, check, copy };
 }
