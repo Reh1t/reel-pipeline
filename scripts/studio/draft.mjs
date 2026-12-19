@@ -9,7 +9,13 @@
  */
 import { embed, generate } from "./ollama.mjs";
 import path from "node:path";
-import { composeScreens, screenKey } from "./compose.mjs";
+import {
+  brandFallbackHint,
+  brandKit,
+  brandNameOf,
+  composeScreens,
+  screenKey,
+} from "./compose.mjs";
 import { EMBED_MODEL, MODEL } from "./config.mjs";
 import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
@@ -30,6 +36,7 @@ import {
   footageFitProblems,
   footageProblems,
   formatProblems,
+  numbersAsDigits,
   sessionProblems,
   shapeProblems,
   skeleton,
@@ -186,13 +193,13 @@ const cosine = (a, b) => {
 };
 
 /** sims[sceneId][footageId] for scenes on footage, from local embeddings; {} when the model is missing. */
-async function footageSims(sb, footage, log) {
+export async function footageSims(sb, footage, log, embedFn = embed) {
   const scenes = sb.scenes.filter((s) => s.footage);
   if (!scenes.length || footage.length < 2) return {};
   try {
-    const v = await embed(EMBED_MODEL, [
-      ...scenes.map((s) => `search_query: ${s.say}`),
-      ...footage.map((f) => `search_document: ${f.shows}`),
+    const v = await embedFn(EMBED_MODEL, [
+      ...scenes.map((s) => `search_query: ${numbersAsDigits(s.say)}`),
+      ...footage.map((f) => `search_document: ${numbersAsDigits(f.shows)}`),
     ]);
     return Object.fromEntries(
       scenes.map((s, i) => [
@@ -257,6 +264,23 @@ function keepScreens(sb, previous) {
   }
 }
 
+/** The draft's closing lines: the counts, then each story problem (!) and each warning (~). */
+export function draftSummary({ slug, scenes, check, left, hasKit }) {
+  const warnings = [
+    ...check.warnings,
+    ...(hasKit
+      ? []
+      : [
+          `no brand kit: the default look is used; run: node scripts/studio.mjs brand ${slug}`,
+        ]),
+  ];
+  return [
+    `[draft] storyboard.json: ${scenes} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${left.length} story problems · ${warnings.length} warnings · ${check.gaps.length} gaps`,
+    ...left.map((p) => `[draft]   ! ${p}`),
+    ...warnings.map((w) => `[draft]   ~ ${w}`),
+  ];
+}
+
 export async function draft(
   slug,
   {
@@ -296,6 +320,8 @@ export async function draft(
   const slots = skel.scenes.length ? skeletonText(skel.scenes, evidence) : "";
   const fill = (x) => (skel.scenes.length ? mergeFill(skel.scenes, x) : x);
   const dir = projectDir(slug);
+  if (brandNameOf(slug, dir) === slug)
+    log(`[draft] WARN: ${brandFallbackHint(slug)}`);
   const feedback = revise
     ? readJSON(path.join(dir, "feedback.json"))?.notes || ""
     : "";
@@ -455,6 +481,7 @@ export async function draft(
     copy = await copyEditPass(sb, {
       sources,
       ref,
+      format: story,
       feedback,
       log,
       llm: (system, prompt) =>
@@ -489,9 +516,11 @@ export async function draft(
     sb = readJSON(path.join(dir, "storyboard.json"));
   }
   const left = await storyErrors(sb);
-  log(
-    `[draft] storyboard.json: ${sb.scenes.length} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${left.length} story problems · ${check.warnings.length} warnings · ${check.gaps.length} gaps`,
+  // brandKit gives only {name} when public/brands/ has nothing for this product.
+  const hasKit =
+    Object.keys(brandKit(brandNameOf(slug, projectDir(slug)))).length > 1;
+  draftSummary({ slug, scenes: sb.scenes.length, check, left, hasKit }).forEach(
+    (l) => log(l),
   );
-  for (const p of left) log(`[draft]   ! ${p}`);
   return { storyboard: sb, check, copy };
 }

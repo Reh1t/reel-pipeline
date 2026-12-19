@@ -53,14 +53,15 @@ Example (a fictional product, for the style only; never reuse its words):
 
 Output JSON only: {"scenes": [{"id": 1, "say": "..."}]}, one entry per scene, same ids, same order.`;
 
-/** Budgets for this storyboard: the reference's style brief + the story's target length. */
-export function budgetFor(sb, ref) {
+/** Budgets for this storyboard: the reference's style brief, the story's target length and its story format. */
+export function budgetFor(sb, ref, format = null) {
   return copyBudget(
     styleBrief(ref),
     Number(sb?.story?.targetSec) || ref?.duration_sec || 0,
     {
       scenes: (sb?.scenes || []).length,
       cta: sb?.story?.cta,
+      format,
     },
   );
 }
@@ -81,8 +82,11 @@ export function unsourcedNumbers(sb, sources = {}) {
 }
 
 /** What the gate measures. */
-export function copyMetrics(sb, { sources = {}, ref = null } = {}) {
-  const budget = budgetFor(sb, ref);
+export function copyMetrics(
+  sb,
+  { sources = {}, ref = null, format = null } = {},
+) {
+  const budget = budgetFor(sb, ref, format);
   const lint = copyLint(sb, budget);
   const errorList = checkStoryboard(sb, sources, ref).errors;
   const coreList = coreProblems(sb);
@@ -93,6 +97,7 @@ export function copyMetrics(sb, { sources = {}, ref = null } = {}) {
     coreList,
     lint: lint.length,
     gap: budgetGap(sb, budget),
+    side: narrationSec(sb) < budget.minSec ? "under" : "over",
     unsourced: unsourcedNumbers(sb, sources),
     words: (sb?.scenes || []).reduce((n, s) => n + words(s.say), 0),
     estSec: narrationSec(sb),
@@ -118,7 +123,7 @@ export function judgeCopyEdit(original, edited, ctx = {}) {
     );
   if (after.gap > before.gap)
     reasons.push(
-      `further from the budget (${before.gap} → ${after.gap} words over)`,
+      `further from the budget (${before.gap} → ${after.gap} words ${after.side})`,
     );
   if (after.lint > before.lint)
     reasons.push(`more copy problems (${before.lint} → ${after.lint})`);
@@ -210,6 +215,7 @@ export async function copyEditPass(
   {
     sources = {},
     ref = null,
+    format = null,
     llm,
     log = () => {},
     rounds = 2,
@@ -222,7 +228,7 @@ export async function copyEditPass(
   let rejected = null;
   const history = [];
   for (let r = 1; r <= rounds;) {
-    const budget = budgetFor(best, ref);
+    const budget = budgetFor(best, ref, format);
     const lint = copyLint(best, budget);
     if (!lint.length) {
       if (r === 1 && !history.length)
@@ -266,7 +272,7 @@ export async function copyEditPass(
       );
       break;
     }
-    const verdict = judgeCopyEdit(best, edited, { sources, ref });
+    const verdict = judgeCopyEdit(best, edited, { sources, ref, format });
     history.push(verdict);
     const { before: a, after: b } = verdict;
     if (!verdict.accept) {
