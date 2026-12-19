@@ -12,9 +12,13 @@ def continue_clips(scenes: list[dict[str, Any]]) -> None:
     """A scene marked `continues` plays on from where the scene before it stopped in the same clip,
     so a result's follow-up never replays frames the viewer just saw."""
     for prev, scene in zip(scenes, scenes[1:]):
+        stop = round(float(prev.get("startAtSec") or 0) + float(prev.get("seconds") or 0)
+                     * float(prev.get("playbackRate") or 1), 3)
         if scene.get("continues") and prev.get("src") and prev.get("src") == scene.get("src"):
-            rate = float(prev.get("playbackRate") or 1)
-            scene["startAtSec"] = round(float(prev.get("startAtSec") or 0) + float(prev["seconds"]) * rate, 3)
+            scene["startAtSec"] = stop
+        over = scene.get("over")
+        if isinstance(over, dict) and prev.get("src") and over.get("src") == prev.get("src"):
+            over["atSec"] = stop  # the end card's background plays on from where the last clip stopped
 
 
 LEAD_SEC = 0.25  # "during": the voice starts this long into the clip
@@ -84,6 +88,9 @@ def check() -> None:
     assert s[1]["startAtSec"] == 17.6, s[1]
     assert s[2]["startAtSec"] == 3.0, "only scenes marked continues move"
     assert "startAtSec" not in s[3], "another clip never continues"
+    e = [{"src": "a.mp4", "startAtSec": 16.4, "seconds": 2.5}, {"type": "end-card", "over": {"src": "a.mp4"}}]
+    continue_clips(e)
+    assert e[1]["over"]["atSec"] == 18.9, e[1]
     # on-peak: the call lands on the hit, the clip starts 1 s before it.
     p = place_voice("on-peak", at=11, peak=17.4, end=19.5, duration=0.6, rec_len=30, pause_after=0.8)
     assert p["startAtSec"] == 16.4 and abs(p["voiceLeadSec"] - 1.15) < 1e-6 and p["seconds"] >= 2.55, p

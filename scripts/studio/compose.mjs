@@ -714,6 +714,16 @@ export const footageSound = ({ footageVolume, look } = {}) => ({
 });
 
 /** What a footage item sets on its scene: where the moment starts in the recording, and where text goes. */
+/** Formats that open on evidence also end on it: the last clip plays on behind the end card (voice.py sets atSec). */
+export function endOverEvidence(scenes, fmt) {
+  if (fmt.rules.first_frame !== "evidence") return;
+  scenes.forEach((s, j) => {
+    const prev = scenes[j - 1];
+    if (s.type === "end-card" && prev?.type === "phone-screen" && prev.src)
+      s.over = { src: prev.src };
+  });
+}
+
 export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(startAtSec !== undefined ? { startAtSec } : {}),
   // From the moments finder: voice.py times "on-peak" lines to these (pipeline/timing.py).
@@ -769,8 +779,10 @@ export function assemble(project, sb, brandName, examples) {
         ? "on-peak"
         : story.beats.find((b) => b.id === sbScene.beat)?.voice.lands;
     if (lands && item) scene.lands = lands;
+    if (sbScene.part === "call") scene.slam = true;
     Object.assign(scene, footageSound(project));
   });
+  endOverEvidence(script.scenes, story);
   return { script, map };
 }
 

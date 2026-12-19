@@ -99,3 +99,18 @@ test("every format can be built from one ordinary recording", () => {
     if (id !== "launch") assert.ok(sk.scenes.length >= 3, id);
   }
 });
+
+import { endOverEvidence } from "./compose.mjs";
+
+test("an evidence-ending format plays its last clip on behind the end card", () => {
+  const scenes = () => [
+    { type: "phone-screen", src: "build/footage/a.mp4", headline: "SIX" },
+    { type: "end-card", name: "Lumic" },
+  ];
+  const m = scenes();
+  endOverEvidence(m, loadFormat("moment"));
+  assert.deepEqual(m[1].over, { src: "build/footage/a.mp4" });
+  const l = scenes();
+  endOverEvidence(l, loadFormat("launch"));
+  assert.equal(l[1].over, undefined, "launch end cards are unchanged");
+});

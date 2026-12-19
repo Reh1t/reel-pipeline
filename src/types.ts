@@ -642,6 +642,8 @@ export type EndCardSceneData = SceneTimingFields & {
   tone?: LightTone;
   /** Opt-in: official store badges under the call to action (files in public/brands/stores/). */
   stores?: StoreBadge[];
+  /** The clip plays on behind the card, blurred (story formats that end on evidence). voice.py sets atSec. */
+  over?: { src: string; atSec?: number };
 };
 
 export type StoreBadge = "google-play" | "app-store";
@@ -677,6 +679,8 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   momentEndSec?: number;
   /** Set by voice.py: the line starts this long into the scene. */
   voiceLeadSec?: number;
+  /** A result call: the headline slams in with the voice (studio story formats). */
+  slam?: boolean;
 };
 
 export type InteractiveGridWidgets = {
