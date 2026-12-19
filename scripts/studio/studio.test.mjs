@@ -2130,3 +2130,36 @@ test("length range comes from the format", () => {
   assert.deepEqual(formatProblems(sb, { seconds: 20 }, LAUNCH), []);
   assert.match(formatProblems(sb, { seconds: 20 }, MOMENT)[0], /at most 20 s/);
 });
+
+test("draftSummary lists each warning and a missing brand kit with its command", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "lumic-demo",
+    scenes: 5,
+    check: {
+      estSec: 30,
+      errors: [],
+      warnings: ["s2: no source cited"],
+      gaps: [],
+    },
+    left: ["core promise said once"],
+    hasKit: false,
+  });
+  assert.match(lines[0], /5 scenes.*1 story problems · 2 warnings/);
+  assert.ok(lines.includes("[draft]   ! core promise said once"));
+  assert.ok(lines.includes("[draft]   ~ s2: no source cited"));
+  assert.ok(
+    lines.includes(
+      "[draft]   ~ no brand kit: the default look is used; run: node scripts/studio.mjs brand lumic-demo",
+    ),
+  );
+  const kitSet = draftSummary({
+    slug: "x",
+    scenes: 1,
+    check: { estSec: 5, errors: [], warnings: [], gaps: [] },
+    left: [],
+    hasKit: true,
+  });
+  assert.equal(kitSet.length, 1);
+  assert.match(kitSet[0], /0 warnings/);
+});
