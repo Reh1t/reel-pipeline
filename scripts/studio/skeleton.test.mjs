@@ -154,3 +154,58 @@ test("a slot's line keeps to its word limit; a result call is one or two words",
   assert.equal(out.length, 1);
   assert.match(out[0], /^scene 3: the result call is 1-2 words/);
 });
+
+import { footageItem, toEvidence } from "./project.mjs";
+
+test("old footage lists load as moments", () => {
+  assert.deepEqual(
+    toEvidence({
+      id: "F1",
+      file: "a.mp4",
+      shows: "x",
+      startAtSec: 16,
+      session: "s",
+    }),
+    {
+      id: "F1",
+      file: "a.mp4",
+      shows: "x",
+      startAtSec: 16,
+      session: "s",
+      kind: "moment",
+      at: 16,
+    },
+  );
+  assert.equal(
+    toEvidence({ id: "S", file: "home.png", shows: "x" }).kind,
+    "screen",
+  );
+  assert.equal(toEvidence({ id: "F", file: "a.mp4", shows: "x" }).at, 0);
+});
+
+test("evidence fields from the moments finder survive loading; junk is dropped", () => {
+  const it = footageItem({
+    id: "M1",
+    file: "a.mp4",
+    shows: "SIX",
+    startAtSec: 15.9,
+    end: 19.5,
+    peak: 17.4,
+    peak_strength: 0.8,
+    numbers: ["163/5"],
+    kind: "moment",
+  });
+  assert.equal(it.peak, 17.4);
+  assert.equal(it.end, 19.5);
+  assert.equal(it.peak_strength, 0.8);
+  assert.deepEqual(it.numbers, ["163/5"]);
+  const bad = footageItem({
+    id: "M2",
+    file: "a.mp4",
+    shows: "x",
+    peak: "soon",
+    kind: "video",
+  });
+  assert.equal(bad.peak, undefined);
+  assert.equal(bad.kind, undefined);
+});

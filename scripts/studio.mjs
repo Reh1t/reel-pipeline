@@ -58,6 +58,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                 [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
                                 [--footage-volume 0..1]   play the footage's own sound (games), ducked under the voice
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
+                                   a list from a recording: .venv/Scripts/python.exe scripts/evidence/moments.py <video> --session NAME --out list.json
   node scripts/studio.mjs avoid    <slug> "phrase" …     phrases the product must never say (checked in voice + on-screen text)
   node scripts/studio.mjs pronounce <slug> "Word=Loo mick" …  how the voice says names it gets wrong ("Word=/phonemes/" for Kokoro)
   node scripts/studio.mjs review   <slug>                edit / approve in the browser (http://127.0.0.1:4318/review/<slug>/)
