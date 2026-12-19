@@ -38,3 +38,32 @@ test("the game look maps to the moment format", () => {
   assert.equal(formatForLook(""), "launch");
   assert.equal(formatForLook("metaphor"), "launch");
 });
+
+import { voiceProfile } from "./formats.mjs";
+import { topLevel } from "./compose.mjs";
+
+test("voice profiles: default changes nothing, commentator is set in data", () => {
+  assert.deepEqual(voiceProfile("default"), {});
+  assert.equal(voiceProfile("commentator").voiceTakes, 3);
+  assert.throws(() => voiceProfile("nope"), /unknown voice profile "nope"/);
+});
+
+test("the moment format's profiles reach the video script; launch keeps today's", () => {
+  const sb = { story: {}, scenes: [] };
+  const launch = topLevel({ slug: "lumic-x-test" }, sb, "Lumic");
+  assert.equal(launch.tts, "kokoro");
+  assert.ok(launch.music, "launch keeps its music bed");
+  const moment = topLevel({ slug: "lumic-x-test", look: "game" }, sb, "Lumic");
+  assert.equal(moment.tts, voiceProfile("commentator").tts);
+  assert.equal(
+    moment.music,
+    undefined,
+    "evidence-first: the game's own sound, no music bed",
+  );
+  const own = topLevel(
+    { slug: "lumic-x-test", look: "game", voice: "kokoro" },
+    sb,
+    "Lumic",
+  );
+  assert.equal(own.tts, "kokoro", "the user's own voice choice wins");
+});
