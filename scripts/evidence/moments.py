@@ -89,12 +89,12 @@ CAPTION_PROMPT = ("One sentence: what just happened in this game or app moment, 
                   "Only what the frames show.")
 
 
-def gpu_temp() -> int | None:
+def gpu_temp() -> float | None:
     """The hottest NVIDIA GPU in °C, or None with no NVIDIA GPU or no nvidia-smi."""
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
                              capture_output=True, text=True, timeout=10, check=True).stdout
-        return max(int(t) for t in out.split())
+        return max(float(t) for t in out.split())
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
 
@@ -190,6 +190,12 @@ def check() -> None:
     temps, slept = [91, 84, 74, 60], []
     wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
     assert len(slept) == 2 and temps == [60], (slept, temps)
+    real_run = subprocess.run  # nvidia-smi on some laptops prints decimals, one GPU per line
+    subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="60.03\n91.5\n")
+    try:
+        assert gpu_temp() == 91.5, gpu_temp()
+    finally:
+        subprocess.run = real_run
     for t in (87, None):  # cool, or no NVIDIA GPU: no wait, no error
         wait_for_cool_gpu(lambda: t, lambda s: (_ for _ in ()).throw(AssertionError("slept")), max_c=88)
     print("moments check ok")
