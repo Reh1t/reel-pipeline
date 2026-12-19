@@ -107,6 +107,13 @@ export const hasNumber = (text, digits) => {
     new RegExp(`\\b${word}\\b`, "i").test(text)
   );
 };
+/** Spelled small numbers as digits ("nine off six" → "9 off 6"), so texts compare alike. */
+// shortcut: "one" as a pronoun becomes "1" too; harmless for similarity, not for display text.
+export const numbersAsDigits = (text) =>
+  String(text || "").replace(
+    new RegExp(`\\b(${NUMBER_WORDS.join("|")})\\b`, "gi"),
+    (w) => String(NUMBER_WORDS.indexOf(w.toLowerCase())),
+  );
 export const numbersIn = (s) =>
   (String(s || "").match(/\d[\d,.]*\s*(?:%|x|k|m|b|gb|tb|ms)?/gi) || []).map(
     (n) => n.trim(),

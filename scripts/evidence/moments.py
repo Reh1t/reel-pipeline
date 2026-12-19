@@ -20,6 +20,7 @@ import urllib.request
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import numpy as np
@@ -84,12 +85,36 @@ def read_text(video: Path, t: float, tmp: Path) -> str:
 
 
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-CAPTION_PROMPT = ("One sentence: what just happened in this game or app moment, with any score or number shown. "
-                  "Only what the frames show.")
+# Vision models misread scores and counts; OCR reads them, so the caption says the action only.
+CAPTION_PROMPT = ("One short sentence, at most 15 words: the action that just happened in this game or app moment. "
+                  "No scores, counts or other numbers. Only what the frames show.")
+
+
+def gpu_temp() -> float | None:
+    """The hottest NVIDIA GPU in °C, or None with no NVIDIA GPU or no nvidia-smi."""
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=temperature.gpu", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=10, check=True).stdout
+        return max(float(t) for t in out.split())
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def wait_for_cool_gpu(read_temp=gpu_temp, sleep=time.sleep, max_c: int | None = None, cool_c: int = 75) -> None:
+    """Same guard as the studio's ollama.mjs: at or above STUDIO_GPU_MAX_C (88), wait until 75 °C."""
+    max_c = max_c or int(os.environ.get("STUDIO_GPU_MAX_C") or 88)
+    t = read_temp()
+    if t is None or t < max_c:
+        return
+    print(f"GPU at {t} °C (limit {max_c} °C): waiting for it to cool to {cool_c} °C", file=sys.stderr)
+    while t is not None and t > cool_c:
+        sleep(15)
+        t = read_temp()
 
 
 def caption(frames: list[Path], model: str) -> str:
     """One sentence about the moment from a local vision model (Ollama), from frames around the peak."""
+    wait_for_cool_gpu()
     body = json.dumps({"model": model, "prompt": CAPTION_PROMPT, "stream": False, "think": False,
                        "images": [base64.b64encode(f.read_bytes()).decode() for f in frames],
                        "options": {"temperature": 0.2}}).encode()
@@ -99,9 +124,13 @@ def caption(frames: list[Path], model: str) -> str:
 
 
 def clean_caption(text: str) -> str:
-    """One line, without the model's preamble ("Based on the three images provided, here is …:")."""
+    """One line, without the model's preamble ("Based on the three images provided, here is …:"),
+    without clauses that carry digits (numbers come from OCR), at most 15 words."""
     text = " ".join(text.split())
-    return re.sub(r"^(based on [^,:]*,\s*)?here is [^:]*:\s*", "", text, flags=re.I)
+    text = re.sub(r"^(based on [^,:]*,\s*)?here is [^:]*:\s*", "", text, flags=re.I)
+    clauses = [c for c in re.split(r"\s*[,;]\s*", text.rstrip(".!?")) if c and not re.search(r"\d", c)]
+    words = ", ".join(clauses).split()[:15]
+    return " ".join(words).rstrip(",;") + "." if words else ""
 
 
 def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: str = "",
@@ -163,6 +192,23 @@ def check() -> None:
     assert clean_caption("Based on the three images provided, here is a single sentence: The batter hit a six.") \
         == "The batter hit a six."
     assert clean_caption("The batter hit\n a six.") == "The batter hit a six."
+    # Numbers come from OCR only: clauses with digits go, and the caption stays at most 15 words.
+    assert clean_caption("The player taps Start, the score goes from 169/5 to 175/5, and the crowd cheers.") \
+        == "The player taps Start, and the crowd cheers."
+    assert clean_caption("3 balls remaining.") == ""
+    long = clean_caption("The player " + "runs and " * 20 + "stops.")
+    assert len(long.split()) == 15 and long.endswith("."), long
+    temps, slept = [91, 84, 74, 60], []
+    wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
+    assert len(slept) == 2 and temps == [60], (slept, temps)
+    real_run = subprocess.run  # nvidia-smi on some laptops prints decimals, one GPU per line
+    subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout="60.03\n91.5\n")
+    try:
+        assert gpu_temp() == 91.5, gpu_temp()
+    finally:
+        subprocess.run = real_run
+    for t in (87, None):  # cool, or no NVIDIA GPU: no wait, no error
+        wait_for_cool_gpu(lambda: t, lambda s: (_ for _ in ()).throw(AssertionError("slept")), max_c=88)
     print("moments check ok")
 
 
