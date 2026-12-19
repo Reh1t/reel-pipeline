@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { findObject } from "./library.mjs";
 import { CATALOG, hasNumber } from "./storyboard.mjs";
+import { projectFormat } from "./formats.mjs";
 import {
   loadFootage,
   loadProject,
@@ -199,30 +200,37 @@ export function sharedRun(a, b) {
   return best.length >= SHARED_RUN_WORDS ? best.join(" ") : "";
 }
 
-const GAME_HEADLINE_WORDS = 5;
-
-/** The game look: after the opener, each moment's headline reads at a glance (5 words or fewer). Per scene. */
-const GAME_TAGLINE_WORDS = 6;
 const wordCount = (t) =>
   String(t || "")
     .trim()
     .split(/\s+/)
     .filter(Boolean).length;
 
-export function gameScreenProblems(sb, look) {
+/**
+ * The format's on-screen word limits, per scene: a scene uses its own beat's limits, else the format's
+ * end-card beat (end cards) or first evidence beat (phone-screen scenes after the opener).
+ */
+export function screenLimitProblems(sb, fmt = null) {
+  const beats = fmt?.beats || [];
+  const fallback = (s, i) =>
+    s.scene === "end-card"
+      ? beats.find((b) => b.scene === "end-card")
+      : s.scene === "phone-screen" && i > 0
+        ? beats.find((b) => b.needs !== "none" && b.screen?.headline_words)
+        : undefined;
   return (sb.scenes || []).map((s, i) => {
+    const lim = (beats.find((b) => b.id === s.beat) || fallback(s, i))?.screen;
     const n = wordCount(s.screen?.headline);
     const t = wordCount(s.screen?.tagline);
-    if (look === "game" && s.scene === "end-card" && t > GAME_TAGLINE_WORDS)
+    if (s.scene === "end-card" && lim?.tagline_words && t > lim.tagline_words)
       return [
-        `'tagline' has ${t} words: the end card's line reads in at most ${GAME_TAGLINE_WORDS}`,
+        `'tagline' has ${t} words: the end card's line reads in at most ${lim.tagline_words}`,
       ];
-    return look === "game" &&
-      i > 0 &&
-      s.scene === "phone-screen" &&
-      n > GAME_HEADLINE_WORDS
+    return s.scene === "phone-screen" &&
+      lim?.headline_words &&
+      n > lim.headline_words
       ? [
-          `'headline' has ${n} words: a gameplay moment reads in at most ${GAME_HEADLINE_WORDS} (one word for a result is best)`,
+          `'headline' has ${n} words: this moment reads in at most ${lim.headline_words} (one word for a result is best)`,
         ]
       : [];
   });
@@ -913,7 +921,7 @@ export function checkRenderable(
 ) {
   const project = loadProject(slug);
   const dir = projectDir(slug);
-  const perScene = gameScreenProblems(sb, project.look);
+  const perScene = screenLimitProblems(sb, projectFormat(project));
   (sb.scenes || []).forEach((s, i) => {
     const gap = gapReason(s, examples);
     if (gap) perScene[i].push(gap);

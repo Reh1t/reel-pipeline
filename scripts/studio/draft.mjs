@@ -14,6 +14,7 @@ import { EMBED_MODEL, MODEL } from "./config.mjs";
 import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
 import { formatText, styleBrief, styleText } from "./style.mjs";
+import { projectFormat } from "./formats.mjs";
 import {
   applyFormat,
   avoidProblems,
@@ -24,7 +25,7 @@ import {
   footageProblems,
   formatProblems,
   sessionProblems,
-  lookProblems,
+  shapeProblems,
   skeleton,
   pruneStoryboard,
 } from "./storyboard.mjs";
@@ -261,6 +262,7 @@ export async function draft(
       look,
     });
   look = look || project.look || "";
+  const story = projectFormat({ ...project, look });
   const sources = loadSources(slug);
   if (Object.keys(sources).length === 0)
     throw new Error(
@@ -328,10 +330,10 @@ export async function draft(
     ...footageFitProblems(x, footage, await footageSims(x, footage, log)),
     ...coreProblems(x).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
-    ...sessionProblems(x, footage, look),
-    ...lookProblems(x, look),
+    ...sessionProblems(x, footage, story),
+    ...shapeProblems(x, story),
     ...avoidProblems(x, avoid),
-    ...formatProblems(x, fmt),
+    ...formatProblems(x, fmt, story),
   ];
   const problemCount = async (x) =>
     checkStoryboard(x, sources, ref).errors.length +

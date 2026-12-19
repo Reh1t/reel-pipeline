@@ -1847,7 +1847,10 @@ test("a storyboard far shorter than the user's length is sent back too", () => {
   assert.match(p, /about \d+ s.*about 20 s/);
 });
 
-import { gameScreenProblems } from "./compose.mjs";
+import { screenLimitProblems } from "./compose.mjs";
+import { loadFormat } from "./formats.mjs";
+const MOMENT = loadFormat("moment");
+const LAUNCH = loadFormat("launch");
 
 test("game-look moments after the opener read in five words or fewer", () => {
   const sb = {
@@ -1873,12 +1876,12 @@ test("game-look moments after the opener read in five words or fewer", () => {
       },
     ],
   };
-  const out = gameScreenProblems(sb, "game");
+  const out = screenLimitProblems(sb, MOMENT);
   assert.equal(out[0].length, 0, "the opener states the stakes");
   assert.match(out[1][0], /8 words.*at most 5/);
   assert.deepEqual([out[2], out[3]], [[], []]);
   assert.deepEqual(
-    gameScreenProblems(sb, "metaphor").flat(),
+    screenLimitProblems(sb, LAUNCH).flat(),
     [],
     "other looks unchanged",
   );
@@ -1929,7 +1932,7 @@ test("a gameplay reel never leaves the opener's match, even when that match has 
     [],
     "a launch tour may mix sessions",
   );
-  const [p] = sessionProblems(sb, footage, "game");
+  const [p] = sessionProblems(sb, footage, MOMENT);
   assert.match(p, /^scene 2: .*"final".*"group"/);
 });
 
@@ -1951,11 +1954,11 @@ test("moments of one recording play in the order they happened", () => {
     ],
   };
   assert.match(
-    sessionProblems(sb, footage, "game")[0],
+    sessionProblems(sb, footage, MOMENT)[0],
     /^scene 2: .*before.*F2/,
   );
   sb.scenes.reverse();
-  assert.deepEqual(sessionProblems(sb, footage, "game"), []);
+  assert.deepEqual(sessionProblems(sb, footage, MOMENT), []);
 });
 
 import { footageFields } from "./compose.mjs";
@@ -1981,32 +1984,35 @@ test("a gameplay reel can't dodge the one-match rule by opening on a menu clip",
       footage: f,
     })),
   };
-  const out = sessionProblems(sb, footage, "game");
-  assert.match(out[0], /^scene 1: .*opens inside one match/);
+  const out = sessionProblems(sb, footage, MOMENT);
+  assert.match(out[0], /^scene 1: .*opens inside one session/);
   assert.match(out[1], /^scene 3: .*"match1".*"semi-final"/);
 });
 
-import { lookProblems } from "./storyboard.mjs";
+import { shapeProblems } from "./storyboard.mjs";
 
 test("a gameplay reel opens on gameplay and ends on one end card", () => {
   const scenes = (...ids) => ({
     scenes: ids.map((scene, i) => ({ id: i + 1, scene })),
   });
   assert.deepEqual(
-    lookProblems(scenes("phone-screen", "phone-screen", "end-card"), "game"),
+    shapeProblems(scenes("phone-screen", "phone-screen", "end-card"), MOMENT),
     [],
   );
-  const out = lookProblems(
+  const out = shapeProblems(
     scenes("end-card", "phone-screen", "end-card"),
-    "game",
+    MOMENT,
   );
-  assert.match(out[0], /^scene 1: .*opens on gameplay/);
+  assert.match(out[0], /^scene 1: .*opens on its evidence/);
   assert.match(
-    lookProblems(scenes("phone-screen", "end-card", "phone-screen"), "game")[0],
+    shapeProblems(
+      scenes("phone-screen", "end-card", "phone-screen"),
+      MOMENT,
+    )[0],
     /^scene 2: .*only.*last/,
   );
   assert.deepEqual(
-    lookProblems(scenes("end-card", "phone-screen"), "metaphor"),
+    shapeProblems(scenes("end-card", "phone-screen"), LAUNCH),
     [],
     "other looks unchanged",
   );
@@ -2025,8 +2031,8 @@ test("a gameplay reel doesn't cut from the match to a clip from outside it", () 
       footage: f,
     })),
   };
-  const [p] = sessionProblems(sb, footage, "game");
-  assert.match(p, /^scene 2: F1 is not part of the "semi-final" match/);
+  const [p] = sessionProblems(sb, footage, MOMENT);
+  assert.match(p, /^scene 2: F1 is not part of the "semi-final" session/);
   assert.deepEqual(
     sessionProblems(sb, footage),
     [],
@@ -2049,8 +2055,11 @@ test("a gameplay reel's end card tagline reads at a glance", () => {
       },
     ],
   };
-  assert.match(gameScreenProblems(sb, "game")[1][0], /'tagline' has \d+ words/);
-  assert.deepEqual(gameScreenProblems(sb, "metaphor")[1], []);
+  assert.match(
+    screenLimitProblems(sb, MOMENT)[1][0],
+    /'tagline' has \d+ words/,
+  );
+  assert.deepEqual(screenLimitProblems(sb, LAUNCH)[1], []);
 });
 
 import { treeStamp } from "./preview.mjs";
@@ -2092,4 +2101,32 @@ test("a number the scene's own footage shows is a fact for that scene, not for o
     /"166".*not in the research/,
   );
   assert.equal(sceneResearch("R", { scene: "end-card" }, footage), "R");
+});
+
+import { projectFormat } from "./formats.mjs";
+
+test("a project without a format keeps today's checks", () => {
+  assert.equal(projectFormat({}).id, "launch");
+  assert.equal(projectFormat({ look: "game" }).id, "moment");
+  assert.equal(
+    projectFormat({ look: "game", storyFormat: "launch" }).id,
+    "launch",
+  );
+  const endCardFirst = {
+    scenes: [
+      { id: 1, scene: "end-card" },
+      { id: 2, scene: "phone-screen" },
+    ],
+  };
+  assert.deepEqual(shapeProblems(endCardFirst, projectFormat({})), []);
+  assert.match(shapeProblems(endCardFirst, MOMENT)[0], /^scene 1: .*opens on/);
+});
+
+test("length range comes from the format", () => {
+  // 22 s of narration (55 words at 2.5 words/s) against a 20 s ask: fine for launch (up to 115 %),
+  // too long for moment (voice at most 100 %, so the gameplay breathes).
+  const say = Array(55).fill("word").join(" ");
+  const sb = { scenes: [{ id: 1, say }] };
+  assert.deepEqual(formatProblems(sb, { seconds: 20 }, LAUNCH), []);
+  assert.match(formatProblems(sb, { seconds: 20 }, MOMENT)[0], /at most 20 s/);
 });

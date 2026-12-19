@@ -1,0 +1,16 @@
+{
+  "id": "launch",
+  "fits": "A product launch or explainer the writer shapes freely from research (today's studio behaviour).",
+  "beats": [],
+  "rules": {
+    "one_session": false,
+    "chronological": false,
+    "numbers_from_evidence": false,
+    "first_frame": "any",
+    "end_cards": 0,
+    "length": [0.6, 1.15]
+  },
+  "voice_profile": "default",
+  "mix_profile": "default",
+  "qa": {}
+}
