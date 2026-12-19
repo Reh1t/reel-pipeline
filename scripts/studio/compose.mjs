@@ -500,9 +500,9 @@ export function brandNameOf(slug, dir) {
   if (own) return own;
   const project = readJSON(path.join(dir, "project.json"), {});
   if (project.brand) return project.brand;
-  // Facts given as text: "Acme Ledger is a…", "Acme studio turns…" → "Acme Ledger", "Acme".
+  // Facts given as text: "Acme Ledger is a…", "Acme studio turns…" → "Acme Ledger", "Acme"; "The app helps…" is no name.
   const lead =
-    /^\s*([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})(?:\s+[a-z]+)?\s+(?:is|helps|lets|makes|turns)\s/.exec(
+    /^\s*(?!(?:The|This|That|These|Those|Our|Your|Its|It|We|A|An|My|Their)\b)([A-Z][\w.&+-]*(?:\s+[A-Z][\w.&+-]*){0,2})(?:\s+[a-z]+)?\s+(?:is|helps|lets|makes|turns)\s/.exec(
       project.product?.info || "",
     );
   if (lead && !project.product?.url) return lead[1];

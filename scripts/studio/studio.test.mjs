@@ -814,6 +814,18 @@ test("brandNameOf: a product given as text is named from its first sentence", as
     }),
   );
   assert.equal(brandNameOf("lumic-run1", dir), "Lumic");
+  // An ordinary sentence is not a name: "The app helps…" → research title or slug.
+  for (const info of [
+    "The app helps you track spending.",
+    "This tool lets teams ship.",
+    "Our studio turns links into video.",
+  ]) {
+    fs.writeFileSync(
+      path.join(dir, "project.json"),
+      JSON.stringify({ product: { url: "", info } }),
+    );
+    assert.equal(brandNameOf("lumic-run1", dir), "lumic-run1", info);
+  }
 });
 
 test("end card: the writer's name beats the folder name; a button that repeats the tagline and a name too wide for the frame are problems", () => {
