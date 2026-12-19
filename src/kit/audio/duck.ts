@@ -26,3 +26,24 @@ export function duckFactor(
   }
   return factor;
 }
+
+/** Gaps between lines up to this long (0.5 s) keep the footage ducked; a real pause still opens up. */
+export const FOOTAGE_HOLD_FRAMES = 15;
+
+/**
+ * Merges lines separated by at most `maxGap` frames, so a ducked bed doesn't swell back up in the
+ * breath between two lines (the scene padding) and land louder than the voice tail beside it.
+ */
+export function holdShortGaps(
+  windows: readonly SpeechWindow[],
+  maxGap: number,
+): SpeechWindow[] {
+  const out: SpeechWindow[] = [];
+  for (const w of [...windows].sort((a, b) => a.startFrame - b.startFrame)) {
+    const last = out[out.length - 1];
+    if (last && w.startFrame - last.endFrame <= maxGap)
+      last.endFrame = Math.max(last.endFrame, w.endFrame);
+    else out.push({ ...w });
+  }
+  return out;
+}
