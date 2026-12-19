@@ -38,7 +38,11 @@ const LENGTH_TOLERANCE = 0.15;
  * Words per scene follow the reference (its words / its scene count); without a narrated reference
  * they come from the target length spread over the scenes.
  */
-export function copyBudget(brief, targetSec, { scenes = 0, cta = "" } = {}) {
+export function copyBudget(
+  brief,
+  targetSec,
+  { scenes = 0, cta = "", format = null } = {},
+) {
   const target = Number(targetSec) || brief?.targetSec || 40;
   const n = scenes || brief?.scenes?.target || 8;
   const fromTarget = Math.max(
@@ -47,16 +51,37 @@ export function copyBudget(brief, targetSec, { scenes = 0, cta = "" } = {}) {
   );
   const perScene =
     brief?.narrated && brief.wordsPerScene ? brief.wordsPerScene : fromTarget;
+  // A format with beats sets the length range and each slot's words; launch keeps the ±15% window.
+  const [lo, hi] = format?.beats?.length
+    ? format.rules.length
+    : [1 - LENGTH_TOLERANCE, 1 + LENGTH_TOLERANCE];
   return {
     targetSec: target,
-    minSec: Math.round(target * (1 - LENGTH_TOLERANCE) * 10) / 10,
-    maxSec: Math.round(target * (1 + LENGTH_TOLERANCE) * 10) / 10,
+    minSec: Math.round(target * lo * 10) / 10,
+    maxSec: Math.round(target * hi * 10) / 10,
     wordsPerScene: perScene,
     maxWords: Math.min(HARD_CAP_WORDS, Math.max(8, Math.ceil(perScene * 1.6))),
     hookMaxWords: HOOK_MAX_WORDS,
     closerMaxWords: CLOSER_PROMISE_WORDS + words(cta),
     totalWords: Math.round((target - n * SCENE_OVERHEAD_SEC) * WORDS_PER_SEC),
+    ...(format?.beats?.length
+      ? {
+          slotWords: Object.fromEntries(
+            format.beats.map((b) => [b.id, b.voice.max_words]),
+          ),
+        }
+      : {}),
   };
+}
+
+/** A line's word limit: its format slot's (a result call is 1-2 words), else hook / closer / any line. */
+function lineLimit(s, b, hook, closer) {
+  if (b.slotWords?.[s.beat]) return s.part === "call" ? 2 : b.slotWords[s.beat];
+  return s === hook
+    ? b.hookMaxWords
+    : s === closer
+      ? b.closerMaxWords
+      : b.maxWords;
 }
 
 /** Filler a launch editor cuts on sight. */
@@ -218,17 +243,12 @@ export function copyLint(sb, budget) {
   scenes.forEach((s, i) => {
     const id = s.id ?? i + 1;
     const w = words(s.say);
-    const limit =
-      s === hook
-        ? b.hookMaxWords
-        : s === closer
-          ? b.closerMaxWords
-          : b.maxWords;
-    if (s !== hook && s !== closer && w > b.maxWords)
+    const limit = lineLimit(s, b, hook, closer);
+    if (s !== hook && s !== closer && w > limit)
       add(
         "long-scene",
         id,
-        `${w} words; the reference runs about ${b.wordsPerScene} a scene (cut to ${b.maxWords} or fewer)`,
+        `${w} words; the reference runs about ${b.wordsPerScene} a scene (cut to ${limit} or fewer)`,
       );
     if (s === hook && w > limit)
       add("hook", id, `the hook is ${w} words; keep it to ${limit} or fewer`);
@@ -328,12 +348,7 @@ export function budgetGap(sb, budget) {
   const closer = closerOf(scenes);
   let gap = 0;
   for (const s of scenes) {
-    const limit =
-      s === hook
-        ? budget.hookMaxWords
-        : s === closer
-          ? budget.closerMaxWords
-          : budget.maxWords;
+    const limit = lineLimit(s, budget, hook, closer);
     gap += Math.max(0, words(s.say) - limit);
   }
   const est = narrationSec(sb);

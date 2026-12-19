@@ -648,6 +648,30 @@ test("fixEnums: invented style values fall back, other scenes untouched", async 
   });
 });
 
+test("currencyFirst: a currency unit becomes a prefix, other units stay", async () => {
+  const { currencyFirst } = await import("./compose.mjs");
+  assert.deepEqual(
+    currencyFirst({
+      value: 0,
+      unit: "$",
+      stats: [
+        { label: "Plan", value: 9, unit: "€" },
+        { label: "Memory", value: 8, unit: "GB" },
+        { label: "Saved", value: 40, unit: "%" },
+      ],
+    }),
+    {
+      value: 0,
+      prefix: "$",
+      stats: [
+        { label: "Plan", value: 9, prefix: "€" },
+        { label: "Memory", value: 8, unit: "GB" },
+        { label: "Saved", value: 40, unit: "%" },
+      ],
+    },
+  );
+});
+
 test("polish: opener title has no button, pauses by position, one object style, zoomed branch graph", async () => {
   const { polish, OBJECT_STYLE } = await import("./compose.mjs");
   const s = polish({
@@ -806,7 +830,76 @@ test("brandNameOf: a product given as text is named from its first sentence", as
       product: { url: "", info: "it tracks things" },
     }),
   );
-  assert.equal(brandNameOf("x", dir), "Northwind");
+  // A lowercase word before the verb: "Acme studio turns…" → "Acme".
+  fs.writeFileSync(
+    path.join(dir, "project.json"),
+    JSON.stringify({
+      product: { url: "", info: "Lumic studio turns a link into a video." },
+    }),
+  );
+  assert.equal(brandNameOf("lumic-run1", dir), "Lumic");
+  // An ordinary sentence is not a name: "The app helps…" → research title or slug.
+  for (const info of [
+    "The app helps you track spending.",
+    "This tool lets teams ship.",
+    "Our studio turns links into video.",
+  ]) {
+    fs.writeFileSync(
+      path.join(dir, "project.json"),
+      JSON.stringify({ product: { url: "", info } }),
+    );
+    assert.equal(brandNameOf("lumic-run1", dir), "lumic-run1", info);
+  }
+});
+
+test("end card: the writer's name beats the folder name; a button that repeats the tagline and a name too wide for the frame are problems", () => {
+  tempProject((slug) => {
+    const endCard = (screen) =>
+      withScreen(
+        {
+          id: 1,
+          say: "Ship videos on your own laptop.",
+          shows: "the product name and a button",
+          proves: "it is free",
+          scene: "end-card",
+          fit: "template",
+          newSceneNeed: "",
+        },
+        screen,
+      );
+    const sb = good();
+    sb.story = { ...sb.story, cta: "Ship videos fast" };
+    sb.scenes = [
+      endCard({ name: "Lumic", tagline: "Ship videos fast", tone: "mist" }),
+    ];
+    const research = "Lumic. Ship videos fast.";
+    const r = checkRenderable(slug, sb, { sources: { P1: research } });
+    const script = JSON.parse(
+      fs.readFileSync(`${projectDir(slug)}/video.preview.json`, "utf8"),
+    );
+    assert.equal(script.scenes[0].name, "Lumic");
+    assert.equal(script.brand.name, "Lumic");
+    assert.ok(
+      r.perScene[0].some((p) => p.includes("button")),
+      r.perScene[0].join("\n"),
+    );
+    assert.ok(!r.perScene[0].some((p) => p.includes("too wide")));
+
+    sb.scenes = [
+      endCard({
+        name: "Lumic Extraordinary Studio",
+        tagline: "Videos on your laptop",
+        tone: "mist",
+      }),
+    ];
+    const wide = checkRenderable(slug, sb, {
+      sources: { P1: "Lumic Extraordinary Studio. Videos on your laptop." },
+    });
+    assert.ok(
+      wide.perScene[0].some((p) => p.includes("too wide")),
+      wide.perScene[0].join("\n"),
+    );
+  });
 });
 
 test("coreProblems: the core promise must come early, get enough narration and return in the closer", async () => {
@@ -858,7 +951,13 @@ import {
   narrationSec,
   rawNumbers,
 } from "./copy.mjs";
-import { applyCopy, copyEditPass, judgeCopyEdit } from "./copyedit.mjs";
+import {
+  applyCopy,
+  budgetFor,
+  copyEditPass,
+  copyMetrics,
+  judgeCopyEdit,
+} from "./copyedit.mjs";
 import { numberSourced } from "./storyboard.mjs";
 
 // The edited, accepted copy of a 36 s launch video: the quality bar.
@@ -1085,6 +1184,56 @@ test("copy-edit gate: invented numbers, a lost core promise, emptied lines or no
     emptied.reasons.some((r) => r.includes("storyboard errors")),
     emptied.reasons.join("; "),
   );
+});
+
+// A made-up "Lumic" reel on the moment format: 24 words, about 12 s for a 20 s target.
+const momentSb = (call = "Six!") => ({
+  story: { targetSec: 20, cta: "" },
+  scenes: [
+    { id: 1, beat: "stakes", say: "Last ball of the match, four to win." },
+    { id: 2, beat: "result", part: "call", say: call },
+    {
+      id: 3,
+      beat: "result",
+      part: "follow",
+      say: "Textbook drive, clean over long off.",
+    },
+    {
+      id: 4,
+      beat: "ask",
+      say: "Could you clear that rope with one ball left?",
+    },
+  ],
+});
+
+test("copy budget follows the story format's length and slot limits; launch keeps today's", () => {
+  const moment = loadFormat("moment");
+  const b = budgetFor(momentSb(), null, moment);
+  assert.equal(b.minSec, 10);
+  assert.equal(b.maxSec, 20);
+  const m = copyMetrics(momentSb(), { format: moment });
+  assert.equal(m.gap, 0, m.problems.join("; ")); // a 1-word call and 8-word stakes are fine
+  assert.ok(
+    !m.problems.some((p) => /narration|words;|hook is/.test(p)),
+    m.problems.join("; "),
+  );
+  assert.equal(
+    copyMetrics(momentSb("Six, what a shot"), { format: moment }).gap,
+    2, // a call is 1-2 words
+  );
+  assert.deepEqual(
+    budgetFor(momentSb(), null, loadFormat("launch")),
+    budgetFor(momentSb(), null),
+  );
+  assert.ok(copyMetrics(momentSb()).gap > 0); // 12 s is under today's 17-23 s window
+});
+
+test("copy-edit gate says under when the edit is further under the length", () => {
+  const shorter = momentSb();
+  shorter.scenes[2].say = "Textbook.";
+  const v = judgeCopyEdit(momentSb(), shorter);
+  const r = v.reasons.find((x) => x.includes("further from the budget"));
+  assert.ok(r?.includes("under") && !r.includes("over"), v.reasons.join("; "));
 });
 
 test("applyCopy changes only voice lines, by id; ids, roles, scenes and screens stay", () => {
