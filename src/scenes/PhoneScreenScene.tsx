@@ -12,6 +12,7 @@ import {
 } from "remotion";
 import { Sfx, useDuckedVolume } from "../kit/audio/mix";
 import { useBrand } from "../brand";
+import { headlineWords } from "../kit/utils/fitTextBlock";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import type { ResolvedPalette } from "../theme";
@@ -89,9 +90,7 @@ const FullScreen: React.FC<{
   );
   const origin = `${(f?.x ?? 0.5) * 100}% ${(f?.y ?? 0.5) * 100}%`;
   const words =
-    vertical && captionsOn
-      ? []
-      : (scene.headline ?? "").split(/\s+/).filter(Boolean);
+    vertical && captionsOn ? [] : headlineWords(scene.headline ?? "");
   const headSize = vertical ? 88 : Math.round(height * 0.075);
   const slamAt = Math.round((scene.voiceLeadSec ?? 0) * fps);
   // Where the headline sits: clear of the recording's own HUD (scoreboard, buttons).
@@ -285,9 +284,7 @@ const PhoneFrame: React.FC<{
     { easing: Easing.inOut(Easing.quad), ...clamp },
   );
   const words =
-    vertical && captionsOn
-      ? []
-      : (scene.headline ?? "").split(/\s+/).filter(Boolean);
+    vertical && captionsOn ? [] : headlineWords(scene.headline ?? "");
   const subIn = interpolate(
     frame,
     [8 + words.length * 3, 22 + words.length * 3],
