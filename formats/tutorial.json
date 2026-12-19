@@ -1,0 +1,73 @@
+{
+  "id": "tutorial",
+  "fits": "How to do one thing in the product, step by step, on real screen recordings.",
+  "beats": [
+    {
+      "id": "goal",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "type-sky",
+      "voice": {
+        "max_words": 10,
+        "lands": "during"
+      }
+    },
+    {
+      "id": "step",
+      "needs": "moment",
+      "count": [2, 5],
+      "pick": "in-order",
+      "voice": {
+        "max_words": 12,
+        "lands": "during"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "result",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "first",
+      "voice": {
+        "max_words": 8,
+        "lands": "on-peak"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "voice": {
+        "max_words": 10,
+        "lands": "during",
+        "kind": "what to try next"
+      },
+      "dur_sec": [1.2, 2.5],
+      "screen": {
+        "tagline_words": 6
+      }
+    }
+  ],
+  "rules": {
+    "one_session": true,
+    "chronological": true,
+    "numbers_from_evidence": false,
+    "first_frame": "any",
+    "end_cards": 1,
+    "length": [0.6, 1.15]
+  },
+  "voice_profile": "default",
+  "mix_profile": "default",
+  "qa": {
+    "evidence_share": 0.6,
+    "end_card_max_sec": 2.5
+  }
+}

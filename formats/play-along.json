@@ -1,0 +1,77 @@
+{
+  "id": "play-along",
+  "fits": "The viewer calls it: the situation, a question with a beat to think, then the reveal on the hit.",
+  "beats": [
+    {
+      "id": "situation",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "first",
+      "voice": {
+        "max_words": 10,
+        "lands": "during"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "question",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "type-sky",
+      "voice": {
+        "max_words": 8,
+        "lands": "during",
+        "pause_after_sec": 1.0
+      }
+    },
+    {
+      "id": "reveal",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "strongest",
+      "voice": {
+        "max_words": 6,
+        "lands": "on-peak",
+        "pause_after_sec": 0.6
+      },
+      "split_result": true,
+      "screen": {
+        "headline_words": 4
+      }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "voice": {
+        "max_words": 10,
+        "lands": "during",
+        "kind": "what would you have done (comment)"
+      },
+      "dur_sec": [1.2, 2.5],
+      "screen": {
+        "tagline_words": 6
+      }
+    }
+  ],
+  "rules": {
+    "one_session": true,
+    "chronological": true,
+    "numbers_from_evidence": true,
+    "first_frame": "evidence",
+    "end_cards": 1,
+    "length": [0.5, 1.0]
+  },
+  "voice_profile": "commentator",
+  "mix_profile": "evidence-first",
+  "qa": {
+    "evidence_share": 0.65,
+    "end_card_max_sec": 2.5,
+    "peak_sync_sec": 0.3
+  }
+}

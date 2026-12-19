@@ -1,0 +1,75 @@
+{
+  "id": "before-after",
+  "fits": "One change shown as before, the change itself, and after.",
+  "beats": [
+    {
+      "id": "before",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "first",
+      "voice": {
+        "max_words": 10,
+        "lands": "during"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "change",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "strongest",
+      "voice": {
+        "max_words": 6,
+        "lands": "on-peak"
+      },
+      "screen": {
+        "headline_words": 4
+      }
+    },
+    {
+      "id": "after",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "first",
+      "voice": {
+        "max_words": 10,
+        "lands": "during"
+      },
+      "screen": {
+        "headline_words": 5
+      }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "voice": {
+        "max_words": 10,
+        "lands": "during",
+        "kind": "how to get the after"
+      },
+      "dur_sec": [1.2, 2.5],
+      "screen": {
+        "tagline_words": 6
+      }
+    }
+  ],
+  "rules": {
+    "one_session": false,
+    "chronological": true,
+    "numbers_from_evidence": false,
+    "first_frame": "evidence",
+    "end_cards": 1,
+    "length": [0.6, 1.15]
+  },
+  "voice_profile": "default",
+  "mix_profile": "default",
+  "qa": {
+    "evidence_share": 0.7,
+    "end_card_max_sec": 2.5
+  }
+}
