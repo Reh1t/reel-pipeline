@@ -15,7 +15,7 @@ import { useBrand } from "../brand";
 import { headlineWords } from "../kit/utils/fitTextBlock";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
-import type { ResolvedPalette } from "../theme";
+import { needsDarkText, type ResolvedPalette } from "../theme";
 import type { PhoneScreenSceneData } from "../types";
 import { toneFor } from "./ObjectLineScene";
 
@@ -480,7 +480,7 @@ const PhoneFrame: React.FC<{
               padding: `${Math.round(phoneH * 0.012)}px ${Math.round(phoneH * 0.024)}px`,
               borderRadius: 999,
               background: tone.accent,
-              color: "#FFFFFF",
+              color: needsDarkText(tone.accent) ? "#090D16" : "#FFFFFF",
               fontFamily: DISPLAY_FONT,
               fontWeight: 700,
               fontSize: Math.round(phoneH * 0.03),

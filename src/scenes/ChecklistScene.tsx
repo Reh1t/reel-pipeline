@@ -10,7 +10,7 @@ import {
 import { Sfx } from "../kit/audio/mix";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
-import type { ResolvedPalette } from "../theme";
+import { needsDarkText, type ResolvedPalette } from "../theme";
 import type { ChecklistSceneData } from "../types";
 import { wordRevealFrames } from "../kit/utils/wordReveal";
 import { useBrand } from "../brand";
@@ -184,7 +184,7 @@ export const ChecklistScene: React.FC<{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    color: "#fff",
+                    color: needsDarkText(tone.accent) ? "#090D16" : "#fff",
                     fontSize: 36,
                     fontWeight: 800,
                     transform: `scale(${0.9 + 0.2 * Math.min(1, k)})`,
