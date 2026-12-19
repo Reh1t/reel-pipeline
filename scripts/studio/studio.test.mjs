@@ -648,6 +648,30 @@ test("fixEnums: invented style values fall back, other scenes untouched", async 
   });
 });
 
+test("currencyFirst: a currency unit becomes a prefix, other units stay", async () => {
+  const { currencyFirst } = await import("./compose.mjs");
+  assert.deepEqual(
+    currencyFirst({
+      value: 0,
+      unit: "$",
+      stats: [
+        { label: "Plan", value: 9, unit: "€" },
+        { label: "Memory", value: 8, unit: "GB" },
+        { label: "Saved", value: 40, unit: "%" },
+      ],
+    }),
+    {
+      value: 0,
+      prefix: "$",
+      stats: [
+        { label: "Plan", value: 9, prefix: "€" },
+        { label: "Memory", value: 8, unit: "GB" },
+        { label: "Saved", value: 40, unit: "%" },
+      ],
+    },
+  );
+});
+
 test("polish: opener title has no button, pauses by position, one object style, zoomed branch graph", async () => {
   const { polish, OBJECT_STYLE } = await import("./compose.mjs");
   const s = polish({
