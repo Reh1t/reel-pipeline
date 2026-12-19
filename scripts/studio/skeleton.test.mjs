@@ -252,3 +252,42 @@ test("the fit check leaves one-word result calls alone, and still checks other l
   assert.equal(out.length, 1);
   assert.match(out[0], /^scene 2:/);
 });
+
+import { evidenceHeadlineProblems } from "./compose.mjs";
+
+test("a headline over a clip says what the clip or the line says, not a slogan", () => {
+  const footage = [
+    {
+      id: "M2",
+      shows:
+        "First ball of the last over: inside-out over cover, SIX. Now 163/5",
+    },
+  ];
+  const sb = (headline) => ({
+    scenes: [
+      {
+        id: 2,
+        scene: "phone-screen",
+        footage: "M2",
+        say: "Perfect timing. Smash it for six!",
+        screen: { headline },
+      },
+    ],
+  });
+  assert.match(
+    evidenceHeadlineProblems(
+      sb("Win World Cricket Tournaments"),
+      footage,
+    )[0][0],
+    /'headline' .*doesn't say what this clip shows/,
+  );
+  assert.deepEqual(
+    evidenceHeadlineProblems(sb("Inside-out for SIX"), footage)[0],
+    [],
+  );
+  assert.deepEqual(
+    evidenceHeadlineProblems(sb("Perfect timing"), footage)[0],
+    [],
+  );
+  assert.deepEqual(evidenceHeadlineProblems(sb("163/5"), footage)[0], []);
+});

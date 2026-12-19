@@ -436,12 +436,52 @@ export function dropInventedCode(screen, researchText) {
   return removed;
 }
 
+const STOP = new Set(
+  "the and for with you your our this that from into over off now its it's are was were has have will".split(
+    " ",
+  ),
+);
+/** Content words, cut to their first 4 letters so "wins"/"win" and "timing"/"time" meet; numbers stay whole. */
+const stems = (t) =>
+  new Set(
+    (
+      String(t || "")
+        .toLowerCase()
+        .match(/[a-z]+|\d+(?:\/\d+)?/g) || []
+    )
+      .filter((w) => /\d/.test(w) || (w.length >= 3 && !STOP.has(w)))
+      .map((w) => (/\d/.test(w) ? w : w.slice(0, 4))),
+  );
+
+/**
+ * Per scene: a headline over real footage must share a word with the voice line or with what the clip shows
+ * (visuals prove the line). Store-listing slogans over a gameplay clip fail this.
+ */
+export function evidenceHeadlineProblems(sb, footage = []) {
+  return (sb.scenes || []).map((s) => {
+    const item =
+      s.scene === "phone-screen" &&
+      footage.find((x) => x.id === String(s.footage || ""));
+    const head = stems(s.screen?.headline);
+    if (!item || !head.size) return [];
+    const near = new Set([...stems(s.say), ...stems(item.shows)]);
+    return [...head].some((w) => near.has(w))
+      ? []
+      : [
+          `'headline' "${s.screen.headline}" doesn't say what this clip shows or what the voice says; take it from the line or the clip (${item.shows.slice(0, 80)})`,
+        ];
+  });
+}
+
 function sceneMessage(scene, example, facts, brandName, problems) {
   return [
     `PRODUCT NAME: ${brandName}`,
     `EXAMPLE (${scene.scene}, from another video; shape only):\n${JSON.stringify(example)}`,
     `VOICE LINE (fixed): ${scene.say}`,
     `SEE: ${scene.shows}`,
+    scene.scene === "phone-screen"
+      ? "HEADLINE over a real clip: the voice line's key words or what the clip shows (last line of FACTS), never a slogan."
+      : "",
     `PROVE: ${scene.proves}`,
     `FACTS:\n${facts}`,
     problems?.length
@@ -1001,6 +1041,9 @@ export function checkRenderable(
     const i = sb.scenes.findIndex((s, k) => (s.id ?? k + 1) === n);
     if (i >= 0) perScene[i].push(p.replace(/^scene \d+: /, ""));
   }
+  evidenceHeadlineProblems(sb, footage).forEach((ps, i) =>
+    perScene[i].push(...ps),
+  );
   sb.scenes.forEach((s, i) => {
     const item =
       s.scene === "phone-screen" &&
