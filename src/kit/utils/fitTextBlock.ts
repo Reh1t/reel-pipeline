@@ -91,6 +91,13 @@ function countWrappedLines(
   return Math.max(1, totalLines);
 }
 
+/** Headline words for word-by-word layout; with 3+ words the last two are one token so the last line is never a single word. */
+export function headlineWords(text: string): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length < 3) return words;
+  return [...words.slice(0, -2), `${words.at(-2)}\u00a0${words.at(-1)}`];
+}
+
 export function fitWrappedText(options: FitWrappedOptions): FitWrappedResult {
   const {
     text,
