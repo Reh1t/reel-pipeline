@@ -23,9 +23,9 @@ if importlib.util.find_spec("hf_transfer") is not None:
 import soundfile as sf
 import torch
 
-from clips import prepare_scenes_clips
+from clips import find_local_media_path, prepare_scenes_clips
 from pronounce import tts_text
-from timing import continue_clips
+from timing import continue_clips, media_seconds, place_scenes
 from sfx import ensure_music_pack, ensure_sfx_pack
 from voice_align import align_scenes_words
 from voice_engines import (
@@ -631,6 +631,10 @@ def main(argv: list[str] | None = None) -> int:
         elif isinstance(item["cached_entry"], dict) and not item["needs_tts"]                 and item["cached_entry"].get("takePick"):
             cache[filename]["takePick"] = item["cached_entry"]["takePick"]
 
+    place_scenes(  # lines that land on the evidence's peak (studio story formats)
+        resolved_scenes,
+        lambda src: media_seconds(str(find_local_media_path(src, input_path.parent))) or float("inf"),
+    )
     continue_clips(resolved_scenes)
     prepare_scenes_clips(resolved_scenes, script_dir=input_path.parent, dry_run=False)
     save_cache(cache)

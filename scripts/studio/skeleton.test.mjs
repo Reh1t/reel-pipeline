@@ -209,3 +209,14 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
   assert.equal(bad.peak, undefined);
   assert.equal(bad.kind, undefined);
 });
+
+import { footageFields } from "./compose.mjs";
+
+test("a moment's peak and end reach the video script for voice timing", () => {
+  assert.deepEqual(footageFields({ startAtSec: 15.9, peak: 17.4, end: 19.5 }), {
+    startAtSec: 15.9,
+    peakAtSec: 17.4,
+    momentEndSec: 19.5,
+  });
+  assert.deepEqual(footageFields({ startAtSec: 3 }), { startAtSec: 3 });
+});

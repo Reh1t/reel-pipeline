@@ -670,6 +670,13 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   textAt?: "top" | "middle" | "bottom" | number;
   /** Plays on from where the scene before it stopped in the same clip (a result's follow-up); voice.py sets startAtSec. */
   continues?: boolean;
+  /** How the line lands on the moment (studio story formats); voice.py sets startAtSec / voiceLeadSec from it. */
+  lands?: "during" | "on-peak" | "before";
+  /** The moment's peak (the hit) and end, in seconds of the recording (scripts/evidence/moments.py). */
+  peakAtSec?: number;
+  momentEndSec?: number;
+  /** Set by voice.py: the line starts this long into the scene. */
+  voiceLeadSec?: number;
 };
 
 export type InteractiveGridWidgets = {

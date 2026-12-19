@@ -705,8 +705,11 @@ export const footageSound = ({ footageVolume, look } = {}) => ({
 });
 
 /** What a footage item sets on its scene: where the moment starts in the recording, and where text goes. */
-export const footageFields = ({ startAtSec, textAt }) => ({
+export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(startAtSec !== undefined ? { startAtSec } : {}),
+  // From the moments finder: voice.py times "on-peak" lines to these (pipeline/timing.py).
+  ...(peak !== undefined ? { peakAtSec: peak } : {}),
+  ...(end !== undefined ? { momentEndSec: end } : {}),
   ...(textAt !== undefined ? { textAt } : {}),
 });
 
@@ -741,6 +744,7 @@ export function assemble(project, sb, brandName, examples) {
   applyAppProject(script, project, script.brand);
   // phone-screen shows the footage item the storyboard names (never a path the model wrote).
   const footage = loadFootage(project.slug);
+  const story = projectFormat(project);
   script.scenes.forEach((scene, j) => {
     if (scene.type !== "phone-screen") return;
     const item = footage.find(
@@ -748,7 +752,14 @@ export function assemble(project, sb, brandName, examples) {
     );
     if (item) scene.src = footageSrc(project.slug, item);
     if (item) Object.assign(scene, footageFields(item));
-    if (sb.scenes[map[j]].part === "follow") scene.continues = true;
+    const sbScene = sb.scenes[map[j]];
+    if (sbScene.part === "follow") scene.continues = true;
+    // How the line lands on its moment comes from the format's beat (the call always on the hit).
+    const lands =
+      sbScene.part === "call"
+        ? "on-peak"
+        : story.beats.find((b) => b.id === sbScene.beat)?.voice.lands;
+    if (lands && item) scene.lands = lands;
     Object.assign(scene, footageSound(project));
   });
   return { script, map };
