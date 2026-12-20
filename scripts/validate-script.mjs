@@ -900,6 +900,22 @@ function validateScriptFile(filePath) {
           );
         if (scene.slam !== undefined && typeof scene.slam !== "boolean")
           errors.push(`${label} (phone-screen) 'slam' must be true or false.`);
+        if (
+          scene.callout !== undefined &&
+          !(
+            Array.isArray(scene.callout?.box) &&
+            scene.callout.box.length === 4 &&
+            scene.callout.box.every(
+              (v) => typeof v === "number" && v >= 0 && v <= 1,
+            ) &&
+            (scene.callout.atSec === undefined ||
+              (typeof scene.callout.atSec === "number" &&
+                scene.callout.atSec >= 0))
+          )
+        )
+          errors.push(
+            `${label} (phone-screen) 'callout' must be { box: [x, y, w, h] as fractions 0..1, atSec?: seconds }.`,
+          );
         for (const k of ["peakAtSec", "momentEndSec", "voiceLeadSec"])
           if (
             scene[k] !== undefined &&

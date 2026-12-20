@@ -67,6 +67,37 @@ export const Screen: React.FC<{
   );
 };
 
+/**
+ * A thin white outline around the number the line says (scene.callout), from the line's start to the scene's
+ * end; it fades in over 6 frames (no flash, no blur). Sits in the recording's own box, so it zooms with it.
+ */
+// shortcut: assumes the recording fills its box uncropped (objectFit cover); off if its aspect differs much.
+const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
+  scene,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!scene.callout) return null;
+  const [x, y, w, h] = scene.callout.box;
+  const at = Math.round((scene.callout.atSec ?? scene.voiceLeadSec ?? 0) * fps);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        // 8 px of air around the number on every side.
+        left: `calc(${x * 100}% - 8px)`,
+        top: `calc(${y * 100}% - 8px)`,
+        width: `calc(${w * 100}% + 16px)`,
+        height: `calc(${h * 100}% + 16px)`,
+        boxSizing: "border-box",
+        border: "3px solid #FFFFFF",
+        borderRadius: 8,
+        opacity: interpolate(frame, [at, at + 6], [0, 1], clamp),
+      }}
+    />
+  );
+};
+
 /** The recording fills the frame, headline on a soft shade at the top (scene.fullScreen). */
 const FullScreen: React.FC<{
   readonly scene: PhoneScreenSceneData;
@@ -165,6 +196,7 @@ const FullScreen: React.FC<{
         }}
       >
         {screen}
+        <Callout scene={scene} />
       </div>
       {words.length ? (
         <div
@@ -453,6 +485,7 @@ const PhoneFrame: React.FC<{
               playbackRate={scene.playbackRate}
               volume={scene.volume}
             />
+            <Callout scene={scene} />
           </div>
           {/* Punch-hole camera, drawn over the status bar. */}
           <div

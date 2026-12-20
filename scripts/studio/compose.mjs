@@ -20,7 +20,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { findObject } from "./library.mjs";
-import { CATALOG, hasNumber } from "./storyboard.mjs";
+import { CATALOG, hasNumber, numbersAsDigits } from "./storyboard.mjs";
 import { projectFormat, voiceProfile } from "./formats.mjs";
 import {
   loadFootage,
@@ -775,6 +775,17 @@ export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(textAt !== undefined ? { textAt } : {}),
 });
 
+/** A callout on the on-screen number the line says ("175" or a score's runs, "169" of "169/5"). */
+export function calloutFor(say, item) {
+  // shortcut: "one" is skipped as a word (mostly a pronoun); a spoken "one run" won't match a 1.
+  const words = numbersAsDigits(String(say || "").replace(/\bone\b/gi, ""));
+  const said = new Set(words.match(/\d+(?:[./]\d+)?/g) || []);
+  const hit = (item?.numbers_at || []).find(
+    (n) => said.has(n.text) || said.has(n.text.split("/")[0]),
+  );
+  return hit ? { box: hit.box } : undefined;
+}
+
 /** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
 export function applyAppProject(script, project, brand) {
   const app = Boolean(project.footage || project.stores?.length);
@@ -828,6 +839,8 @@ export function assemble(project, sb, brandName, examples) {
         : story.beats.find((b) => b.id === sbScene.beat)?.voice.lands;
     if (lands && item) scene.lands = lands;
     if (sbScene.part === "call") scene.slam = true;
+    const callout = item && calloutFor(sbScene.say, item);
+    if (callout) scene.callout = callout;
     Object.assign(scene, footageSound(project));
   });
   endOverEvidence(script.scenes, story);

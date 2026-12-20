@@ -287,6 +287,11 @@ const KINDS = ["moment", "screen", "fact", "quote", "metric"];
 const num = (v) =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
 
+export const isBox = (b) =>
+  Array.isArray(b) &&
+  b.length === 4 &&
+  b.every((v) => typeof v === "number" && v >= 0 && v <= 1);
+
 /** One footage/evidence list item, cleaned: unknown or malformed fields are dropped. */
 export function footageItem(x) {
   const extra = {
@@ -296,6 +301,12 @@ export function footageItem(x) {
     peak: num(x.peak),
     peak_strength: num(x.peak_strength),
     numbers: Array.isArray(x.numbers) ? x.numbers.map(String) : undefined,
+    // Where each number sits on screen: box [x, y, w, h] as fractions of the frame (OCR).
+    numbers_at: Array.isArray(x.numbers_at)
+      ? x.numbers_at
+          .filter((n) => n && n.text !== undefined && isBox(n.box))
+          .map((n) => ({ text: String(n.text), box: n.box }))
+      : undefined,
   };
   return {
     ...{
