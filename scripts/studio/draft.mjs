@@ -381,7 +381,7 @@ export async function draft(
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
   const storyErrors = async (x) => [
     ...footageFitProblems(x, footage, await footageSims(x, footage, log)),
-    ...coreProblems(x).map((p) => `${p} (rule 7)`),
+    ...coreProblems(x, story).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
     ...sessionProblems(x, footage, story),
     ...shapeProblems(x, story),

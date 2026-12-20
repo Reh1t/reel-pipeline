@@ -13,7 +13,15 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyBudget, copyLint, lineSec, narrationSec, words } from "./copy.mjs";
+import {
+  copyBudget,
+  copyLint,
+  lineSec,
+  narrationSec,
+  normWords,
+  STOP as COPY_STOP,
+  words,
+} from "./copy.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -177,8 +185,9 @@ export const unsourcedNumbers = (say, research) =>
 /**
  * Is the video about one thing? The core promise must exist, arrive within the first three scenes,
  * get at least 35% of the narration, and come back in the closer. Old storyboards without roles are skipped.
+ * A story format with beats decides what each scene says, so it skips the 35% share rule.
  */
-export function coreProblems(sb) {
+export function coreProblems(sb, fmt = null) {
   const scenes = sb?.scenes || [];
   if (!scenes.some((s) => s.role)) return [];
   const out = [];
@@ -198,7 +207,7 @@ export function coreProblems(sb) {
       out.push(
         `the core promise first appears in scene ${first + 1}; bring it into the first three scenes`,
       );
-    if (share < 0.35)
+    if (share < 0.35 && !fmt?.beats?.length)
       out.push(
         `the core promise gets ${Math.round(share * 100)}% of the narration; give it at least 35% (2-4 scenes that show it)`,
       );
@@ -262,7 +271,7 @@ export function budgetFor(sb, ref, format = null) {
   );
 }
 
-export function checkStoryboard(sb, sources = {}, ref = null, format = null) {
+export function checkStoryboard(sb, sources = {}, ref = null, fmt = null) {
   const errors = [];
   const warnings = [];
   const gaps = [];
@@ -406,7 +415,7 @@ export function checkStoryboard(sb, sources = {}, ref = null, format = null) {
       );
     }
   });
-  for (const p of coreProblems(sb)) warnings.push(p);
+  for (const p of coreProblems(sb, fmt)) warnings.push(p);
   // The product must be named on screen in the first seconds.
   const first = sb.scenes?.[0]?.scene;
   const metaphor = (sb.scenes || []).some(
@@ -420,7 +429,7 @@ export function checkStoryboard(sb, sources = {}, ref = null, format = null) {
 
   // Copy budgets (words per line, hook, closer; length range from the story format) and copy problems.
   const brief = styleBrief(ref);
-  for (const p of copyLint(sb, budgetFor(sb, ref, format)))
+  for (const p of copyLint(sb, budgetFor(sb, ref, fmt)))
     warnings.push(`copy: ${p.message}`);
   // Style the reference asked for: scene count, hook length, words per scene, format.
   for (const r of compareToBrief(sb, brief, estSec)) {
@@ -560,6 +569,15 @@ export function formatProblems(sb, { seconds } = {}, fmt = null) {
   return [];
 }
 
+/** Short lines score low in embeddings even in the clip's own words: 2+ shared content words or a shared number is a fit. */
+const sharesWords = (say, shows) => {
+  const key = (t) =>
+    new Set(normWords(numbersAsDigits(t)).filter((w) => !COPY_STOP.has(w)));
+  const own = key(shows);
+  const shared = [...key(say)].filter((w) => own.has(w));
+  return shared.length >= 2 || shared.some((w) => /\d/.test(w));
+};
+
 /** How far below the best-fitting clip a scene's own clip may score before its line is sent back. */
 const FIT_MARGIN = 0.04;
 
@@ -576,6 +594,8 @@ export function footageFitProblems(sb, footage = [], sims = {}) {
     const row = sims[s.id];
     const own = row?.[s.footage];
     if (own === undefined) continue;
+    if (sharesWords(s.say, footage.find((f) => f.id === s.footage)?.shows))
+      continue;
     const best = Math.max(...Object.values(row));
     if (best - own > FIT_MARGIN) {
       const item = footage.find((f) => f.id === s.footage);
