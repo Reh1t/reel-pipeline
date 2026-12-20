@@ -12,20 +12,14 @@
  */
 import { cleanText } from "./compose.mjs";
 import { extractJson } from "./json.mjs";
+import { budgetGap, copyLint, narrationSec, words } from "./copy.mjs";
 import {
-  budgetGap,
-  copyBudget,
-  copyLint,
-  narrationSec,
-  words,
-} from "./copy.mjs";
-import {
+  budgetFor,
   checkStoryboard,
   coreProblems,
   findNumbers,
   numberSourced,
 } from "./storyboard.mjs";
-import { styleBrief } from "./style.mjs";
 
 const FACT_CHARS = 2000;
 
@@ -53,18 +47,7 @@ Example (a fictional product, for the style only; never reuse its words):
 
 Output JSON only: {"scenes": [{"id": 1, "say": "..."}]}, one entry per scene, same ids, same order.`;
 
-/** Budgets for this storyboard: the reference's style brief, the story's target length and its story format. */
-export function budgetFor(sb, ref, format = null) {
-  return copyBudget(
-    styleBrief(ref),
-    Number(sb?.story?.targetSec) || ref?.duration_sec || 0,
-    {
-      scenes: (sb?.scenes || []).length,
-      cta: sb?.story?.cta,
-      format,
-    },
-  );
-}
+export { budgetFor };
 
 /** Spoken numbers the research doesn't contain (as written or as a human-unit rounding). */
 export function unsourcedNumbers(sb, sources = {}) {
@@ -88,8 +71,8 @@ export function copyMetrics(
 ) {
   const budget = budgetFor(sb, ref, format);
   const lint = copyLint(sb, budget);
-  const errorList = checkStoryboard(sb, sources, ref).errors;
-  const coreList = coreProblems(sb);
+  const errorList = checkStoryboard(sb, sources, ref, format).errors;
+  const coreList = coreProblems(sb, format);
   return {
     errors: errorList.length,
     core: coreList.length,
@@ -235,7 +218,10 @@ export async function copyEditPass(
         log("[copy] the lines are within budget; no copy edit needed");
       break;
     }
-    const problems = [...lint.map((p) => p.message), ...coreProblems(best)];
+    const problems = [
+      ...lint.map((p) => p.message),
+      ...coreProblems(best, format),
+    ];
     log(
       `[copy] ${rejected ? "retry" : `round ${r}`}: ${lint.length} copy problem(s), ${narrationSec(best)} s for a ${budget.targetSec} s target; asking the editor…`,
     );

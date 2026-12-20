@@ -382,7 +382,7 @@ export async function draft(
   const avoid = Array.isArray(project.avoid) ? project.avoid : [];
   const storyErrors = async (x) => [
     ...footageFitProblems(x, footage, await footageSims(x, footage, log)),
-    ...coreProblems(x).map((p) => `${p} (rule 7)`),
+    ...coreProblems(x, story).map((p) => `${p} (rule 7)`),
     ...footageProblems(x, footage),
     ...sessionProblems(x, footage, story),
     ...shapeProblems(x, story),
@@ -391,7 +391,7 @@ export async function draft(
     ...formatProblems(x, fmt, story),
   ];
   const problemCount = async (x) =>
-    checkStoryboard(x, sources, ref).errors.length +
+    checkStoryboard(x, sources, ref, story).errors.length +
     gapErrors(x).length +
     (await storyErrors(x)).length;
   // Best of N: a small model's drafts vary a lot; keep the one the checks like most (new drafts only).
@@ -437,7 +437,7 @@ export async function draft(
       `[draft] ${counts.length} drafts, problems ${counts.join(" / ")}; keeping the one with ${Math.min(...counts)}`,
     );
   }
-  let check = checkStoryboard(sb, sources, ref);
+  let check = checkStoryboard(sb, sources, ref, story);
   const problems = [
     ...check.errors,
     ...gapErrors(sb),
@@ -460,7 +460,7 @@ export async function draft(
         ),
         fmt,
       );
-      const c2 = checkStoryboard(fixed, sources, ref);
+      const c2 = checkStoryboard(fixed, sources, ref, story);
       if (
         c2.errors.length +
           gapErrors(fixed).length +
@@ -501,7 +501,7 @@ export async function draft(
     }
     if (copy.accepted) {
       sb = fill(copy.storyboard);
-      check = checkStoryboard(sb, sources, ref);
+      check = checkStoryboard(sb, sources, ref, story);
     }
   }
   writeJSON(path.join(dir, "storyboard.json"), sb);
