@@ -119,7 +119,7 @@ const fillerRe = new RegExp(
   "gi",
 );
 
-const STOP = new Set([
+export const STOP = new Set([
   "a",
   "an",
   "the",
@@ -156,7 +156,7 @@ const STOP = new Set([
   "into",
   "no",
 ]);
-const normWords = (s) =>
+export const normWords = (s) =>
   String(s || "")
     .toLowerCase()
     .replace(/’/g, "'")
