@@ -13,7 +13,15 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { copyBudget, copyLint, lineSec, narrationSec, words } from "./copy.mjs";
+import {
+  copyBudget,
+  copyLint,
+  lineSec,
+  narrationSec,
+  normWords,
+  STOP as COPY_STOP,
+  words,
+} from "./copy.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -552,6 +560,15 @@ export function formatProblems(sb, { seconds } = {}, fmt = null) {
   return [];
 }
 
+/** Short lines score low in embeddings even in the clip's own words: 2+ shared content words or a shared number is a fit. */
+const sharesWords = (say, shows) => {
+  const key = (t) =>
+    new Set(normWords(numbersAsDigits(t)).filter((w) => !COPY_STOP.has(w)));
+  const own = key(shows);
+  const shared = [...key(say)].filter((w) => own.has(w));
+  return shared.length >= 2 || shared.some((w) => /\d/.test(w));
+};
+
 /** How far below the best-fitting clip a scene's own clip may score before its line is sent back. */
 const FIT_MARGIN = 0.04;
 
@@ -568,6 +585,8 @@ export function footageFitProblems(sb, footage = [], sims = {}) {
     const row = sims[s.id];
     const own = row?.[s.footage];
     if (own === undefined) continue;
+    if (sharesWords(s.say, footage.find((f) => f.id === s.footage)?.shows))
+      continue;
     const best = Math.max(...Object.values(row));
     if (best - own > FIT_MARGIN) {
       const item = footage.find((f) => f.id === s.footage);

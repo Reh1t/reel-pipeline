@@ -1952,6 +1952,27 @@ test("a line whose footage fits worse than another clip is sent back (similariti
   );
 });
 
+test("a line that uses its own clip's words fits, whatever the embedding score", () => {
+  const sb = {
+    scenes: [
+      { id: 2, say: "Inside-out over cover. Six!", footage: "F2" },
+      { id: 3, say: "Pick your squad.", footage: "F2" },
+    ],
+  };
+  const footage = [
+    { id: "F1", shows: "Pick your squad from the Lumic roster" },
+    {
+      id: "F2",
+      shows:
+        "First ball of the last over: inside-out over cover, perfect timing, SIX. Now 163/5, need 3 off 5",
+    },
+  ];
+  const sims = { 2: { F1: 0.7, F2: 0.5 }, 3: { F1: 0.8, F2: 0.5 } };
+  const out = footageFitProblems(sb, footage, sims);
+  assert.equal(out.length, 1, out.join("\n"));
+  assert.match(out[0], /^scene 3: /, "an unrelated line is still flagged");
+});
+
 import { footageSims } from "./draft.mjs";
 
 test("the line-to-clip check reads spelled numbers and digits as the same words", async () => {
