@@ -71,3 +71,20 @@ export const freezeSegments = ({
     total: playDur + hold + resumeDur,
   };
 };
+
+/**
+ * The transition a scene enters with (its own, else the script's, else "pop"). A dissolve between two
+ * phone-screens fades the incoming headline in over the outgoing one, so both show at once: cut instead.
+ */
+export const sceneTransition = <T extends string>(
+  scene: { type: string; transition?: T },
+  prev: { type: string } | undefined,
+  fallback?: T,
+): T | "none" | "pop" => {
+  const t = scene.transition ?? fallback ?? "pop";
+  return t === "dissolve" &&
+    scene.type === "phone-screen" &&
+    prev?.type === "phone-screen"
+    ? "none"
+    : t;
+};

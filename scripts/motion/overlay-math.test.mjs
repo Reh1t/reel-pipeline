@@ -5,6 +5,7 @@ import {
   countdownAt,
   dotStatesAt,
   freezeSegments,
+  sceneTransition,
 } from "../../src/kit/motion/overlayMath.ts";
 
 test("countdown starts at its first number and ticks down once per step", () => {
@@ -59,4 +60,27 @@ test("a freeze outside its clip range is refused", () => {
     () => freezeSegments({ inFrame: 30, freezeAt: 60, hold: -1, outFrame: 90 }),
     /hold/,
   );
+});
+
+test("a dissolve between two phone-screens becomes a cut, so two headlines never share a frame", () => {
+  const call = { type: "phone-screen", headline: "Two in a row!", slam: true };
+  const follow = {
+    type: "phone-screen",
+    headline: "Acme wins the final!",
+    transition: "dissolve",
+    continues: true,
+  };
+  assert.equal(sceneTransition(follow, call, "none"), "none");
+  // Other transitions are unchanged.
+  assert.equal(
+    sceneTransition({ ...follow, type: "end-card" }, call),
+    "dissolve",
+  );
+  assert.equal(sceneTransition(follow, { type: "end-card" }), "dissolve");
+  assert.equal(sceneTransition(follow, undefined), "dissolve");
+  assert.equal(
+    sceneTransition({ type: "phone-screen" }, call, "orb-zoom"),
+    "orb-zoom",
+  );
+  assert.equal(sceneTransition({ type: "hook" }, undefined), "pop");
 });
