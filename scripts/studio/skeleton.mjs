@@ -4,6 +4,8 @@
  * (say, headline), so a small model can't reorder the story, swap clips or add end cards.
  */
 
+import { beatWords } from "./copy.mjs";
+
 const kindOf = (e) => e.kind || "moment";
 const strength = (e) => e.peak_strength ?? -1;
 
@@ -56,7 +58,7 @@ export function buildSkeleton(fmt, evidence = [], { seconds = 0 } = {}) {
       scene: b.scene || (b.needs === "none" ? "end-card" : "phone-screen"),
       footage: e?.id || "",
       lands: b.voice.lands,
-      max_words: b.voice.max_words,
+      max_words: beatWords(b),
       ...(b.voice.pause_after_sec && part !== "call"
         ? { pause_after_sec: b.voice.pause_after_sec }
         : {}),
@@ -176,10 +178,7 @@ export function slotProblems(sb, fmt) {
             2,
             `the ${s.beat} call is 1-2 words said on the hit (e.g. the result in one word)`,
           ]
-        : [
-            b.voice.max_words,
-            `the ${s.beat} line is at most ${b.voice.max_words} words`,
-          ];
+        : [beatWords(b), `the ${s.beat} line is at most ${beatWords(b)} words`];
     const n = wordsIn(s.say);
     return n > max ? [`scene ${s.id}: ${what}; it has ${n}`] : [];
   });

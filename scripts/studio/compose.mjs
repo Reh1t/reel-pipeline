@@ -14,7 +14,7 @@
 import { generate } from "./ollama.mjs";
 import { extractJson } from "./json.mjs";
 import { MODEL } from "./config.mjs";
-import { WORDS_PER_SEC, words } from "./copy.mjs";
+import { MIN_TAIL_SEC, WORDS_PER_SEC, words } from "./copy.mjs";
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -757,7 +757,7 @@ export const footageSound = ({ footageVolume, look } = {}) => ({
 });
 
 /** What a footage item sets on its scene: where the moment starts in the recording, and where text goes. */
-/** Formats that open on evidence also end on it: the last clip plays on behind the end card (voice.py sets atSec). */
+/** Formats that open on evidence also end on it: the last clip's last frame holds behind the end card (voice.py sets atSec). */
 export function endOverEvidence(scenes, fmt) {
   if (fmt.rules.first_frame !== "evidence") return;
   scenes.forEach((s, j) => {
@@ -765,6 +765,16 @@ export function endOverEvidence(scenes, fmt) {
     if (s.type === "end-card" && prev?.type === "phone-screen" && prev.src)
       s.over = { src: prev.src };
   });
+}
+
+/** A format's end card keeps to its beat's length (dur_sec): the line, then a short tail, no long held beat. */
+export function endCardPause(scene, beat) {
+  if (scene.type !== "end-card" || !beat?.dur_sec) return scene.pauseAfterSec;
+  const pause = Math.max(
+    MIN_TAIL_SEC,
+    beat.dur_sec[1] - estSpeechSec(scene.say),
+  );
+  return Math.round(pause * 100) / 100;
 }
 
 export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
@@ -844,6 +854,13 @@ export function assemble(project, sb, brandName, examples) {
     Object.assign(scene, footageSound(project));
   });
   endOverEvidence(script.scenes, story);
+  script.scenes.forEach((scene, j) => {
+    if (scene.type !== "end-card") return;
+    const beat = story.beats.find((b) => b.id === sb.scenes[map[j]].beat);
+    scene.pauseAfterSec = endCardPause(scene, beat);
+    // voice.py trims the tail to this once the real voice length is known (pipeline/timing.py cap_scenes).
+    if (beat?.dur_sec) scene.maxSec = beat.dur_sec[1];
+  });
   return { script, map };
 }
 

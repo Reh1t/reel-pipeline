@@ -343,3 +343,24 @@ test("the writer's rule 7 asks for the 40% share only in free-form formats", () 
   assert.doesNotMatch(beats, /40%/);
   assert.match(beats, /7\. Core promise:/);
 });
+
+test("an end card's line fits its beat's length (dur_sec), not only its word limit", () => {
+  const sk = buildSkeleton(MOMENT, ev, {}).scenes;
+  const ask = sk.find((s) => s.beat === "ask");
+  assert.equal(
+    ask.max_words,
+    5,
+    "2.3 s (2.5 s less the 0.2 s tail) at 2.5 words a second",
+  );
+  const sb = mergeFill(sk, {
+    scenes: sk.map((s) => ({
+      say:
+        s.beat === "ask"
+          ? "Lumic. Fast offline cricket. Free on Google Play."
+          : "Short line.",
+    })),
+  });
+  const out = slotProblems(sb, MOMENT);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /the ask line is at most 5 words; it has 8/);
+});
