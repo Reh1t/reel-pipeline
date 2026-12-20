@@ -2405,3 +2405,13 @@ test("draftSummary lists each warning and a missing brand kit with its command",
   assert.equal(kitSet.length, 1);
   assert.match(kitSet[0], /0 warnings/);
 });
+
+test("storyboard length warning follows the story format; launch keeps today's", () => {
+  const lengthWarn = (format) =>
+    checkStoryboard(momentSb(), {}, null, format).warnings.filter((w) =>
+      w.includes("of narration for a"),
+    );
+  assert.deepEqual(lengthWarn(loadFormat("moment")), []); // 12 s is inside 10-20 s
+  assert.equal(lengthWarn(null).length, 1); // 12 s is under today's 17-23 s window
+  assert.deepEqual(lengthWarn(loadFormat("launch")), lengthWarn(null));
+});
