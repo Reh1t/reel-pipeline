@@ -267,7 +267,8 @@ function keepScreens(sb, previous) {
 /** The draft's closing lines: the counts, then each story problem (!) and each warning (~). */
 export function draftSummary({ slug, scenes, check, left, hasKit }) {
   const warnings = [
-    ...check.warnings,
+    // A warning already listed as a story problem isn't said twice.
+    ...check.warnings.filter((w) => !left.some((p) => p.includes(w))),
     ...(hasKit
       ? []
       : [
