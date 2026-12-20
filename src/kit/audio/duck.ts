@@ -47,3 +47,18 @@ export function holdShortGaps(
   }
   return out;
 }
+
+/** The footage ducks this much earlier than the SFX (0.2 s before a line): no game roar on the first word. */
+const FOOTAGE_PRE_FRAMES = 3;
+/** ...and holds ~0.27 s after a line, so it doesn't swell over the last syllable's decay. */
+const FOOTAGE_TAIL_FRAMES = 8;
+
+/** Duck windows for the footage's own sound: short gaps held, each window widened as above. */
+export function footageWindows(
+  windows: readonly SpeechWindow[],
+): SpeechWindow[] {
+  return holdShortGaps(windows, FOOTAGE_HOLD_FRAMES).map((w) => ({
+    startFrame: w.startFrame - FOOTAGE_PRE_FRAMES,
+    endFrame: w.endFrame + FOOTAGE_TAIL_FRAMES,
+  }));
+}
