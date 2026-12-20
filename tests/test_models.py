@@ -149,3 +149,9 @@ def test_fractional_target_length_from_the_review_page_loads() -> None:
     assert to_json(sb) == data
     data["story"]["targetSec"] = 40
     assert to_json(Storyboard.model_validate(data))["story"]["targetSec"] == 40  # stays an int
+
+
+def test_project_with_the_intake_options_node_writes_loads_and_round_trips() -> None:
+    # createProject (scripts/studio/project.mjs) adds these when the user sets them.
+    data = raw("project.json") | {"format": "9:16", "seconds": 20, "footageVolume": 0.6, "storyFormat": "x"}
+    assert to_json(Project.model_validate(data)) == data

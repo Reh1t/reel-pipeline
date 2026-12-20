@@ -151,6 +151,10 @@ class Project(_File):
     stores: list[str] = []
     avoid: list[str] = []
     captions: bool = False
+    format: str = ""  # aspect, e.g. "9:16"
+    seconds: int | float = 0  # target length; JSON numbers keep their int or float form
+    footage_volume: int | float = 0  # footage's own sound under the voice, 0..1
+    story_format: str = ""  # story-format id, e.g. a game format's beats
 
 
 class ProjectState(StrEnum):
