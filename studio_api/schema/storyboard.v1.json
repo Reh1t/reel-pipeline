@@ -160,6 +160,16 @@
           "default": "",
           "title": "Screenkey",
           "type": "string"
+        },
+        "beat": {
+          "default": "",
+          "title": "Beat",
+          "type": "string"
+        },
+        "part": {
+          "default": "",
+          "title": "Part",
+          "type": "string"
         }
       },
       "required": [
