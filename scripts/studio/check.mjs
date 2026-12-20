@@ -7,7 +7,14 @@ import fs from "node:fs";
 import { pathToFileURL } from "node:url";
 import { checkRenderable } from "./compose.mjs";
 import { narrationSec, words } from "./copy.mjs";
-import { loadReference, loadSources } from "./project.mjs";
+import { projectFormat } from "./formats.mjs";
+import {
+  loadReference,
+  loadSources,
+  projectDir,
+  readJSON,
+} from "./project.mjs";
+import path from "node:path";
 import {
   checkStoryboard,
   researchText,
@@ -20,6 +27,7 @@ export function checkAll(slug, sb, { renderable = false } = {}) {
     sb,
     sources,
     loadReference(slug),
+    projectFormat(readJSON(path.join(projectDir(slug), "project.json"))),
   );
   // Spoken numbers the research doesn't contain (the same test checkStoryboard warns about).
   const research = researchText(sources);

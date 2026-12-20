@@ -941,6 +941,19 @@ test("coreProblems: the core promise must come early, get enough narration and r
   };
   assert.deepEqual(coreProblems(good), []);
   assert.deepEqual(coreProblems({ scenes: [{ say: "old storyboard" }] }), []);
+  // A format with beats decides what each scene says, so the 35% share rule doesn't apply; launch keeps it.
+  const { loadFormat } = await import("./formats.mjs");
+  const share = (f) =>
+    coreProblems(bad, f).some((x) => x.includes("% of the narration"));
+  assert.equal(share(loadFormat("moment")), false);
+  assert.equal(share(loadFormat("launch")), true);
+  const { checkStoryboard } = await import("./storyboard.mjs");
+  const warns = (f) =>
+    checkStoryboard(bad, {}, null, f).warnings.some((x) =>
+      x.includes("% of the narration"),
+    );
+  assert.equal(warns(loadFormat("moment")), false);
+  assert.equal(warns(loadFormat("launch")), true);
 });
 
 // ---- copy budgets, copy lint and the copy-edit gate ----
@@ -1939,6 +1952,27 @@ test("a line whose footage fits worse than another clip is sent back (similariti
   );
 });
 
+test("a line that uses its own clip's words fits, whatever the embedding score", () => {
+  const sb = {
+    scenes: [
+      { id: 2, say: "Inside-out over cover. Six!", footage: "F2" },
+      { id: 3, say: "Pick your squad.", footage: "F2" },
+    ],
+  };
+  const footage = [
+    { id: "F1", shows: "Pick your squad from the Lumic roster" },
+    {
+      id: "F2",
+      shows:
+        "First ball of the last over: inside-out over cover, perfect timing, SIX. Now 163/5, need 3 off 5",
+    },
+  ];
+  const sims = { 2: { F1: 0.7, F2: 0.5 }, 3: { F1: 0.8, F2: 0.5 } };
+  const out = footageFitProblems(sb, footage, sims);
+  assert.equal(out.length, 1, out.join("\n"));
+  assert.match(out[0], /^scene 3: /, "an unrelated line is still flagged");
+});
+
 import { footageSims } from "./draft.mjs";
 
 test("the line-to-clip check reads spelled numbers and digits as the same words", async () => {
@@ -2371,6 +2405,35 @@ test("draftSummary lists each warning and a missing brand kit with its command",
   });
   assert.equal(kitSet.length, 1);
   assert.match(kitSet[0], /0 warnings/);
+});
+
+test("storyboard length warning follows the story format; launch keeps today's", () => {
+  const lengthWarn = (format) =>
+    checkStoryboard(momentSb(), {}, null, format).warnings.filter((w) =>
+      w.includes("of narration for a"),
+    );
+  assert.deepEqual(lengthWarn(loadFormat("moment")), []); // 12 s is inside 10-20 s
+  assert.equal(lengthWarn(null).length, 1); // 12 s is under today's 17-23 s window
+  assert.deepEqual(lengthWarn(loadFormat("launch")), lengthWarn(null));
+});
+
+test("draftSummary doesn't repeat a story problem as a warning", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "acme",
+    scenes: 3,
+    check: {
+      estSec: 20,
+      errors: [],
+      warnings: ["core promise is 20% of narration", "s2: no source cited"],
+      gaps: [],
+    },
+    left: ["core promise is 20% of narration (aim for 35%)"],
+    hasKit: true,
+  });
+  assert.match(lines[0], /1 story problems · 1 warnings/);
+  assert.ok(!lines.includes("[draft]   ~ core promise is 20% of narration"));
+  assert.ok(lines.includes("[draft]   ~ s2: no source cited"));
 });
 
 test("draftSummary warns when the brand kit has a logo but no colours", async () => {

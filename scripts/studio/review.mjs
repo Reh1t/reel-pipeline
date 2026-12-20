@@ -12,6 +12,7 @@ import { freshPreviews, previewKey } from "./preview.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 import { CATALOG, checkStoryboard, storyboardHash } from "./storyboard.mjs";
 import { BRAND_HINT, brandRequest } from "./draft.mjs";
+import { projectFormat } from "./formats.mjs";
 import {
   loadProject,
   loadReference,
@@ -54,7 +55,9 @@ export function renderReview(slug) {
   const ref = loadReference(slug);
   const sources = loadSources(slug);
   const st = status(slug);
-  const check = sb ? checkStoryboard(sb, sources, ref) : null;
+  const check = sb
+    ? checkStoryboard(sb, sources, ref, projectFormat(project))
+    : null;
   // Can this become a valid video.json? Approve stays locked until it can (no failures after approval).
   const ren = sb ? checkRenderable(slug, sb, { sources }) : null;
   const mustFix = sb ? [...check.errors, ...ren.blockers] : [];
