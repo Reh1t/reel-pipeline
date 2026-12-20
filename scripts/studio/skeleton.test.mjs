@@ -249,6 +249,14 @@ test("a line that says a number OCR read on screen gets a callout on that number
   );
   assert.equal(calloutFor("nine off six", item), undefined);
   assert.equal(calloutFor("175 to win", {}), undefined);
+  // Overs read as "18.4" are not a "four"; the pronoun "one" is not a 1.
+  const overs = { numbers_at: [{ text: "18.4", box: [0, 0, 0.1, 0.1] }] };
+  assert.equal(calloutFor("Four! Over the ropes", overs), undefined);
+  assert.deepEqual(calloutFor("18.4 overs gone", overs), {
+    box: [0, 0, 0.1, 0.1],
+  });
+  const ball = { numbers_at: [{ text: "1", box: [0, 0, 0.1, 0.1] }] };
+  assert.equal(calloutFor("No one saw that coming", ball), undefined);
 });
 
 test("a moment's peak and end reach the video script for voice timing", () => {

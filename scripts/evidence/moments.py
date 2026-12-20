@@ -63,7 +63,7 @@ def load_audio(video: Path, tmp: Path) -> np.ndarray:
 _ocr = None
 
 
-NUMBER = r"\d+(?:/\d+)?"
+NUMBER = r"\d+(?:[./]\d+)?"  # "169/5" and overs "18.4" stay one number
 
 
 def number_boxes(result: list, width: int, height: int) -> list[dict]:
@@ -223,6 +223,8 @@ def check() -> None:
     assert number_boxes(ocr, 1000, 2000) == [{"text": "169/5", "box": [0.1, 0.01, 0.2, 0.02]}], \
         number_boxes(ocr, 1000, 2000)
     assert number_boxes(None, 1000, 2000) == []
+    # Overs stay one number: '18.4' must not read as 18 and 4.
+    assert [n["text"] for n in number_boxes([[[[0, 0], [9, 0], [9, 9], [0, 9]], "Overs 18.4", 0.9]], 10, 10)] == ["18.4"]
     temps, slept = [91, 84, 74, 60], []
     wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
     assert len(slept) == 2 and temps == [60], (slept, temps)

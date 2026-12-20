@@ -777,7 +777,9 @@ export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
 
 /** A callout on the on-screen number the line says ("175" or a score's runs, "169" of "169/5"). */
 export function calloutFor(say, item) {
-  const said = new Set(numbersAsDigits(say).match(/\d+(?:\/\d+)?/g) || []);
+  // shortcut: "one" is skipped as a word (mostly a pronoun); a spoken "one run" won't match a 1.
+  const words = numbersAsDigits(String(say || "").replace(/\bone\b/gi, ""));
+  const said = new Set(words.match(/\d+(?:[./]\d+)?/g) || []);
   const hit = (item?.numbers_at || []).find(
     (n) => said.has(n.text) || said.has(n.text.split("/")[0]),
   );
