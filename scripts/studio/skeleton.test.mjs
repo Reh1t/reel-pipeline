@@ -291,3 +291,15 @@ test("a headline over a clip says what the clip or the line says, not a slogan",
   );
   assert.deepEqual(evidenceHeadlineProblems(sb("163/5"), footage)[0], []);
 });
+
+import { systemPrompt } from "./draft.mjs";
+
+test("the writer's rule 7 asks for the 40% share only in free-form formats", () => {
+  assert.match(
+    systemPrompt(loadFormat("launch")),
+    /at least 40% of the narration/,
+  );
+  const beats = systemPrompt(MOMENT);
+  assert.doesNotMatch(beats, /40%/);
+  assert.match(beats, /7\. Core promise:/);
+});
