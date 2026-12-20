@@ -88,8 +88,8 @@ export function copyMetrics(
 ) {
   const budget = budgetFor(sb, ref, format);
   const lint = copyLint(sb, budget);
-  const errorList = checkStoryboard(sb, sources, ref).errors;
-  const coreList = coreProblems(sb);
+  const errorList = checkStoryboard(sb, sources, ref, format).errors;
+  const coreList = coreProblems(sb, format);
   return {
     errors: errorList.length,
     core: coreList.length,
@@ -235,7 +235,10 @@ export async function copyEditPass(
         log("[copy] the lines are within budget; no copy edit needed");
       break;
     }
-    const problems = [...lint.map((p) => p.message), ...coreProblems(best)];
+    const problems = [
+      ...lint.map((p) => p.message),
+      ...coreProblems(best, format),
+    ];
     log(
       `[copy] ${rejected ? "retry" : `round ${r}`}: ${lint.length} copy problem(s), ${narrationSec(best)} s for a ${budget.targetSec} s target; asking the editor…`,
     );

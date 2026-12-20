@@ -941,6 +941,19 @@ test("coreProblems: the core promise must come early, get enough narration and r
   };
   assert.deepEqual(coreProblems(good), []);
   assert.deepEqual(coreProblems({ scenes: [{ say: "old storyboard" }] }), []);
+  // A format with beats decides what each scene says, so the 35% share rule doesn't apply; launch keeps it.
+  const { loadFormat } = await import("./formats.mjs");
+  const share = (f) =>
+    coreProblems(bad, f).some((x) => x.includes("% of the narration"));
+  assert.equal(share(loadFormat("moment")), false);
+  assert.equal(share(loadFormat("launch")), true);
+  const { checkStoryboard } = await import("./storyboard.mjs");
+  const warns = (f) =>
+    checkStoryboard(bad, {}, null, f).warnings.some((x) =>
+      x.includes("% of the narration"),
+    );
+  assert.equal(warns(loadFormat("moment")), false);
+  assert.equal(warns(loadFormat("launch")), true);
 });
 
 // ---- copy budgets, copy lint and the copy-edit gate ----
