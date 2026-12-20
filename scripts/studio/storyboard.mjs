@@ -177,8 +177,9 @@ export const unsourcedNumbers = (say, research) =>
 /**
  * Is the video about one thing? The core promise must exist, arrive within the first three scenes,
  * get at least 35% of the narration, and come back in the closer. Old storyboards without roles are skipped.
+ * A story format with beats decides what each scene says, so it skips the 35% share rule.
  */
-export function coreProblems(sb) {
+export function coreProblems(sb, fmt = null) {
   const scenes = sb?.scenes || [];
   if (!scenes.some((s) => s.role)) return [];
   const out = [];
@@ -198,7 +199,7 @@ export function coreProblems(sb) {
       out.push(
         `the core promise first appears in scene ${first + 1}; bring it into the first three scenes`,
       );
-    if (share < 0.35)
+    if (share < 0.35 && !fmt?.beats?.length)
       out.push(
         `the core promise gets ${Math.round(share * 100)}% of the narration; give it at least 35% (2-4 scenes that show it)`,
       );
@@ -249,7 +250,7 @@ const STOP = new Set([
   "without",
 ]);
 
-export function checkStoryboard(sb, sources = {}, ref = null) {
+export function checkStoryboard(sb, sources = {}, ref = null, fmt = null) {
   const errors = [];
   const warnings = [];
   const gaps = [];
@@ -393,7 +394,7 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
       );
     }
   });
-  for (const p of coreProblems(sb)) warnings.push(p);
+  for (const p of coreProblems(sb, fmt)) warnings.push(p);
   // The product must be named on screen in the first seconds.
   const first = sb.scenes?.[0]?.scene;
   const metaphor = (sb.scenes || []).some(
