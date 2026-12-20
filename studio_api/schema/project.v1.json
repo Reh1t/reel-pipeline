@@ -86,6 +86,40 @@
       "default": false,
       "title": "Captions",
       "type": "boolean"
+    },
+    "format": {
+      "default": "",
+      "title": "Format",
+      "type": "string"
+    },
+    "seconds": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "default": 0,
+      "title": "Seconds"
+    },
+    "footageVolume": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "default": 0,
+      "title": "Footagevolume"
+    },
+    "storyFormat": {
+      "default": "",
+      "title": "Storyformat",
+      "type": "string"
     }
   },
   "required": [
