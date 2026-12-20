@@ -2401,6 +2401,7 @@ test("draftSummary lists each warning and a missing brand kit with its command",
     check: { estSec: 5, errors: [], warnings: [], gaps: [] },
     left: [],
     hasKit: true,
+    hasColors: true,
   });
   assert.equal(kitSet.length, 1);
   assert.match(kitSet[0], /0 warnings/);
@@ -2429,8 +2430,26 @@ test("draftSummary doesn't repeat a story problem as a warning", async () => {
     },
     left: ["core promise is 20% of narration (aim for 35%)"],
     hasKit: true,
+    hasColors: true,
   });
   assert.match(lines[0], /1 story problems · 1 warnings/);
   assert.ok(!lines.includes("[draft]   ~ core promise is 20% of narration"));
   assert.ok(lines.includes("[draft]   ~ s2: no source cited"));
+});
+
+test("draftSummary warns when the brand kit has a logo but no colours", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "acme-demo",
+    scenes: 1,
+    check: { estSec: 5, errors: [], warnings: [], gaps: [] },
+    left: [],
+    hasKit: true,
+    hasColors: false,
+  });
+  assert.ok(
+    lines.includes(
+      '[draft]   ~ brand kit has no colours: the default palette is used; run: node scripts/studio.mjs brand acme-demo --colors "#accent,#ink"',
+    ),
+  );
 });

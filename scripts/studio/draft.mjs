@@ -265,7 +265,7 @@ function keepScreens(sb, previous) {
 }
 
 /** The draft's closing lines: the counts, then each story problem (!) and each warning (~). */
-export function draftSummary({ slug, scenes, check, left, hasKit }) {
+export function draftSummary({ slug, scenes, check, left, hasKit, hasColors }) {
   const warnings = [
     // A warning already listed as a story problem isn't said twice.
     ...check.warnings.filter((w) => !left.some((p) => p.includes(w))),
@@ -274,6 +274,11 @@ export function draftSummary({ slug, scenes, check, left, hasKit }) {
       : [
           `no brand kit: the default look is used; run: node scripts/studio.mjs brand ${slug}`,
         ]),
+    ...(hasKit && !hasColors
+      ? [
+          `brand kit has no colours: the default palette is used; run: node scripts/studio.mjs brand ${slug} --colors "#accent,#ink"`,
+        ]
+      : []),
   ];
   return [
     `[draft] storyboard.json: ${scenes} scenes, ~${check.estSec}s · ${check.errors.length} errors · ${left.length} story problems · ${warnings.length} warnings · ${check.gaps.length} gaps`,
@@ -518,10 +523,17 @@ export async function draft(
   }
   const left = await storyErrors(sb);
   // brandKit gives only {name} when public/brands/ has nothing for this product.
-  const hasKit =
-    Object.keys(brandKit(brandNameOf(slug, projectDir(slug)))).length > 1;
-  draftSummary({ slug, scenes: sb.scenes.length, check, left, hasKit }).forEach(
-    (l) => log(l),
-  );
+  const kit = brandKit(brandNameOf(slug, projectDir(slug)));
+  const hasKit = Object.keys(kit).length > 1;
+  // A mono brand has ink but no uiAccent: still its own colours.
+  const hasColors = Boolean(kit.uiAccent || kit.ink || kit.paper);
+  draftSummary({
+    slug,
+    scenes: sb.scenes.length,
+    check,
+    left,
+    hasKit,
+    hasColors,
+  }).forEach((l) => log(l));
   return { storyboard: sb, check, copy };
 }
