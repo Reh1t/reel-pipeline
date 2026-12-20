@@ -200,12 +200,20 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
     peak: 17.4,
     peak_strength: 0.8,
     numbers: ["163/5"],
+    numbers_at: [
+      { text: "163/5", box: [0.1, 0.05, 0.2, 0.04] },
+      { text: "9", box: [0.1, 2, 0.2, 0.04] },
+    ],
     kind: "moment",
   });
   assert.equal(it.peak, 17.4);
   assert.equal(it.end, 19.5);
   assert.equal(it.peak_strength, 0.8);
   assert.deepEqual(it.numbers, ["163/5"]);
+  // Boxes outside the frame (fractions 0..1) are dropped.
+  assert.deepEqual(it.numbers_at, [
+    { text: "163/5", box: [0.1, 0.05, 0.2, 0.04] },
+  ]);
   const bad = footageItem({
     id: "M2",
     file: "a.mp4",
@@ -217,7 +225,31 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
   assert.equal(bad.kind, undefined);
 });
 
-import { footageFields } from "./compose.mjs";
+import { calloutFor, footageFields } from "./compose.mjs";
+
+test("a line that says a number OCR read on screen gets a callout on that number", () => {
+  const item = {
+    numbers_at: [
+      { text: "169/5", box: [0.1, 0.05, 0.3, 0.04] },
+      { text: "175", box: [0.6, 0.05, 0.2, 0.04] },
+    ],
+  };
+  assert.deepEqual(calloutFor("Lumic needs 175 to win", item), {
+    box: [0.6, 0.05, 0.2, 0.04],
+  });
+  // A score's runs match "169/5"; spelled numbers count too.
+  assert.deepEqual(calloutFor("169 for five", item), {
+    box: [0.1, 0.05, 0.3, 0.04],
+  });
+  assert.deepEqual(
+    calloutFor("nine off six", {
+      numbers_at: [{ text: "9", box: [0, 0, 0.1, 0.1] }],
+    }),
+    { box: [0, 0, 0.1, 0.1] },
+  );
+  assert.equal(calloutFor("nine off six", item), undefined);
+  assert.equal(calloutFor("175 to win", {}), undefined);
+});
 
 test("a moment's peak and end reach the video script for voice timing", () => {
   assert.deepEqual(footageFields({ startAtSec: 15.9, peak: 17.4, end: 19.5 }), {

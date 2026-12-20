@@ -63,8 +63,26 @@ def load_audio(video: Path, tmp: Path) -> np.ndarray:
 _ocr = None
 
 
-def read_text(video: Path, t: float, tmp: Path) -> str:
-    """OCR of the frame at t ('' when OCR isn't installed)."""
+NUMBER = r"\d+(?:/\d+)?"
+
+
+def number_boxes(result: list, width: int, height: int) -> list[dict]:
+    """[{text, box: [x, y, w, h]}] for each number OCR read, the box as fractions of the frame.
+    shortcut: the box is the whole OCR line the number sits in; split it per number if lines get long."""
+    out = []
+    for points, text, score in result or []:
+        if score < 0.6:
+            continue
+        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        x, y = max(0.0, min(xs) / width), max(0.0, min(ys) / height)
+        box = [round(x, 4), round(y, 4), round(min(1.0, max(xs) / width) - x, 4),
+               round(min(1.0, max(ys) / height) - y, 4)]
+        out += [{"text": n, "box": box} for n in re.findall(NUMBER, text)]
+    return out
+
+
+def read_text(video: Path, t: float, tmp: Path, size: tuple[int, int] = (1, 1)) -> tuple[str, list[dict]]:
+    """OCR of the frame at t, and where its numbers sit (number_boxes; ('', []) when OCR isn't installed)."""
     global _ocr
     if _ocr is None:
         try:
@@ -75,13 +93,13 @@ def read_text(video: Path, t: float, tmp: Path) -> str:
             print("OCR not installed (pip install -r requirements-evidence.txt): numbers skipped", file=sys.stderr)
             _ocr = False
     if not _ocr:
-        return ""
+        return "", []
     png = tmp / f"f{t:.2f}.png"
     run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", str(png)])
     if not png.exists():
-        return ""
+        return "", []
     result, _ = _ocr(str(png))
-    return " ".join(r[1] for r in (result or []) if r[2] >= 0.6)
+    return " ".join(r[1] for r in (result or []) if r[2] >= 0.6), number_boxes(result, *size)
 
 
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
@@ -145,7 +163,7 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
         for k, (peak, strength) in enumerate(peaks, 1):
             nxt = [c for c in cuts if c > peak + 0.3]
             end = round(min(nxt[0] if nxt else dur, peak + TAIL_SEC, dur), 2)
-            text = read_text(video, min(peak + 0.5, dur - 0.05), tmp)
+            text, boxes = read_text(video, min(peak + 0.5, dur - 0.05), tmp, (info["width"], info["height"]))
             said = ""
             if vision:  # the build-up, the hit and just after it
                 shots = []
@@ -166,7 +184,8 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
                 "peak": peak,
                 "end": end,
                 "peak_strength": strength,
-                "numbers": re.findall(r"\d+(?:/\d+)?", text),
+                "numbers": re.findall(NUMBER, text),
+                **({"numbers_at": boxes} if boxes else {}),
             })
     return out
 
@@ -198,6 +217,12 @@ def check() -> None:
     assert clean_caption("3 balls remaining.") == ""
     long = clean_caption("The player " + "runs and " * 20 + "stops.")
     assert len(long.split()) == 15 and long.endswith("."), long
+    # A scoreboard line 'Lumic 169/5' at (100..300, 20..60) of a 1000x2000 frame; low-confidence text is skipped.
+    ocr = [[[[100, 20], [300, 20], [300, 60], [100, 60]], "Lumic 169/5", 0.9],
+           [[[0, 0], [10, 0], [10, 10], [0, 10]], "88", 0.3]]
+    assert number_boxes(ocr, 1000, 2000) == [{"text": "169/5", "box": [0.1, 0.01, 0.2, 0.02]}], \
+        number_boxes(ocr, 1000, 2000)
+    assert number_boxes(None, 1000, 2000) == []
     temps, slept = [91, 84, 74, 60], []
     wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
     assert len(slept) == 2 and temps == [60], (slept, temps)

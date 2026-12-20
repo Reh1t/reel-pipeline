@@ -681,6 +681,9 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   voiceLeadSec?: number;
   /** A result call: the headline slams in with the voice (studio story formats). */
   slam?: boolean;
+  /** A thin outline around the number the line says (a score, a target): box [x, y, w, h] as fractions of
+   * the recording; drawn from atSec (seconds into the scene, default voiceLeadSec) to the scene's end. */
+  callout?: { box: [number, number, number, number]; atSec?: number };
 };
 
 export type InteractiveGridWidgets = {
