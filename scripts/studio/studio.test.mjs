@@ -2415,3 +2415,22 @@ test("storyboard length warning follows the story format; launch keeps today's",
   assert.equal(lengthWarn(null).length, 1); // 12 s is under today's 17-23 s window
   assert.deepEqual(lengthWarn(loadFormat("launch")), lengthWarn(null));
 });
+
+test("draftSummary doesn't repeat a story problem as a warning", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "acme",
+    scenes: 3,
+    check: {
+      estSec: 20,
+      errors: [],
+      warnings: ["core promise is 20% of narration", "s2: no source cited"],
+      gaps: [],
+    },
+    left: ["core promise is 20% of narration (aim for 35%)"],
+    hasKit: true,
+  });
+  assert.match(lines[0], /1 story problems · 1 warnings/);
+  assert.ok(!lines.includes("[draft]   ~ core promise is 20% of narration"));
+  assert.ok(lines.includes("[draft]   ~ s2: no source cited"));
+});
