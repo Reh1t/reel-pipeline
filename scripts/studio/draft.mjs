@@ -88,6 +88,12 @@ Rules:
   "openQuestions": [""]
 }`;
 
+/** The writer's rules; a format with beats decides what each scene says, so it drops rule 7's share (as coreProblems does). */
+export const systemPrompt = (fmt) =>
+  fmt?.beats?.length
+    ? SYSTEM.replace(" (at least 40% of the narration)", "")
+    : SYSTEM;
+
 /** Looks built from a fixed set of scenes instead of one catalog family. */
 const LOOK_SCENES = { game: ["phone-screen", "end-card"] };
 export const lookScenes = (look) => LOOK_SCENES[look] || null;
@@ -340,7 +346,7 @@ export async function draft(
   const raw = extractJson(
     await ollama(
       model,
-      SYSTEM,
+      systemPrompt(story),
       userMessage(
         project,
         sources,
@@ -410,7 +416,7 @@ export async function draft(
               extractJson(
                 await ollama(
                   model,
-                  SYSTEM,
+                  systemPrompt(story),
                   userMessage(
                     project,
                     sources,
@@ -457,7 +463,7 @@ export async function draft(
       const fixed = applyFormat(
         fill(
           normalize(
-            extractJson(await ollama(model, SYSTEM, fix)),
+            extractJson(await ollama(model, systemPrompt(story), fix)),
             slug,
             model,
             log,
