@@ -1228,6 +1228,16 @@ test("copy budget follows the story format's length and slot limits; launch keep
   assert.ok(copyMetrics(momentSb()).gap > 0); // 12 s is under today's 17-23 s window
 });
 
+test("storyboard length warning follows the story format; launch keeps today's", () => {
+  const lengthWarn = (format) =>
+    checkStoryboard(momentSb(), {}, null, format).warnings.filter((w) =>
+      w.includes("of narration for a"),
+    );
+  assert.deepEqual(lengthWarn(loadFormat("moment")), []); // 12 s is inside 10-20 s
+  assert.equal(lengthWarn(null).length, 1); // 12 s is under today's 17-23 s window
+  assert.deepEqual(lengthWarn(loadFormat("launch")), lengthWarn(null));
+});
+
 test("copy-edit gate says under when the edit is further under the length", () => {
   const shorter = momentSb();
   shorter.scenes[2].say = "Textbook.";

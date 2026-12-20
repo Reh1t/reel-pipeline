@@ -249,7 +249,20 @@ const STOP = new Set([
   "without",
 ]);
 
-export function checkStoryboard(sb, sources = {}, ref = null) {
+/** Budgets for this storyboard: the reference's style brief, the story's target length and its story format. */
+export function budgetFor(sb, ref, format = null) {
+  return copyBudget(
+    styleBrief(ref),
+    Number(sb?.story?.targetSec) || ref?.duration_sec || 0,
+    {
+      scenes: (sb?.scenes || []).length,
+      cta: sb?.story?.cta,
+      format,
+    },
+  );
+}
+
+export function checkStoryboard(sb, sources = {}, ref = null, format = null) {
   const errors = [];
   const warnings = [];
   const gaps = [];
@@ -405,14 +418,10 @@ export function checkStoryboard(sb, sources = {}, ref = null) {
     );
   }
 
-  // Launch-copy budgets (words per scene, hook, closer, ±15% of the target length) and copy problems.
+  // Copy budgets (words per line, hook, closer; length range from the story format) and copy problems.
   const brief = styleBrief(ref);
-  const target = Number(st.targetSec) || ref?.duration_sec || 0;
-  const budget = copyBudget(brief, target, {
-    scenes: (sb.scenes || []).length,
-    cta: st.cta,
-  });
-  for (const p of copyLint(sb, budget)) warnings.push(`copy: ${p.message}`);
+  for (const p of copyLint(sb, budgetFor(sb, ref, format)))
+    warnings.push(`copy: ${p.message}`);
   // Style the reference asked for: scene count, hook length, words per scene, format.
   for (const r of compareToBrief(sb, brief, estSec)) {
     if (!r.ok && r.label !== "Length")
