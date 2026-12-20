@@ -18,7 +18,9 @@ def continue_clips(scenes: list[dict[str, Any]]) -> None:
             scene["startAtSec"] = stop
         over = scene.get("over")
         if isinstance(over, dict) and prev.get("src") and over.get("src") == prev.get("src"):
-            over["atSec"] = stop  # the end card's background plays on from where the last clip stopped
+            # The end card's background holds the last clip's last frame, never past the moment's end (menus follow).
+            end = prev.get("momentEndSec")
+            over["atSec"] = min(stop, float(end)) if end is not None else stop
 
 
 LEAD_SEC = 0.25  # "during": the voice starts this long into the clip
@@ -65,6 +67,14 @@ def place_scenes(scenes: list[dict[str, Any]], rec_len: Callable[[str], float]) 
             s["wordTimings"] = [{**w, "start": w["start"] + lead, "end": w["end"] + lead} for w in s["wordTimings"]]
 
 
+def cap_scenes(scenes: list[dict[str, Any]]) -> None:
+    """A scene with maxSec (a story format's end card) keeps to it: the tail after the real voice gives way,
+    the spoken line is never cut."""
+    for s in scenes:
+        if s.get("maxSec"):
+            s["seconds"] = round(min(float(s["seconds"]), max(float(s["maxSec"]), float(s.get("audioDuration") or 0))), 3)
+
+
 def media_seconds(path: str) -> float:
     """A media file's length (ffprobe); 0 when it can't be read."""
     import subprocess
@@ -91,6 +101,14 @@ def check() -> None:
     e = [{"src": "a.mp4", "startAtSec": 16.4, "seconds": 2.5}, {"type": "end-card", "over": {"src": "a.mp4"}}]
     continue_clips(e)
     assert e[1]["over"]["atSec"] == 18.9, e[1]
+    e[0]["momentEndSec"] = 18.0
+    continue_clips(e)
+    assert e[1]["over"]["atSec"] == 18.0, "holds at the moment's end"
+    # maxSec: the tail gives way so the scene keeps to its beat's length; the spoken line is never cut.
+    m = [{"seconds": 2.8, "audioDuration": 2.3, "maxSec": 2.5}, {"seconds": 2.9, "audioDuration": 2.7, "maxSec": 2.5},
+         {"seconds": 4.0, "audioDuration": 1.0}]
+    cap_scenes(m)
+    assert [x["seconds"] for x in m] == [2.5, 2.7, 4.0], m
     # on-peak: the call lands on the hit, the clip starts 1 s before it.
     p = place_voice("on-peak", at=11, peak=17.4, end=19.5, duration=0.6, rec_len=30, pause_after=0.8)
     assert p["startAtSec"] == 16.4 and abs(p["voiceLeadSec"] - 1.25) < 1e-6 and p["seconds"] >= 2.55, p

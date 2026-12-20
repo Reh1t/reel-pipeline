@@ -1199,7 +1199,7 @@ test("copy-edit gate: invented numbers, a lost core promise, emptied lines or no
   );
 });
 
-// A made-up "Lumic" reel on the moment format: 24 words, about 12 s for a 20 s target.
+// A made-up "Lumic" reel on the moment format: 20 words, about 10 s for a 20 s target.
 const momentSb = (call = "Six!") => ({
   story: { targetSec: 20, cta: "" },
   scenes: [
@@ -1214,7 +1214,7 @@ const momentSb = (call = "Six!") => ({
     {
       id: 4,
       beat: "ask",
-      say: "Could you clear that rope with one ball left?",
+      say: "Could you clear that rope?",
     },
   ],
 });
@@ -1238,7 +1238,7 @@ test("copy budget follows the story format's length and slot limits; launch keep
     budgetFor(momentSb(), null, loadFormat("launch")),
     budgetFor(momentSb(), null),
   );
-  assert.ok(copyMetrics(momentSb()).gap > 0); // 12 s is under today's 17-23 s window
+  assert.ok(copyMetrics(momentSb()).gap > 0); // 10 s is under today's 17-23 s window
 });
 
 test("copy-edit gate says under when the edit is further under the length", () => {
@@ -2412,8 +2412,8 @@ test("storyboard length warning follows the story format; launch keeps today's",
     checkStoryboard(momentSb(), {}, null, format).warnings.filter((w) =>
       w.includes("of narration for a"),
     );
-  assert.deepEqual(lengthWarn(loadFormat("moment")), []); // 12 s is inside 10-20 s
-  assert.equal(lengthWarn(null).length, 1); // 12 s is under today's 17-23 s window
+  assert.deepEqual(lengthWarn(loadFormat("moment")), []); // 10 s is inside 10-20 s
+  assert.equal(lengthWarn(null).length, 1); // 10 s is under today's 17-23 s window
   assert.deepEqual(lengthWarn(loadFormat("launch")), lengthWarn(null));
 });
 

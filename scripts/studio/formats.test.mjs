@@ -114,3 +114,35 @@ test("an evidence-ending format plays its last clip on behind the end card", () 
   endOverEvidence(l, loadFormat("launch"));
   assert.equal(l[1].over, undefined, "launch end cards are unchanged");
 });
+
+import { endCardPause, estSpeechSec } from "./compose.mjs";
+import { beatWords } from "./copy.mjs";
+
+test("a format's end card keeps to its beat's length; launch end cards keep their pause", () => {
+  const ask = loadFormat("moment").beats.find((b) => b.id === "ask");
+  const card = {
+    type: "end-card",
+    say: "Lumic. Free on Google Play.",
+    pauseAfterSec: 2.6,
+  };
+  const pause = endCardPause(card, ask);
+  assert.ok(estSpeechSec(card.say) + pause <= ask.dur_sec[1], `${pause}`);
+  assert.ok(pause >= 0.2);
+  assert.equal(endCardPause(card, undefined), 2.6, "no beat: unchanged");
+  const launch = loadFormat("launch").beats.at(-1);
+  assert.equal(endCardPause(card, launch), 2.6, "launch: unchanged");
+});
+
+test("an end card line at its beat's word limit still fits the beat's length", () => {
+  const ask = loadFormat("moment").beats.find((b) => b.id === "ask");
+  const say = "Lumic. Fast offline cricket. Free now. Go play."
+    .split(" ")
+    .slice(0, beatWords(ask))
+    .join(" ");
+  const card = { type: "end-card", say };
+  const total = estSpeechSec(say) + endCardPause(card, ask);
+  assert.ok(
+    total <= ask.dur_sec[1] + 1e-9,
+    `${beatWords(ask)} words: ${total} s`,
+  );
+});

@@ -642,8 +642,10 @@ export type EndCardSceneData = SceneTimingFields & {
   tone?: LightTone;
   /** Opt-in: official store badges under the call to action (files in public/brands/stores/). */
   stores?: StoreBadge[];
-  /** The clip plays on behind the card, blurred (story formats that end on evidence). voice.py sets atSec. */
+  /** The clip's frame at atSec holds behind the card, blurred (story formats that end on evidence). voice.py sets atSec. */
   over?: { src: string; atSec?: number };
+  /** The beat's longest length (story formats); voice.py trims the tail after the real voice to keep to it. */
+  maxSec?: number;
 };
 
 export type StoreBadge = "google-play" | "app-store";

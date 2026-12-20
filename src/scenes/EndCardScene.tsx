@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Easing,
+  Freeze,
   Img,
   interpolate,
   Sequence,
@@ -101,7 +102,7 @@ export const EndCardScene: React.FC<{
       }}
     >
       {scene.over ? (
-        // The world keeps going under the card: the last clip plays on, blurred, behind a white veil.
+        // The last clip's last frame holds under the card, blurred, behind a white veil (playing on runs into menus).
         <>
           <div
             style={{
@@ -111,7 +112,9 @@ export const EndCardScene: React.FC<{
               filter: "blur(22px) saturate(0.85)",
             }}
           >
-            <Screen src={scene.over.src} startAtSec={scene.over.atSec} />
+            <Freeze frame={0}>
+              <Screen src={scene.over.src} startAtSec={scene.over.atSec} />
+            </Freeze>
           </div>
           <div
             style={{

@@ -19,6 +19,18 @@ export const WORDS_PER_SEC = 2.5;
 /** Per-scene breath and cut, on top of the spoken words. */
 export const SCENE_OVERHEAD_SEC = 0.6;
 
+/** The shortest tail after a timed beat's line (compose.mjs endCardPause). */
+export const MIN_TAIL_SEC = 0.2;
+
+/** A format beat's word limit: its max_words, and no more than its dur_sec allows to be spoken (less the tail). */
+export const beatWords = (b) =>
+  b.dur_sec
+    ? Math.min(
+        b.voice.max_words,
+        Math.floor((b.dur_sec[1] - MIN_TAIL_SEC) * WORDS_PER_SEC),
+      )
+    : b.voice.max_words;
+
 export const words = (s) =>
   (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
 
@@ -67,7 +79,7 @@ export function copyBudget(
     ...(format?.beats?.length
       ? {
           slotWords: Object.fromEntries(
-            format.beats.map((b) => [b.id, b.voice.max_words]),
+            format.beats.map((b) => [b.id, beatWords(b)]),
           ),
         }
       : {}),

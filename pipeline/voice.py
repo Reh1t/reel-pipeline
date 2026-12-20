@@ -25,7 +25,7 @@ import torch
 
 from clips import find_local_media_path, prepare_scenes_clips
 from pronounce import tts_text
-from timing import continue_clips, media_seconds, place_scenes
+from timing import cap_scenes, continue_clips, media_seconds, place_scenes
 from sfx import ensure_music_pack, ensure_sfx_pack
 from voice_align import align_scenes_words
 from voice_engines import (
@@ -635,6 +635,7 @@ def main(argv: list[str] | None = None) -> int:
         resolved_scenes,
         lambda src: media_seconds(str(find_local_media_path(src, input_path.parent))) or float("inf"),
     )
+    cap_scenes(resolved_scenes)  # before continue_clips: the end card's frame follows the final lengths
     continue_clips(resolved_scenes)
     prepare_scenes_clips(resolved_scenes, script_dir=input_path.parent, dry_run=False)
     save_cache(cache)
