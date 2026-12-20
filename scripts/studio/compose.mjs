@@ -32,6 +32,7 @@ import {
   writeJSON,
 } from "./project.mjs";
 import { avoidHits, footageProblems, storyBlockers } from "./storyboard.mjs";
+import { landsOf, missingPeaks } from "./skeleton.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
 // Canonical scripts first: the first example of each scene type wins. A local gold master
@@ -833,10 +834,7 @@ export function assemble(project, sb, brandName, examples) {
     const sbScene = sb.scenes[map[j]];
     if (sbScene.part === "follow") scene.continues = true;
     // How the line lands on its moment comes from the format's beat (the call always on the hit).
-    const lands =
-      sbScene.part === "call"
-        ? "on-peak"
-        : story.beats.find((b) => b.id === sbScene.beat)?.voice.lands;
+    const lands = landsOf(sbScene, story);
     if (lands && item) scene.lands = lands;
     if (sbScene.part === "call") scene.slam = true;
     const callout = item && calloutFor(sbScene.say, item);
@@ -1248,12 +1246,18 @@ export async function composeScreens(
   const sbPath = path.join(dir, "storyboard.json");
   const sb = readJSON(sbPath);
   if (!sb) throw new Error("No storyboard yet.");
-  loadProject(slug); // throws if the project is missing
+  const project = loadProject(slug); // throws if the project is missing
   const sources = loadSources(slug);
   const examples = sceneExamples();
   const facts = factsText(sb, sources);
   const brandName = brandNameOf(slug, dir);
   if (brandName === slug) log(`[compose] WARN: ${brandFallbackHint(slug)}`);
+  for (const w of missingPeaks(
+    sb.scenes,
+    loadFootage(slug),
+    projectFormat(project),
+  ))
+    log(`[compose] WARN: ${w}`);
   const research = Object.values(sources).join("\n");
 
   const todo = sb.scenes
