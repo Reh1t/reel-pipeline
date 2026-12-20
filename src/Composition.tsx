@@ -56,6 +56,7 @@ import { SkyRailScene } from "./scenes/SkyRailScene";
 import { SpatialDesktopScene } from "./scenes/SpatialDesktopScene";
 import { SplitScene } from "./scenes/SplitScene";
 import { libraryPath } from "./assetPath";
+import { sceneTransition } from "./kit/motion/overlayMath";
 import { StatScene } from "./scenes/StatScene";
 import { TerminalScene } from "./scenes/TerminalScene";
 import { TimelineScene } from "./scenes/TimelineScene";
@@ -624,7 +625,11 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
               defaultBackdropForScene(scene);
             const defaultCamera = pacing === "fast" ? "push-fast" : "push";
             const camera = scene.camera ?? script.camera ?? defaultCamera;
-            const transition = scene.transition ?? script.transition ?? "pop";
+            const transition = sceneTransition(
+              scene,
+              scenes[idx - 1],
+              script.transition,
+            );
             const sfxEnabled = scene.sfx ?? globalSfx;
             const isFullBleed =
               scene.fullBleed ??

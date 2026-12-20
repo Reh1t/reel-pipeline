@@ -183,3 +183,27 @@ export function slotProblems(sb, fmt) {
     return n > max ? [`scene ${s.id}: ${what}; it has ${n}`] : [];
   });
 }
+
+/** How a scene's line lands on its moment: the format's beat says, and a result's call is always on the hit. */
+export const landsOf = (s, fmt) =>
+  s.part === "call"
+    ? "on-peak"
+    : fmt.beats.find((b) => b.id === s.beat)?.voice.lands;
+
+/** On-peak scenes whose footage has no peak time: voice timing skips the hit without a word, so say so. */
+export function missingPeaks(scenes, footage, fmt) {
+  const byId = new Map(footage.map((x) => [x.id, x]));
+  const ids = [
+    ...new Set(
+      scenes
+        .filter((s) => landsOf(s, fmt) === "on-peak")
+        .map((s) => String(s.footage || ""))
+        .filter((id) => byId.has(id) && byId.get(id).peak === undefined),
+    ),
+  ];
+  return ids.length
+    ? [
+        `${ids.join(", ")} land on-peak but have no peak time, so the line isn't timed to the hit; find peaks with scripts/evidence/moments.py`,
+      ]
+    : [];
+}

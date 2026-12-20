@@ -25,7 +25,7 @@ def continue_clips(scenes: list[dict[str, Any]]) -> None:
 
 LEAD_SEC = 0.25  # "during": the voice starts this long into the clip
 PRE_PEAK_SEC = 1.0  # "on-peak": the clip starts this long before the hit (the build-up)
-CALL_AFTER_SEC = 0.15  # the call comes just after the hit, so the duck (3 frames before speech) never mutes the hit
+CALL_AFTER_SEC = 0.25  # the call comes just after the hit: the footage duck (6 frames before speech) never mutes it
 BEFORE_GAP_SEC = 0.2  # "before": the line ends this long before the hit
 
 
@@ -111,12 +111,12 @@ def check() -> None:
     assert [x["seconds"] for x in m] == [2.5, 2.7, 4.0], m
     # on-peak: the call lands on the hit, the clip starts 1 s before it.
     p = place_voice("on-peak", at=11, peak=17.4, end=19.5, duration=0.6, rec_len=30, pause_after=0.8)
-    assert p["startAtSec"] == 16.4 and abs(p["voiceLeadSec"] - 1.15) < 1e-6 and p["seconds"] >= 2.55, p
+    assert p["startAtSec"] == 16.4 and abs(p["voiceLeadSec"] - 1.25) < 1e-6 and p["seconds"] >= 2.55, p
     # clamps at recording edges: never before 0, never past the end, and the call still lands on the hit.
     p = place_voice("on-peak", at=0, peak=0.2, end=1.0, duration=0.5, rec_len=30)
-    assert p["startAtSec"] == 0 and abs(p["voiceLeadSec"] - 0.35) < 1e-6, p
+    assert p["startAtSec"] == 0 and abs(p["voiceLeadSec"] - 0.45) < 1e-6, p
     p = place_voice("on-peak", at=28, peak=29.9, end=30, duration=0.6, rec_len=30, pause_after=0.8)
-    assert abs(p["startAtSec"] + p["voiceLeadSec"] - 30.05) < 1e-6, "the call stays on the hit"
+    assert abs(p["startAtSec"] + p["voiceLeadSec"] - 30.15) < 1e-6, "the call stays on the hit"
     p = place_voice("during", at=28, peak=None, end=30, duration=3.0, rec_len=30)
     assert p["startAtSec"] + p["seconds"] <= 30 + 1e-6 and p["startAtSec"] < 28, p
     # a long line on a short moment: the scene lasts for the whole line.

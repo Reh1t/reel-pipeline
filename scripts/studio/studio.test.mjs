@@ -2453,3 +2453,20 @@ test("draftSummary warns when the brand kit has a logo but no colours", async ()
     ),
   );
 });
+
+test("draftSummary lists the missing-peaks warning", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "lumic",
+    scenes: 1,
+    check: { estSec: 5, errors: [], warnings: [], gaps: [] },
+    left: [],
+    hasKit: true,
+    hasColors: true,
+    peaks: ["M1 land on-peak but have no peak time"],
+  });
+  assert.match(lines[0], /1 warnings/);
+  assert.ok(
+    lines.includes("[draft]   ~ M1 land on-peak but have no peak time"),
+  );
+});
