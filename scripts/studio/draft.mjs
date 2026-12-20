@@ -24,6 +24,7 @@ import { projectFormat } from "./formats.mjs";
 import {
   buildSkeleton,
   mergeFill,
+  missingPeaks,
   skeletonText,
   slotProblems,
 } from "./skeleton.mjs";
@@ -271,8 +272,17 @@ function keepScreens(sb, previous) {
 }
 
 /** The draft's closing lines: the counts, then each story problem (!) and each warning (~). */
-export function draftSummary({ slug, scenes, check, left, hasKit, hasColors }) {
+export function draftSummary({
+  slug,
+  scenes,
+  check,
+  left,
+  hasKit,
+  hasColors,
+  peaks = [],
+}) {
   const warnings = [
+    ...peaks,
     // A warning already listed as a story problem isn't said twice.
     ...check.warnings.filter((w) => !left.some((p) => p.includes(w))),
     ...(hasKit
@@ -540,6 +550,7 @@ export async function draft(
     left,
     hasKit,
     hasColors,
+    peaks: missingPeaks(sb.scenes, footage, story),
   }).forEach((l) => log(l));
   return { storyboard: sb, check, copy };
 }

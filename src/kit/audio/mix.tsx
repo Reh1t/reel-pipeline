@@ -17,12 +17,7 @@ import {
 } from "remotion";
 import { REEL_FPS } from "../../theme";
 import type { ResolvedScene, ResolvedVideoScript } from "../../types";
-import {
-  duckFactor,
-  FOOTAGE_HOLD_FRAMES,
-  holdShortGaps,
-  type SpeechWindow,
-} from "./duck";
+import { duckFactor, footageWindows, type SpeechWindow } from "./duck";
 
 const SFX_DUCK = 0.2; // -14 dB under speech
 /** Transition SFX level in "under-voice" mode vs the gold's (0.78 -> ~0.44, about -5 dB). */
@@ -84,13 +79,13 @@ const FOOTAGE_DUCK = 0.25;
 
 /**
  * A volume for a clip that starts at this component's frame 0: `base` in the gaps, ducked while
- * someone speaks and through short breaths between lines (whatever the SFX mix mode), so the voice
- * always stays on top.
+ * someone speaks, from just before a line to just after it and through short breaths between lines
+ * (whatever the SFX mix mode), so the voice always stays on top.
  */
 export function useDuckedVolume(base: number): VolumeProp {
   const { absFrame, windows } = useContext(MixContext);
   const start = absFrame - useCurrentFrame();
-  const held = holdShortGaps(windows, FOOTAGE_HOLD_FRAMES);
+  const held = footageWindows(windows);
   return (f) => base * duckFactor(start + f, held, FOOTAGE_DUCK);
 }
 

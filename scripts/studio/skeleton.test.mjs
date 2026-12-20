@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadFormat } from "./formats.mjs";
-import { buildSkeleton, mergeFill, skeletonText } from "./skeleton.mjs";
+import {
+  buildSkeleton,
+  mergeFill,
+  missingPeaks,
+  skeletonText,
+} from "./skeleton.mjs";
 
 const MOMENT = loadFormat("moment");
 const ev = [
@@ -342,4 +347,21 @@ test("the writer's rule 7 asks for the 40% share only in free-form formats", () 
   const beats = systemPrompt(MOMENT);
   assert.doesNotMatch(beats, /40%/);
   assert.match(beats, /7\. Core promise:/);
+});
+
+test("missingPeaks warns when on-peak scenes show footage without a peak time", () => {
+  const sb = buildSkeleton(MOMENT, ev).scenes;
+  const onPeak = sb.filter((s) => s.lands === "on-peak" && s.footage);
+  assert.ok(onPeak.length);
+  const noPeaks = ev.map((e) => ({ ...e }));
+  const [warn] = missingPeaks(sb, noPeaks, MOMENT);
+  assert.match(warn, /scripts\/evidence\/moments\.py/);
+  assert.ok(warn.includes(onPeak[0].footage));
+  const withPeaks = ev.map((e) => ({ ...e, peak: 1 }));
+  assert.deepEqual(missingPeaks(sb, withPeaks, MOMENT), []);
+  // Launch (free-form, no beats) never warns.
+  assert.deepEqual(
+    missingPeaks([{ beat: "", footage: "M1" }], noPeaks, loadFormat("launch")),
+    [],
+  );
 });

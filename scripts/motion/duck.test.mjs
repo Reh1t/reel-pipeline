@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   duckFactor,
   FOOTAGE_HOLD_FRAMES,
+  footageWindows,
   holdShortGaps,
 } from "../../src/kit/audio/duck.ts";
 
@@ -47,4 +48,15 @@ test("footage stays ducked through a short breath between two lines", () => {
     [],
     "no voice, no duck",
   );
+});
+
+test("footage is down before the first word and stays down through the last word's tail", () => {
+  // A real build (#164): the crowd roar sat at full level 0.13 s before a line's first word, and came
+  // back up 0.1 s after a line while its last syllable was still decaying (+4.4 dB over the voice).
+  const w = footageWindows(speech);
+  for (let f = 26; f <= 66; f++)
+    assert.equal(duckFactor(f, w, 0.25), 0.25, `frame ${f}`);
+  // A hit placed 0.25 s (pipeline/timing.py CALL_AFTER_SEC) before the call keeps its full level.
+  assert.equal(duckFactor(30 - 8, w, 0.25), 1);
+  assert.equal(duckFactor(80, w, 0.25), 1, "a real pause still opens up");
 });
