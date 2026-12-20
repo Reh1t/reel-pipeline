@@ -2371,3 +2371,22 @@ test("draftSummary lists each warning and a missing brand kit with its command",
   assert.equal(kitSet.length, 1);
   assert.match(kitSet[0], /0 warnings/);
 });
+
+test("draftSummary doesn't repeat a story problem as a warning", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "acme",
+    scenes: 3,
+    check: {
+      estSec: 20,
+      errors: [],
+      warnings: ["core promise is 20% of narration", "s2: no source cited"],
+      gaps: [],
+    },
+    left: ["core promise is 20% of narration (aim for 35%)"],
+    hasKit: true,
+  });
+  assert.match(lines[0], /1 story problems · 1 warnings/);
+  assert.ok(!lines.includes("[draft]   ~ core promise is 20% of narration"));
+  assert.ok(lines.includes("[draft]   ~ s2: no source cited"));
+});
