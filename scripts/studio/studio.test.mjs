@@ -2430,6 +2430,7 @@ test("draftSummary doesn't repeat a story problem as a warning", async () => {
     },
     left: ["core promise is 20% of narration (aim for 35%)"],
     hasKit: true,
+    hasColors: true,
   });
   assert.match(lines[0], /1 story problems · 1 warnings/);
   assert.ok(!lines.includes("[draft]   ~ core promise is 20% of narration"));
