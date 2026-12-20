@@ -2367,7 +2367,25 @@ test("draftSummary lists each warning and a missing brand kit with its command",
     check: { estSec: 5, errors: [], warnings: [], gaps: [] },
     left: [],
     hasKit: true,
+    hasColors: true,
   });
   assert.equal(kitSet.length, 1);
   assert.match(kitSet[0], /0 warnings/);
+});
+
+test("draftSummary warns when the brand kit has a logo but no colours", async () => {
+  const { draftSummary } = await import("./draft.mjs");
+  const lines = draftSummary({
+    slug: "acme-demo",
+    scenes: 1,
+    check: { estSec: 5, errors: [], warnings: [], gaps: [] },
+    left: [],
+    hasKit: true,
+    hasColors: false,
+  });
+  assert.ok(
+    lines.includes(
+      '[draft]   ~ brand kit has no colours: the default palette is used; run: node scripts/studio.mjs brand acme-demo --colors "#accent,#ink"',
+    ),
+  );
 });
