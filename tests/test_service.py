@@ -175,3 +175,16 @@ def test_a_crashed_storyboard_check_is_reported_not_trusted(
     with pytest.raises(StudioError) as exc:
         service.check(P)
     assert (exc.value.code, exc.value.status) == ("CHECK_CRASHED", 500)
+
+
+def test_a_storyboard_built_from_a_story_format_can_be_approved(service: Service) -> None:
+    # The skeleton tags each scene with its beat, and a split result with its part (call / follow).
+    data = json.loads(sb_file(service).read_text("utf8"))
+    data["scenes"][0]["beat"] = "stakes"
+    data["scenes"][-1]["beat"] = "result"
+    data["scenes"][-1]["part"] = "call"
+    sb_file(service).write_text(json.dumps(data, indent=2), "utf8")
+    approval = approve_as_human(service)
+    assert to_json(approval)["hash"] == current_hash(service)
+    saved = load(Storyboard, sb_file(service)).scenes[-1]
+    assert (saved.beat, saved.part) == ("result", "call")

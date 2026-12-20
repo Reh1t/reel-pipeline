@@ -88,6 +88,8 @@ class Scene(_File):
     footage: str = ""
     screen: dict[str, JsonValue] | None = None  # on-screen content; its shape depends on the scene type
     screen_key: str = ""
+    beat: str = ""  # story-format beat this scene fills (stakes, action, result, ask); launch has none
+    part: str = ""  # a split result: "call" (said on the hit) or "follow"
 
 
 class Storyboard(_File):
