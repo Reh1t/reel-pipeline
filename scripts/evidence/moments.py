@@ -199,8 +199,8 @@ MERGED = ("peak", "end", "peak_strength", "numbers_at")
 def merge_moments(items: list[dict], found: list[dict], file: str) -> tuple[list[dict], list[str]]:
     """Copy peak/end/peak_strength/numbers_at from found moments onto the items of `file`, each item taking
     the first peak in its window (its startAtSec up to the next item's start). Returns (items, ids missed)."""
-    own = sorted((i for i in items if i.get("file") == file), key=lambda i: i.get("startAtSec", 0))
-    starts = [i.get("startAtSec", 0) for i in own] + [float("inf")]
+    own = sorted((i for i in items if i.get("file") == file), key=lambda i: i.get("startAtSec") or 0)
+    starts = [i.get("startAtSec") or 0 for i in own] + [float("inf")]
     picks, missed = {}, []
     for k, item in enumerate(own):
         # First, not loudest: a hand-picked start sits just before the action, and the crowd's roar after a hit
@@ -211,7 +211,8 @@ def merge_moments(items: list[dict], found: list[dict], file: str) -> tuple[list
             picks[id(item)] = {f: best[f] for f in MERGED if f in best}
         else:
             missed.append(item.get("id", "?"))
-    return [{**i, **picks.get(id(i), {})} for i in items], missed
+    # Unpicked items stay the same object, so a caller can tell the picked ones by identity.
+    return [{**i, **picks[id(i)]} if id(i) in picks else i for i in items], missed
 
 
 def check() -> None:
@@ -264,7 +265,11 @@ def check() -> None:
     assert got == {"D": 25.9, "A": None, "B": 16.4, "C": 21.3, "X": None}, got
     assert merged[0] == {**hand[0], "end": 28.9, "peak": 25.9, "peak_strength": 0.9,
                          "numbers_at": [{"text": "9"}]}, merged[0]
-    assert merged[1] == hand[1] and merged[4] == hand[4] and missed == ["A"], (merged, missed)
+    assert merged[1] is hand[1] and merged[4] is hand[4] and missed == ["A"], (merged, missed)
+    # An item with no id and a null start: missed as "?", left as the same object (main logs only changed ones).
+    odd = [{"file": "a.mp4", "startAtSec": None}, {"file": "a.mp4", "startAtSec": 9}]
+    merged, missed = merge_moments(odd, [{"peak": 5, "end": 8, "peak_strength": 0.5}], "a.mp4")
+    assert merged[0]["peak"] == 5 and merged[1] is odd[1] and missed == ["?"], (merged, missed)
     temps, slept = [91, 84, 74, 60], []
     wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
     assert len(slept) == 2 and temps == [60], (slept, temps)
@@ -305,10 +310,11 @@ def main() -> None:
     doc = {"items": items}
     if a.merge:
         doc = json.loads(a.merge.read_text(encoding="utf-8"))
-        doc["items"], missed = merge_moments(doc["items"], items, rel)
-        for i in doc["items"]:
-            if i.get("file") == rel and i.get("id") not in missed:
-                print(f"{i.get('id')}: peak {i['peak']} s, end {i['end']} s")
+        hand = doc["items"]
+        doc["items"], missed = merge_moments(hand, items, rel)
+        for old, i in zip(hand, doc["items"]):
+            if i is not old:
+                print(f"{i.get('id', '?')}: peak {i['peak']} s, end {i['end']} s")
         if not any(i.get("file") == rel for i in doc["items"]):
             print(f"no item of {a.merge} uses {rel}; nothing merged")
         if missed:
