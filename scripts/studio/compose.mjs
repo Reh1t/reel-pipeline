@@ -786,12 +786,12 @@ export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(textAt !== undefined ? { textAt } : {}),
 });
 
-// The full-screen headline's text bands, as fractions of the frame's height (PhoneScreenScene FullScreen:
-// its padding plus up to two lines); a number textAt is a band centred there.
+// The full-screen headline's bands, as fractions of the frame's height (PhoneScreenScene FullScreen):
+// its shade, which for top and bottom runs solid out to the frame's edge; a number textAt is a band centred there.
 const TEXT_BANDS = {
-  top: [0.06, 0.22],
+  top: [0, 0.22],
   middle: [0.4, 0.6],
-  bottom: [0.78, 0.94],
+  bottom: [0.78, 1],
 };
 const bandOf = (at) => TEXT_BANDS[at] || [at - 0.1, at + 0.1];
 

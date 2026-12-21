@@ -422,4 +422,9 @@ test("a full-screen headline moves off the footage's own text, and keeps its pla
     textSlot({ text_at: near }, { x: 0.5, y: 0.6, scale: 1.6 }),
     "middle",
   );
+  // The band's shade runs to the frame's edge: text in the outer strip is under it too.
+  const edgeTop = [{ text: "Acme 169/5", box: [0.05, 0.01, 0.4, 0.04] }];
+  assert.equal(textSlot({ text_at: edgeTop }), "middle");
+  const edgeBottom = [{ text: "TAP TO CONTINUE", box: [0.2, 0.95, 0.6, 0.04] }];
+  assert.equal(textSlot({ textAt: "bottom", text_at: edgeBottom }), "top");
 });
