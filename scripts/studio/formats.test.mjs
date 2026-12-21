@@ -146,3 +146,19 @@ test("an end card line at its beat's word limit still fits the beat's length", (
     `${beatWords(ask)} words: ${total} s`,
   );
 });
+
+import { keepToBeat } from "./compose.mjs";
+
+test("the moment format's stakes clip keeps to its beat's length, so the first hit lands by 3 s", () => {
+  const fmt = loadFormat("moment");
+  const stakes = fmt.beats.find((b) => b.id === "stakes");
+  // pipeline/timing.py: the first hit keeps at least 0.4 s of build-up after the stakes scene.
+  assert.ok(stakes.dur_sec[1] + 0.4 <= 3.0, `${stakes.dur_sec}`);
+  const clip = { type: "phone-screen", src: "build/footage/a.mp4" };
+  keepToBeat(clip, stakes);
+  assert.equal(clip.maxSec, stakes.dur_sec[1]);
+  assert.equal(clip.pauseAfterSec, undefined, "only end cards get a tail");
+  const launch = { type: "phone-screen" };
+  keepToBeat(launch, loadFormat("launch").beats[0]);
+  assert.equal(launch.maxSec, undefined, "launch: unchanged");
+});

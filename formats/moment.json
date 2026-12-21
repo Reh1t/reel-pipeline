@@ -7,6 +7,7 @@
       "needs": "moment",
       "count": [1, 1],
       "pick": "first",
+      "dur_sec": [1.5, 2.6],
       "voice": { "max_words": 8, "lands": "during" },
       "screen": { "headline_words": 5 }
     },

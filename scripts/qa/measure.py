@@ -243,17 +243,20 @@ def script_say(script: Path | None) -> str | None:
     return " ".join(s.get("say", "") for s in d.get("scenes", []))
 
 
+def peak_times(resolved: dict | None) -> list[float]:
+    """Video times (s) of the peaks "on-peak" scenes are timed to (story formats, pipeline/timing.py)."""
+    t, out = 0.0, []
+    for sc in (resolved or {}).get("scenes", []):
+        if sc.get("lands") == "on-peak" and sc.get("peakAtSec") is not None:
+            out.append(t + float(sc["peakAtSec"]) - float(sc.get("startAtSec") or 0))
+        t += float(sc.get("seconds") or 0)
+    return out
+
+
 def peak_sync(resolved: dict | None, words: list[dict]) -> float | None:
     """Worst distance (s) from an "on-peak" scene's peak, in video time, to the nearest spoken word onset.
-    None when no scene is timed to a peak (story formats, pipeline/timing.py)."""
-    if not resolved or not words:
-        return None
-    t, gaps = 0.0, []
-    for sc in resolved.get("scenes", []):
-        if sc.get("lands") == "on-peak" and sc.get("peakAtSec") is not None:
-            at = t + float(sc["peakAtSec"]) - float(sc.get("startAtSec") or 0)
-            gaps.append(min(abs(float(w["start"]) - at) for w in words))
-        t += float(sc.get("seconds") or 0)
+    None when no scene is timed to a peak."""
+    gaps = [min(abs(float(w["start"]) - at) for w in words) for at in peak_times(resolved)] if words else []
     return round(max(gaps), 2) if gaps else None
 
 
@@ -263,6 +266,7 @@ def story_metrics(resolved: dict | None) -> dict:
     total = sum(float(sc.get("seconds") or 0) for sc in scenes)
     if not total:
         return {}
+    peaks = peak_times(resolved)
     cards = [float(sc.get("seconds") or 0) for sc in scenes if sc.get("type") == "end-card"]
     ev = sum(float(sc.get("seconds") or 0) for sc in scenes if sc.get("type") == "phone-screen")
     return {
@@ -271,6 +275,7 @@ def story_metrics(resolved: dict | None) -> dict:
         "end_cards": len(cards),
         "end_card_sec": round(max(cards, default=0.0), 2),
         "first_scene_type": scenes[0].get("type"),
+        "first_payoff_sec": round(peaks[0], 2) if peaks else None,
     }
 
 
@@ -283,7 +288,8 @@ def check() -> None:
         {"type": "end-card", "seconds": 2}, {"type": "phone-screen", "seconds": 3},
         {"type": "phone-screen", "seconds": 2}, {"type": "end-card", "seconds": 6}]})
     assert sm == {"format": "moment", "evidence_share": 0.385, "end_cards": 2, "end_card_sec": 6.0,
-                  "first_scene_type": "end-card"}, sm
+                  "first_scene_type": "end-card", "first_payoff_sec": None}, sm
+    assert story_metrics(res)["first_payoff_sec"] == 4.0, "the first on-peak hit, in video time"
     print("measure check ok")
 
 

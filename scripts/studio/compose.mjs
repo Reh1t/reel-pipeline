@@ -778,6 +778,14 @@ export function endCardPause(scene, beat) {
   return Math.round(pause * 100) / 100;
 }
 
+/** A scene keeps to its beat's length (dur_sec): an end card gets a short tail, any scene a cap. */
+export function keepToBeat(scene, beat) {
+  if (scene.type === "end-card")
+    scene.pauseAfterSec = endCardPause(scene, beat);
+  // voice.py trims the tail to this once the real voice length is known (pipeline/timing.py cap_scenes).
+  if (beat?.dur_sec) scene.maxSec = beat.dur_sec[1];
+}
+
 export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(startAtSec !== undefined ? { startAtSec } : {}),
   // From the moments finder: voice.py times "on-peak" lines to these (pipeline/timing.py).
@@ -888,13 +896,12 @@ export function assemble(project, sb, brandName, examples) {
     if (at !== undefined) scene.textAt = at;
   });
   endOverEvidence(script.scenes, story);
-  script.scenes.forEach((scene, j) => {
-    if (scene.type !== "end-card") return;
-    const beat = story.beats.find((b) => b.id === sb.scenes[map[j]].beat);
-    scene.pauseAfterSec = endCardPause(scene, beat);
-    // voice.py trims the tail to this once the real voice length is known (pipeline/timing.py cap_scenes).
-    if (beat?.dur_sec) scene.maxSec = beat.dur_sec[1];
-  });
+  script.scenes.forEach((scene, j) =>
+    keepToBeat(
+      scene,
+      story.beats.find((b) => b.id === sb.scenes[map[j]].beat),
+    ),
+  );
   return { script, map };
 }
 

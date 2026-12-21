@@ -681,6 +681,8 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   momentEndSec?: number;
   /** Set by voice.py: the line starts this long into the scene. */
   voiceLeadSec?: number;
+  /** The beat's longest length (story formats); voice.py trims the clip's tail after the line to keep to it. */
+  maxSec?: number;
   /** A result call: the headline slams in with the voice (studio story formats). */
   slam?: boolean;
   /** A thin outline around the number the line says (a score, a target): box [x, y, w, h] as fractions of
