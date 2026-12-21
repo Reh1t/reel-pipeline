@@ -1203,7 +1203,7 @@ test("copy-edit gate: invented numbers, a lost core promise, emptied lines or no
 const momentSb = (call = "Six!") => ({
   story: { targetSec: 20, cta: "" },
   scenes: [
-    { id: 1, beat: "stakes", say: "Last ball of the match, four to win." },
+    { id: 1, beat: "stakes", say: "Last ball, four runs to win." },
     { id: 2, beat: "result", part: "call", say: call },
     {
       id: 3,
@@ -1225,7 +1225,7 @@ test("copy budget follows the story format's length and slot limits; launch keep
   assert.equal(b.minSec, 10);
   assert.equal(b.maxSec, 20);
   const m = copyMetrics(momentSb(), { format: moment });
-  assert.equal(m.gap, 0, m.problems.join("; ")); // a 1-word call and 8-word stakes are fine
+  assert.equal(m.gap, 0, m.problems.join("; ")); // a 1-word call and short stakes (its dur_sec keeps it to 6 words) are fine
   assert.ok(
     !m.problems.some((p) => /narration|words;|hook is/.test(p)),
     m.problems.join("; "),

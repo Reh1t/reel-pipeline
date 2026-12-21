@@ -27,14 +27,16 @@ LEAD_SEC = 0.25  # "during": the voice starts this long into the clip
 PRE_PEAK_SEC = 1.0  # "on-peak": the clip starts this long before the hit (the build-up)
 CALL_AFTER_SEC = 0.25  # the call comes just after the hit: the footage duck (6 frames before speech) never mutes it
 BEFORE_GAP_SEC = 0.2  # "before": the line ends this long before the hit
+FIRST_PAYOFF_SEC = 3.0  # short-form: the first hit lands by ~3 s, so the first on-peak build-up shrinks to fit
+MIN_PRE_PEAK_SEC = 0.4  # the shortest build-up that still shows the swing before the hit
 
 
 def place_voice(lands: str, at: float, peak: float | None, end: float | None, duration: float,
-                rec_len: float, pause_after: float = 0.0) -> dict[str, float]:
+                rec_len: float, pause_after: float = 0.0, pre_peak: float = PRE_PEAK_SEC) -> dict[str, float]:
     """Where the clip starts (startAtSec, in the recording), when the voice starts in the scene (voiceLeadSec)
     and how long the scene runs, so the line lands during, on or just before the evidence's peak."""
     if lands == "on-peak" and peak is not None:
-        start = max(0.0, peak - PRE_PEAK_SEC)
+        start = max(0.0, peak - pre_peak)
         lead = peak - start + CALL_AFTER_SEC
     elif lands == "before" and peak is not None:
         start = at
@@ -53,18 +55,25 @@ def place_voice(lands: str, at: float, peak: float | None, end: float | None, du
 
 def place_scenes(scenes: list[dict[str, Any]], rec_len: Callable[[str], float]) -> None:
     """Apply place_voice to scenes that say how their line lands (set by the studio from the story format).
-    Word timings move with the voice; rec_len(src) is the recording's length in seconds."""
+    Word timings move with the voice; rec_len(src) is the recording's length in seconds.
+    Each placed scene keeps to its maxSec here, so the first hit's build-up can be cut to land by FIRST_PAYOFF_SEC."""
+    t, first = 0.0, True
     for s in scenes:
-        if not s.get("lands") or s.get("continues") or not s.get("src"):
-            continue
-        dur = float(s.get("audioDuration") or 0)
-        pause = max(0.0, float(s["seconds"]) - dur)
-        p = place_voice(s["lands"], float(s.get("startAtSec") or 0), s.get("peakAtSec"), s.get("momentEndSec"),
-                        dur, rec_len(s["src"]), pause)
-        s.update(p)
-        lead = p["voiceLeadSec"]
-        if s.get("wordTimings"):
-            s["wordTimings"] = [{**w, "start": w["start"] + lead, "end": w["end"] + lead} for w in s["wordTimings"]]
+        if s.get("lands") and not s.get("continues") and s.get("src"):
+            pre = PRE_PEAK_SEC
+            if s["lands"] == "on-peak" and s.get("peakAtSec") is not None and first:
+                pre, first = max(MIN_PRE_PEAK_SEC, min(PRE_PEAK_SEC, FIRST_PAYOFF_SEC - t)), False
+            dur = float(s.get("audioDuration") or 0)
+            pause = max(0.0, float(s["seconds"]) - dur)
+            p = place_voice(s["lands"], float(s.get("startAtSec") or 0), s.get("peakAtSec"), s.get("momentEndSec"),
+                            dur, rec_len(s["src"]), pause, pre)
+            s.update(p)
+            cap_scenes([s])
+            lead = p["voiceLeadSec"]
+            if s.get("wordTimings"):
+                s["wordTimings"] = [{**w, "start": w["start"] + lead, "end": w["end"] + lead}
+                                    for w in s["wordTimings"]]
+        t += float(s.get("seconds") or 0)
 
 
 def cap_scenes(scenes: list[dict[str, Any]]) -> None:
@@ -72,7 +81,8 @@ def cap_scenes(scenes: list[dict[str, Any]]) -> None:
     the spoken line is never cut."""
     for s in scenes:
         if s.get("maxSec"):
-            s["seconds"] = round(min(float(s["seconds"]), max(float(s["maxSec"]), float(s.get("audioDuration") or 0))), 3)
+            said = float(s.get("voiceLeadSec") or 0) + float(s.get("audioDuration") or 0)
+            s["seconds"] = round(min(float(s["seconds"]), max(float(s["maxSec"]), said)), 3)
 
 
 def media_seconds(path: str) -> float:
@@ -125,6 +135,22 @@ def check() -> None:
     # before: the line ends just before the peak.
     p = place_voice("before", at=10, peak=14, end=16, duration=2.0, rec_len=30)
     assert abs(p["startAtSec"] + p["voiceLeadSec"] + 2.0 - 13.8) < 1e-6, p
+    # first payoff by 3 s: the stakes scene keeps to its cap (not the idle moment), the first hit gets a short build-up.
+    g = [{"src": "a.mp4", "lands": "during", "startAtSec": 0.68, "momentEndSec": 5.18, "audioDuration": 2.2,
+          "seconds": 2.6, "maxSec": 2.6},
+         {"src": "a.mp4", "lands": "on-peak", "startAtSec": 3.84, "peakAtSec": 5.34, "momentEndSec": 8.34,
+          "audioDuration": 0.6, "seconds": 1.4},
+         {"src": "a.mp4", "lands": "on-peak", "startAtSec": 14.94, "peakAtSec": 16.44, "audioDuration": 0.6,
+          "seconds": 1.4}]
+    place_scenes(g, lambda _: 30.0)
+    assert g[0]["seconds"] == 2.6 and g[0]["seconds"] >= g[0]["voiceLeadSec"] + 2.2, g[0]
+    payoff = g[0]["seconds"] + g[1]["peakAtSec"] - g[1]["startAtSec"]
+    assert payoff <= FIRST_PAYOFF_SEC + 1e-6 and g[1]["peakAtSec"] - g[1]["startAtSec"] >= MIN_PRE_PEAK_SEC - 1e-6, g[1]
+    assert g[2]["startAtSec"] == 15.44, "later hits keep the full build-up"
+    # a long line is never cut by the cap, even with its lead-in.
+    c = [{"seconds": 3.0, "audioDuration": 2.5, "voiceLeadSec": 0.25, "maxSec": 2.0}]
+    cap_scenes(c)
+    assert c[0]["seconds"] == 2.75, c
     print("timing check ok")
 
 
