@@ -7,9 +7,10 @@
  *   npm run make -- --script my.json --out out/my.mp4 [--scene N] [--force] [--draft] [--no-align] [--no-voice]
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { glFor } from "./studio/gl.mjs";
 import { span, stageSpan } from "./studio/trace.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -103,6 +104,7 @@ run(
 );
 
 mkdirSync(dirname(out), { recursive: true });
+const gl = glFor(JSON.parse(readFileSync(script, "utf8")));
 step(3, `Rendering Reel to ${opts.out}...`);
 // Remotion's CLI run by this Node directly: no shell, so paths with spaces stay whole.
 run(
@@ -114,6 +116,7 @@ run(
     "Reel",
     out,
     ...(opts.draft ? ["--scale=0.5"] : []),
+    ...(gl ? [`--gl=${gl}`] : []),
   ],
   "remotion render failed",
 );

@@ -428,3 +428,34 @@ test("a full-screen headline moves off the footage's own text, and keeps its pla
   const edgeBottom = [{ text: "TAP TO CONTINUE", box: [0.2, 0.95, 0.6, 0.04] }];
   assert.equal(textSlot({ textAt: "bottom", text_at: edgeBottom }), "top");
 });
+
+test("the trailer format: 3D hook and brand, payoff on its peak, features from footage", () => {
+  const TRAILER = loadFormat("trailer");
+  const clips = [
+    { id: "A1", kind: "moment", shows: "Need 6 off the last ball" },
+    { id: "A2", kind: "moment", peak_strength: 0.4, shows: "A four" },
+    {
+      id: "A3",
+      kind: "moment",
+      peak_strength: 0.9,
+      shows: "Back-to-back sixes",
+    },
+    { id: "A4", kind: "moment", shows: "Pick a stadium" },
+    { id: "A5", kind: "moment", shows: "Change the bat" },
+  ];
+  const sk = buildSkeleton(TRAILER, clips, {});
+  assert.deepEqual(sk.missing, []);
+  assert.deepEqual(
+    sk.scenes.map((s) => [s.beat, s.scene, s.footage]),
+    [
+      ["hook", "object-3d", ""],
+      ["stakes", "phone-screen", "A1"],
+      ["payoff", "phone-screen", "A3"],
+      ["brand", "object-3d", ""],
+      ["feature", "phone-screen", "A4"],
+      ["feature", "phone-screen", "A5"],
+      ["ask", "end-card", ""],
+    ],
+  );
+  assert.equal(sk.scenes[2].lands, "on-peak");
+});

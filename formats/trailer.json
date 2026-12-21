@@ -1,0 +1,78 @@
+{
+  "id": "trailer",
+  "fits": "A short app or game trailer: a 3D hook, the stakes, the payoff, the brand, features shown in play, an end card.",
+  "beats": [
+    {
+      "id": "hook",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "object-3d",
+      "dur_sec": [1, 2],
+      "voice": { "max_words": 4, "lands": "during" },
+      "screen": { "headline_words": 3 }
+    },
+    {
+      "id": "stakes",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "first",
+      "dur_sec": [1.5, 3],
+      "voice": { "max_words": 8, "lands": "during" },
+      "screen": { "headline_words": 4 }
+    },
+    {
+      "id": "payoff",
+      "needs": "moment",
+      "count": [1, 1],
+      "pick": "strongest",
+      "dur_sec": [1.5, 4],
+      "voice": { "max_words": 6, "lands": "on-peak" },
+      "screen": { "headline_words": 4 }
+    },
+    {
+      "id": "brand",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "object-3d",
+      "dur_sec": [1, 2],
+      "voice": { "max_words": 5, "lands": "during" },
+      "screen": { "headline_words": 3 }
+    },
+    {
+      "id": "feature",
+      "needs": "moment",
+      "count": [2, 3],
+      "pick": "in-order",
+      "dur_sec": [1.5, 3],
+      "voice": { "max_words": 7, "lands": "during" },
+      "screen": { "headline_words": 4 }
+    },
+    {
+      "id": "ask",
+      "needs": "none",
+      "count": [1, 1],
+      "pick": "first",
+      "scene": "end-card",
+      "dur_sec": [1.5, 2.5],
+      "voice": { "max_words": 6, "lands": "during" },
+      "screen": { "tagline_words": 5 }
+    }
+  ],
+  "rules": {
+    "one_session": false,
+    "chronological": false,
+    "numbers_from_evidence": true,
+    "first_frame": "any",
+    "end_cards": 1,
+    "length": [0.6, 1.0]
+  },
+  "voice_profile": "default",
+  "mix_profile": "default",
+  "qa": {
+    "evidence_share": 0.6,
+    "end_card_max_sec": 2.5,
+    "peak_sync_sec": 0.3
+  }
+}

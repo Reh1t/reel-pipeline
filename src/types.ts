@@ -690,6 +690,20 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   callout?: { box: [number, number, number, number]; atSec?: number };
 };
 
+/** A 3D model (.glb) in motion with an optional headline (src/kit/motion/Object3D; renders need --gl=angle). */
+export type Object3DSceneData = SceneTimingFields & {
+  type: "object-3d";
+  /** A .glb under public/ (the studio takes it from the project's models). */
+  src: string;
+  headline?: string;
+  /** Default "spin". head-dip turns `parts` about `pivot` (src/kit/motion/presets3d.ts). */
+  motion?: "spin" | "rise" | "swing" | "head-dip";
+  /** head-dip: the point the parts turn about, in the model's units (Y up), e.g. a neck at [0, 1, 0]. */
+  pivot?: [number, number, number];
+  /** head-dip: the model's named parts (Sculta part names) that dip. */
+  parts?: string[];
+};
+
 export type InteractiveGridWidgets = {
   appName?: string;
   sliderLabel?: string;
@@ -765,7 +779,8 @@ export type ResolvedScene =
   | WordSwapSceneData
   | TileLineSceneData
   | ClipSceneData
-  | PhoneScreenSceneData;
+  | PhoneScreenSceneData
+  | Object3DSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;

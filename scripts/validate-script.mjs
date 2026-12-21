@@ -92,6 +92,7 @@ const SCENE_TYPES = new Set([
   "interactive-grid",
   "clip",
   "phone-screen",
+  "object-3d",
 ]);
 
 /** A local media path (not a URL) must exist under public/. */
@@ -924,6 +925,39 @@ function validateScriptFile(filePath) {
             errors.push(
               `${label} (phone-screen) '${k}' must be a number of seconds (0 or more).`,
             );
+        break;
+      case "object-3d":
+        if (typeof scene.src !== "string" || !/\.glb$/i.test(scene.src))
+          errors.push(
+            `${label} (object-3d) 'src' must be a .glb model under public/.`,
+          );
+        else if (missingPublic(scene.src))
+          errors.push(
+            `${label} (object-3d) 'src' public/${scene.src} does not exist.`,
+          );
+        if (
+          scene.headline !== undefined &&
+          (typeof scene.headline !== "string" ||
+            scene.headline.split(/\s+/).length > 6)
+        )
+          errors.push(
+            `${label} (object-3d) 'headline' must be one string of at most 6 words.`,
+          );
+        if (
+          scene.motion !== undefined &&
+          !["spin", "rise", "swing", "head-dip"].includes(scene.motion)
+        )
+          errors.push(
+            `${label} (object-3d) 'motion' must be spin, rise, swing or head-dip.`,
+          );
+        if (scene.pivot !== undefined && !isNumberTuple(scene.pivot, 3))
+          errors.push(
+            `${label} (object-3d) 'pivot' must be [x, y, z] in the model's units.`,
+          );
+        if (scene.parts !== undefined && !isStringArray(scene.parts))
+          errors.push(
+            `${label} (object-3d) 'parts' must be a list of the model's part names.`,
+          );
         break;
       default:
         break;

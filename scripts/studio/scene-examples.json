@@ -413,5 +413,13 @@
     "chip": "Works offline",
     "emotion": "crisp",
     "pauseAfterSec": 0.4
+  },
+  "object-3d": {
+    "type": "object-3d",
+    "src": "library/models/padlock.glb",
+    "headline": "Locked in",
+    "motion": "spin",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
   }
 }

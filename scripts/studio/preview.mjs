@@ -20,6 +20,7 @@ import {
   sceneSeconds,
   screenKey,
 } from "./compose.mjs";
+import { glFor } from "./gl.mjs";
 import {
   loadProject,
   projectDir,
@@ -94,7 +95,7 @@ async function serveUrl(log) {
 
 /** What a preview image was rendered from; the review page shows it only while this still matches. */
 export const previewKey = (s) =>
-  contentId({ scene: s.scene, screen: s.screen });
+  contentId({ scene: s.scene, screen: s.screen, model: s.model });
 
 /** { [sceneIndex]: true } for previews that exist and match the scene's current content. */
 export function freshPreviews(slug, sb) {
@@ -165,12 +166,15 @@ export async function renderPreviews(
       },
       script: { ...script, scenes: [{ ...scene, seconds, audio: "" }] },
     };
+    const gl = glFor(inputProps.script);
+    const chromiumOptions = gl ? { gl } : {};
     log(`[preview] scene ${i + 1}/${sb.scenes.length} ${scene.type} …`);
     try {
       const composition = await selectComposition({
         serveUrl: url,
         id: "Reel",
         inputProps,
+        chromiumOptions,
       });
       const frame = Math.min(
         composition.durationInFrames - 1,
@@ -183,6 +187,7 @@ export async function renderPreviews(
         output: path.join(outDir, `scene-${i + 1}.png`),
         imageFormat: "png",
         inputProps,
+        chromiumOptions,
         scale: 0.5,
       });
       index[i + 1] = previewKey(sb.scenes[i]);
