@@ -103,6 +103,15 @@ class Storyboard(_File):
     open_questions: list[str]
 
 
+class Sheet(_File):
+    """sheet.json: an image storyboard (a sheet of rendered frames) instead of storyboard.json (#184)."""
+
+    version: Literal[1] = 1
+    project: str
+    image: str  # path of the sheet image, inside the project folder
+    notes: str = ""
+
+
 class Gap(_File):
     scene: int
     need: str
@@ -186,6 +195,7 @@ M = TypeVar("M", bound=_File)
 SCHEMAS: dict[str, type[_File]] = {
     "project": Project,
     "storyboard": Storyboard,
+    "sheet": Sheet,
     "approval": Approval,
     "build_run": BuildRun,
 }
@@ -260,6 +270,12 @@ def storyboard_hash(storyboard: Storyboard | dict[str, Any]) -> str:
     """Content fingerprint, equal to storyboardHash() in Node: what approval.json's `hash` refers to."""
     data = to_json(storyboard) if isinstance(storyboard, Storyboard) else storyboard
     return hashlib.sha256(_stable(data).encode("utf8")).hexdigest()[:16]
+
+
+def sheet_hash(sheet: Sheet, image: bytes) -> str:
+    """An image storyboard's approval hash: sheet.json plus the image bytes, so editing either voids it."""
+    image_digest = hashlib.sha256(image).hexdigest()
+    return hashlib.sha256((_stable(to_json(sheet)) + image_digest).encode("utf8")).hexdigest()[:16]
 
 
 def json_schemas() -> dict[str, dict[str, Any]]:
