@@ -1,6 +1,7 @@
 """Find the moments in a screen recording (a game, a demo): the hits, and what the screen says after each.
 
   .venv/Scripts/python.exe scripts/evidence/moments.py <video> --session NAME --out FILE [--top 12] [--prefix M] [--captions]
+  .venv/Scripts/python.exe scripts/evidence/moments.py <video> --merge LIST --out FILE
   .venv/Scripts/python.exe scripts/evidence/moments.py --check
 
 Peaks come from the sound (onset strength: bat hits, crowd, UI clicks), moment ends from picture cuts, and
@@ -8,6 +9,8 @@ Peaks come from the sound (onset strength: bat hits, crowd, UI clicks), moment e
 Writes a footage list (same format as the studio's --footage lists) with peak, end and peak_strength.
 --captions: `shows` is one sentence from a local vision model (STUDIO_VISION_MODEL, Ollama); OCR text is kept
 as screen_text.
+--merge: instead of a new list, copy peak, end, peak_strength and numbers_at onto the items of an existing
+(hand-written) list that use this recording; each item takes the first peak in its window.
 """
 from __future__ import annotations
 
@@ -190,6 +193,28 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
     return out
 
 
+MERGED = ("peak", "end", "peak_strength", "numbers_at")
+
+
+def merge_moments(items: list[dict], found: list[dict], file: str) -> tuple[list[dict], list[str]]:
+    """Copy peak/end/peak_strength/numbers_at from found moments onto the items of `file`, each item taking
+    the first peak in its window (its startAtSec up to the next item's start). Returns (items, ids missed)."""
+    own = sorted((i for i in items if i.get("file") == file), key=lambda i: i.get("startAtSec") or 0)
+    starts = [i.get("startAtSec") or 0 for i in own] + [float("inf")]
+    picks, missed = {}, []
+    for k, item in enumerate(own):
+        # First, not loudest: a hand-picked start sits just before the action, and the crowd's roar after a hit
+        # is often louder than the hit itself.
+        inside = [m for m in found if starts[k] <= m["peak"] < starts[k + 1]]
+        if inside:
+            best = min(inside, key=lambda m: m["peak"])
+            picks[id(item)] = {f: best[f] for f in MERGED if f in best}
+        else:
+            missed.append(item.get("id", "?"))
+    # Unpicked items stay the same object, so a caller can tell the picked ones by identity.
+    return [{**i, **picks[id(i)]} if id(i) in picks else i for i in items], missed
+
+
 def check() -> None:
     with tempfile.TemporaryDirectory() as d:
         clip = Path(d) / "beeps.mp4"
@@ -225,6 +250,26 @@ def check() -> None:
     assert number_boxes(None, 1000, 2000) == []
     # Overs stay one number: '18.4' must not read as 18 and 4.
     assert [n["text"] for n in number_boxes([[[[0, 0], [9, 0], [9, 9], [0, 9]], "Overs 18.4", 0.9]], 10, 10)] == ["18.4"]
+    # --merge: each hand-written item of this recording takes the first peak in its window (its startAtSec up
+    # to the next item's start), not the loudest: the crowd's roar after a hit (19.2) is louder than the hit.
+    # Other fields and other recordings stay as they were.
+    found = [{"peak": p, "end": p + 3, "peak_strength": s, "numbers_at": [{"text": "9"}]}
+             for p, s in ((16.4, 0.4), (19.2, 1.0), (21.3, 0.6), (23.4, 0.7), (25.9, 0.9))]
+    hand = [{"id": "D", "file": "a.mp4", "startAtSec": 23.5, "shows": "second six"},
+            {"id": "A", "file": "a.mp4", "startAtSec": 11, "shows": "intro"},
+            {"id": "B", "file": "a.mp4", "startAtSec": 16, "shows": "first six"},
+            {"id": "C", "file": "a.mp4", "startAtSec": 19.5},
+            {"id": "X", "file": "b.mp4", "startAtSec": 16}]
+    merged, missed = merge_moments(hand, found, "a.mp4")
+    got = {m["id"]: m.get("peak") for m in merged}
+    assert got == {"D": 25.9, "A": None, "B": 16.4, "C": 21.3, "X": None}, got
+    assert merged[0] == {**hand[0], "end": 28.9, "peak": 25.9, "peak_strength": 0.9,
+                         "numbers_at": [{"text": "9"}]}, merged[0]
+    assert merged[1] is hand[1] and merged[4] is hand[4] and missed == ["A"], (merged, missed)
+    # An item with no id and a null start: missed as "?", left as the same object (main logs only changed ones).
+    odd = [{"file": "a.mp4", "startAtSec": None}, {"file": "a.mp4", "startAtSec": 9}]
+    merged, missed = merge_moments(odd, [{"peak": 5, "end": 8, "peak_strength": 0.5}], "a.mp4")
+    assert merged[0]["peak"] == 5 and merged[1] is odd[1] and missed == ["?"], (merged, missed)
     temps, slept = [91, 84, 74, 60], []
     wait_for_cool_gpu(lambda: temps.pop(0), slept.append, max_c=88)
     assert len(slept) == 2 and temps == [60], (slept, temps)
@@ -246,6 +291,8 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--top", type=int, default=12)
     ap.add_argument("--prefix", default="M")
+    ap.add_argument("--merge", type=Path,
+                    help="existing footage list: add the found peaks and ends to its items of this recording")
     ap.add_argument("--captions", action="store_true",
                     help="describe each moment with the local vision model in STUDIO_VISION_MODEL (Ollama)")
     a = ap.parse_args()
@@ -254,12 +301,26 @@ def main() -> None:
         print("--captions: set STUDIO_VISION_MODEL to a local Ollama vision model (e.g. one you pulled)",
               file=sys.stderr)
         sys.exit(2)
-    rel = a.video.resolve().relative_to(ROOT).as_posix() if a.video.resolve().is_relative_to(ROOT) else str(a.video)
-    items = moments(a.video, a.session, a.top, a.prefix, rel, vision)
+    rel = a.video.resolve().relative_to(ROOT).as_posix() if a.video.resolve().is_relative_to(ROOT) else a.video.as_posix()
+    if a.merge and a.merge.resolve() == a.out.resolve():
+        sys.exit(f"--out is the --merge list {a.merge}; it is never overwritten (pick a new name)")
     if a.out.exists():
         sys.exit(f"{a.out} exists; never overwritten (pick a new name)")
+    items = moments(a.video, a.session, a.top, a.prefix, rel, vision)
+    doc = {"items": items}
+    if a.merge:
+        doc = json.loads(a.merge.read_text(encoding="utf-8"))
+        hand = doc["items"]
+        doc["items"], missed = merge_moments(hand, items, rel)
+        for old, i in zip(hand, doc["items"]):
+            if i is not old:
+                print(f"{i.get('id', '?')}: peak {i['peak']} s, end {i['end']} s")
+        if not any(i.get("file") == rel for i in doc["items"]):
+            print(f"no item of {a.merge} uses {rel}; nothing merged")
+        if missed:
+            print(f"no peak in their window, left as they were: {', '.join(missed)}")
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    a.out.write_text(json.dumps({"items": items}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    a.out.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{len(items)} moments -> {a.out}")
 
 
