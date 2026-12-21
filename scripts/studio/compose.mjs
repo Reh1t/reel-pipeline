@@ -176,6 +176,8 @@ export const NOT_ON_SCREEN = new Set([
   "headHues",
   "side",
   "stores",
+  "motion",
+  "parts",
 ]);
 
 const SHARED_RUN_WORDS = 4;
@@ -854,6 +856,21 @@ export function applyAppProject(script, project, brand) {
   return script;
 }
 
+/**
+ * An object-3d scene shows the project model the storyboard names (project.json "models":
+ * [{ id, file: "<path under public/>.glb", pivot?: [x, y, z], parts?: ["head"] }]), else the first one.
+ * Never a path the writer made up: no model leaves no src, and the validator blocks the scene.
+ */
+export function modelFields(models = [], id = "") {
+  const m = id ? models.find((x) => x.id === id) : models[0];
+  if (!m) return {};
+  return {
+    src: m.file,
+    ...(m.pivot ? { pivot: m.pivot } : {}),
+    ...(m.parts ? { parts: m.parts } : {}),
+  };
+}
+
 /** The whole script from the scenes whose screens are current. map[j] = index of that scene in the storyboard. */
 export function assemble(project, sb, brandName, examples) {
   // brandNameOf fell back to the folder name: the name the writer put on the end card is the better guess.
@@ -875,6 +892,13 @@ export function assemble(project, sb, brandName, examples) {
   const footage = loadFootage(project.slug);
   const story = projectFormat(project);
   script.scenes.forEach((scene, j) => {
+    if (scene.type === "object-3d") {
+      delete scene.src; // the writer's copy of the example's model
+      Object.assign(
+        scene,
+        modelFields(project.models, sb.scenes[map[j]].model),
+      );
+    }
     if (scene.type !== "phone-screen") return;
     const item = footage.find(
       (x) => x.id === String(sb.scenes[map[j]].footage || ""),

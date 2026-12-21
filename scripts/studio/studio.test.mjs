@@ -2039,7 +2039,11 @@ test("on-screen repeats are found inside longer lines, not only as exact copies"
 import { lookRule, lookScenes } from "./draft.mjs";
 
 test("the game look writes from footage only and opens on gameplay with the stakes", () => {
-  assert.deepEqual(lookScenes("game"), ["phone-screen", "end-card"]);
+  assert.deepEqual(lookScenes("game"), [
+    "phone-screen",
+    "end-card",
+    "object-3d",
+  ]);
   const rule = lookRule("game");
   assert.match(rule, /Scene 1 is phone-screen/);
   assert.match(rule, /stakes/);
@@ -2469,4 +2473,64 @@ test("draftSummary lists the missing-peaks warning", async () => {
   assert.ok(
     lines.includes("[draft]   ~ M1 land on-peak but have no peak time"),
   );
+});
+
+import { validate } from "./compose.mjs";
+
+test("the validator accepts an object-3d scene and rejects bad fields", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acme-3d-"));
+  let n = 0;
+  const check = (scene) => {
+    const file = path.join(dir, `v${n++}.json`);
+    fs.writeFileSync(file, JSON.stringify({ scenes: [scene] }));
+    return validate(file);
+  };
+  const ok = {
+    type: "object-3d",
+    say: "Last over.",
+    src: "library/models/padlock.glb",
+    headline: "Last over",
+    motion: "head-dip",
+    pivot: [0, 1, 0],
+    parts: ["shackle"],
+  };
+  assert.deepEqual(check(ok).errors, []);
+  const bad = check({
+    ...ok,
+    src: "library/models/none.glb",
+    motion: "wobble",
+    pivot: [0, 1],
+    parts: "shackle",
+  }).errors.join("\n");
+  for (const k of ["src", "motion", "pivot", "parts"])
+    assert.match(bad, new RegExp(`'${k}'`));
+});
+
+import { modelFields } from "./compose.mjs";
+
+test("an object-3d scene takes the project's model, never a made-up path", () => {
+  const models = [
+    {
+      id: "mascot",
+      file: "motion/lumic/mascot.glb",
+      pivot: [0, 1, 0],
+      parts: ["head"],
+    },
+    { id: "cup", file: "motion/lumic/cup.glb" },
+  ];
+  assert.deepEqual(modelFields(models, "cup"), { src: "motion/lumic/cup.glb" });
+  assert.deepEqual(modelFields(models), {
+    src: "motion/lumic/mascot.glb",
+    pivot: [0, 1, 0],
+    parts: ["head"],
+  });
+  assert.deepEqual(modelFields(models, "nope"), {});
+  assert.deepEqual(modelFields(undefined), {});
+});
+
+import { glFor } from "./gl.mjs";
+
+test("only videos with an object-3d scene render with --gl=angle", () => {
+  assert.equal(glFor({ scenes: [{ type: "end-card" }] }), null);
+  assert.equal(glFor({ scenes: [{ type: "object-3d" }] }), "angle");
 });

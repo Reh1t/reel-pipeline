@@ -44,6 +44,7 @@ import { FinderInfoScene } from "./scenes/FinderInfoScene";
 import { BranchGraphScene } from "./scenes/BranchGraphScene";
 import { ObjectLineScene } from "./scenes/ObjectLineScene";
 import { EndCardScene } from "./scenes/EndCardScene";
+import { Object3DScene } from "./scenes/Object3DScene";
 import { TileLineScene } from "./scenes/TileLineScene";
 import { TypeSkyScene } from "./scenes/TypeSkyScene";
 import { FileMeterScene } from "./scenes/FileMeterScene";
@@ -453,6 +454,8 @@ const SceneVisual: React.FC<{
       return (
         <ClipScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
       );
+    case "object-3d":
+      return <Object3DScene scene={scene} palette={palette} />;
     case "phone-screen":
       return (
         <PhoneScreenScene

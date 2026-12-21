@@ -96,7 +96,7 @@ export const systemPrompt = (fmt) =>
     : SYSTEM;
 
 /** Looks built from a fixed set of scenes instead of one catalog family. */
-const LOOK_SCENES = { game: ["phone-screen", "end-card"] };
+const LOOK_SCENES = { game: ["phone-screen", "end-card", "object-3d"] };
 export const lookScenes = (look) => LOOK_SCENES[look] || null;
 
 const inLook = (look) => (s) =>

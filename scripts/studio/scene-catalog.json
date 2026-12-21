@@ -335,6 +335,21 @@
         "chip",
         "sub"
       ]
+    },
+    {
+      "id": "object-3d",
+      "family": "app",
+      "minSec": 1.5,
+      "shows": "One of the project's own 3D models (project.json \"models\", .glb) in motion on a plain stage: spin, rise, a swing, or a head that dips (a character looking down at a phone), with an optional short headline above it.",
+      "proves": "A hook, a brand moment or an end beat carried by the product's own character or object.",
+      "cannotShow": "Any model the project doesn't list, gameplay or app screens, text beyond a short headline.",
+      "slots": [
+        "headline (max 6 words, optional)",
+        "motion (spin/rise/swing/head-dip)"
+      ],
+      "optional": [
+        "headline"
+      ]
     }
   ]
 }

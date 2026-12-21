@@ -141,6 +141,11 @@
           "title": "Footage",
           "type": "string"
         },
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
         "screen": {
           "anyOf": [
             {

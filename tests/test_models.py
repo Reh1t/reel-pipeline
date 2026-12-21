@@ -77,6 +77,17 @@ def test_unknown_keys_are_rejected() -> None:
         Storyboard.model_validate(data)
 
 
+def test_object_3d_fields_load_and_round_trip() -> None:
+    sb = raw("storyboard.json")
+    sb["scenes"][0]["model"] = "mascot"
+    assert to_json(Storyboard.model_validate(sb)) == sb
+    project = raw("project.json")
+    project["models"] = [
+        {"id": "mascot", "file": "motion/lumic/mascot.glb", "pivot": [0, 1, 0], "parts": ["head"]}
+    ]
+    assert to_json(Project.model_validate(project)) == project
+
+
 def test_storyboard_without_version_is_v1_and_stays_without_it() -> None:
     data = raw("storyboard.json")
     del data["version"]

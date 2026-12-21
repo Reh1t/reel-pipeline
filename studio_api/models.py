@@ -86,6 +86,7 @@ class Scene(_File):
     new_scene_need: str
     role: str = ""
     footage: str = ""
+    model: str = ""  # object-3d: id of a project model (project.json "models"); empty = the first one
     screen: dict[str, JsonValue] | None = None  # on-screen content; its shape depends on the scene type
     screen_key: str = ""
     beat: str = ""  # story-format beat this scene fills (stakes, action, result, ask); launch has none
@@ -137,6 +138,17 @@ class Product(_File):
     info: str
 
 
+class Model3D(_File):
+    """A project's 3D model for object-3d scenes: a .glb under public/."""
+
+    id: str
+    file: str
+    pivot: list[int | float] | None = (
+        None  # head-dip: the point the parts turn about, [x, y, z] in model units
+    )
+    parts: list[str] | None = None  # head-dip: the named parts that dip
+
+
 class Project(_File):
     slug: str
     created_at: str
@@ -155,6 +167,7 @@ class Project(_File):
     seconds: int | float = 0  # target length; JSON numbers keep their int or float form
     footage_volume: int | float = 0  # footage's own sound under the voice, 0..1
     story_format: str = ""  # story-format id, e.g. a game format's beats
+    models: list[Model3D] = []  # 3D models object-3d scenes may show
 
 
 class ProjectState(StrEnum):
