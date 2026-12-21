@@ -9,7 +9,7 @@ Peaks come from the sound (onset strength: bat hits, crowd, UI clicks), moment e
 Writes a footage list (same format as the studio's --footage lists) with peak, end and peak_strength.
 --captions: `shows` is one sentence from a local vision model (STUDIO_VISION_MODEL, Ollama); OCR text is kept
 as screen_text.
---merge: instead of a new list, copy peak, end, peak_strength and numbers_at onto the items of an existing
+--merge: instead of a new list, copy peak, end, peak_strength, numbers_at and text_at onto the items of an existing
 (hand-written) list that use this recording; each item takes the first peak in its window.
 """
 from __future__ import annotations
@@ -203,11 +203,11 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
     return out
 
 
-MERGED = ("peak", "end", "peak_strength", "numbers_at")
+MERGED = ("peak", "end", "peak_strength", "numbers_at", "text_at")
 
 
 def merge_moments(items: list[dict], found: list[dict], file: str) -> tuple[list[dict], list[str]]:
-    """Copy peak/end/peak_strength/numbers_at from found moments onto the items of `file`, each item taking
+    """Copy peak/end/peak_strength/numbers_at/text_at from found moments onto the items of `file`, each item taking
     the first peak in its window (its startAtSec up to the next item's start). Returns (items, ids missed)."""
     own = sorted((i for i in items if i.get("file") == file), key=lambda i: i.get("startAtSec") or 0)
     starts = [i.get("startAtSec") or 0 for i in own] + [float("inf")]
@@ -264,7 +264,7 @@ def check() -> None:
     # --merge: each hand-written item of this recording takes the first peak in its window (its startAtSec up
     # to the next item's start), not the loudest: the crowd's roar after a hit (19.2) is louder than the hit.
     # Other fields and other recordings stay as they were.
-    found = [{"peak": p, "end": p + 3, "peak_strength": s, "numbers_at": [{"text": "9"}]}
+    found = [{"peak": p, "end": p + 3, "peak_strength": s, "numbers_at": [{"text": "9"}], "text_at": [{"text": "SIX"}]}
              for p, s in ((16.4, 0.4), (19.2, 1.0), (21.3, 0.6), (23.4, 0.7), (25.9, 0.9))]
     hand = [{"id": "D", "file": "a.mp4", "startAtSec": 23.5, "shows": "second six"},
             {"id": "A", "file": "a.mp4", "startAtSec": 11, "shows": "intro"},
@@ -275,7 +275,7 @@ def check() -> None:
     got = {m["id"]: m.get("peak") for m in merged}
     assert got == {"D": 25.9, "A": None, "B": 16.4, "C": 21.3, "X": None}, got
     assert merged[0] == {**hand[0], "end": 28.9, "peak": 25.9, "peak_strength": 0.9,
-                         "numbers_at": [{"text": "9"}]}, merged[0]
+                         "numbers_at": [{"text": "9"}], "text_at": [{"text": "SIX"}]}, merged[0]
     assert merged[1] is hand[1] and merged[4] is hand[4] and missed == ["A"], (merged, missed)
     # An item with no id and a null start: missed as "?", left as the same object (main logs only changed ones).
     odd = [{"file": "a.mp4", "startAtSec": None}, {"file": "a.mp4", "startAtSec": 9}]
