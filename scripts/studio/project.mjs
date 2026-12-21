@@ -292,6 +292,13 @@ export const isBox = (b) =>
   b.length === 4 &&
   b.every((v) => typeof v === "number" && v >= 0 && v <= 1);
 
+const textBoxes = (list) =>
+  Array.isArray(list)
+    ? list
+        .filter((n) => n && n.text !== undefined && isBox(n.box))
+        .map((n) => ({ text: String(n.text), box: n.box }))
+    : undefined;
+
 /** One footage/evidence list item, cleaned: unknown or malformed fields are dropped. */
 export function footageItem(x) {
   const extra = {
@@ -302,11 +309,9 @@ export function footageItem(x) {
     peak_strength: num(x.peak_strength),
     numbers: Array.isArray(x.numbers) ? x.numbers.map(String) : undefined,
     // Where each number sits on screen: box [x, y, w, h] as fractions of the frame (OCR).
-    numbers_at: Array.isArray(x.numbers_at)
-      ? x.numbers_at
-          .filter((n) => n && n.text !== undefined && isBox(n.box))
-          .map((n) => ({ text: String(n.text), box: n.box }))
-      : undefined,
+    numbers_at: textBoxes(x.numbers_at),
+    // Every line of the screen's own text, same boxes: full-screen headlines keep off it.
+    text_at: textBoxes(x.text_at),
   };
   return {
     ...{

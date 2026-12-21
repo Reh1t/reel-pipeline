@@ -15,7 +15,7 @@ import { useBrand } from "../brand";
 import { headlineWords } from "../kit/utils/fitTextBlock";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
-import { needsDarkText, type ResolvedPalette } from "../theme";
+import { needsDarkText, SHADE_ALPHA, type ResolvedPalette } from "../theme";
 import type { PhoneScreenSceneData } from "../types";
 import { toneFor } from "./ObjectLineScene";
 
@@ -126,7 +126,9 @@ const FullScreen: React.FC<{
   const slamAt = Math.round((scene.voiceLeadSec ?? 0) * fps);
   // Where the headline sits: clear of the recording's own HUD (scoreboard, buttons).
   const at = scene.textAt ?? "top";
-  const pad = vertical ? "150px 70px 120px" : "60px 80px 90px";
+  const fade = vertical ? 120 : 90; // the shade fades out over the padding only, never behind the words
+  const pad = vertical ? `150px 70px ${fade}px` : `60px 80px ${fade}px`;
+  const shade = `rgba(0,0,0,${SHADE_ALPHA})`;
   const centre = at === "middle" ? 0.5 : typeof at === "number" ? at : null;
   const place: React.CSSProperties =
     centre !== null
@@ -134,18 +136,18 @@ const FullScreen: React.FC<{
           top: `${centre * 100}%`,
           transform: "translateY(-50%)",
           padding: vertical ? "40px 70px" : "24px 80px",
-          background: "rgba(0,0,0,0.42)",
+          background: shade,
         }
       : at === "bottom"
         ? {
             bottom: 0,
             padding: pad.split(" ").reverse().join(" "),
-            background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.62))",
+            background: `linear-gradient(rgba(0,0,0,0), ${shade} ${fade}px)`,
           }
         : {
             top: 0,
             padding: pad,
-            background: "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0))",
+            background: `linear-gradient(${shade} calc(100% - ${fade}px), rgba(0,0,0,0))`,
           };
   const screen = (
     <Screen

@@ -218,6 +218,9 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Black shade under white text over footage: 4.5:1 even over white footage (WCAG AA, any text size). */
+export const SHADE_ALPHA = 0.62;
+
 /** Text on this fill should be dark: white falls under WCAG's 3:1 for large text (button and chip labels are large and bold). */
 export function needsDarkText(fill: string): boolean {
   return contrastRatio("#FFFFFF", fill) < 3;

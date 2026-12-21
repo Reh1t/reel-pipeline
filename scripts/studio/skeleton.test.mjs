@@ -209,6 +209,10 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
       { text: "163/5", box: [0.1, 0.05, 0.2, 0.04] },
       { text: "9", box: [0.1, 2, 0.2, 0.04] },
     ],
+    text_at: [
+      { text: "YOU WON!", box: [0.2, 0.45, 0.6, 0.08] },
+      { text: "bad", box: [0.2] },
+    ],
     kind: "moment",
   });
   assert.equal(it.peak, 17.4);
@@ -218,6 +222,9 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
   // Boxes outside the frame (fractions 0..1) are dropped.
   assert.deepEqual(it.numbers_at, [
     { text: "163/5", box: [0.1, 0.05, 0.2, 0.04] },
+  ]);
+  assert.deepEqual(it.text_at, [
+    { text: "YOU WON!", box: [0.2, 0.45, 0.6, 0.08] },
   ]);
   const bad = footageItem({
     id: "M2",
@@ -385,4 +392,34 @@ test("an end card's line fits its beat's length (dur_sec), not only its word lim
   const out = slotProblems(sb, MOMENT);
   assert.equal(out.length, 1);
   assert.match(out[0], /the ask line is at most 5 words; it has 8/);
+});
+
+import { textSlot } from "./compose.mjs";
+
+test("a full-screen headline moves off the footage's own text, and keeps its place without text boxes", () => {
+  const banner = { text: "YOU WON!", box: [0.2, 0.45, 0.6, 0.08] };
+  const score = { text: "Acme 169/5", box: [0.2, 0.14, 0.4, 0.05] };
+  // No text-box data: today's placement is kept (the item's textAt, or none at all).
+  assert.equal(textSlot({ textAt: 0.49 }), 0.49);
+  assert.equal(textSlot({}), undefined);
+  // The wanted spot is free: it stays.
+  assert.equal(textSlot({ textAt: "middle", text_at: [score] }), "middle");
+  // A banner in the middle: the headline goes to the free band (top is taken by the score).
+  assert.equal(textSlot({ textAt: 0.49, text_at: [banner, score] }), "bottom");
+  // Only number boxes read: they count as text too.
+  assert.equal(textSlot({ numbers_at: [score] }), "middle");
+  // Nowhere is free: the band that hides least of it.
+  const full = [
+    { text: "a", box: [0, 0.1, 1, 0.1] },
+    { text: "b", box: [0, 0.45, 0.2, 0.1] },
+    { text: "c", box: [0, 0.8, 1, 0.1] },
+  ];
+  assert.equal(textSlot({ text_at: full }), "middle");
+  // The camera pushes in around focus: text just below the top band at rest lands in it at 1.6x.
+  const near = [{ text: "x", box: [0.1, 0.25, 0.8, 0.03] }];
+  assert.equal(textSlot({ text_at: near }), "top");
+  assert.equal(
+    textSlot({ text_at: near }, { x: 0.5, y: 0.6, scale: 1.6 }),
+    "middle",
+  );
 });
