@@ -69,9 +69,8 @@ _ocr = None
 NUMBER = r"\d+(?:[./]\d+)?"  # "169/5" and overs "18.4" stay one number
 
 
-def number_boxes(result: list, width: int, height: int) -> list[dict]:
-    """[{text, box: [x, y, w, h]}] for each number OCR read, the box as fractions of the frame.
-    shortcut: the box is the whole OCR line the number sits in; split it per number if lines get long."""
+def text_boxes(result: list, width: int, height: int) -> list[dict]:
+    """[{text, box: [x, y, w, h]}] for each line of text OCR read, the box as fractions of the frame."""
     out = []
     for points, text, score in result or []:
         if score < 0.6:
@@ -80,12 +79,19 @@ def number_boxes(result: list, width: int, height: int) -> list[dict]:
         x, y = max(0.0, min(xs) / width), max(0.0, min(ys) / height)
         box = [round(x, 4), round(y, 4), round(min(1.0, max(xs) / width) - x, 4),
                round(min(1.0, max(ys) / height) - y, 4)]
-        out += [{"text": n, "box": box} for n in re.findall(NUMBER, text)]
+        out.append({"text": text, "box": box})
     return out
 
 
-def read_text(video: Path, t: float, tmp: Path, size: tuple[int, int] = (1, 1)) -> tuple[str, list[dict]]:
-    """OCR of the frame at t, and where its numbers sit (number_boxes; ('', []) when OCR isn't installed)."""
+def number_boxes(result: list, width: int, height: int) -> list[dict]:
+    """[{text, box}] for each number OCR read (text_boxes).
+    shortcut: the box is the whole OCR line the number sits in; split it per number if lines get long."""
+    return [{"text": n, "box": t["box"]} for t in text_boxes(result, width, height)
+            for n in re.findall(NUMBER, t["text"])]
+
+
+def read_text(video: Path, t: float, tmp: Path) -> tuple[str, list]:
+    """OCR of the frame at t and the raw OCR lines (for number_boxes/text_boxes; ('', []) when OCR isn't installed)."""
     global _ocr
     if _ocr is None:
         try:
@@ -102,7 +108,7 @@ def read_text(video: Path, t: float, tmp: Path, size: tuple[int, int] = (1, 1)) 
     if not png.exists():
         return "", []
     result, _ = _ocr(str(png))
-    return " ".join(r[1] for r in (result or []) if r[2] >= 0.6), number_boxes(result, *size)
+    return " ".join(r[1] for r in (result or []) if r[2] >= 0.6), result or []
 
 
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
@@ -166,7 +172,9 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
         for k, (peak, strength) in enumerate(peaks, 1):
             nxt = [c for c in cuts if c > peak + 0.3]
             end = round(min(nxt[0] if nxt else dur, peak + TAIL_SEC, dur), 2)
-            text, boxes = read_text(video, min(peak + 0.5, dur - 0.05), tmp, (info["width"], info["height"]))
+            text, ocr = read_text(video, min(peak + 0.5, dur - 0.05), tmp)
+            size = (info["width"], info["height"])
+            boxes, lines = number_boxes(ocr, *size), text_boxes(ocr, *size)
             said = ""
             if vision:  # the build-up, the hit and just after it
                 shots = []
@@ -189,6 +197,8 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
                 "peak_strength": strength,
                 "numbers": re.findall(NUMBER, text),
                 **({"numbers_at": boxes} if boxes else {}),
+                # Every line of the screen's own text: full-screen headlines keep off it (studio compose textSlot).
+                **({"text_at": lines} if lines else {}),
             })
     return out
 
@@ -248,6 +258,7 @@ def check() -> None:
     assert number_boxes(ocr, 1000, 2000) == [{"text": "169/5", "box": [0.1, 0.01, 0.2, 0.02]}], \
         number_boxes(ocr, 1000, 2000)
     assert number_boxes(None, 1000, 2000) == []
+    assert [t["text"] for t in text_boxes(ocr, 1000, 2000)] == ["Lumic 169/5"]
     # Overs stay one number: '18.4' must not read as 18 and 4.
     assert [n["text"] for n in number_boxes([[[[0, 0], [9, 0], [9, 9], [0, 9]], "Overs 18.4", 0.9]], 10, 10)] == ["18.4"]
     # --merge: each hand-written item of this recording takes the first peak in its window (its startAtSec up

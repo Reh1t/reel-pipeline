@@ -794,6 +794,38 @@ export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(textAt !== undefined ? { textAt } : {}),
 });
 
+// The full-screen headline's bands, as fractions of the frame's height (PhoneScreenScene FullScreen):
+// its shade, which for top and bottom runs solid out to the frame's edge; a number textAt is a band centred there.
+const TEXT_BANDS = {
+  top: [0, 0.22],
+  middle: [0.4, 0.6],
+  bottom: [0.78, 1],
+};
+const bandOf = (at) => TEXT_BANDS[at] || [at - 0.1, at + 0.1];
+
+/**
+ * Where a full-screen headline goes: the item's textAt (default top) unless the footage's own text sits
+ * there (OCR boxes: text_at, else numbers_at); then the band that hides least of it. No boxes: textAt as is.
+ * The camera pushes in around focus (PhoneScreenScene's zoom), so each box counts where it is at rest and at full push.
+ */
+export function textSlot({ textAt, text_at, numbers_at }, focus) {
+  const boxes = text_at || numbers_at;
+  if (!boxes?.length) return textAt;
+  const s = Math.min(1.6, Math.max(1, focus?.scale ?? 1.05));
+  const oy = focus?.y ?? 0.5;
+  const hidden = (at) => {
+    const [a, b] = bandOf(at);
+    return boxes.reduce((sum, { box: [, y, w, h] }) => {
+      const top = Math.min(y, oy + (y - oy) * s);
+      const bottom = Math.max(y + h, oy + (y + h - oy) * s);
+      return sum + w * Math.max(0, Math.min(b, bottom) - Math.max(a, top));
+    }, 0);
+  };
+  return [textAt ?? "top", "top", "middle", "bottom"].reduce((best, at) =>
+    hidden(at) < hidden(best) ? at : best,
+  );
+}
+
 /** A callout on the on-screen number the line says ("175" or a score's runs, "169" of "169/5"). */
 export function calloutFor(say, item) {
   // shortcut: "one" is skipped as a word (mostly a pronoun); a spoken "one run" won't match a 1.
@@ -858,6 +890,10 @@ export function assemble(project, sb, brandName, examples) {
     const callout = item && calloutFor(sbScene.say, item);
     if (callout) scene.callout = callout;
     Object.assign(scene, footageSound(project));
+    // Full screen, the headline sits over the footage: keep it off the footage's own text.
+    const at =
+      item && scene.fullScreen ? textSlot(item, scene.focus) : undefined;
+    if (at !== undefined) scene.textAt = at;
   });
   endOverEvidence(script.scenes, story);
   script.scenes.forEach((scene, j) =>

@@ -5,6 +5,7 @@ import {
   contrastRatio,
   needsDarkText,
   resolvePalette,
+  SHADE_ALPHA,
 } from "../../src/theme.ts";
 
 test("contrast ratio follows WCAG relative luminance", () => {
@@ -26,4 +27,11 @@ test("an accent-surface scene uses the same rule for its text", () => {
     assert.ok(contrastRatio(p.textPrimary, p.background) >= 3, accent);
     assert.ok(contrastRatio(p.accent, p.onAccent) >= 3, accent);
   }
+});
+
+test("the shade under a footage headline keeps white text at 4.5:1 even over white footage", () => {
+  const grey = Math.round(255 * (1 - SHADE_ALPHA))
+    .toString(16)
+    .padStart(2, "0");
+  assert.ok(contrastRatio("#FFFFFF", `#${grey.repeat(3)}`) >= 4.5);
 });
