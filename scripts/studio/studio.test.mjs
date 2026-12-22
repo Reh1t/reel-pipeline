@@ -1651,6 +1651,10 @@ test("writeJSON never leaves a half-written file", () => {
 });
 
 import { hasNumber as hasNumberRaw } from "./storyboard.mjs";
+import {
+  researchText as researchTextRaw,
+  unsourcedNumbers as unsourcedNumbersRaw,
+} from "./numbers.mjs";
 
 test("hasNumber treats every regex character in the number literally", () => {
   assert.equal(hasNumberRaw("ages 12) and up", "12)"), true); // used to throw: unmatched ")"
@@ -2551,4 +2555,36 @@ test("full-screen gameplay carries the brand from the start, only with a real lo
   assert.deepEqual(marks({ logo }), [true, undefined, undefined]);
   assert.deepEqual(marks({ name: "Lumic" }), [undefined, undefined, undefined]);
   assert.deepEqual(marks(undefined), [undefined, undefined, undefined]);
+});
+
+test("a written-out number needs a source, the same as digits", () => {
+  const missing = (say, facts = "Reads a receipt.") =>
+    unsourcedNumbersRaw(say, researchTextRaw({ facts })).map((n) => n.text);
+  assert.deepEqual(missing("Save ten hours a week."), ["ten"]);
+  assert.deepEqual(missing("Free for fifty receipts."), ["fifty"]);
+  assert.deepEqual(missing("Trusted by a million people."), ["million"]);
+  assert.deepEqual(missing("Twenty-five thousand teams."), [
+    "Twenty-five thousand",
+  ]);
+  assert.deepEqual(missing("It is twice as fast."), ["twice"]);
+  assert.deepEqual(missing("Only 10 thousand left."), ["10"]);
+
+  // The research may write the same number another way.
+  assert.deepEqual(missing("Save ten hours.", "Saves 10 hours."), []);
+  assert.deepEqual(missing("Fifty receipts.", "Fifty receipts free."), []);
+  assert.deepEqual(missing("A million people.", "1,000,000 users"), []);
+  assert.deepEqual(missing("Ten thousand teams.", "10k teams"), []);
+  assert.deepEqual(missing("A million people.", "1 user"), ["million"]);
+  assert.deepEqual(missing("Twice as fast.", "2x faster"), []);
+
+  // Everyday words and cricket's "six" are not claims.
+  for (const say of [
+    "All in one place.",
+    "Smash it for a six.",
+    "Six! Back to back.",
+    "A six over cover.",
+    "The two of you.",
+    "Zero in on it.",
+  ])
+    assert.deepEqual(missing(say), [], say);
 });

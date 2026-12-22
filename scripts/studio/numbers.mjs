@@ -40,17 +40,90 @@ export const numbersIn = (s) =>
     (n) => n.trim(),
   );
 
+const SMALL = Object.fromEntries(
+  (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen " +
+    "sixteen seventeen eighteen nineteen"
+  )
+    .split(" ")
+    .map((w, i) => [w, i]),
+);
+const TENS = Object.fromEntries(
+  "twenty thirty forty fifty sixty seventy eighty ninety"
+    .split(" ")
+    .map((w, i) => [w, (i + 2) * 10]),
+);
+const LARGE = { hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9 };
+const WORD = Object.keys({ ...SMALL, ...TENS, ...LARGE }).join("|");
+const SPELLED = new RegExp(
+  `(?<![\\w-]|\\d\\s)(?:${WORD})(?:(?:-|\\s+(?:and\\s+)?)(?:${WORD}))*(?![\\w])|\\btwice(?=\\s+(?:as|the)\\b)`,
+  "gi",
+);
+/** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
+const NOT_A_UNIT =
+  /^(a|an|and|as|at|by|for|from|in|into|is|of|off|on|or|over|the|to|with)$/i;
+
+function spelledValue(text) {
+  if (/^twice$/i.test(text)) return 2;
+  let total = 0;
+  let current = 0;
+  for (const w of text.toLowerCase().split(/[\s-]+/)) {
+    if (w in SMALL) current += SMALL[w];
+    else if (w in TENS) current += TENS[w];
+    else if (w === "hundred") current = (current || 1) * 100;
+    else if (w in LARGE) {
+      total += (current || 1) * LARGE[w];
+      current = 0;
+    }
+  }
+  return total + current;
+}
+
+/**
+ * Written-out numbers in a text, in the shape of findNumbers. "one" and "zero" alone are everyday words, and two to
+ * ten count only in front of what they measure ("ten hours", not "smash it for a six").
+ * shortcut: spoken years ("twenty twenty-six") are read as a sum; write years as digits.
+ */
+const spelledNumbers = (text) =>
+  [...String(text || "").matchAll(SPELLED)]
+    .map((m) => ({
+      index: m.index,
+      text: m[0],
+      value: spelledValue(m[0]),
+      unit:
+        text.slice(m.index + m[0].length).match(/^[\s-]+([a-z]+)/i)?.[1] || "",
+    }))
+    .filter(
+      ({ text: t, value, unit }) =>
+        value > 10 ||
+        /^twice$/i.test(t) ||
+        (value > 1 && unit && !NOT_A_UNIT.test(unit)),
+    )
+    .map(({ index, text: t, value, unit }) => ({
+      index,
+      text: t,
+      digits: String(value),
+      unit: unit.toLowerCase(),
+      spelled: true,
+    }));
+
 /** Numbers in a text with the word after them: [{text, digits, unit}] ("48.6 gigabytes" → "48.6", "gigabytes"). */
 export const findNumbers = (s) =>
   [
-    ...String(s || "").matchAll(
-      /(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g,
-    ),
-  ].map((m) => ({
-    text: m[1],
-    digits: m[1].replace(/,/g, ""),
-    unit: (m[2] || "").toLowerCase(),
-  }));
+    ...[
+      ...String(s || "").matchAll(
+        /(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g,
+      ),
+    ].map((m) => ({
+      index: m.index,
+      text: m[1],
+      digits: m[1].replace(/,/g, ""),
+      unit: (m[2] || "").toLowerCase(),
+    })),
+    ...spelledNumbers(s),
+  ]
+    .sort((a, b) => a.index - b.index)
+    .map(({ index: _, ...n }) => n);
 
 const UNIT_SCALES = [
   [/^(k|thousand)$/, [1e3]],
@@ -62,13 +135,21 @@ const UNIT_SCALES = [
   [/^(tb|terabytes?)$/, [1e12, 1024 ** 4]],
 ];
 
+/** Does the research hold this value in words ("fifty"), or shortened ("10k", "1 million")? */
+const inOtherForm = (value, research) =>
+  spelledNumbers(research).some((n) => Number(n.digits) === value) ||
+  [...research.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]+)/g)].some(([, n, unit]) =>
+    UNIT_SCALES.find(([re]) => re.test(unit))?.[1].includes(value / Number(n)),
+  );
+
 /**
  * Is this number in the research? Either as written, or as the human-unit rounding of a raw research
  * number ("48.6 GB" / "48.6 gigabytes" from "48,601,234,688 bytes", "498k" from "498,213").
  * `research` is lower-cased with commas removed.
  */
-export function numberSourced({ digits, unit = "" }, research) {
+export function numberSourced({ digits, unit = "", spelled }, research) {
   if (hasNumber(research, digits)) return true;
+  if (spelled && inOtherForm(Number(digits), research)) return true;
   const scales = UNIT_SCALES.find(([re]) => re.test(unit))?.[1];
   const n = Number(digits);
   if (!scales || !n) return false;
