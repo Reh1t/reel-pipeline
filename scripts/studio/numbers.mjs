@@ -40,17 +40,105 @@ export const numbersIn = (s) =>
     (n) => n.trim(),
   );
 
+const SMALL = Object.fromEntries(
+  (
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen " +
+    "sixteen seventeen eighteen nineteen"
+  )
+    .split(" ")
+    .map((w, i) => [w, i]),
+);
+const TENS = Object.fromEntries(
+  "twenty thirty forty fifty sixty seventy eighty ninety"
+    .split(" ")
+    .map((w, i) => [w, (i + 2) * 10]),
+);
+const LARGE = { hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9 };
+const WORD = Object.keys({ ...SMALL, ...TENS, ...LARGE }).join("|");
+const SPELLED = new RegExp(
+  `(?<![\\w-]|\\d\\s)(?:${WORD})(?:(?:-|\\s+(?:and\\s+)?)(?:${WORD}))*(?:\\s+point(?:\\s+(?:${WORD}))+)?(?![\\w])|\\btwice(?=\\s+(?:as|the)\\b)`,
+  "gi",
+);
+/** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
+const NOT_A_UNIT =
+  /^(a|an|and|as|at|by|for|from|in|into|is|of|off|on|or|over|the|to|with)$/i;
+
+/** The numbers in a run of number words: "two hundred and fifty" → [250], "twenty twenty-six" → [20, 26]. */
+function wordValues(text) {
+  const values = [];
+  let total = 0;
+  let current = null; // null: nothing said since the last large word
+  const next = () => {
+    if (total || current !== null) values.push(total + (current || 0));
+    total = 0;
+    current = null;
+  };
+  for (const w of text.toLowerCase().split(/[\s-]+/)) {
+    const n = SMALL[w] ?? TENS[w];
+    if (n !== undefined) {
+      const room = current ? (current % 100 ? 10 : 100) : Infinity;
+      const fits =
+        current === null ||
+        (n > 0 && n < room && current % 10 === 0 && current % 100 !== 10);
+      if (!fits) next();
+      current = (current || 0) + n;
+    } else if (w === "hundred") current = (current ?? 1) * 100;
+    else if (w in LARGE) {
+      total += (current ?? 1) * LARGE[w];
+      current = null;
+    }
+  }
+  next();
+  return values;
+}
+
+/** Digits for a written-out number, and its parts when it is spoken in parts ("twenty-four seven" → 24 and 7). */
+function spelledDigits(text) {
+  if (/^twice$/i.test(text)) return { digits: "2", parts: [] };
+  const [whole, decimals] = text.split(/\s+point\s+/i);
+  const parts = wordValues(whole).map(String);
+  const fraction = decimals ? `.${wordValues(decimals).join("")}` : "";
+  return { digits: parts.join("") + fraction, parts };
+}
+
+/**
+ * Written-out numbers in a text, in the shape of findNumbers. "one" and "zero" alone are everyday words, and two to
+ * ten count only in front of what they measure ("ten hours", not "smash it for a six").
+ */
+const spelledNumbers = (text) =>
+  [...String(text || "").matchAll(SPELLED)]
+    .map((m) => ({
+      index: m.index,
+      text: m[0],
+      ...spelledDigits(m[0]),
+      unit: (
+        text.slice(m.index + m[0].length).match(/^[\s-]+([a-z]+)/i)?.[1] || ""
+      ).toLowerCase(),
+    }))
+    .filter(
+      ({ text: t, digits, unit }) =>
+        Number(digits) > 10 ||
+        /^twice$|\spoint\s/i.test(t) ||
+        (Number(digits) > 1 && unit && !NOT_A_UNIT.test(unit)),
+    );
+
 /** Numbers in a text with the word after them: [{text, digits, unit}] ("48.6 gigabytes" → "48.6", "gigabytes"). */
 export const findNumbers = (s) =>
   [
-    ...String(s || "").matchAll(
-      /(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g,
-    ),
-  ].map((m) => ({
-    text: m[1],
-    digits: m[1].replace(/,/g, ""),
-    unit: (m[2] || "").toLowerCase(),
-  }));
+    ...[
+      ...String(s || "").matchAll(
+        /(?<![\w.])(\d[\d,]*(?:\.\d+)?)(?:\s*([A-Za-z]+))?/g,
+      ),
+    ].map((m) => ({
+      index: m.index,
+      text: m[1],
+      digits: m[1].replace(/,/g, ""),
+      unit: (m[2] || "").toLowerCase(),
+    })),
+    ...spelledNumbers(s),
+  ]
+    .sort((a, b) => a.index - b.index)
+    .map(({ index: _, ...n }) => n);
 
 const UNIT_SCALES = [
   [/^(k|thousand)$/, [1e3]],
@@ -62,13 +150,23 @@ const UNIT_SCALES = [
   [/^(tb|terabytes?)$/, [1e12, 1024 ** 4]],
 ];
 
+/** Does the research hold this value in words ("fifty"), or shortened ("10k", "1 million")? */
+const inOtherForm = (value, research) =>
+  spelledNumbers(research).some((n) => Number(n.digits) === value) ||
+  [...research.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]+)/g)].some(([, n, unit]) =>
+    UNIT_SCALES.find(([re]) => re.test(unit))?.[1].includes(value / Number(n)),
+  );
+
 /**
  * Is this number in the research? Either as written, or as the human-unit rounding of a raw research
  * number ("48.6 GB" / "48.6 gigabytes" from "48,601,234,688 bytes", "498k" from "498,213").
  * `research` is lower-cased with commas removed.
  */
-export function numberSourced({ digits, unit = "" }, research) {
+export function numberSourced({ digits, unit = "", parts }, research) {
   if (hasNumber(research, digits)) return true;
+  if (parts && inOtherForm(Number(digits), research)) return true;
+  if (parts?.length > 1 && parts.every((p) => hasNumber(research, p)))
+    return true;
   const scales = UNIT_SCALES.find(([re]) => re.test(unit))?.[1];
   const n = Number(digits);
   if (!scales || !n) return false;
