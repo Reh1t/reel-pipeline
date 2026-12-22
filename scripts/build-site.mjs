@@ -5,6 +5,7 @@
  * The example videos are not in git: get them with `gh release download site-media-v1 --dir <media-dir>`.
  * Fails if the page points to a file that isn't there.
  */
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -22,8 +23,10 @@ if (!media) {
 
 const copy = (from, to) =>
   fs.cpSync(from, path.join(OUT, to), { recursive: true });
-for (const f of ["index.html", "style.css"])
-  copy(path.join(ROOT, "site", f), f);
+const styles = fs
+  .readdirSync(path.join(ROOT, "site"))
+  .filter((f) => f.endsWith(".css"));
+for (const f of ["index.html", ...styles]) copy(path.join(ROOT, "site", f), f);
 copy(path.join(ROOT, "public", "fonts"), "fonts");
 copy(path.join(ROOT, "brand"), "brand");
 copy(path.resolve(media), "media");
@@ -40,9 +43,9 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 
-const page =
-  fs.readFileSync(path.join(OUT, "index.html"), "utf8") +
-  fs.readFileSync(path.join(OUT, "style.css"), "utf8");
+const page = ["index.html", ...styles]
+  .map((f) => fs.readFileSync(path.join(OUT, f), "utf8"))
+  .join("\n");
 const missing = [
   ...page.matchAll(/(?:src|href|poster)="([^"#:]+)"|url\("([^"]+)"\)/g),
 ]
@@ -52,4 +55,16 @@ if (missing.length) {
   console.error(`The page points to missing files: ${missing.join(", ")}`);
   process.exit(1);
 }
+// A version in the address, so a browser never pairs the new page with an old cached file.
+const html = path.join(OUT, "index.html");
+fs.writeFileSync(
+  html,
+  fs
+    .readFileSync(html, "utf8")
+    .replace(/([\w-]+\.css|\.\/studio\.js)"/g, (_, file) => {
+      const data = fs.readFileSync(path.join(OUT, file));
+      const hash = crypto.createHash("sha256").update(data).digest("hex");
+      return `${file}?v=${hash.slice(0, 8)}"`;
+    }),
+);
 console.log(`Built ${OUT}`);

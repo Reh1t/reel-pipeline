@@ -31,6 +31,7 @@ const files = {
   "nollaframe-mark-white.svg": svg(120, 120, mark(C.paper, 0, 0, 120)),
   "nollaframe-mark-16px.svg": svg(16, 16, mark(C.ink, 0, 0, 16, 13.5)),
   "nollaframe-lockup-light.svg": svg(840, 200, mark(C.ink, 40, 40, 120) + word(C.ink, 188, 128, 76), C.paper),
+  "nollaframe-lockup-ink.svg": svg(840, 200, mark(C.ink, 40, 40, 120) + word(C.ink, 188, 128, 76)),
   "nollaframe-lockup-dark.svg": svg(840, 200, mark(C.paper, 40, 40, 120) + word(C.paper, 188, 128, 76), C.night),
   "pfp-light.svg": pfp(C.paper, C.ink),
   "pfp-dark.svg": pfp(C.night, C.paper),
