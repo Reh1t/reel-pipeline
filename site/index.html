@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NollaFrame reel-pipeline: launch videos on your own GPU</title>
+    <meta
+      name="description"
+      content="Open-source studio that turns a product, a reference video and an idea into a launch video. You approve the storyboard first. Runs on your own NVIDIA GPU, $0 per video."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="canonical" href="https://reh1t.github.io/reel-pipeline/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://reh1t.github.io/reel-pipeline/" />
+    <meta property="og:title" content="Launch videos, made on your own GPU" />
+    <meta
+      property="og:description"
+      content="Open source, $0 per video. You approve the storyboard, then it renders."
+    />
+    <meta property="og:image" content="https://reh1t.github.io/reel-pipeline/media/launch.jpg" />
+    <meta property="og:image:alt" content="NollaFrame logo" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="brand/nollaframe-mark-16px.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar wrap">
+      <a class="logo" href="#main"><img src="brand/nollaframe-lockup-light.svg" alt="NollaFrame" width="168" height="40" /></a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#install">Install</a>
+      </nav>
+      <a class="btn small" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
+    </header>
+
+    <main id="main">
+      <section class="hero wrap">
+        <h1>Launch videos, made on <em>your own GPU.</em></h1>
+        <div class="lead">
+          <p>
+            Give reel-pipeline your product, a video whose style you like, and your idea. It writes a
+            storyboard. You approve it, and it renders the video.
+          </p>
+          <p class="actions">
+            <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
+            <a class="btn quiet" href="#install">Install it</a>
+          </p>
+          <p class="fine">Open source (MIT). $0 per video. The studio calls no cloud models.</p>
+        </div>
+        <figure class="gate">
+          <div>
+            <svg viewBox="0 0 260 130" aria-hidden="true"><path d="M 5 125 L 31 24 C 34 11 43 5 57 5 L 255 5" /></svg>
+            <video id="film" controls muted loop playsinline preload="metadata" width="1280" height="720" poster="media/launch.jpg" src="media/launch.mp4" aria-label="NollaFrame launch film, 33 seconds"></video>
+            <svg viewBox="0 0 260 130" aria-hidden="true"><path d="M 5 125 L 31 24 C 34 11 43 5 57 5 L 255 5" /></svg>
+          </div>
+          <figcaption>
+            NollaFrame's own launch film. It starts muted: turn the sound on for the voice and music.
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="wrap" id="how">
+        <h2>How it works</h2>
+        <ol class="steps">
+          <li>
+            <h3>Tell it</h3>
+            <p>
+              Give it a product URL or the facts as text, a reference video, and your idea. The reference is only
+              measured for style. Its frames and audio never go into your video.
+            </p>
+          </li>
+          <li>
+            <h3>Approve</h3>
+            <p>
+              A local model writes the storyboard, and you see one still per scene. Edit it until it's right. A number
+              that isn't in your facts blocks the edit.
+            </p>
+          </li>
+          <li>
+            <h3>Render</h3>
+            <p>
+              Your GPU makes the voice, the 3D objects, the video and the sound mix. You get an MP4 and a report of
+              21 measured checks, such as loudness and frozen frames.
+            </p>
+          </li>
+        </ol>
+        <p class="aside">
+          A coding agent can run every step over MCP except one. There is no approve tool, so the storyboard waits
+          for a person. If it changes after approval, the approval is void.
+        </p>
+      </section>
+
+      <section class="wrap" id="install">
+        <h2>Install</h2>
+        <div class="split">
+          <div>
+            <p>
+              You need Node.js 22.18+, Python 3.11, uv, ffmpeg and Ollama. ComfyUI adds the generated 3D objects.
+              Plan for well over 10 GB of models.
+            </p>
+            <p>
+              Tested on Windows 11 with an RTX 3070 Ti laptop GPU (8 GB). Nobody has run the full studio on Linux or
+              macOS yet. <a href="https://github.com/Reh1t/reel-pipeline/issues/18">Reports are welcome.</a>
+            </p>
+            <p><a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Full setup guide</a></p>
+          </div>
+          <pre tabindex="0" aria-label="Install commands"><code>git clone https://github.com/Reh1t/reel-pipeline.git
+cd reel-pipeline
+npm install
+
+# lists what's missing and how to fix it
+node scripts/studio.mjs doctor
+
+node scripts/studio.mjs start \
+  --product https://your-product.com \
+  --reference a-video-you-like.mp4 \
+  --idea "Calm, light, 30 seconds." \
+  --look metaphor</code></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="night">
+      <div class="wrap">
+        <img src="brand/nollaframe-lockup-dark.svg" alt="NollaFrame" width="168" height="40" />
+        <p>
+          <a href="https://github.com/Reh1t/reel-pipeline">GitHub</a>
+          <a href="https://x.com/nollaframe">X</a>
+          <a href="https://www.instagram.com/nollaframe">Instagram</a>
+          <a href="https://www.threads.net/@nollaframe">Threads</a>
+        </p>
+        <p class="fine">
+          Is something here yours?
+          <a href="https://github.com/Reh1t/reel-pipeline/issues/new?title=Remove%20an%20example%20from%20the%20site">Ask us to remove it.</a>
+        </p>
+      </div>
+    </footer>
+    <script>
+      // Autoplay only for people who haven't asked for less motion; the controls work either way.
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        document.getElementById("film").play().catch(() => {});
+    </script>
+  </body>
+</html>
