@@ -2627,6 +2627,7 @@ test("a written-out number needs a source, the same as digits", () => {
     "Two-factor login.",
     "The twenty-first release.",
     "Split it fifty-fifty.",
+    "Split it fifty fifty.",
     "The two that matter.",
     "Pick two, then go.",
   ])
@@ -2635,5 +2636,7 @@ test("a written-out number needs a source, the same as digits", () => {
   assert.deepEqual(missing("A two-minute setup."), ["two"]);
   assert.deepEqual(missing("A ten-fold gain."), ["ten"]);
   assert.deepEqual(missing("Three are free."), ["Three"]);
+  assert.deepEqual(missing("Five who tried it."), ["Five"]);
+  assert.deepEqual(missing("Since twenty twenty."), ["twenty twenty"]);
   assert.deepEqual(missing("A twenty-second clip."), ["twenty"]);
 });

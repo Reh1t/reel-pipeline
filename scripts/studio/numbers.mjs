@@ -68,7 +68,7 @@ const NOT_A_COUNT =
   /^(?:[\s-](?:way|factor)|-(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth))\b/i;
 /** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
 const NOT_A_UNIT =
-  /^(a|an|and|as|at|but|by|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|we|when|which|who|with|you)$/i;
+  /^(a|an|and|as|at|but|by|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|we|when|which|with|you)$/i;
 
 /** The numbers in a run of number words: "two hundred and fifty" → [250], "twenty twenty-six" → [20, 26]. */
 function wordValues(text) {
@@ -148,7 +148,7 @@ const spelledNumbers = (text) =>
     }))
     .filter(
       ({ text: t, digits, unit }) =>
-        !/^(\w+)-\1$/i.test(t) && // "fifty-fifty"
+        !/^fifty[\s-]fifty$/i.test(t) &&
         (Number(digits) > 10 ||
           /^twice$|^half\b|[\s-](?:point|half)\b/i.test(t) ||
           (Number(digits) > 1 && unit && !NOT_A_UNIT.test(unit))),
