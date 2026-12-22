@@ -39,7 +39,7 @@ export function changedLines(patch) {
 
 /** Is this quote a whole changed line, or a long piece of one? A lone bracket proves nothing. */
 function isChangedLine(quote, lines) {
-  const short = Math.min(4, Math.max(...lines.map((l) => l.length)));
+  const short = lines.some((l) => l.length >= 4) ? 4 : 1;
   return [tidy(quote), tidy(String(quote ?? "").replace(/^[+-]/, ""))].some(
     (q) =>
       q.length >= short &&

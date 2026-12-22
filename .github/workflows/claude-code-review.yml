@@ -54,7 +54,7 @@ jobs:
             4. Report a finding only when you can name the input or state and the wrong result. "bug": a real input
                gives a wrong result (valid input refused counts), lost data, a security hole, or a broken rule from
                CLAUDE.md or AGENTS.md, however small the fix. "minor": worth fixing, but nothing goes wrong for a
-               user. Leave out style, and problems that were there before.
+               user, or only in a case this repo is very unlikely to meet (say so). Leave out style, and problems that were there before.
 
             Return every changed file in `files`: its path, `quote` (one added or removed line copied exactly from
             its diff: a whole, long line, never a lone bracket) and `checked` (what you tried, in one sentence).
