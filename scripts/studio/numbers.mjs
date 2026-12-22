@@ -63,7 +63,7 @@ const SPELLED = new RegExp(
     `|\\btwice(?=\\s+(?:as|the)\\b)`,
   "gi",
 );
-/** What follows a number that is only part of a name or a rank ("two-way", "twenty-first"). */
+/** What follows a number that is only part of a name or a rank ("two-way", "twenty-first"). "-second" can be time, so it counts. */
 const NOT_A_COUNT =
   /^(?:[\s-](?:way|factor)|-(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth))\b/i;
 /** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
@@ -112,12 +112,13 @@ function spelledDigits(text) {
   const [whole, decimals] = text.split(/\s+(?:point|and\s+a(?=\s+half))\s+/i);
   const parts = wordValues(whole).map(String);
   if (!decimals) return { digits: parts.join(""), parts };
-  const fraction = /^half/i.test(decimals)
-    ? "5"
-    : wordValues(decimals.replace(new RegExp(`\\s+(${BIG})$`, "i"), "")).join(
-        "",
-      );
-  const value = Number(`${parts.join("")}.${fraction}`) * scale;
+  const n = Number(parts.join(""));
+  // "two and a half" adds 0.5, "a million and a half" adds half a million.
+  const value = /^half/i.test(decimals)
+    ? (n + (LARGE[whole.toLowerCase().split(/\s+/).at(-1)] ?? 1) / 2) * scale
+    : Number(
+        `${n}.${wordValues(decimals.replace(new RegExp(`\\s+(${BIG})$`, "i"), "")).join("")}`,
+      ) * scale;
   return { digits: String(Number(value.toPrecision(12))), parts: [] };
 }
 
