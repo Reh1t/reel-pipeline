@@ -11,7 +11,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { Sfx, useDuckedVolume } from "../kit/audio/mix";
-import { useBrand } from "../brand";
+import { BrandMark, useBrand } from "../brand";
 import { headlineWords } from "../kit/utils/fitTextBlock";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
@@ -95,6 +95,58 @@ const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
         opacity: interpolate(frame, [at, at + 6], [0, 1], clamp),
       }}
     />
+  );
+};
+
+/**
+ * The product's logo and name, top left, still while the footage zooms. 9:16: below the top 14% that Reels
+ * covers with its own interface; lower when the headline has the top band.
+ */
+// shortcut: a fixed spot, so it can sit on a recording's own top-left text; place it like textSlot if one does.
+const CornerBrand: React.FC<{
+  readonly vertical: boolean;
+  readonly headline: PhoneScreenSceneData["textAt"];
+}> = ({ vertical, headline = "top" }) => {
+  const brand = useBrand();
+  const headlineOnTop =
+    headline === "top" || (typeof headline === "number" && headline < 0.35);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 65, // the Reels side margin (6%)
+        top: vertical ? (headlineOnTop ? "30%" : "14.5%") : 60,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 6,
+        filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.5))",
+      }}
+    >
+      {/* A picture logo is often a square with its own background: round it like an app icon. */}
+      <div
+        style={
+          brand.logoStyle === "color"
+            ? { display: "flex", borderRadius: 26, overflow: "hidden" }
+            : undefined
+        }
+      >
+        <BrandMark size={120} />
+      </div>
+      {brand.logoKind === "wordmark" ? null : (
+        <div
+          style={{
+            fontFamily: DISPLAY_FONT,
+            fontWeight: 800,
+            fontSize: 36,
+            lineHeight: 1,
+            color: "#FFFFFF",
+          }}
+        >
+          {brand.name}
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -243,6 +295,9 @@ const FullScreen: React.FC<{
             );
           })}
         </div>
+      ) : null}
+      {scene.brandMark ? (
+        <CornerBrand vertical={vertical} headline={scene.textAt} />
       ) : null}
     </div>
   );

@@ -670,6 +670,8 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   volume?: number;
   /** The recording fills the frame (no phone): gameplay reels. 16:9 shows it over a blurred copy. */
   fullScreen?: boolean;
+  /** Full screen only: the product's logo and name in the top left corner for the whole scene. */
+  brandMark?: boolean;
   /** Full screen only: where the headline sits, clear of the recording's own HUD (default "top"); a number 0..1 is the band's centre as a share of the height ("middle" = 0.5). */
   textAt?: "top" | "middle" | "bottom" | number;
   /** Plays on from where the scene before it stopped in the same clip (a result's follow-up); voice.py sets startAtSec. */

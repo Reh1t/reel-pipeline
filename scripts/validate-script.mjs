@@ -874,6 +874,13 @@ function validateScriptFile(filePath) {
             `${label} (phone-screen) 'fullScreen' must be true or false.`,
           );
         if (
+          scene.brandMark !== undefined &&
+          typeof scene.brandMark !== "boolean"
+        )
+          errors.push(
+            `${label} (phone-screen) 'brandMark' must be true or false.`,
+          );
+        if (
           scene.textAt !== undefined &&
           !["top", "middle", "bottom"].includes(scene.textAt) &&
           !(

@@ -839,6 +839,12 @@ export function calloutFor(say, item) {
   return hit ? { box: hit.box } : undefined;
 }
 
+/** Full-screen gameplay shows whose game it is from the first frame. A brand with no logo file gets no mark. */
+export function markGameplay(scenes, brand) {
+  if (!brand?.logo) return;
+  for (const s of scenes) if (s.fullScreen) s.brandMark = true;
+}
+
 /** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
 export function applyAppProject(script, project, brand) {
   const app = Boolean(project.footage || project.stores?.length);
@@ -920,6 +926,7 @@ export function assemble(project, sb, brandName, examples) {
     if (at !== undefined) scene.textAt = at;
   });
   endOverEvidence(script.scenes, story);
+  markGameplay(script.scenes, script.brand);
   script.scenes.forEach((scene, j) =>
     keepToBeat(
       scene,
