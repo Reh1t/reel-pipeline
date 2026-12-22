@@ -116,7 +116,7 @@ export const EndCardScene: React.FC<{
               <Screen
                 src={scene.over.src}
                 startAtSec={scene.over.atSec}
-                cover
+                cover={height > width}
               />
             </Freeze>
           </div>

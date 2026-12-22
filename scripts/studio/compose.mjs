@@ -949,7 +949,8 @@ export function assemble(project, sb, brandName, examples) {
     if (lands && item) scene.lands = lands;
     if (sbScene.part === "call") scene.slam = true;
     Object.assign(scene, footageSound(project));
-    const covers = item && scene.fullScreen && script.aspect === "9:16";
+    // Every aspect but 16:9 renders on the 9:16 canvas (getCanvasDimensions in src/theme.ts).
+    const covers = item && scene.fullScreen && script.aspect !== "16:9";
     const seen = covers ? coverBoxes(item, clipAspect(item.abs)) : item;
     const callout = seen && calloutFor(sbScene.say, seen);
     if (callout) scene.callout = callout;
