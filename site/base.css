@@ -365,7 +365,30 @@ section {
   color: var(--soft);
   font-size: 0.875rem;
 }
-.films + .fine {
+.lead-film {
+  grid-column: 1 / -1;
+}
+.films .made {
+  color: var(--ink);
+  font-weight: 500;
+}
+.more {
+  margin-top: 2.25rem;
+}
+@media (min-width: 52.01rem) {
+  .more .films:not(.tall) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.more summary {
+  list-style: none;
+}
+.more summary::-webkit-details-marker,
+.more[open] summary span:first-child,
+.more:not([open]) summary span:last-child {
+  display: none;
+}
+.more + .fine {
   max-width: 44rem;
   margin-top: 2rem;
 }
