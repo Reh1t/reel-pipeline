@@ -65,10 +65,10 @@ const SPELLED = new RegExp(
 );
 /** What follows a number that is only part of a name or a rank ("two-way", "twenty-first"). "-second" can be time, so it counts. */
 const NOT_A_COUNT =
-  /^(?:[\s-](?:way|factor)|-(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth))\b/i;
+  /^(?:-(?:way|factor)\b|[\s-](?:first|third|fourth|fifth|sixth|seventh|eighth|ninth)\b(?!-))/i;
 /** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
 const NOT_A_UNIT =
-  /^(a|an|and|as|at|but|by|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|we|when|which|with|you)$/i;
+  /^(a|an|and|as|at|but|by|factor|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|way|we|when|which|with|you)$/i;
 
 /** The numbers in a run of number words: "two hundred and fifty" → [250], "twenty twenty-six" → [20, 26]. */
 function wordValues(text) {
