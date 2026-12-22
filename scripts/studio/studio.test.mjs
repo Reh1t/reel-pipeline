@@ -2599,6 +2599,8 @@ test("a written-out number needs a source, the same as digits", () => {
   assert.deepEqual(missing("Two point three million.", "2.3 million"), []);
   assert.deepEqual(missing("A million and a half.", "1.5 million"), []);
   assert.deepEqual(missing("Two million and a half.", "2,500,000"), []);
+  assert.deepEqual(missing("A half-million users.", "500k users"), []);
+  assert.deepEqual(missing("Two-and-a-half hours."), ["Two-and-a-half"]);
   assert.deepEqual(missing("One and a half hours.", "2 hours"), [
     "One and a half",
   ]);
@@ -2632,5 +2634,6 @@ test("a written-out number needs a source, the same as digits", () => {
   // Close to those, but still claims.
   assert.deepEqual(missing("A two-minute setup."), ["two"]);
   assert.deepEqual(missing("A ten-fold gain."), ["ten"]);
+  assert.deepEqual(missing("Three are free."), ["Three"]);
   assert.deepEqual(missing("A twenty-second clip."), ["twenty"]);
 });

@@ -58,8 +58,8 @@ const UNDER_100 = Object.keys({ ...SMALL, ...TENS }).join("|");
 const BIG = Object.keys(LARGE).join("|");
 const WORD = `${UNDER_100}|${BIG}`;
 const SPELLED = new RegExp(
-  `(?<![\\w-]|\\d\\s)(?:half\\s+(?:an?\\s+)?(?:${BIG})|(?:${WORD})(?:(?:-|\\s+(?:and\\s+)?)(?:${WORD}))*` +
-    `(?:(?:\\s+point(?:[\\s-]+(?:${UNDER_100}))+|\\s+and\\s+a\\s+half)(?:\\s+(?:${BIG}))?)?)(?!\\w)` +
+  `(?<![\\w-]|\\d\\s)(?:half[\\s-]+(?:an?[\\s-]+)?(?:${BIG})|(?:${WORD})(?:(?:-|\\s+(?:and\\s+)?)(?:${WORD}))*` +
+    `(?:(?:\\s+point(?:[\\s-]+(?:${UNDER_100}))+|[\\s-]+and[\\s-]+a[\\s-]+half)(?:[\\s-]+(?:${BIG}))?)?)(?!\\w)` +
     `|\\btwice(?=\\s+(?:as|the)\\b)`,
   "gi",
 );
@@ -68,7 +68,7 @@ const NOT_A_COUNT =
   /^(?:[\s-](?:way|factor)|-(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth))\b/i;
 /** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
 const NOT_A_UNIT =
-  /^(a|an|and|are|as|at|but|by|can|for|from|had|has|have|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|was|we|were|when|which|who|will|with|you)$/i;
+  /^(a|an|and|as|at|but|by|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|we|when|which|who|with|you)$/i;
 
 /** The numbers in a run of number words: "two hundred and fifty" → [250], "twenty twenty-six" → [20, 26]. */
 function wordValues(text) {
@@ -106,16 +106,26 @@ function wordValues(text) {
 /** Digits for a written-out number, and its parts when it is spoken in parts ("twenty-four seven" → 24 and 7). */
 function spelledDigits(text) {
   if (/^twice$/i.test(text)) return { digits: "2", parts: [] };
-  const words = text.toLowerCase().split(/\s+/);
+  const words = text.toLowerCase().split(/[\s-]+/);
   const scale = LARGE[words.at(-1)] ?? 1;
   if (words[0] === "half") return { digits: String(scale / 2), parts: [] };
-  const [whole, decimals] = text.split(/\s+(?:point|and\s+a(?=\s+half))\s+/i);
+  const [whole, decimals] = text.split(
+    /[\s-]+(?:point|and[\s-]+a(?=[\s-]+half))[\s-]+/i,
+  );
   const parts = wordValues(whole).map(String);
   if (!decimals) return { digits: parts.join(""), parts };
   const n = Number(parts.join(""));
   // "two and a half" adds 0.5, "a million and a half" adds half a million.
   const value = /^half/i.test(decimals)
-    ? (n + (LARGE[whole.toLowerCase().split(/\s+/).at(-1)] ?? 1) / 2) * scale
+    ? (n +
+        (LARGE[
+          whole
+            .toLowerCase()
+            .split(/[\s-]+/)
+            .at(-1)
+        ] ?? 1) /
+          2) *
+      scale
     : Number(
         `${n}.${wordValues(decimals.replace(new RegExp(`\\s+(${BIG})$`, "i"), "")).join("")}`,
       ) * scale;
@@ -140,7 +150,7 @@ const spelledNumbers = (text) =>
       ({ text: t, digits, unit }) =>
         !/^(\w+)-\1$/i.test(t) && // "fifty-fifty"
         (Number(digits) > 10 ||
-          /^twice$|^half\s|\s(?:point|half)\b/i.test(t) ||
+          /^twice$|^half\b|[\s-](?:point|half)\b/i.test(t) ||
           (Number(digits) > 1 && unit && !NOT_A_UNIT.test(unit))),
     );
 
