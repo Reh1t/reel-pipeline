@@ -5,12 +5,15 @@
 > every scene as a still, and renders a motion-design launch video **only after you approve**, with voice,
 > generated 3D objects, sound effects, music and a measured QA report.
 > **$0 per video. No cloud models, no API keys, no subscriptions.**
+>
+> **[See example videos on the web page](https://reh1t.github.io/reel-pipeline/)**
 
 <!--
   Demo media (made with this repo):
     .github/media/demo.gif  (inline preview, keep it under ~10 MB)
     .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
   Never use footage or frames from a reference video, and never show a brand without its owner's permission.
+  The web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
 -->
 <p align="center">
   <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>

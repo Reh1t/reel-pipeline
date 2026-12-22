@@ -73,7 +73,8 @@
     "doctor": "node scripts/studio.mjs doctor",
     "device": "node scripts/device/android.mjs",
     "library": "node scripts/library.mjs",
-    "brand": "node scripts/brand/brand-kit.mjs"
+    "brand": "node scripts/brand/brand-kit.mjs",
+    "site": "node scripts/build-site.mjs"
   },
   "allowScripts": {
     "esbuild": false
