@@ -672,6 +672,8 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   fullScreen?: boolean;
   /** Full screen only: the product's logo and name in the top left corner for the whole scene. */
   brandMark?: boolean;
+  /** 9:16: where the mark's top edge sits, 0..1 of the height (default: just below the area Reels covers). */
+  brandAt?: number;
   /** Full screen only: where the headline sits, clear of the recording's own HUD (default "top"); a number 0..1 is the band's centre as a share of the height ("middle" = 0.5). */
   textAt?: "top" | "middle" | "bottom" | number;
   /** Plays on from where the scene before it stopped in the same clip (a result's follow-up); voice.py sets startAtSec. */
@@ -690,6 +692,9 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   /** A thin outline around the number the line says (a score, a target): box [x, y, w, h] as fractions of
    * the recording's box on screen; drawn from atSec (seconds into the scene, default voiceLeadSec) to the scene's end. */
   callout?: { box: [number, number, number, number]; atSec?: number };
+  /** Full screen only, instead of focus: the camera moves to each zoom (x, y, scale as in focus) from atSec,
+   * in seconds of the recording. */
+  closeUps?: { atSec: number; x: number; y: number; scale: number }[];
 };
 
 /** A 3D model (.glb) in motion with an optional headline (src/kit/motion/Object3D; renders need --gl=angle). */

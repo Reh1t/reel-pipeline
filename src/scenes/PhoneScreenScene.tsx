@@ -104,23 +104,20 @@ const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
 };
 
 /**
- * The product's logo and name, top left, still while the footage zooms. 9:16: below the top 14% that Reels
- * covers with its own interface; lower when the headline has the top band.
+ * The product's logo and name at the left edge, still while the footage zooms. 9:16: by default just below the
+ * top 14% that Reels covers with its own interface; the studio moves it off the headline and the footage's text.
  */
-// shortcut: a fixed spot, so it can sit on a recording's own top-left text; place it like textSlot if one does.
 const CornerBrand: React.FC<{
   readonly vertical: boolean;
-  readonly headline: PhoneScreenSceneData["textAt"];
-}> = ({ vertical, headline = "top" }) => {
+  readonly at?: number;
+}> = ({ vertical, at = 0.145 }) => {
   const brand = useBrand();
-  const headlineOnTop =
-    headline === "top" || (typeof headline === "number" && headline < 0.35);
   return (
     <div
       style={{
         position: "absolute",
         left: 65, // the Reels side margin (6%)
-        top: vertical ? (headlineOnTop ? "30%" : "14.5%") : 60,
+        top: vertical ? `${at * 100}%` : 60,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -155,6 +152,26 @@ const CornerBrand: React.FC<{
   );
 };
 
+/** The camera at a time of the recording: wide, then 0.4 s to each close-up, held until the next. */
+const cameraAt = (
+  shots: NonNullable<PhoneScreenSceneData["closeUps"]>,
+  sec: number,
+) =>
+  shots.reduce(
+    (cam, shot) => {
+      const p = interpolate(sec, [shot.atSec, shot.atSec + 0.4], [0, 1], {
+        easing: Easing.inOut(Easing.cubic),
+        ...clamp,
+      });
+      return {
+        x: cam.x + (shot.x - cam.x) * p,
+        y: cam.y + (shot.y - cam.y) * p,
+        scale: cam.scale + (shot.scale - cam.scale) * p,
+      };
+    },
+    { x: shots[0].x, y: shots[0].y, scale: 1 },
+  );
+
 /** The recording fills the frame, headline on a soft shade at the top (scene.fullScreen). */
 const FullScreen: React.FC<{
   readonly scene: PhoneScreenSceneData;
@@ -167,7 +184,7 @@ const FullScreen: React.FC<{
   const colW = height * PHONE_SCREEN_ASPECT; // 16:9: the recording as a centred column
   const colLeft = (width - colW) / 2;
   const f = scene.focus;
-  const zoom = interpolate(
+  const push = interpolate(
     frame,
     [0, D],
     [1, Math.min(1.6, Math.max(1, f?.scale ?? 1.05))],
@@ -176,7 +193,12 @@ const FullScreen: React.FC<{
       ...clamp,
     },
   );
-  const origin = `${(f?.x ?? 0.5) * 100}% ${(f?.y ?? 0.5) * 100}%`;
+  const cam = scene.closeUps?.length
+    ? cameraAt(
+        scene.closeUps,
+        (scene.startAtSec ?? 0) + (frame / fps) * (scene.playbackRate ?? 1),
+      )
+    : { x: f?.x ?? 0.5, y: f?.y ?? 0.5, scale: push };
   const words =
     vertical && captionsOn ? [] : headlineWords(scene.headline ?? "");
   const headSize = vertical ? 88 : Math.round(height * 0.075);
@@ -251,8 +273,8 @@ const FullScreen: React.FC<{
           bottom: 0,
           left: vertical ? 0 : colLeft,
           width: vertical ? width : colW,
-          transform: `scale(${zoom})`,
-          transformOrigin: origin,
+          transform: `scale(${cam.scale})`,
+          transformOrigin: `${cam.x * 100}% ${cam.y * 100}%`,
         }}
       >
         {screen}
@@ -303,7 +325,7 @@ const FullScreen: React.FC<{
         </div>
       ) : null}
       {scene.brandMark ? (
-        <CornerBrand vertical={vertical} headline={scene.textAt} />
+        <CornerBrand vertical={vertical} at={scene.brandAt} />
       ) : null}
     </div>
   );

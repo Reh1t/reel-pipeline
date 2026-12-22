@@ -849,6 +849,23 @@ function validateScriptFile(filePath) {
             `${label} (phone-screen) 'focus' needs x and y between 0 and 1.`,
           );
         if (
+          scene.closeUps !== undefined &&
+          !(
+            Array.isArray(scene.closeUps) &&
+            scene.closeUps.every(
+              (c) =>
+                c &&
+                Number.isFinite(c.atSec) &&
+                [c.x, c.y].every((n) => n >= 0 && n <= 1) &&
+                c.scale >= 1 &&
+                c.scale <= 1.6,
+            )
+          )
+        )
+          errors.push(
+            `${label} (phone-screen) 'closeUps' needs atSec, x and y between 0 and 1, and scale from 1 to 1.6 in each.`,
+          );
+        if (
           scene.chip !== undefined &&
           (typeof scene.chip !== "string" || scene.chip.split(/\s+/).length > 4)
         )
@@ -879,6 +896,13 @@ function validateScriptFile(filePath) {
         )
           errors.push(
             `${label} (phone-screen) 'brandMark' must be true or false.`,
+          );
+        if (
+          scene.brandAt !== undefined &&
+          !(scene.brandAt >= 0 && scene.brandAt <= 1)
+        )
+          errors.push(
+            `${label} (phone-screen) 'brandAt' must be a number from 0 to 1.`,
           );
         if (
           scene.textAt !== undefined &&
