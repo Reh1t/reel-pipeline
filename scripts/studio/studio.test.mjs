@@ -2589,6 +2589,32 @@ test("a written-out number needs a source, the same as digits", () => {
   ]);
   assert.deepEqual(missing("Open twenty-four seven.", "24/7 support"), []);
 
+  // Halves and decimals of a large number.
+  assert.deepEqual(missing("Half a million users.", "500,000 users"), []);
+  assert.deepEqual(missing("A half million users.", "500k users"), []);
+  assert.deepEqual(missing("Half a million users.", "1 million users"), [
+    "Half a million",
+  ]);
+  assert.deepEqual(missing("Two and a half million.", "2.5 million"), []);
+  assert.deepEqual(missing("Two point three million.", "2.3 million"), []);
+  assert.deepEqual(missing("A million and a half.", "1.5 million"), []);
+  assert.deepEqual(missing("Two million and a half.", "2,500,000"), []);
+  assert.deepEqual(missing("A half-million users.", "500k users"), []);
+  assert.deepEqual(missing("Two-and-a-half hours."), ["Two-and-a-half"]);
+  assert.deepEqual(missing("One and a half hours.", "2 hours"), [
+    "One and a half",
+  ]);
+  assert.deepEqual(missing("One point zero five.", "1.05"), []);
+  assert.deepEqual(missing("One point zero five.", "1.5"), [
+    "One point zero five",
+  ]);
+
+  // The line may use digits where the research uses words.
+  assert.deepEqual(missing("50 receipts.", "fifty receipts free"), []);
+  assert.deepEqual(missing("20,000 teams.", "twenty thousand teams"), []);
+  assert.deepEqual(missing("25 thousand.", "twenty-five thousand"), []);
+  assert.deepEqual(missing("60 receipts.", "fifty receipts free"), ["60"]);
+
   // Everyday words and cricket's "six" are not claims.
   for (const say of [
     "All in one place.",
@@ -2597,6 +2623,34 @@ test("a written-out number needs a source, the same as digits", () => {
     "A six over cover.",
     "The two of you.",
     "Zero in on it.",
+    "A two-way sync.",
+    "Two-factor login.",
+    "The twenty-first release.",
+    "The twenty first of May.",
+    "Built for the twenty first century.",
+    "It ships on the twenty first.",
+    "A 2-way sync.",
+    "Two factor login.",
+    "Split it fifty-fifty.",
+    "Split it fifty fifty.",
+    "The two that matter.",
+    "Pick two, then go.",
   ])
     assert.deepEqual(missing(say), [], say);
+  // Close to those, but still claims.
+  assert.deepEqual(missing("A two-minute setup."), ["two"]);
+  assert.deepEqual(missing("A ten-fold gain."), ["ten"]);
+  assert.deepEqual(missing("Three are free."), ["Three"]);
+  assert.deepEqual(missing("Five who tried it."), ["Five"]);
+  assert.deepEqual(missing("Now 40 way faster."), ["40"]);
+  assert.deepEqual(missing("Fifty first-time users."), ["Fifty"]);
+  assert.deepEqual(missing("Fifty first time users."), ["Fifty"]);
+  assert.deepEqual(missing("Thirty third parties."), ["Thirty"]);
+  assert.deepEqual(missing("Fifty first responders."), ["Fifty"]);
+  assert.deepEqual(missing("50 first time users."), ["50"]);
+  assert.deepEqual(missing("300 third party tools."), ["300"]);
+  assert.deepEqual(missing("Ten third party apps."), ["Ten"]);
+  assert.deepEqual(missing("A sixty-forty split."), ["sixty-forty"]);
+  assert.deepEqual(missing("Since twenty twenty."), ["twenty twenty"]);
+  assert.deepEqual(missing("A twenty-second clip."), ["twenty"]);
 });
