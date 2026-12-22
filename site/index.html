@@ -17,8 +17,8 @@
       property="og:description"
       content="$0 per video, made on your own PC. You approve every scene before it renders."
     />
-    <meta property="og:image" content="https://reh1t.github.io/reel-pipeline/media/launch.jpg" />
-    <meta property="og:image:alt" content="NollaFrame logo" />
+    <meta property="og:image" content="https://reh1t.github.io/reel-pipeline/media/share.jpg" />
+    <meta property="og:image:alt" content="Free, open-source launch videos. $0 per video. Three example videos below the headline." />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Before the page is drawn: the visitor's last choice, or their system setting.
@@ -38,8 +38,8 @@
       <a class="logo" href="#main"><img src="brand/nollaframe-lockup-ink.svg" alt="NollaFrame" width="134" height="32" /></a>
       <nav aria-label="Main">
         <a href="#work">Work</a>
-        <a href="#how">How it works</a>
         <a href="#try">Try it</a>
+        <a href="#how">How it works</a>
         <a href="#install">Install</a>
       </nav>
       <div class="end">
@@ -61,7 +61,7 @@
         <p class="actions">
           <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
           <a class="btn quiet" href="#try">Make one here</a>
-          <span class="fine">No subscription, no API keys. Needs an NVIDIA graphics card.</span>
+          <span class="fine">No subscription, no API keys. Made for Windows PCs with an NVIDIA card. <a href="#try">On a Mac? Try it here.</a></span>
         </p>
         <a class="play" href="media/launch.mp4" aria-label="Play the NollaFrame launch film with sound">
           <video muted loop playsinline preload="metadata" width="1280" height="720" poster="media/launch.jpg" src="media/launch.mp4"></video>
@@ -85,84 +85,118 @@
       </figure>
 
       <section id="work">
-        <h2>See what it can make. <span>Press any video to hear it.</span></h2>
+        <h2>See what it can make. <span>Press one to listen.</span></h2>
         <ul class="films">
-          <li>
+          <li class="lead-film">
             <a class="play" href="media/spacefs.mp4" aria-label="Play the SpaceFS video with sound">
-              <video muted loop playsinline preload="none" width="960" height="540" poster="media/spacefs-loop.jpg" src="media/spacefs-loop.mp4"></video>
+              <video muted loop playsinline preload="none" width="1280" height="720" poster="media/spacefs-loop-wide.jpg" src="media/spacefs-loop-wide.mp4"></video>
             </a>
             <h3>SpaceFS</h3>
-            <p>Unofficial example, not affiliated with SpaceFS. The tool wrote and made this one from start to finish.</p>
+            <p class="made">Made start to finish by the tool</p>
+            <p>Unofficial example, not affiliated with SpaceFS. It read the product page, wrote the story and made the video. We approved it.</p>
           </li>
           <li>
             <a class="play" href="media/tally.mp4" aria-label="Play the Tally video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/tally-loop.jpg" src="media/tally-loop.mp4"></video>
             </a>
             <h3>Tally</h3>
-            <p>A pretend product. We wrote the script and the tool made the video.</p>
+            <p class="made">Our script, made by the tool</p>
+            <p>A pretend product we made up.</p>
           </li>
           <li>
             <a class="play" href="media/batnic-launch.mp4" aria-label="Play the Batnic launch video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/batnic-launch-loop.jpg" src="media/batnic-launch-loop.mp4"></video>
             </a>
             <h3>Batnic launch</h3>
-            <p>Example work for a cricket game. Animated with a coding agent.</p>
-          </li>
-          <li>
-            <a class="play" href="media/heyclicky.mp4" aria-label="Play the HeyClicky video with sound">
-              <video muted loop playsinline preload="none" width="960" height="540" poster="media/heyclicky-loop.jpg" src="media/heyclicky-loop.mp4"></video>
-            </a>
-            <h3>HeyClicky</h3>
-            <p>Unofficial example, not affiliated with HeyClicky. We wrote the script. "Made by NollaFrame" means the video, not the product.</p>
-          </li>
-          <li>
-            <a class="play" href="media/duolingo.mp4" aria-label="Play the Duolingo video with sound">
-              <video muted loop playsinline preload="none" width="960" height="540" poster="media/duolingo-loop.jpg" src="media/duolingo-loop.mp4"></video>
-            </a>
-            <h3>Duolingo</h3>
-            <p>Unofficial example, not affiliated with Duolingo. We wrote the script and the tool made the video.</p>
-          </li>
-          <li>
-            <a class="play" href="media/supermemory.mp4" aria-label="Play the Supermemory video with sound">
-              <video muted loop playsinline preload="none" width="960" height="540" poster="media/supermemory-loop.jpg" src="media/supermemory-loop.mp4"></video>
-            </a>
-            <h3>Supermemory</h3>
-            <p>Unofficial example, not affiliated with Supermemory. We wrote the script and the tool made the video.</p>
+            <p class="made">Made with a coding agent</p>
+            <p>Example work for a cricket game.</p>
           </li>
         </ul>
-        <ul class="films tall">
-          <li>
-            <a class="play" href="media/glow-launch.mp4" aria-label="Play the Glow launch video with sound">
-              <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-launch-loop.jpg" src="media/glow-launch-loop.mp4"></video>
-            </a>
-            <h3>Glow launch</h3>
-            <p>Example work for a period tracker. Animated with a coding agent.</p>
-          </li>
-          <li>
-            <a class="play" href="media/glow-breathe.mp4" aria-label="Play the Glow breathing video with sound">
-              <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-breathe-loop.jpg" src="media/glow-breathe-loop.mp4"></video>
-            </a>
-            <h3>Glow breathing</h3>
-            <p>The same app, with one feature as the star.</p>
-          </li>
-          <li>
-            <a class="play" href="media/glow-doctor.mp4" aria-label="Play the Glow doctor report video with sound">
-              <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-doctor-loop.jpg" src="media/glow-doctor-loop.mp4"></video>
-            </a>
-            <h3>Glow doctor report</h3>
-            <p>App screens redrawn and animated, with demo data.</p>
-          </li>
-          <li>
-            <a class="play" href="media/batnic-read-the-field.mp4" aria-label="Play the Batnic, read the field video with sound">
-              <video muted loop playsinline preload="none" width="540" height="960" poster="media/batnic-read-the-field-loop.jpg" src="media/batnic-read-the-field-loop.mp4"></video>
-            </a>
-            <h3>Batnic, read the field</h3>
-            <p>Real gameplay with an excited commentator.</p>
-          </li>
-        </ul>
+        <details class="more">
+          <summary class="btn quiet"><span>Show all 10 videos</span><span>Show fewer videos</span></summary>
+          <ul class="films">
+            <li>
+              <a class="play" href="media/heyclicky.mp4" aria-label="Play the HeyClicky video with sound">
+                <video muted loop playsinline preload="none" width="960" height="540" poster="media/heyclicky-loop.jpg" src="media/heyclicky-loop.mp4"></video>
+              </a>
+              <h3>HeyClicky</h3>
+              <p class="made">Our script, made by the tool</p>
+              <p>Unofficial example, not affiliated with HeyClicky. "Made by NollaFrame" means the video, not the product.</p>
+            </li>
+            <li>
+              <a class="play" href="media/duolingo.mp4" aria-label="Play the Duolingo video with sound">
+                <video muted loop playsinline preload="none" width="960" height="540" poster="media/duolingo-loop.jpg" src="media/duolingo-loop.mp4"></video>
+              </a>
+              <h3>Duolingo</h3>
+              <p class="made">Our script, made by the tool</p>
+              <p>Unofficial example, not affiliated with Duolingo.</p>
+            </li>
+            <li>
+              <a class="play" href="media/supermemory.mp4" aria-label="Play the Supermemory video with sound">
+                <video muted loop playsinline preload="none" width="960" height="540" poster="media/supermemory-loop.jpg" src="media/supermemory-loop.mp4"></video>
+              </a>
+              <h3>Supermemory</h3>
+              <p class="made">Our script, made by the tool</p>
+              <p>Unofficial example, not affiliated with Supermemory.</p>
+            </li>
+          </ul>
+          <ul class="films tall">
+            <li>
+              <a class="play" href="media/glow-launch.mp4" aria-label="Play the Glow launch video with sound">
+                <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-launch-loop.jpg" src="media/glow-launch-loop.mp4"></video>
+              </a>
+              <h3>Glow launch</h3>
+              <p class="made">Made with a coding agent</p>
+              <p>Example work for a period tracker.</p>
+            </li>
+            <li>
+              <a class="play" href="media/glow-breathe.mp4" aria-label="Play the Glow breathing video with sound">
+                <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-breathe-loop.jpg" src="media/glow-breathe-loop.mp4"></video>
+              </a>
+              <h3>Glow breathing</h3>
+              <p class="made">Made with a coding agent</p>
+              <p>The same app, with one feature as the star.</p>
+            </li>
+            <li>
+              <a class="play" href="media/glow-doctor.mp4" aria-label="Play the Glow doctor report video with sound">
+                <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-doctor-loop.jpg" src="media/glow-doctor-loop.mp4"></video>
+              </a>
+              <h3>Glow doctor report</h3>
+              <p class="made">Made with a coding agent</p>
+              <p>App screens redrawn and animated, with demo data.</p>
+            </li>
+            <li>
+              <a class="play" href="media/batnic-read-the-field.mp4" aria-label="Play the Batnic, read the field video with sound">
+                <video muted loop playsinline preload="none" width="540" height="960" poster="media/batnic-read-the-field-loop.jpg" src="media/batnic-read-the-field-loop.mp4"></video>
+              </a>
+              <h3>Batnic, read the field</h3>
+              <p class="made">Made with a coding agent</p>
+              <p>Real gameplay with an excited commentator.</p>
+            </li>
+          </ul>
+        </details>
         <p class="fine">
           We made the videos, not the products. Every product, name and logo belongs to its owner. Nobody asked us for the
           ones marked unofficial, and their owners haven't endorsed them.
+        </p>
+      </section>
+
+      <section id="try">
+        <h2>Try it right here. <span>No install, no sign-up.</span></h2>
+        <p class="lead">
+          Change the words, pick the objects and press approve. One rule: every number you use has to be in your facts.
+          It keeps your video honest, and the full version works the same way.
+        </p>
+        <div id="studio">
+          <p>Loading the mini-studio. It needs JavaScript.</p>
+        </div>
+        <p class="fine">
+          This runs in your browser, and nothing you type is sent anywhere. It's a small taste, without a voice. The full
+          version also writes the story, speaks it, creates its own objects and gives you an MP4.
+        </p>
+        <p class="fine">
+          On a Mac or Linux? The full version hasn't been tested there yet. Press <b>Watch</b> on
+          <a href="https://github.com/Reh1t/reel-pipeline">our GitHub page</a> to hear about new releases.
         </p>
       </section>
 
@@ -245,47 +279,51 @@
         </ol>
       </section>
 
-      <section id="try">
-        <h2>Try it right here. <span>No install, no sign-up.</span></h2>
-        <p class="lead">
-          Change the words, pick the objects and press approve. One rule: every number you use has to be in your facts.
-          It keeps your video honest, and the full version works the same way.
-        </p>
-        <div id="studio">
-          <p>Loading the mini-studio. It needs JavaScript.</p>
-        </div>
-        <p class="fine">
-          This runs in your browser, and nothing you type is sent anywhere. It's a small taste, without a voice. The full
-          version also writes the story, speaks it, creates its own objects and gives you an MP4.
-        </p>
-      </section>
-
       <section id="install">
         <div class="split">
           <div>
             <h2>Get the full version. <span>It's free.</span></h2>
             <p class="lead">
-              Paste these lines into your terminal. The second step checks your PC and tells you what's missing.
-              <a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Read the full setup guide</a>
+              Four steps from download to finished video. You should be comfortable with a terminal, or have a friend who
+              is. <a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Read the full setup guide</a>
             </p>
           </div>
-          <div class="code">
-            <pre tabindex="0" aria-label="Install commands"><code># 1. download it
-git clone https://github.com/Reh1t/reel-pipeline.git
+          <ol class="run">
+            <li>
+              <h3>Download it</h3>
+              <div class="code">
+                <pre tabindex="0" aria-label="Commands: download it"><code>git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
-npm install
-
-# 2. check your PC
-node scripts/studio.mjs doctor
-
-# 3. start your first video
-node scripts/studio.mjs start \
-  --product https://your-product.com \
-  --reference a-video-you-like.mp4 \
-  --idea "Calm, light, 30 seconds." \
-  --look metaphor</code></pre>
-            <button class="btn" type="button" id="copy" hidden>Copy</button>
-          </div>
+npm install</code></pre>
+                <button class="btn" type="button" hidden>Copy</button>
+              </div>
+            </li>
+            <li>
+              <h3>Check your PC</h3>
+              <p>It lists what's missing and how to install it. Run it again until nothing required is left.</p>
+              <div class="code">
+                <pre tabindex="0" aria-label="Commands: check your pc"><code>node scripts/studio.mjs doctor</code></pre>
+                <button class="btn" type="button" hidden>Copy</button>
+              </div>
+            </li>
+            <li>
+              <h3>Get your storyboard</h3>
+              <p>Use your own link, video and idea. It prints a link to your review page.</p>
+              <div class="code">
+                <pre tabindex="0" aria-label="Commands: get your storyboard"><code>node scripts/studio.mjs start --name my-video --product https://your-product.com --reference a-video-you-like.mp4 --idea "Calm, light, 30 seconds." --look metaphor</code></pre>
+                <button class="btn" type="button" hidden>Copy</button>
+              </div>
+            </li>
+            <li>
+              <h3>Approve it, then make the video</h3>
+              <p>Open the review page, change what you like and approve. Back in the terminal, press Ctrl+C and run these. Your MP4 lands in <code>out/projects/my-video</code>.</p>
+              <div class="code">
+                <pre tabindex="0" aria-label="Commands: approve it, then make the video"><code>node scripts/studio.mjs script my-video
+node scripts/studio.mjs build my-video</code></pre>
+                <button class="btn" type="button" hidden>Copy</button>
+              </div>
+            </li>
+          </ol>
         </div>
         <dl class="needs">
           <div>
@@ -298,7 +336,7 @@ node scripts/studio.mjs start \
           </div>
           <div>
             <dt>Install these first</dt>
-            <dd>Node.js 22.18+, Python 3.11, uv, ffmpeg and Ollama. Add ComfyUI if you want it to create 3D objects. All free.</dd>
+            <dd>Node.js 22.18+, Python 3.11, uv, ffmpeg, Ollama and ComfyUI, which creates the 3D objects. All free.</dd>
           </div>
           <div>
             <dt>Free disk space</dt>
@@ -316,7 +354,7 @@ node scripts/studio.mjs start \
           </details>
           <details>
             <summary>Can I make a video if I have never edited one?</summary>
-            <p>Yes, you can. You describe the video, look at the scenes and press approve, so there's no editing software to learn. Setting it up does mean pasting a few commands into a terminal.</p>
+            <p>Yes, you can. You describe the video, look at the scenes and press approve, so there's no editing software to learn. Setting it up is the technical part: you install a few free programs and run commands in a terminal.</p>
           </details>
           <details>
             <summary>Can I change things before it makes the video?</summary>
@@ -445,15 +483,17 @@ node scripts/studio.mjs start \
         { threshold: 0.6 },
       ).observe($("board"));
 
-      $("copy").hidden = !navigator.clipboard;
-      $("copy").onclick = async () => {
-        const copied = navigator.clipboard.writeText(document.querySelector("pre").textContent);
-        $("copy").textContent = await copied.then(
-          () => "Copied",
-          () => "Blocked, copy by hand",
-        );
-        setTimeout(() => ($("copy").textContent = "Copy"), 2000);
-      };
+      for (const button of document.querySelectorAll(".code .btn")) {
+        button.hidden = !navigator.clipboard;
+        button.onclick = async () => {
+          const copied = navigator.clipboard.writeText(button.previousElementSibling.textContent);
+          button.textContent = await copied.then(
+            () => "Copied",
+            () => "Blocked, copy by hand",
+          );
+          setTimeout(() => (button.textContent = "Copy"), 2000);
+        };
+      }
 
       // The mini-studio is about 700 KB, so it loads when its section gets close.
       window.remotion_staticBase = new URL(".", location.href).pathname.slice(0, -1);
