@@ -206,6 +206,29 @@ figcaption {
   background: var(--night);
   color: var(--paper);
 }
+.note {
+  max-width: 44rem;
+}
+.films {
+  display: grid;
+  gap: 2.75rem var(--gap);
+  margin-top: 3rem;
+}
+.films.wide {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+.films.tall {
+  grid-template-columns: repeat(4, 1fr);
+}
+.films h3 {
+  margin-top: 1rem;
+}
+.films p {
+  max-width: 34rem;
+  font-size: 0.9375rem;
+  color: #c4c4c4;
+}
+
 .steps {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -227,7 +250,8 @@ figcaption {
   max-width: 44rem;
   margin-top: 3rem;
 }
-#install {
+#install,
+#faq {
   padding-top: 0;
 }
 .split {
@@ -253,6 +277,18 @@ pre:focus-visible {
 }
 code {
   font: inherit;
+}
+details {
+  border-top: 1px solid #c4c4c4;
+  max-width: 48rem;
+}
+details p {
+  padding-bottom: 1.5rem;
+}
+summary {
+  padding-block: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 footer .wrap {
   display: flex;
@@ -281,6 +317,9 @@ footer .fine {
   .steps,
   .split {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .films.tall {
+    grid-template-columns: repeat(2, 1fr);
   }
   footer .fine {
     margin-left: 0;

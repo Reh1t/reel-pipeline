@@ -28,6 +28,7 @@
     <header class="bar wrap">
       <a class="logo" href="#main"><img src="brand/nollaframe-lockup-light.svg" alt="NollaFrame" width="168" height="40" /></a>
       <nav aria-label="Main">
+        <a href="#examples">Examples</a>
         <a href="#how">How it works</a>
         <a href="#install">Install</a>
       </nav>
@@ -58,6 +59,71 @@
             NollaFrame's own launch film. It starts muted: turn the sound on for the voice and music.
           </figcaption>
         </figure>
+      </section>
+
+      <section class="night" id="examples">
+        <div class="wrap">
+          <h2>Example videos</h2>
+          <p class="note">
+            These show what the tool can make. We made the videos, not the products: every product, name
+            and logo belongs to its owner. The videos marked unofficial were not commissioned or endorsed
+            by the owner.
+          </p>
+          <ul class="films wide">
+            <li>
+              <video controls playsinline preload="none" width="1280" height="720" poster="media/spacefs.jpg" src="media/spacefs.mp4" aria-label="SpaceFS example video"></video>
+              <h3>SpaceFS</h3>
+              <p>Unofficial example, not affiliated with SpaceFS. Made with the studio: researched, storyboarded, approved, rendered.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="1280" height="720" poster="media/tally.jpg" src="media/tally.mp4" aria-label="Tally example video"></video>
+              <h3>Tally</h3>
+              <p>A product we made up. Hand-written script in the metaphor look.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="1280" height="720" poster="media/heyclicky.jpg" src="media/heyclicky.mp4" aria-label="HeyClicky example video"></video>
+              <h3>HeyClicky</h3>
+              <p>Unofficial example, not affiliated with HeyClicky. "Made by NollaFrame" in the film means the video. Hand-written script in the cloud-os look.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="1280" height="720" poster="media/batnic-launch.jpg" src="media/batnic-launch.mp4" aria-label="Batnic launch example video"></video>
+              <h3>Batnic, launch</h3>
+              <p>Example work for a cricket game. Directed film, built by a coding agent with the motion kit.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="1280" height="720" poster="media/duolingo.jpg" src="media/duolingo.mp4" aria-label="Duolingo example video"></video>
+              <h3>Duolingo</h3>
+              <p>Unofficial example, not affiliated with Duolingo. Hand-written script in the cloud-os look.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="1280" height="720" poster="media/supermemory.jpg" src="media/supermemory.mp4" aria-label="Supermemory example video"></video>
+              <h3>Supermemory</h3>
+              <p>Unofficial example, not affiliated with Supermemory. Hand-written script in the cloud-os look.</p>
+            </li>
+          </ul>
+          <ul class="films tall">
+            <li>
+              <video controls playsinline preload="none" width="720" height="1280" poster="media/glow-launch.jpg" src="media/glow-launch.mp4" aria-label="Glow launch example video"></video>
+              <h3>Glow, launch</h3>
+              <p>Example work for a period tracker. Directed film.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="720" height="1280" poster="media/glow-breathe.jpg" src="media/glow-breathe.mp4" aria-label="Glow breathing example video"></video>
+              <h3>Glow, breathing</h3>
+              <p>One feature of the same app. Directed film.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="720" height="1280" poster="media/glow-doctor.jpg" src="media/glow-doctor.mp4" aria-label="Glow doctor report example video"></video>
+              <h3>Glow, doctor report</h3>
+              <p>Rebuilt app screens with demo data. Directed film.</p>
+            </li>
+            <li>
+              <video controls playsinline preload="none" width="720" height="1280" poster="media/batnic-read-the-field.jpg" src="media/batnic-read-the-field.mp4" aria-label="Batnic read the field example video"></video>
+              <h3>Batnic, read the field</h3>
+              <p>Recorded gameplay with commentary. Directed film.</p>
+            </li>
+          </ul>
+        </div>
       </section>
 
       <section class="wrap" id="how">
@@ -118,6 +184,37 @@ node scripts/studio.mjs start \
   --idea "Calm, light, 30 seconds." \
   --look metaphor</code></pre>
         </div>
+      </section>
+
+      <section class="wrap" id="faq">
+        <h2>Questions</h2>
+        <details>
+          <summary>What does a video cost?</summary>
+          <p>Nothing beyond your hardware and electricity. There are no API keys or subscriptions.</p>
+        </details>
+        <details>
+          <summary>Does my product data leave my computer?</summary>
+          <p>
+            The studio sends no product data, script, voice or image to an AI service. It uses the network to read the
+            pages you point it at and to download models, packages and reference links. If you drive it with a coding
+            agent, that agent has its own privacy terms.
+          </p>
+        </details>
+        <details>
+          <summary>What is a directed film?</summary>
+          <p>
+            A film a coding agent builds as code with the repo's motion kit, for more control than the studio's scenes
+            give. The voice, render, mix and checks still run locally.
+          </p>
+        </details>
+        <details>
+          <summary>Can I use the videos commercially?</summary>
+          <p>
+            The code is MIT, but the models and Remotion keep their own licences. Remotion is free for individuals and
+            companies of up to 3 people. Check the
+            <a href="https://github.com/Reh1t/reel-pipeline#faq">licence table</a> first.
+          </p>
+        </details>
       </section>
     </main>
 
