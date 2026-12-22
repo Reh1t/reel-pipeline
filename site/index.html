@@ -3,23 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>NollaFrame reel-pipeline: launch videos on your own GPU</title>
+    <title>Free, open-source launch videos: NollaFrame reel-pipeline</title>
     <meta
       name="description"
-      content="Open-source studio that turns a product, a reference video and an idea into a launch video. You approve the storyboard first. Runs on your own NVIDIA GPU, $0 per video."
+      content="Make launch videos for $0. Give it your product, a video you like and your idea. You approve every scene before it renders. Free, open source, and it runs on your own PC."
     />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://reh1t.github.io/reel-pipeline/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://reh1t.github.io/reel-pipeline/" />
-    <meta property="og:title" content="Launch videos, made on your own GPU" />
+    <meta property="og:title" content="Free, open-source launch videos" />
     <meta
       property="og:description"
-      content="Open source, $0 per video. You approve the storyboard, then it renders."
+      content="$0 per video, made on your own PC. You approve every scene before it renders."
     />
     <meta property="og:image" content="https://reh1t.github.io/reel-pipeline/media/launch.jpg" />
     <meta property="og:image:alt" content="NollaFrame logo" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Before the page is drawn: the visitor's last choice, or their system setting.
+      try {
+        document.documentElement.dataset.theme = localStorage.theme;
+      } catch {}
+      if (!["light", "dark"].includes(document.documentElement.dataset.theme))
+        document.documentElement.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    </script>
     <link rel="icon" href="brand/nollaframe-mark-16px.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="sections.css" />
@@ -34,20 +42,26 @@
         <a href="#try">Try it</a>
         <a href="#install">Install</a>
       </nav>
-      <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
+      <div class="end">
+        <button class="theme" type="button" id="theme" aria-label="Dark mode" hidden>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" /></svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        </button>
+        <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero">
-        <h1>Launch videos from your own GPU. <span>You approve before it renders.</span></h1>
+        <h1>Free, open-&#8288;source launch videos. <span><b>$0 per video.</b> Made on your PC.</span></h1>
         <p class="lead">
-          Give reel-pipeline your product, a video whose style you like, and your idea. It writes the storyboard,
-          the voice and the motion on your computer.
+          Tell it about your product, show it a video you like, and share your idea. It writes the story, records the
+          voice and animates it all. You approve every scene first.
         </p>
         <p class="actions">
           <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
           <a class="btn quiet" href="#try">Make one here</a>
-          <span class="fine">Open source. $0 per video.</span>
+          <span class="fine">No subscription, no API keys. Needs an NVIDIA graphics card.</span>
         </p>
         <a class="play" href="media/launch.mp4" aria-label="Play the NollaFrame launch film with sound">
           <video muted loop playsinline preload="metadata" width="1280" height="720" poster="media/launch.jpg" src="media/launch.mp4"></video>
@@ -71,49 +85,49 @@
       </figure>
 
       <section id="work">
-        <h2>Made with reel-pipeline. <span>Press one to hear it.</span></h2>
+        <h2>See what it can make. <span>Press any video to hear it.</span></h2>
         <ul class="films">
           <li>
             <a class="play" href="media/spacefs.mp4" aria-label="Play the SpaceFS video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/spacefs-loop.jpg" src="media/spacefs-loop.mp4"></video>
             </a>
             <h3>SpaceFS</h3>
-            <p>Unofficial example, not affiliated with SpaceFS. Made in the studio, start to finish.</p>
+            <p>Unofficial example, not affiliated with SpaceFS. The tool wrote and made this one from start to finish.</p>
           </li>
           <li>
             <a class="play" href="media/tally.mp4" aria-label="Play the Tally video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/tally-loop.jpg" src="media/tally-loop.mp4"></video>
             </a>
             <h3>Tally</h3>
-            <p>A product we made up. Hand-written script.</p>
+            <p>A pretend product. We wrote the script and the tool made the video.</p>
           </li>
           <li>
             <a class="play" href="media/batnic-launch.mp4" aria-label="Play the Batnic launch video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/batnic-launch-loop.jpg" src="media/batnic-launch-loop.mp4"></video>
             </a>
             <h3>Batnic launch</h3>
-            <p>Example work for a cricket game. Directed film.</p>
+            <p>Example work for a cricket game. Animated with a coding agent.</p>
           </li>
           <li>
             <a class="play" href="media/heyclicky.mp4" aria-label="Play the HeyClicky video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/heyclicky-loop.jpg" src="media/heyclicky-loop.mp4"></video>
             </a>
             <h3>HeyClicky</h3>
-            <p>Unofficial example, not affiliated with HeyClicky. Hand-written script. "Made by NollaFrame" in it means the video.</p>
+            <p>Unofficial example, not affiliated with HeyClicky. We wrote the script. "Made by NollaFrame" means the video, not the product.</p>
           </li>
           <li>
             <a class="play" href="media/duolingo.mp4" aria-label="Play the Duolingo video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/duolingo-loop.jpg" src="media/duolingo-loop.mp4"></video>
             </a>
             <h3>Duolingo</h3>
-            <p>Unofficial example, not affiliated with Duolingo. Hand-written script.</p>
+            <p>Unofficial example, not affiliated with Duolingo. We wrote the script and the tool made the video.</p>
           </li>
           <li>
             <a class="play" href="media/supermemory.mp4" aria-label="Play the Supermemory video with sound">
               <video muted loop playsinline preload="none" width="960" height="540" poster="media/supermemory-loop.jpg" src="media/supermemory-loop.mp4"></video>
             </a>
             <h3>Supermemory</h3>
-            <p>Unofficial example, not affiliated with Supermemory. Hand-written script.</p>
+            <p>Unofficial example, not affiliated with Supermemory. We wrote the script and the tool made the video.</p>
           </li>
         </ul>
         <ul class="films tall">
@@ -122,53 +136,53 @@
               <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-launch-loop.jpg" src="media/glow-launch-loop.mp4"></video>
             </a>
             <h3>Glow launch</h3>
-            <p>Example work for a period tracker. Directed film.</p>
+            <p>Example work for a period tracker. Animated with a coding agent.</p>
           </li>
           <li>
             <a class="play" href="media/glow-breathe.mp4" aria-label="Play the Glow breathing video with sound">
               <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-breathe-loop.jpg" src="media/glow-breathe-loop.mp4"></video>
             </a>
             <h3>Glow breathing</h3>
-            <p>One feature of the same app. Directed film.</p>
+            <p>The same app, with one feature as the star.</p>
           </li>
           <li>
             <a class="play" href="media/glow-doctor.mp4" aria-label="Play the Glow doctor report video with sound">
               <video muted loop playsinline preload="none" width="540" height="960" poster="media/glow-doctor-loop.jpg" src="media/glow-doctor-loop.mp4"></video>
             </a>
             <h3>Glow doctor report</h3>
-            <p>Rebuilt app screens, demo data. Directed film.</p>
+            <p>App screens redrawn and animated, with demo data.</p>
           </li>
           <li>
             <a class="play" href="media/batnic-read-the-field.mp4" aria-label="Play the Batnic, read the field video with sound">
               <video muted loop playsinline preload="none" width="540" height="960" poster="media/batnic-read-the-field-loop.jpg" src="media/batnic-read-the-field-loop.mp4"></video>
             </a>
             <h3>Batnic, read the field</h3>
-            <p>Recorded gameplay with commentary. Directed film.</p>
+            <p>Real gameplay with an excited commentator.</p>
           </li>
         </ul>
         <p class="fine">
-          We made the videos, not the products: every product, name and logo belongs to its owner. The videos marked
-          unofficial were not commissioned or endorsed by the owner.
+          We made the videos, not the products. Every product, name and logo belongs to its owner. Nobody asked us for the
+          ones marked unofficial, and their owners haven't endorsed them.
         </p>
       </section>
 
       <section id="how">
-        <h2>You direct. <span>Your GPU does the work.</span></h2>
+        <h2>You're the director. <span>Your PC does the work.</span></h2>
         <ol class="steps">
           <li>
-            <h3>Tell it what to make</h3>
-            <p>A product page or plain facts, a look, and your idea. This is the brief behind the SpaceFS video.</p>
+            <h3>Tell it what you want</h3>
+            <p>Share your product page or a few facts, then describe the video in your head. We asked for SpaceFS like this:</p>
             <dl class="sheet">
               <div><dt>Product</dt><dd>spacefs.com</dd></div>
-              <div><dt>Look</dt><dd>metaphor</dd></div>
+              <div><dt>Style</dt><dd>metaphor</dd></div>
               <div><dt>Idea</dt><dd>"Calm, premium, light look, under 35 seconds. No repeated visuals."</dd></div>
             </dl>
           </li>
           <li class="big">
-            <h3>Approve the storyboard</h3>
+            <h3>Approve it before it starts</h3>
             <p>
-              A local model writes it, and you see a still of every scene. Edit until it's right. A number that isn't
-              in your facts blocks the edit.
+              It writes the story and shows you a picture of every scene. Change anything you like. If a line has a number
+              that isn't in your product facts, it stops you.
             </p>
             <figure class="board" id="board">
               <ul aria-label="Six scenes from the SpaceFS video">
@@ -179,12 +193,12 @@
                 <li><img style="--i: 4" src="media/board-5.jpg" alt="" width="480" height="270" loading="lazy" /></li>
                 <li><img style="--i: 5" src="media/board-6.jpg" alt="" width="480" height="270" loading="lazy" /></li>
               </ul>
-              <figcaption>Nothing goes further without you <span class="ok">Approved</span></figcaption>
+              <figcaption>No video gets made until you say yes <span class="ok">Approved</span></figcaption>
             </figure>
           </li>
           <li class="big">
-            <h3>Your GPU makes the video</h3>
-            <p>Voice, 3D objects, motion, sound effects and the mix. These are the real tracks of the SpaceFS video.</p>
+            <h3>Your PC makes the video</h3>
+            <p>It records the voice, creates the 3D objects, animates the scenes and mixes the sound. Here are the real SpaceFS tracks.</p>
             <div class="timeline">
               <ul>
                 <li>Video <img src="media/strip.jpg" alt="" width="1920" height="90" loading="lazy" /></li>
@@ -197,20 +211,20 @@
           </li>
           <li>
             <h3>It checks its own work</h3>
-            <p>Every build ends with 21 measured checks. From the SpaceFS report:</p>
+            <p>Every video goes through 21 checks, so you know what to fix before you post it. SpaceFS got:</p>
             <dl class="sheet report">
               <div><dt>Loudness</dt><dd>-14.1 LUFS</dd></div>
-              <div><dt>First motion</dt><dd>0.2 s</dd></div>
+              <div><dt>Starts moving after</dt><dd>0.2 s</dd></div>
               <div><dt>Script words heard</dt><dd>100%</dd></div>
               <div><dt>Black frames</dt><dd>None</dd></div>
             </dl>
           </li>
           <li class="agent">
             <div>
-              <h3>Your coding agent can run it. It can't approve it.</h3>
+              <h3>Let your AI agent help. You keep the final say.</h3>
               <p>
-                These are all the tools an agent gets over MCP. Approving isn't one of them, and a storyboard that
-                changes after approval has to be approved again.
+                A coding agent like Claude Code can edit scenes, start the video and read the results. It can't approve one:
+                these are all the tools it gets, and that isn't on the list.
               </p>
             </div>
             <ul class="tools">
@@ -232,37 +246,39 @@
       </section>
 
       <section id="try">
-        <h2>Make a short one now. <span>No install, no sign-up.</span></h2>
+        <h2>Try it right here. <span>No install, no sign-up.</span></h2>
         <p class="lead">
-          Change the words and pick the objects. If you write a number that isn't in your facts, you can't approve.
-          The full studio has the same rule.
+          Change the words, pick the objects and press approve. One rule: every number you use has to be in your facts.
+          It keeps your video honest, and the full version works the same way.
         </p>
         <div id="studio">
           <p>Loading the mini-studio. It needs JavaScript.</p>
         </div>
         <p class="fine">
-          It runs in your browser, and nothing you type is sent anywhere. There is no voice here: on your GPU, the full
-          studio also writes the storyboard, speaks it, generates the objects and exports an MP4.
+          This runs in your browser, and nothing you type is sent anywhere. It's a small taste, without a voice. The full
+          version also writes the story, speaks it, creates its own objects and gives you an MP4.
         </p>
       </section>
 
       <section id="install">
         <div class="split">
           <div>
-            <h2>Run it on your PC. <span>Free and open source.</span></h2>
+            <h2>Get the full version. <span>It's free.</span></h2>
             <p class="lead">
-              The doctor command lists what's missing and how to fix it.
-              <a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Full setup guide</a>
+              Paste these lines into your terminal. The second step checks your PC and tells you what's missing.
+              <a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Read the full setup guide</a>
             </p>
           </div>
           <div class="code">
-            <pre tabindex="0" aria-label="Install commands"><code>git clone https://github.com/Reh1t/reel-pipeline.git
+            <pre tabindex="0" aria-label="Install commands"><code># 1. download it
+git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
 npm install
 
-# lists what's missing and how to fix it
+# 2. check your PC
 node scripts/studio.mjs doctor
 
+# 3. start your first video
 node scripts/studio.mjs start \
   --product https://your-product.com \
   --reference a-video-you-like.mp4 \
@@ -273,58 +289,60 @@ node scripts/studio.mjs start \
         </div>
         <dl class="needs">
           <div>
-            <dt>Tested on</dt>
+            <dt>Works on</dt>
             <dd>
-              Windows 11, RTX 3070 Ti laptop GPU (8 GB). Nobody has run the full studio on Linux or macOS yet.
-              <a href="https://github.com/Reh1t/reel-pipeline/issues/18">Reports are welcome.</a>
+              Windows 11 with an NVIDIA card. We tested it on a laptop RTX 3070 Ti with 8 GB. Nobody has tried the full
+              version on Mac or Linux yet.
+              <a href="https://github.com/Reh1t/reel-pipeline/issues/18">Tell us if you do.</a>
             </dd>
           </div>
           <div>
-            <dt>You need</dt>
-            <dd>Node.js 22.18+, Python 3.11, uv, ffmpeg and Ollama. ComfyUI adds the generated 3D objects.</dd>
+            <dt>Install these first</dt>
+            <dd>Node.js 22.18+, Python 3.11, uv, ffmpeg and Ollama. Add ComfyUI if you want it to create 3D objects. All free.</dd>
           </div>
           <div>
-            <dt>Disk space</dt>
-            <dd>Plan for well over 10 GB of models.</dd>
+            <dt>Free disk space</dt>
+            <dd>Well over 10 GB, because the AI models live on your PC.</dd>
           </div>
         </dl>
       </section>
 
       <section class="split" id="faq">
-        <h2>Questions</h2>
+        <h2>Good questions. <span>Straight answers.</span></h2>
         <div>
-        <details>
-          <summary>What does a video cost?</summary>
-          <p>Nothing beyond your hardware and electricity. There are no API keys or subscriptions.</p>
-        </details>
-        <details>
-          <summary>Does my product data leave my computer?</summary>
-          <p>
-            The studio sends no product data, script, voice or image to an AI service. It uses the network to read the
-            pages you point it at and to download models, packages and reference links. If you drive it with a coding
-            agent, that agent has its own privacy terms.
-          </p>
-        </details>
-        <details>
-          <summary>What is a directed film?</summary>
-          <p>
-            A film a coding agent builds as code with the repo's motion kit, for more control than the studio's scenes
-            give. The voice, render, mix and checks still run locally.
-          </p>
-        </details>
-        <details>
-          <summary>Can I use the videos commercially?</summary>
-          <p>
-            The code is MIT, but the models and Remotion keep their own licences. Remotion is free for individuals and
-            companies of up to 3 people. Check the
-            <a href="https://github.com/Reh1t/reel-pipeline#faq">licence table</a> first.
-          </p>
-        </details>
+          <details open>
+            <summary>Is it really free?</summary>
+            <p>Yes, it is. Every video costs $0, with no subscription and no API keys. All you pay for is your own PC and the electricity it uses.</p>
+          </details>
+          <details>
+            <summary>Can I make a video if I have never edited one?</summary>
+            <p>Yes, you can. You describe the video, look at the scenes and press approve, so there's no editing software to learn. Setting it up does mean pasting a few commands into a terminal.</p>
+          </details>
+          <details>
+            <summary>Can I change things before it makes the video?</summary>
+            <p>Yes, you can change any line. You see a picture of every scene first, and nothing renders until you're happy and approve it. If you edit something after that, it asks you to approve again.</p>
+          </details>
+          <details>
+            <summary>Does my product info stay private?</summary>
+            <p>Yes, it does. The script, voice and images are made on your PC and never go to an AI service. It only goes online to read the links you give it and to download the tools it needs. If you use a coding agent with it, that agent has its own privacy terms.</p>
+          </details>
+          <details>
+            <summary>Can I use the videos for my business?</summary>
+            <p>Yes, most people can. The code is free for any use. Remotion, the part that renders the video, is free for individuals and companies of up to 3 people, and bigger companies need a paid licence. The AI models have their own terms too, so check <a href="https://github.com/Reh1t/reel-pipeline#faq">the licence list</a> before you publish.</p>
+          </details>
+          <details>
+            <summary>Can it make vertical videos for Reels and TikTok?</summary>
+            <p>Yes, it can, but they take more work today. The guided studio makes widescreen videos. The vertical ones on this page were animated with a coding agent, using the same tool.</p>
+          </details>
+          <details>
+            <summary>Will it run on a Mac or Linux?</summary>
+            <p>Maybe, but nobody has tested it yet. It's been tested on Windows 11 with an NVIDIA card with 8 GB of memory. If you try it somewhere else, <a href="https://github.com/Reh1t/reel-pipeline/issues/18">tell us how it goes</a>.</p>
+          </details>
         </div>
       </section>
 
       <section>
-        <h2>Your next launch video is a storyboard away. <span>Star it so you can find it again.</span></h2>
+        <h2>Your next launch video can cost $0. <span>Star it now so you can find it later.</span></h2>
         <p class="actions"><a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a></p>
       </section>
     </main>
@@ -350,6 +368,22 @@ node scripts/studio.mjs start \
     </dialog>
     <script>
       const $ = (id) => document.getElementById(id);
+
+      const root = document.documentElement;
+      const paint = () => {
+        const dark = root.dataset.theme === "dark";
+        $("theme").ariaPressed = dark;
+        document.querySelector('meta[name="theme-color"]').content = dark ? "#0c0c0d" : "#ffffff";
+      };
+      paint();
+      $("theme").hidden = false;
+      $("theme").onclick = () => {
+        root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+        paint();
+        try {
+          localStorage.theme = root.dataset.theme;
+        } catch {} // private windows can block storage; the switch still works
+      };
 
       // The loops play only while they are on screen, and not for people who ask for less motion or less data.
       // The strip needs its clips twice to slide without a gap.

@@ -26,7 +26,7 @@
   margin-top: auto;
   padding: 0.4rem 1.1rem;
   border-radius: 16px;
-  background: var(--paper);
+  background: var(--card);
   box-shadow: 0 1px 2px rgb(12 12 13 / 0.05), 0 12px 28px -18px rgb(12 12 13 / 0.22);
   font-size: 0.875rem;
 }
@@ -52,7 +52,7 @@
   margin-top: auto;
   padding: 0.75rem;
   border-radius: 16px;
-  background: var(--paper);
+  background: var(--card);
   box-shadow: 0 1px 2px rgb(12 12 13 / 0.05), 0 12px 28px -18px rgb(12 12 13 / 0.22);
 }
 .board ul {
@@ -112,7 +112,7 @@
 .head {
   position: absolute;
   inset: 0.5rem 0.75rem 0.5rem 4.5rem;
-  border-left: 2px solid var(--paper);
+  border-left: 2px solid #fff;
 }
 .steps > .agent {
   grid-column: 1 / -1;
@@ -121,7 +121,7 @@
   gap: 2rem;
   align-items: center;
   background: var(--night);
-  color: var(--paper);
+  color: #fff;
 }
 .agent p {
   margin-bottom: 0;
@@ -201,7 +201,7 @@
   padding: 0.6rem 0.75rem;
   border: 1px solid #8c8c95;
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 1rem;
@@ -225,14 +225,15 @@
   font-size: 0.9375rem;
 }
 .gatekeeper .btn {
-  background: var(--ok);
+  background: #007746;
+  color: #fff;
 }
 .gatekeeper .btn:hover {
   background: #00613a;
 }
 .gatekeeper .btn:disabled {
-  background: #dedee2;
-  color: #55555d;
+  background: var(--off);
+  color: var(--soft);
   cursor: not-allowed;
 }
 
@@ -255,6 +256,7 @@
   height: 2.1rem;
   padding-inline: 0.9rem;
   background: #2b2b30;
+  color: #fff;
   font-size: 0.8125rem;
 }
 pre {
