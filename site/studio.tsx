@@ -36,8 +36,9 @@ const Studio: React.FC = () => {
     field: "object1" | "object2" | "sky",
     label: string,
     options: Record<string, string>,
+    className?: string,
   ) => (
-    <label>
+    <label className={className}>
       {label}
       <select value={story[field]} onChange={(e) => set(field)(e.target.value)}>
         {Object.entries(options).map(([id, name]) => (
@@ -67,27 +68,7 @@ const Studio: React.FC = () => {
 
   return (
     <div className="studio">
-      <form onSubmit={(e) => e.preventDefault()}>
-        {text("name")}
-        {text("cta")}
-        {text("hook")}
-        {choice("sky", "Opening sky", SKIES)}
-        {text("line1")}
-        {choice("object1", "First object", OBJECTS)}
-        {text("line2")}
-        {choice("object2", "Second object", OBJECTS)}
-        {text("tagline", "full")}
-        <label className="full">
-          Your facts
-          <textarea
-            rows={4}
-            maxLength={1000}
-            value={story.facts}
-            onChange={(e) => set("facts")(e.target.value)}
-          />
-        </label>
-      </form>
-      <div>
+      <div className="preview">
         {approved ? (
           <Player {...video} controls autoPlay />
         ) : (
@@ -118,7 +99,27 @@ const Studio: React.FC = () => {
               : blockers.join(" ") || "Every number is in your facts."}
           </p>
         </div>
+        <label>
+          Your facts
+          <textarea
+            rows={4}
+            maxLength={1000}
+            value={story.facts}
+            onChange={(e) => set("facts")(e.target.value)}
+          />
+        </label>
       </div>
+      <form onSubmit={(e) => e.preventDefault()}>
+        {text("name")}
+        {text("cta")}
+        {text("hook", "full")}
+        {text("line1", "full")}
+        {text("line2", "full")}
+        {choice("object1", "First object", OBJECTS)}
+        {choice("object2", "Second object", OBJECTS)}
+        {choice("sky", "Opening sky", SKIES, "full")}
+        {text("tagline", "full")}
+      </form>
     </div>
   );
 };
