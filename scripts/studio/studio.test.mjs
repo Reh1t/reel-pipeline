@@ -2577,6 +2577,18 @@ test("a written-out number needs a source, the same as digits", () => {
   assert.deepEqual(missing("A million people.", "1 user"), ["million"]);
   assert.deepEqual(missing("Twice as fast.", "2x faster"), []);
 
+  // Decimals, years and "24/7" are spoken in parts.
+  assert.deepEqual(missing("One point five seconds.", "1.5 seconds"), []);
+  assert.deepEqual(missing("Three point one four.", "3.14"), []);
+  assert.deepEqual(missing("One point five seconds.", "2 seconds"), [
+    "One point five",
+  ]);
+  assert.deepEqual(missing("Since twenty twenty-six.", "Since 2026"), []);
+  assert.deepEqual(missing("Since nineteen ninety.", "Since 2026"), [
+    "nineteen ninety",
+  ]);
+  assert.deepEqual(missing("Open twenty-four seven.", "24/7 support"), []);
+
   // Everyday words and cricket's "six" are not claims.
   for (const say of [
     "All in one place.",
