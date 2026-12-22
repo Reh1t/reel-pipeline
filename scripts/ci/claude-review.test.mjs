@@ -73,6 +73,26 @@ test("a skipped file, or a quote that isn't a changed line, fails and is named",
     );
 });
 
+test("a file name git has to quote still needs proof", () => {
+  const patch = String.raw`diff --git "a/we\"ird.md" "b/we\"ird.md"
+--- "a/we\"ird.md"
++++ "b/we\"ird.md"
+@@ -1 +1 @@
+-The old sentence.
++The new sentence.
+`;
+  const read = { path: 'we"ird.md', quote: "The new sentence.", checked: "x" };
+  assert.equal(run({ files: [], findings: [] }, patch).ok, false);
+  assert.equal(run({ files: [read], findings: [] }, patch).ok, true);
+});
+
+test("a path may be written from the checkout folder", () => {
+  for (const prefix of ["./", "/home/runner/work/repo/"]) {
+    const moved = files.map((f) => ({ ...f, path: prefix + f.path }));
+    assert.equal(run({ files: moved, findings: [] }).ok, true, prefix);
+  }
+});
+
 test("a bug turns the check red; a minor finding is only reported", () => {
   const finding = {
     path: "src/a.ts",

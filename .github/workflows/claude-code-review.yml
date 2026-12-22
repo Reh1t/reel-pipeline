@@ -25,10 +25,11 @@ jobs:
           fetch-depth: 0
 
       - name: Save the diff to review
+        id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          mapfile -t skips < .github/review-skips.txt
+          mapfile -t skips < <(grep . .github/review-skips.txt)
           git -c core.quotePath=false diff "$BASE"...HEAD -- . "${skips[@]}" > review.patch
 
       - name: Run Claude Code Review
@@ -57,7 +58,7 @@ jobs:
 
             Return every changed file in `files`: its path, `quote` (one added or removed line copied exactly from
             its diff) and `checked` (what you tried, in one sentence). Leave out binary files and pure renames.
-            Return problems in `findings`, or an empty list. Write in plain, short sentences.
+            Return problems in `findings`, or an empty list; `line` is the line in the file itself, not in review.patch. Write in plain, short sentences.
           claude_args: |
             --max-turns 80
             --effort high
@@ -66,7 +67,7 @@ jobs:
             --json-schema '{"type":"object","additionalProperties":false,"required":["files","findings"],"properties":{"files":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","quote","checked"],"properties":{"path":{"type":"string"},"quote":{"type":"string"},"checked":{"type":"string"}}}},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["path","line","severity","problem","fix"],"properties":{"path":{"type":"string"},"line":{"type":"integer"},"severity":{"enum":["bug","minor"]},"problem":{"type":"string"},"fix":{"type":"string"}}}}}}'
 
       - name: Post the review and set the tick
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.diff.outcome == 'success' }}
         env:
           REVIEW: ${{ steps.claude.outputs.structured_output }}
           GH_TOKEN: ${{ github.token }}

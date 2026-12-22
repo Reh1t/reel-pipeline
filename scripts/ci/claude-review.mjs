@@ -18,14 +18,21 @@ export function changedLines(patch) {
   const files = new Map();
   for (const part of patch.split(/^diff --git /m).slice(1)) {
     const [head, ...hunks] = part.split(/^@@.*$/m);
-    const path = (head.match(/^\+\+\+ b\/(.*)$/m) ??
-      head.match(/^--- a\/(.*)$/m))?.[1].trimEnd();
+    const name =
+      head.match(/^\+\+\+ "?b\/(.*)$/m) ?? head.match(/^--- "?a\/(.*)$/m);
+    // Git quotes names with special characters. A name we can't read keeps its raw header, so it counts as unread.
+    const path = name
+      ? name[1]
+          .trimEnd()
+          .replace(/"$/, "")
+          .replace(/\\(["\\])/g, "$1")
+      : head.split("\n")[0];
     const lines = hunks
       .flatMap((h) => h.split("\n"))
       .filter((l) => /^[+-]/.test(l))
       .map((l) => tidy(l.slice(1)))
       .filter(Boolean);
-    if (path && lines.length) files.set(path, lines);
+    if (lines.length) files.set(path, lines);
   }
   return files;
 }
@@ -67,7 +74,9 @@ export function verdict(output, patch) {
   const unread = [...changed.keys()].filter(
     (path) =>
       !review.files.some(
-        (f) => f.path === path && isChangedLine(f.quote, changed.get(path)),
+        (f) =>
+          `/${f.path}`.endsWith(`/${path}`) &&
+          isChangedLine(f.quote, changed.get(path)),
       ),
   );
   const bugs = review.findings.filter((f) => f.severity === "bug");
