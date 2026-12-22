@@ -61,7 +61,7 @@
         <p class="actions">
           <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
           <a class="btn quiet" href="#try">Make one here</a>
-          <span class="fine">No subscription, no API keys. Made for Windows PCs with an NVIDIA card. <a href="#try">On a Mac? Try it here.</a></span>
+          <span class="fine">No subscription, no API keys. Made for Windows PCs with an NVIDIA card. <a href="#try">On Mac or Linux? Try it here.</a></span>
         </p>
         <a class="play" href="media/launch.mp4" aria-label="Play the NollaFrame launch film with sound">
           <video muted loop playsinline preload="metadata" width="1280" height="720" poster="media/launch.jpg" src="media/launch.mp4"></video>
@@ -308,7 +308,7 @@ npm install</code></pre>
             </li>
             <li>
               <h3>Get your storyboard</h3>
-              <p>Use your own link, video and idea. It prints a link to your review page.</p>
+              <p>Use your own link, video and idea. It prints a link to your review page. This look needs ComfyUI for the final video.</p>
               <div class="code">
                 <pre tabindex="0" aria-label="Commands: get your storyboard"><code>node scripts/studio.mjs start --name my-video --product https://your-product.com --reference a-video-you-like.mp4 --idea "Calm, light, 30 seconds." --look metaphor</code></pre>
                 <button class="btn" type="button" hidden>Copy</button>
@@ -489,7 +489,7 @@ node scripts/studio.mjs build my-video</code></pre>
           const copied = navigator.clipboard.writeText(button.previousElementSibling.textContent);
           button.textContent = await copied.then(
             () => "Copied",
-            () => "Blocked, copy by hand",
+            () => "Blocked",
           );
           setTimeout(() => (button.textContent = "Copy"), 2000);
         };
