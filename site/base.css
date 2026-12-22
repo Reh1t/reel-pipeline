@@ -245,6 +245,39 @@ section {
     translate: 0 4px;
   }
 }
+/* Nothing to press here: the clips slide past to show the range. */
+.strip {
+  overflow: hidden;
+  padding-top: clamp(2.5rem, 5vw, 4rem);
+}
+.strip div {
+  display: flex;
+  gap: 1rem;
+  width: max-content;
+}
+.strip video {
+  width: auto;
+  height: clamp(11rem, 21vw, 18rem);
+  border-radius: 16px;
+  outline: 1px solid var(--line);
+  background: var(--mist);
+}
+.strip figcaption {
+  margin: 1rem var(--edge) 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .strip div {
+    animation: slide 70s linear infinite;
+  }
+  .still .strip div {
+    animation-play-state: paused;
+  }
+}
+@keyframes slide {
+  to {
+    transform: translateX(calc(-50% - 0.5rem));
+  }
+}
 .films {
   display: grid;
   grid-template-columns: 1fr 1fr;

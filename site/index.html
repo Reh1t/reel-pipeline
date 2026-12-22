@@ -54,6 +54,22 @@
         </a>
       </section>
 
+      <figure class="strip">
+        <div id="strip" aria-hidden="true">
+          <video muted loop playsinline preload="none" width="854" height="480" poster="media/spacefs-strip.jpg" src="media/spacefs-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="270" height="480" poster="media/glow-launch-strip.jpg" src="media/glow-launch-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="854" height="480" poster="media/batnic-launch-strip.jpg" src="media/batnic-launch-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="854" height="480" poster="media/duolingo-strip.jpg" src="media/duolingo-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="270" height="480" poster="media/glow-doctor-strip.jpg" src="media/glow-doctor-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="854" height="480" poster="media/tally-strip.jpg" src="media/tally-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="270" height="480" poster="media/batnic-read-the-field-strip.jpg" src="media/batnic-read-the-field-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="854" height="480" poster="media/heyclicky-strip.jpg" src="media/heyclicky-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="270" height="480" poster="media/glow-breathe-strip.jpg" src="media/glow-breathe-strip.mp4"></video>
+          <video muted loop playsinline preload="none" width="854" height="480" poster="media/supermemory-strip.jpg" src="media/supermemory-strip.mp4"></video>
+        </div>
+        <figcaption class="fine">Example videos. Products, names and logos belong to their owners.</figcaption>
+      </figure>
+
       <section id="work">
         <h2>Made with reel-pipeline. <span>Press one to hear it.</span></h2>
         <ul class="films">
@@ -336,9 +352,12 @@ node scripts/studio.mjs start \
       const $ = (id) => document.getElementById(id);
 
       // The loops play only while they are on screen, and not for people who ask for less motion or less data.
-      const loops = document.querySelectorAll(".play video");
+      // The strip needs its clips twice to slide without a gap.
+      for (const clip of [...$("strip").children]) $("strip").append(clip.cloneNode());
+      const loops = document.querySelectorAll(".play video, .strip video");
       const visible = new Set();
-      let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)");
+      let moving = !calm.matches && !navigator.connection?.saveData;
       const sync = () => {
         for (const v of loops) {
           if (moving && visible.has(v) && !$("player").open) v.play().catch(() => {});
@@ -352,6 +371,10 @@ node scripts/studio.mjs start \
         sync();
       });
       loops.forEach((v) => watch.observe(v));
+      calm.onchange = () => {
+        moving = !calm.matches;
+        sync();
+      };
       $("motion").hidden = false;
       $("motion").onclick = () => {
         moving = !moving;
@@ -390,8 +413,11 @@ node scripts/studio.mjs start \
 
       $("copy").hidden = !navigator.clipboard;
       $("copy").onclick = async () => {
-        await navigator.clipboard.writeText(document.querySelector("pre").textContent);
-        $("copy").textContent = "Copied";
+        const copied = navigator.clipboard.writeText(document.querySelector("pre").textContent);
+        $("copy").textContent = await copied.then(
+          () => "Copied",
+          () => "Blocked, copy by hand",
+        );
         setTimeout(() => ($("copy").textContent = "Copy"), 2000);
       };
 
