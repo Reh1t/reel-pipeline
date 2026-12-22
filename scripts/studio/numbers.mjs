@@ -65,7 +65,10 @@ const SPELLED = new RegExp(
 );
 const RANK = "(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth)"; // "second" can be time, so it counts
 const HYPHEN_NAME = new RegExp(`^-(?:way|factor|${RANK})\\b(?!-)`, "i");
-const SPACED_RANK = new RegExp(`^\\s${RANK}\\b(?![\\s-](?:time|party))`, "i");
+const SPACED_RANK = new RegExp(
+  `^\\s${RANK}(?=\\s+(?:of|century)\\b|\\s*(?:[.,;:!?]|$))`,
+  "i",
+);
 /** Is this number only part of a name or a rank ("two-way", "twenty-first", "the twenty first of May")? */
 const isName = (number, after) =>
   HYPHEN_NAME.test(after) || (/ty$/i.test(number) && SPACED_RANK.test(after));
