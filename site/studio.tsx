@@ -24,7 +24,14 @@ const Studio: React.FC = () => {
 
   const text = (field: keyof typeof TEXT_FIELDS, className?: string) => (
     <label className={className}>
-      {TEXT_FIELDS[field].label}
+      <span>
+        {TEXT_FIELDS[field].label}
+        {story[field].length >= TEXT_FIELDS[field].max * 0.8 && (
+          <i>
+            {story[field].length} of {TEXT_FIELDS[field].max} characters
+          </i>
+        )}
+      </span>
       <input
         value={story[field]}
         maxLength={TEXT_FIELDS[field].max}

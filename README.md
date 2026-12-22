@@ -13,20 +13,20 @@
     .github/media/demo.gif  (inline preview, keep it under ~10 MB)
     .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
   Never use footage or frames from a reference video, and never show a brand without its owner's permission.
-  The web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
+  This film and the web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
 -->
 <p align="center">
   <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>
 </p>
 
 <p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
-script, voice, animation, mix and QA. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
-The clips inside it are other films this repo made, shown with their owners' permission.</p>
+script, voice, mix and QA, with the animation built by a coding agent. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
+The clips inside it are other films this repo made. The HeyClicky one is an unofficial example, not affiliated with HeyClicky.</p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-333333.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-555555.svg)](https://www.remotion.dev/)
 [![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-111111.svg)](#faq)
-[![Status: v0.1 MVP](https://img.shields.io/badge/Status-v0.1_MVP-777777.svg)](./CHANGELOG.md)
+[![Status: v0.2 MVP](https://img.shields.io/badge/Status-v0.2_MVP-777777.svg)](./CHANGELOG.md)
 
 **Who it's for:** founders, indie hackers and developers who need a launch or feature video, have a
 reasonably recent NVIDIA GPU, and would rather approve a storyboard than learn After Effects or pay per
@@ -148,7 +148,7 @@ node scripts/studio.mjs start \
 ```
 
 `start` creates the project, researches, drafts the storyboard, renders the stills and starts the studio API,
-which serves the review page at `http://127.0.0.1:4318/review/<slug>/` (open it in your browser). Approve there, then:
+which serves the review page at `http://127.0.0.1:4318/review/<slug>/` (open it in your browser). Approve there, press Ctrl+C in the terminal, then:
 
 ```bash
 node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic, no model)

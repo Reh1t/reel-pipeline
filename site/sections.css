@@ -196,6 +196,10 @@
   color: var(--soft);
   font-size: 0.8125rem;
 }
+.studio label i {
+  float: right;
+  font-style: normal;
+}
 .studio :is(input, select, textarea) {
   width: 100%;
   padding: 0.6rem 0.75rem;
