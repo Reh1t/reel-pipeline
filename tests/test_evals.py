@@ -12,7 +12,11 @@ from studio_api.service import Service
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
 TALLY = Case(
-    slug="tally-demo", product="Free for up to 50 receipts a month.", idea="(fixture)", scenes=(8, 12), max_seconds=60
+    slug="tally-demo",
+    product="Free for up to 50 receipts a month.",
+    idea="(fixture)",
+    scenes=(8, 12),
+    max_seconds=60,
 )
 
 # A draft worker that "writes" the fixture storyboard and one LLM span, as scripts/studio.mjs draft does.
