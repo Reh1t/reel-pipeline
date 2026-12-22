@@ -56,7 +56,8 @@ def create_server(service: Service) -> FastMCP:
 
     @mcp.tool
     def list_projects() -> list[ProjectSummary]:
-        """Every project with a storyboard, and its state (drafting, in_review, approved, building, ...)."""
+        """Every project, its state (drafting, in_review, approved, building, ...) and its kind. A "sheet" (an
+        image storyboard) only supports request_approval: it has no scenes to get and nothing to build."""
         return call(service.list_projects)
 
     @mcp.tool
