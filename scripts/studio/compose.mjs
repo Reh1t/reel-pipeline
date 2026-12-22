@@ -828,6 +828,43 @@ export function textSlot({ textAt, text_at, numbers_at }, focus) {
   );
 }
 
+/** The recording's width / height (ffprobe); undefined when it can't be read. */
+// shortcut: ignores a rotation flag; screen recorders don't write one, a filmed clip might.
+function clipAspect(file) {
+  const r = spawnSync(
+    "ffprobe",
+    // prettier-ignore
+    ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", file],
+    { encoding: "utf8" },
+  );
+  const [w, h] = (r.stdout || "").trim().split("x").map(Number);
+  return w > 0 && h > 0 ? w / h : undefined;
+}
+
+/**
+ * A 9:16 full-screen recording covers the frame, centred, and its overflow is cropped (PhoneScreenScene
+ * FullScreen): its text boxes, as fractions of the recording, become fractions of the frame.
+ */
+export function coverBoxes(item, aspect) {
+  if (!aspect) return item;
+  const k = 9 / 16 / aspect;
+  const [kx, ky] = k > 1 ? [1, k] : [1 / k, 1];
+  const cut = (v, scale) => Math.min(1, Math.max(0, 0.5 + (v - 0.5) * scale));
+  const onFrame = (list) =>
+    list
+      ?.map(({ text, box: [x, y, w, h] }) => {
+        const [left, top] = [cut(x, kx), cut(y, ky)];
+        const box = [left, top, cut(x + w, kx) - left, cut(y + h, ky) - top];
+        return { text, box };
+      })
+      .filter(({ box: [, , w, h] }) => w > 0 && h > 0);
+  return {
+    ...item,
+    text_at: onFrame(item.text_at),
+    numbers_at: onFrame(item.numbers_at),
+  };
+}
+
 /** A callout on the on-screen number the line says ("175" or a score's runs, "169" of "169/5"). */
 export function calloutFor(say, item) {
   // shortcut: "one" is skipped as a word (mostly a pronoun); a spoken "one run" won't match a 1.
@@ -911,12 +948,14 @@ export function assemble(project, sb, brandName, examples) {
     const lands = landsOf(sbScene, story);
     if (lands && item) scene.lands = lands;
     if (sbScene.part === "call") scene.slam = true;
-    const callout = item && calloutFor(sbScene.say, item);
-    if (callout) scene.callout = callout;
     Object.assign(scene, footageSound(project));
+    const covers = item && scene.fullScreen && script.aspect === "9:16";
+    const seen = covers ? coverBoxes(item, clipAspect(item.abs)) : item;
+    const callout = seen && calloutFor(sbScene.say, seen);
+    if (callout) scene.callout = callout;
     // Full screen, the headline sits over the footage: keep it off the footage's own text.
     const at =
-      item && scene.fullScreen ? textSlot(item, scene.focus) : undefined;
+      seen && scene.fullScreen ? textSlot(seen, scene.focus) : undefined;
     if (at !== undefined) scene.textAt = at;
   });
   endOverEvidence(script.scenes, story);
