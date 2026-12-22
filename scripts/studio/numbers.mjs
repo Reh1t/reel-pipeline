@@ -63,9 +63,12 @@ const SPELLED = new RegExp(
     `|\\btwice(?=\\s+(?:as|the)\\b)`,
   "gi",
 );
-/** What follows a number that is only part of a name or a rank ("two-way", "twenty-first"). "-second" can be time, so it counts. */
-const NOT_A_COUNT =
-  /^(?:-(?:way|factor)\b|[\s-](?:first|third|fourth|fifth|sixth|seventh|eighth|ninth)\b(?!-))/i;
+const RANK = "(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth)"; // "second" can be time, so it counts
+const HYPHEN_NAME = new RegExp(`^-(?:way|factor|${RANK})\\b(?!-)`, "i");
+const SPACED_RANK = new RegExp(`^\\s${RANK}\\b(?![\\s-](?:time|party))`, "i");
+/** Is this number only part of a name or a rank ("two-way", "twenty-first", "the twenty first of May")? */
+const isName = (number, after) =>
+  HYPHEN_NAME.test(after) || (/ty$/i.test(number) && SPACED_RANK.test(after));
 /** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
 const NOT_A_UNIT =
   /^(a|an|and|as|at|but|by|factor|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|way|we|when|which|with|you)$/i;
@@ -169,7 +172,7 @@ export const findNumbers = (s) =>
     })),
     ...spelledNumbers(s),
   ]
-    .filter((n) => !NOT_A_COUNT.test(String(s).slice(n.index + n.text.length)))
+    .filter((n) => !isName(n.text, String(s).slice(n.index + n.text.length)))
     .sort((a, b) => a.index - b.index)
     .map(({ index: _, ...n }) => n);
 

@@ -2641,6 +2641,10 @@ test("a written-out number needs a source, the same as digits", () => {
   assert.deepEqual(missing("Five who tried it."), ["Five"]);
   assert.deepEqual(missing("Now 40 way faster."), ["40"]);
   assert.deepEqual(missing("Fifty first-time users."), ["Fifty"]);
+  assert.deepEqual(missing("Fifty first time users."), ["Fifty"]);
+  assert.deepEqual(missing("50 first time users."), ["50"]);
+  assert.deepEqual(missing("300 third party tools."), ["300"]);
+  assert.deepEqual(missing("Ten third party apps."), ["Ten"]);
   assert.deepEqual(missing("A sixty-forty split."), ["sixty-forty"]);
   assert.deepEqual(missing("Since twenty twenty."), ["twenty twenty"]);
   assert.deepEqual(missing("A twenty-second clip."), ["twenty"]);
