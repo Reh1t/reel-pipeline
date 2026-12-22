@@ -36,4 +36,8 @@ export default [
       ],
     },
   },
+  {
+    files: ["site/**"],
+    rules: { "@remotion/non-pure-animation": "off" }, // the web page: ordinary React, not a render
+  },
 ];

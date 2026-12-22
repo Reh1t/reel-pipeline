@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "dist", "site");
@@ -26,6 +27,18 @@ for (const f of ["index.html", "style.css"])
 copy(path.join(ROOT, "public", "fonts"), "fonts");
 copy(path.join(ROOT, "brand"), "brand");
 copy(path.resolve(media), "media");
+for (const kind of ["objects", "backgrounds", "sfx", "music"])
+  copy(path.join(ROOT, "public", "library", kind), `library/${kind}`);
+
+await build({
+  entryPoints: [path.join(ROOT, "site", "studio.tsx")],
+  outfile: path.join(OUT, "studio.js"),
+  bundle: true,
+  minify: true,
+  format: "esm",
+  jsx: "automatic",
+  define: { "process.env.NODE_ENV": '"production"' },
+});
 
 const page =
   fs.readFileSync(path.join(OUT, "index.html"), "utf8") +

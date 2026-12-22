@@ -28,6 +28,7 @@
     <header class="bar wrap">
       <a class="logo" href="#main"><img src="brand/nollaframe-lockup-light.svg" alt="NollaFrame" width="168" height="40" /></a>
       <nav aria-label="Main">
+        <a href="#try">Try it</a>
         <a href="#examples">Examples</a>
         <a href="#how">How it works</a>
         <a href="#install">Install</a>
@@ -45,7 +46,7 @@
           </p>
           <p class="actions">
             <a class="btn" href="https://github.com/Reh1t/reel-pipeline">Star on GitHub</a>
-            <a class="btn quiet" href="#install">Install it</a>
+            <a class="btn quiet" href="#try">Try it here</a>
           </p>
           <p class="fine">Open source (MIT). $0 per video. The studio calls no cloud models.</p>
         </div>
@@ -59,6 +60,21 @@
             NollaFrame's own launch film. It starts muted: turn the sound on for the voice and music.
           </figcaption>
         </figure>
+      </section>
+
+      <section class="wrap" id="try">
+        <h2>Make a short one now</h2>
+        <p class="note">
+          Change the words and pick the objects. Approve stays locked until every number you write is in your facts,
+          the same rule the full studio enforces. It runs in your browser, and nothing you type is sent anywhere.
+        </p>
+        <div id="studio">
+          <p>Loading the mini-studio. It needs JavaScript.</p>
+        </div>
+        <p class="note">
+          This plays the repo's real scenes without a voice. On your GPU, the full studio also writes the
+          storyboard, speaks it, generates the objects and exports an MP4.
+        </p>
       </section>
 
       <section class="night" id="examples">
@@ -237,6 +253,20 @@ node scripts/studio.mjs start \
       // Autoplay only for people who haven't asked for less motion; the controls work either way.
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         document.getElementById("film").play().catch(() => {});
+
+      // The mini-studio is about 700 KB, so it loads when its section gets close.
+      window.remotion_staticBase = new URL(".", location.href).pathname.slice(0, -1);
+      const studio = document.getElementById("studio");
+      new IntersectionObserver(
+        ([entry], observer) => {
+          if (!entry.isIntersecting) return;
+          observer.disconnect();
+          import("./studio.js").catch(() => {
+            studio.textContent = "The mini-studio didn't load. Reload the page to try again.";
+          });
+        },
+        { rootMargin: "800px" },
+      ).observe(studio);
     </script>
   </body>
 </html>
