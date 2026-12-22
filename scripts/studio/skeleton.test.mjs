@@ -459,3 +459,23 @@ test("the trailer format: 3D hook and brand, payoff on its peak, features from f
   );
   assert.equal(sk.scenes[2].lands, "on-peak");
 });
+
+import { coverBoxes } from "./compose.mjs";
+
+test("boxes on a recording follow the crop when it covers a 9:16 frame", () => {
+  const at = (box, aspect) =>
+    coverBoxes({ text_at: [{ text: "6", box }] }, aspect).text_at[0].box;
+  const near = (a, b) =>
+    a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, `${a} vs ${b}`));
+  // 720x1418 is taller than 9:16: 1080 wide it is 2127 high, so 103.5 px go at the top and at the bottom.
+  near(at([0.2, 0.1, 0.3, 0.05], 720 / 1418), [0.2, 0.0569, 0.3, 0.0554]);
+  // 3:4 is wider: the sides go.
+  near(at([0.4, 0.1, 0.2, 0.05], 3 / 4), [0.3667, 0.1, 0.2667, 0.05]);
+  near(at([0.4, 0.1, 0.2, 0.05], 9 / 16), [0.4, 0.1, 0.2, 0.05]);
+  // Partly cropped: cut at the edge. Cropped away: gone, so nothing outlines or avoids it.
+  near(at([0.2, 0, 0.3, 0.1], 720 / 1418), [0.2, 0, 0.3, 0.0569]);
+  const gone = { numbers_at: [{ text: "6", box: [0.2, 0, 0.3, 0.04] }] };
+  assert.deepEqual(coverBoxes(gone, 720 / 1418).numbers_at, []);
+  // Size unknown (no ffprobe, an unreadable file): as they were.
+  assert.deepEqual(coverBoxes(gone, undefined), gone);
+});

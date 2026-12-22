@@ -39,7 +39,9 @@ export const Screen: React.FC<{
   readonly startAtSec?: number;
   readonly playbackRate?: number;
   readonly volume?: number;
-}> = ({ src, startAtSec, playbackRate = 1, volume = 0 }) => {
+  /** Fill the box and crop the overflow; default: the whole recording fits inside it. */
+  readonly cover?: boolean;
+}> = ({ src, startAtSec, playbackRate = 1, volume = 0, cover = false }) => {
   const { fps } = useVideoConfig();
   const ducked = useDuckedVolume(volume);
   const url = /^https?:\/\//i.test(src)
@@ -48,10 +50,10 @@ export const Screen: React.FC<{
   const style: React.CSSProperties = {
     width: "100%",
     height: "100%",
-    objectFit: "cover",
     display: "block",
   };
-  if (IMAGE_RE.test(src)) return <Img src={url} style={style} />;
+  if (IMAGE_RE.test(src))
+    return <Img src={url} style={{ ...style, objectFit: "cover" }} />;
   return (
     <Video
       src={url}
@@ -62,6 +64,8 @@ export const Screen: React.FC<{
       trimBefore={
         startAtSec && startAtSec > 0 ? Math.round(startAtSec * fps) : undefined
       }
+      // The prop, not the style: @remotion/media ignores objectFit in `style`.
+      objectFit={cover ? "cover" : "contain"}
       style={style}
     />
   );
@@ -71,7 +75,8 @@ export const Screen: React.FC<{
  * A thin white outline around the number the line says (scene.callout), from the line's start to the scene's
  * end; it fades in over 6 frames (no flash, no blur). Sits in the recording's own box, so it zooms with it.
  */
-// shortcut: assumes the recording fills its box uncropped (objectFit cover); off if its aspect differs much.
+// 9:16 full screen: the box already follows the crop (coverBoxes in scripts/studio/compose.mjs).
+// shortcut: elsewhere it assumes the recording has its box's shape; off if its aspect differs much.
 const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
   scene,
 }) => {
@@ -155,6 +160,7 @@ const FullScreen: React.FC<{
       startAtSec={scene.startAtSec}
       playbackRate={scene.playbackRate}
       volume={scene.volume}
+      cover={vertical}
     />
   );
   return (
