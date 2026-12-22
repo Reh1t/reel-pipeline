@@ -106,6 +106,12 @@ test("a bug turns the check red; a minor finding is only reported", () => {
   assert.doesNotMatch(bug.comment, /Not reviewed/);
   const minor = run({ files, findings: [{ ...finding, severity: "minor" }] });
   assert.equal(minor.ok, true);
+  const scoped = {
+    ...finding,
+    severity: "minor",
+    problem: "Bump @remotion/player.",
+  };
+  assert.doesNotMatch(run({ files, findings: [scoped] }).comment, /@remotion/);
   assert.match(minor.comment, /Off by one\./);
 });
 

@@ -82,7 +82,10 @@ export function verdict(output, patch) {
   const bugs = review.findings.filter((f) => f.severity === "bug");
   const list = review.findings.map(
     (f) =>
-      `- **${f.severity === "bug" ? "Bug" : "Minor"}** \`${f.path}:${f.line}\` ${tidy(f.problem)} Fix: ${tidy(f.fix)}`,
+      `- **${f.severity === "bug" ? "Bug" : "Minor"}** \`${f.path}:${f.line}\` ${tidy(f.problem)} Fix: ${tidy(f.fix)}`.replace(
+        /@/g,
+        "@\u200b",
+      ), // "@remotion/player" must not notify anyone,
   );
   return {
     ok: !unread.length && !bugs.length,
