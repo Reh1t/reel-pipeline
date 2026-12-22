@@ -2534,3 +2534,21 @@ test("only videos with an object-3d scene render with --gl=angle", () => {
   assert.equal(glFor({ scenes: [{ type: "end-card" }] }), null);
   assert.equal(glFor({ scenes: [{ type: "object-3d" }] }), "angle");
 });
+
+test("full-screen gameplay carries the brand from the start, only with a real logo", async () => {
+  const { markGameplay } = await import("./compose.mjs");
+  const scenes = () => [
+    { type: "phone-screen", fullScreen: true },
+    { type: "phone-screen" },
+    { type: "end-card" },
+  ];
+  const marks = (brand) => {
+    const s = scenes();
+    markGameplay(s, brand);
+    return s.map((x) => x.brandMark);
+  };
+  const logo = "brands/lumic/logo.png";
+  assert.deepEqual(marks({ logo }), [true, undefined, undefined]);
+  assert.deepEqual(marks({ name: "Lumic" }), [undefined, undefined, undefined]);
+  assert.deepEqual(marks(undefined), [undefined, undefined, undefined]);
+});
