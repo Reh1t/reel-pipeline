@@ -57,7 +57,7 @@ jobs:
                user. Leave out style, and problems that were there before.
 
             Return every changed file in `files`: its path, `quote` (one added or removed line copied exactly from
-            its diff) and `checked` (what you tried, in one sentence). Leave out binary files and pure renames.
+            its diff: a whole line of 12 characters or more, or its longest line if all are shorter) and `checked` (what you tried, in one sentence). Leave out binary files and pure renames.
             Return problems in `findings`, or an empty list; `line` is the line in the file itself, not in review.patch. Write in plain, short sentences.
           claude_args: |
             --max-turns 80
