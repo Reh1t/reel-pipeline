@@ -2589,6 +2589,28 @@ test("a written-out number needs a source, the same as digits", () => {
   ]);
   assert.deepEqual(missing("Open twenty-four seven.", "24/7 support"), []);
 
+  // Halves and decimals of a large number.
+  assert.deepEqual(missing("Half a million users.", "500,000 users"), []);
+  assert.deepEqual(missing("A half million users.", "500k users"), []);
+  assert.deepEqual(missing("Half a million users.", "1 million users"), [
+    "Half a million",
+  ]);
+  assert.deepEqual(missing("Two and a half million.", "2.5 million"), []);
+  assert.deepEqual(missing("Two point three million.", "2.3 million"), []);
+  assert.deepEqual(missing("One and a half hours.", "2 hours"), [
+    "One and a half",
+  ]);
+  assert.deepEqual(missing("One point zero five.", "1.05"), []);
+  assert.deepEqual(missing("One point zero five.", "1.5"), [
+    "One point zero five",
+  ]);
+
+  // The line may use digits where the research uses words.
+  assert.deepEqual(missing("50 receipts.", "fifty receipts free"), []);
+  assert.deepEqual(missing("20,000 teams.", "twenty thousand teams"), []);
+  assert.deepEqual(missing("25 thousand.", "twenty-five thousand"), []);
+  assert.deepEqual(missing("60 receipts.", "fifty receipts free"), ["60"]);
+
   // Everyday words and cricket's "six" are not claims.
   for (const say of [
     "All in one place.",
@@ -2597,6 +2619,15 @@ test("a written-out number needs a source, the same as digits", () => {
     "A six over cover.",
     "The two of you.",
     "Zero in on it.",
+    "A two-way sync.",
+    "Two-factor login.",
+    "The twenty-first release.",
+    "Split it fifty-fifty.",
+    "The two that matter.",
+    "Pick two, then go.",
   ])
     assert.deepEqual(missing(say), [], say);
+  // Close to those, but still claims.
+  assert.deepEqual(missing("A two-minute setup."), ["two"]);
+  assert.deepEqual(missing("A ten-fold gain."), ["ten"]);
 });
