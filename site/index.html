@@ -356,7 +356,8 @@ node scripts/studio.mjs start \
       for (const clip of [...$("strip").children]) $("strip").append(clip.cloneNode());
       const loops = document.querySelectorAll(".play video, .strip video");
       const visible = new Set();
-      let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches && !navigator.connection?.saveData;
+      const calm = matchMedia("(prefers-reduced-motion: reduce)");
+      let moving = !calm.matches && !navigator.connection?.saveData;
       const sync = () => {
         for (const v of loops) {
           if (moving && visible.has(v) && !$("player").open) v.play().catch(() => {});
@@ -370,6 +371,10 @@ node scripts/studio.mjs start \
         sync();
       });
       loops.forEach((v) => watch.observe(v));
+      calm.onchange = () => {
+        moving = !calm.matches;
+        sync();
+      };
       $("motion").hidden = false;
       $("motion").onclick = () => {
         moving = !moving;
@@ -408,8 +413,11 @@ node scripts/studio.mjs start \
 
       $("copy").hidden = !navigator.clipboard;
       $("copy").onclick = async () => {
-        await navigator.clipboard.writeText(document.querySelector("pre").textContent);
-        $("copy").textContent = "Copied";
+        const copied = navigator.clipboard.writeText(document.querySelector("pre").textContent);
+        $("copy").textContent = await copied.then(
+          () => "Copied",
+          () => "Blocked, copy by hand",
+        );
         setTimeout(() => ($("copy").textContent = "Copy"), 2000);
       };
 
