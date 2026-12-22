@@ -73,6 +73,23 @@ test("a skipped file, or a quote that isn't a changed line, fails and is named",
     );
 });
 
+test("a short whole line is proof; a bracket or a short piece is not", () => {
+  const patch = `diff --git a/a.ts b/a.ts
+--- a/a.ts
++++ b/a.ts
+@@ -1 +1,3 @@
+-const aVeryLongOldLine = 1;
++      foo();
++}
+`;
+  const ok = (quote) =>
+    run({ files: [{ path: "a.ts", quote, checked: "x" }], findings: [] }, patch)
+      .ok;
+  assert.equal(ok("+      foo();"), true);
+  assert.equal(ok("}"), false);
+  assert.equal(ok("const a"), false);
+});
+
 test("a file name git has to quote still needs proof", () => {
   const patch = String.raw`diff --git "a/we\"ird.md" "b/we\"ird.md"
 --- "a/we\"ird.md"

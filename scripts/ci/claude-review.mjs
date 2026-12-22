@@ -37,11 +37,13 @@ export function changedLines(patch) {
   return files;
 }
 
-/** Is this quote a changed line, or a recognisable part of one? */
+/** Is this quote a whole changed line, or a long piece of one? A lone bracket proves nothing. */
 function isChangedLine(quote, lines) {
-  const long = Math.min(12, Math.max(...lines.map((l) => l.length)));
+  const short = Math.min(4, Math.max(...lines.map((l) => l.length)));
   return [tidy(quote), tidy(String(quote ?? "").replace(/^[+-]/, ""))].some(
-    (q) => q.length >= long && lines.some((l) => l.includes(q)),
+    (q) =>
+      q.length >= short &&
+      lines.some((l) => l === q || (q.length >= 12 && l.includes(q))),
   );
 }
 
