@@ -95,8 +95,9 @@ const Studio: React.FC = () => {
           </button>
           <p role="status">
             {approved
-              ? "Approved. Any edit voids the approval."
-              : blockers.join(" ") || "Every number is in your facts."}
+              ? "Approved. If you change anything, you approve it again."
+              : blockers.join(" ") ||
+                "Looks good. Every number is in your facts."}
           </p>
         </div>
         <label>
