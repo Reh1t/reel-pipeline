@@ -1,0 +1,5 @@
+:!package-lock.json
+:!*.lock
+:!tests/fixtures/**
+:!studio_api/schema/**
+:!evals/results/**
