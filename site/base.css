@@ -1,0 +1,375 @@
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/Geist-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("fonts/JetBrainsMono-normal-tDbV2o-flEEny0FZhsfKu5WU4xD7OwE.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* Neutral page, colour from the videos. Green has one meaning: approved. */
+:root {
+  --ink: #0c0c0d;
+  --soft: #66666e;
+  --pale: #8c8c95;
+  --line: #e7e7ea;
+  --mist: #f6f6f7;
+  --paper: #ffffff;
+  --night: #0f0f11;
+  --ok: #007746;
+  --ok-tint: #dcf5e8;
+  --edge: max(1.25rem, (100vw - 66rem) / 2);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color: var(--ink);
+  background: var(--paper);
+  font: 400 1rem/1.55 "Geist", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  scroll-behavior: smooth;
+  scroll-padding-top: 2rem;
+}
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure,
+pre {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+img,
+video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.skip {
+  position: absolute;
+  left: -99rem;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 3;
+  background: var(--paper);
+}
+
+/* Three floating pills, so the work shows between them. */
+.bar {
+  position: sticky;
+  top: 1rem;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  margin: 1rem var(--edge) 0;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+.bar > * {
+  pointer-events: auto;
+}
+.logo,
+nav {
+  display: flex;
+  align-items: center;
+  height: 2.75rem;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.88);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 0 0 1px rgb(12 12 13 / 0.06),
+    0 6px 20px -8px rgb(12 12 13 / 0.16);
+}
+.logo {
+  justify-self: start;
+  padding-inline: 0.35rem 0.75rem;
+}
+.logo img {
+  width: 8.4rem;
+}
+nav {
+  padding: 0.25rem;
+}
+nav a {
+  padding: 0.5rem 0.9rem;
+  border-radius: 99px;
+  color: #3e3e46;
+  text-decoration: none;
+}
+nav a:hover {
+  background: #efeff1;
+  color: var(--ink);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  height: 2.75rem;
+  padding-inline: 1.25rem;
+  border: 0;
+  border-radius: 99px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 0.9375rem/1 "Geist", system-ui, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 160ms var(--ease),
+    scale 160ms var(--ease);
+}
+.bar .btn {
+  justify-self: end;
+}
+.btn:hover {
+  background: #34343a;
+}
+.btn:active {
+  scale: 0.97;
+}
+.btn.quiet {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px #d5d5da;
+}
+.btn.quiet:hover {
+  background: var(--mist);
+}
+
+h1,
+h2 {
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.5rem, 5.6vw, 4.25rem);
+  line-height: 1.04;
+}
+h2 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.08;
+}
+h1 span,
+h2 span {
+  display: block;
+  color: var(--pale);
+}
+h3 {
+  font-size: 1.1875rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+section {
+  margin-inline: var(--edge);
+  padding-top: clamp(5.5rem, 11vw, 9rem);
+}
+.lead {
+  max-width: 34rem;
+  margin-top: 1.25rem;
+  color: var(--soft);
+  font-size: 1.125rem;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.75rem;
+}
+.fine {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.actions .fine {
+  margin-left: 0.6rem;
+}
+.hero {
+  padding-top: clamp(4rem, 8vw, 6.5rem);
+}
+
+/* A video you can press: a link to the file, opened in the player when there is JavaScript. */
+.play {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--mist);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.play::after {
+  content: "Play with sound";
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.9rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 99px;
+  background: rgb(12 12 13 / 0.82);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    opacity 160ms var(--ease),
+    translate 160ms var(--ease);
+}
+.hero .play {
+  margin-top: 3.5rem;
+  border-radius: 24px;
+}
+@media (hover: hover) {
+  li .play:not(:hover, :focus-visible)::after {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+.films {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.25rem 1.25rem;
+  margin-top: 2.5rem;
+}
+.films.tall {
+  grid-template-columns: repeat(4, 1fr);
+}
+.films h3 {
+  margin-top: 0.9rem;
+  font-size: 1rem;
+}
+.films p {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.films + .fine {
+  max-width: 44rem;
+  margin-top: 2rem;
+}
+.motion {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px rgb(12 12 13 / 0.1),
+    0 6px 20px -8px rgb(12 12 13 / 0.25);
+  cursor: pointer;
+}
+.motion::before {
+  content: "";
+  width: 0.625rem;
+  height: 0.75rem;
+  border-inline: 3px solid;
+}
+.still .motion::before {
+  width: 0;
+  border-block: 0.4rem solid transparent;
+  border-inline: 0.65rem solid;
+  border-right: 0;
+}
+[hidden] {
+  display: none !important;
+}
+dialog {
+  width: min(94vw, 76rem, 80vh * var(--ratio, 1.78));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: #000;
+  overflow: visible;
+}
+dialog::backdrop {
+  background: rgb(12 12 13 / 0.8);
+  backdrop-filter: blur(12px);
+}
+dialog video {
+  border-radius: 20px;
+}
+dialog .btn {
+  position: absolute;
+  top: -3.5rem;
+  right: 0;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  margin: clamp(5.5rem, 11vw, 9rem) var(--edge) 0;
+  padding-block: 1.5rem 5rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+footer img {
+  width: 8.4rem;
+  margin-left: -0.4rem;
+}
+footer a + a {
+  margin-left: 1.25rem;
+}
+footer .fine {
+  margin-left: auto;
+}
+
+@media (max-width: 52rem) {
+  .bar {
+    grid-template-columns: 1fr auto;
+  }
+  nav {
+    display: none;
+  }
+  .films {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .films.tall {
+    grid-template-columns: 1fr 1fr;
+  }
+  .actions .fine,
+  footer .fine {
+    margin-left: 0;
+  }
+  .hero .play {
+    margin-top: 2.5rem;
+    border-radius: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+  .btn,
+  .play::after {
+    transition: none;
+  }
+}
