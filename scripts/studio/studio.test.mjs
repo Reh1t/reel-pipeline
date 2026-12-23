@@ -2060,7 +2060,7 @@ test("the game look writes from footage only and opens on gameplay with the stak
   );
 });
 
-import { isStorePage } from "../brand/brand-kit.mjs";
+import { isStorePage } from "../brand/store-page.mjs";
 
 test("an app-store listing is the store's page, not the product's brand", () => {
   assert.equal(
@@ -2075,6 +2075,20 @@ test("an app-store listing is the store's page, not the product's brand", () => 
   );
   assert.equal(isStorePage("https://example.com"), false);
   assert.equal(isStorePage(""), false);
+});
+
+test("the brand kit command loads a project instead of deadlocking on its imports", () => {
+  const r = spawnSync(
+    process.execPath,
+    [
+      path.resolve(import.meta.dirname, "..", "brand", "brand-kit.mjs"),
+      "--project",
+      "no-such-project-for-this-test",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.doesNotMatch(r.stderr, /unsettled top-level await/);
+  assert.match(r.stderr, /no-such-project-for-this-test/);
 });
 
 import { projectHero } from "../brand/brand-kit.mjs";

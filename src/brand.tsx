@@ -196,20 +196,25 @@ export const BrandMark: React.FC<{
   }
   if (!brand.logo && brand.name) {
     // A product with a name but no logo file gets its initial, never another product's mark.
+    // The outlined tile makes it read as a mark instead of a stray letter beside the name.
+    const tile = Math.round(h * 1.2);
     return (
       <div
         aria-label={`${brand.name} mark`}
         style={{
-          height: h,
-          minWidth: h,
+          width: tile,
+          height: tile,
+          flexShrink: 0,
+          boxSizing: "border-box",
+          border: `${Math.max(2, Math.round(h * 0.07))}px solid ${color}`,
+          borderRadius: "28%",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           color,
           fontWeight: 800,
-          fontSize: Math.round(h * 1.05),
+          fontSize: Math.round(h * 0.74),
           lineHeight: 1,
-          letterSpacing: "-0.04em",
         }}
       >
         {brand.name.trim().charAt(0).toUpperCase()}

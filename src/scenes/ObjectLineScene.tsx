@@ -247,20 +247,20 @@ export const ObjectLineScene: React.FC<{
                 position: "absolute",
                 inset: "12%",
                 borderRadius: "34%",
-                background:
-                  "radial-gradient(circle at 32% 26%, #FFFFFF 0%, #CFE6F6 38%, #86BDE6 100%)",
-                boxShadow:
-                  "inset -18px -24px 46px rgba(40,100,160,0.28), 0 26px 40px rgba(16,36,58,0.18)",
+                border: "4px dashed currentColor",
                 display: "flex",
-                alignItems: "flex-end",
+                alignItems: "center",
                 justifyContent: "center",
-                paddingBottom: 34,
-                color: "rgba(16,36,58,0.5)",
-                fontSize: 24,
+                textAlign: "center",
+                padding: 40,
+                color: tone.ink,
+                opacity: 0.7,
+                fontSize: 34,
+                lineHeight: 1.3,
                 fontWeight: 600,
               }}
             >
-              object renders after approval
+              3D object goes here. It is made after you approve.
             </div>
           )}
         </div>
