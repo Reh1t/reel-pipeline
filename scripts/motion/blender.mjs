@@ -8,7 +8,7 @@
  * The scene is a Python script on pipeline/blender/kit3d.py (example: pipeline/blender/product_stage.py).
  * Finished frames are kept: run the same command again to carry on after a stop. A folder never mixes two
  * versions of a shot. Try a look first with --scale 25 --samples 16 in its own folder.
- * Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH if it isn't found.
+ * Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH (full path) if it isn't found.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -26,13 +26,13 @@ const TOO_HOT = 99;
 const OTHER_VERSION = 98;
 
 function installedBlenders() {
-  if (process.platform === "darwin")
-    return ["/Applications/Blender.app/Contents/MacOS/Blender"];
   const win = process.platform === "win32";
   const onPath = (process.env.PATH || "")
     .split(path.delimiter)
     .filter(Boolean)
     .map((d) => path.join(d, win ? "blender.exe" : "blender"));
+  if (process.platform === "darwin")
+    return ["/Applications/Blender.app/Contents/MacOS/Blender", ...onPath];
   if (!win) return onPath;
   const root = path.join(
     process.env.ProgramFiles || "C:\\Program Files",
@@ -137,7 +137,7 @@ function main() {
   if (!blender) {
     console.error(
       process.env.BLENDER_PATH
-        ? `BLENDER_PATH points to a missing file: ${process.env.BLENDER_PATH}`
+        ? `BLENDER_PATH must be the full path of Blender's program file; not found: ${process.env.BLENDER_PATH}`
         : "Blender not found. Install it (free, blender.org) or set BLENDER_PATH to its program file.",
     );
     process.exit(2);
