@@ -164,7 +164,10 @@ export async function renderPreviews(
         title: branding.title,
         handle: branding.handle,
       },
-      script: { ...script, scenes: [{ ...scene, seconds, audio: "" }] },
+      script: {
+        ...script,
+        scenes: [{ ...scene, seconds, audio: "", previewNote: true }],
+      },
     };
     const gl = glFor(inputProps.script);
     const chromiumOptions = gl ? { gl } : {};

@@ -241,8 +241,7 @@ export const ObjectLineScene: React.FC<{
                 filter: "drop-shadow(0 26px 36px rgba(16,36,58,0.20))",
               }}
             />
-          ) : scene.audio ? null : (
-            // Preview only (previews have no voice): this note must never reach a finished video.
+          ) : scene.previewNote ? (
             <div
               style={{
                 position: "absolute",
@@ -263,6 +262,18 @@ export const ObjectLineScene: React.FC<{
             >
               3D object goes here. It is made after you approve.
             </div>
+          ) : (
+            <div
+              style={{
+                position: "absolute",
+                inset: "12%",
+                borderRadius: "34%",
+                background:
+                  "radial-gradient(circle at 32% 26%, #FFFFFF 0%, #CFE6F6 38%, #86BDE6 100%)",
+                boxShadow:
+                  "inset -18px -24px 46px rgba(40,100,160,0.28), 0 26px 40px rgba(16,36,58,0.18)",
+              }}
+            />
           )}
         </div>
         {/* the line */}
