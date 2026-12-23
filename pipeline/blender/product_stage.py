@@ -2,7 +2,7 @@
 
     {"label": "label.png", "stage": "#F0503C", "accent": "#23B0A0", "plinth": "#F6D2B4", "shape": "can", "seconds": 3}
 
-`label` sits next to the JSON file: a can wraps it once round (about 1.77:1, the middle faces us), a box shows it on
+`label` sits next to the JSON file: a can wraps it once round (about 2:1, the middle faces us), a box shows it on
 its front (about 2:3). Every key has a default, so the scene also renders without props.
 """
 

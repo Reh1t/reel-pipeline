@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -29,20 +30,21 @@ class Shot:
     def __init__(self, cfg):
         self.cfg, self.first, self.last, self.fps = cfg, cfg["first"], cfg["last"], cfg["fps"]
         self.props = json.loads(Path(cfg["props"]).read_text("utf-8")) if cfg["props"] else {}
+        self.assets = []
 
     def asset(self, name):
         """A file named in the props, relative to the props file."""
         path = Path(self.cfg["props"]).parent / name
         if not path.is_file():
             raise FileNotFoundError(f"{name} (named in {self.cfg['props']})")
+        self.assets.append(str(path))
         return str(path)
 
     def version(self):
-        """Changes when the scene, kit, props, a file the props name, or a render setting changes.
+        """Changes when the scene, kit, props, a file asked for with asset(), or a render setting changes.
         shortcut: other modules a scene imports are not covered; hash them too when scenes start sharing code."""
         h = hashlib.sha256()
-        files = [self.cfg["scene"], __file__, self.cfg["props"]]
-        files += [self.asset(v) for v in self.props.values() if isinstance(v, str) and Path(v).suffix]
+        files = [self.cfg["scene"], __file__, self.cfg["props"], *sorted(self.assets)]
         for f in filter(None, files):
             h.update(Path(f).read_bytes())
         h.update(json.dumps({k: self.cfg[k] for k in ("samples", "size", "scale", "fps", "alpha")}).encode())
@@ -117,10 +119,15 @@ def _use_gpu():
 
 
 def rgb(color):
-    """ "#RRGGBB" → linear light; a tuple is taken as linear already."""
+    """ "#RRGGBB" or "#RGB" → linear light; a tuple is taken as linear already."""
     if not isinstance(color, str):
         return color
-    parts = [int(color.lstrip("#")[i : i + 2], 16) / 255 for i in (0, 2, 4)]
+    if not re.fullmatch(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", color):
+        raise ValueError(f'colours look like "#F0503C" or "#FFF", got {color!r}')
+    digits = color.lstrip("#")
+    if len(digits) == 3:
+        digits = "".join(d * 2 for d in digits)
+    parts = [int(digits[i : i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in parts)
 
 
