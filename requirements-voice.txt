@@ -1,25 +1,28 @@
 # Expressive voices (optional): Chatterbox (cloned or expressive voice) and Qwen3-TTS, into the same .venv,
-# after PyTorch and requirements.txt. Two steps, because chatterbox-tts 0.1.7 pins transformers 5.2.0 while
-# qwen-tts 0.1.1 pins 4.57.3; Chatterbox runs fine on 4.57.3 (every take in this repo was made that way):
+# after PyTorch and requirements.txt. Two steps, because both packages pin old versions with known security holes:
 #   .venv/Scripts/python.exe -m pip install -r requirements-voice.txt          (Windows; .venv/bin/python elsewhere)
-#   .venv/Scripts/python.exe -m pip install --no-deps chatterbox-tts==0.1.7
+#   .venv/Scripts/python.exe -m pip install --no-deps --force-reinstall chatterbox-tts==0.1.7 "qwen-tts @ https://github.com/QwenLM/Qwen3-TTS/archive/00969daa8064e23adc9e5f52cdf20cf247f94159.zip"
+# (--force-reinstall: both qwen-tts copies call themselves 0.1.1, so pip would keep the old one.)
+# That qwen-tts is 0.1.1 plus the open transformers 5 fix (QwenLM/Qwen3-TTS pull request 360), at a fixed commit.
+# pipeline/qwen_voice.py covers what changed after it. Go back to the PyPI package once a release has the fix.
+# Upgrading: a wrong pair can load fine and speak nonsense. Compare seeded takes before and after; these versions gave
+# bit-identical audio to transformers 4.57.3 for Kokoro, Chatterbox and Qwen3-TTS (2026-12-24, 10 takes).
 # Keep torch 2.6 and numpy < 2 (requirements.txt): don't upgrade one of these alone.
-qwen-tts==0.1.1
-transformers==4.57.3
-tokenizers==0.22.2
+transformers==5.25.0
+tokenizers==0.23.3
 safetensors==0.8.0
-accelerate==1.12.0
+accelerate==1.15.0
+# qwen-tts's own dependencies (it also lists gradio, only for its demo page):
 einops==0.8.2
 onnxruntime==1.32.0
 sox==1.5.0
-gradio==6.16.0
-# chatterbox-tts's own dependencies (it is installed with --no-deps):
-# diffusers 0.38 and safetensors 0.8 are newer than chatterbox-tts pins (0.29 / 0.5.3) for security fixes;
-# Chatterbox output was bit-identical on both (2026-12-13, 3 seeded takes).
+# chatterbox-tts's own dependencies:
 conformer==0.3.2
-diffusers==0.38.0
+diffusers==0.43.0
 omegaconf==2.4.0
 pykakasi==2.3.0
 resemble-perth==1.0.1
 s3tokenizer==0.3.0
+# resemble-perth needs pkg_resources, which newer setuptools no longer has.
+setuptools==80.9.0
 spacy-pkuseg
