@@ -277,7 +277,8 @@ import {
   screenKey,
   screenLeaves,
 } from "./compose.mjs";
-import { projectDir, writeJSON } from "./project.mjs";
+import { createProject, projectDir, writeJSON } from "./project.mjs";
+import { nodeSupported } from "./doctor.mjs";
 
 function tempProject(fn) {
   const slug = `_test-${process.pid}`;
@@ -2653,4 +2654,25 @@ test("a written-out number needs a source, the same as digits", () => {
   assert.deepEqual(missing("A sixty-forty split."), ["sixty-forty"]);
   assert.deepEqual(missing("Since twenty twenty."), ["twenty twenty"]);
   assert.deepEqual(missing("A twenty-second clip."), ["twenty"]);
+});
+
+test("a new project refuses a reference video that isn't there, and says how to go on", () => {
+  const name = `test-ref-${process.pid}`;
+  const make = (reference) =>
+    createProject({ info: "A notes app.", name, reference });
+  assert.throws(() => make("no-such-video.mp4"), /no-such-video\.mp4/);
+  assert.equal(fs.existsSync(projectDir(name)), false); // nothing half-made is left behind
+  try {
+    assert.equal(make("https://example.com/v").slug, name);
+    assert.throws(() => make(""), /already exists.*another --name/s);
+  } finally {
+    fs.rmSync(projectDir(name), { recursive: true, force: true });
+  }
+});
+
+test("doctor accepts the Node versions package.json asks for", () => {
+  for (const v of ["22.18.0", "22.20.1", "24.0.0", "25.1.0"])
+    assert.equal(nodeSupported(v), true, v);
+  for (const v of ["20.19.0", "22.17.9", "23.11.0"])
+    assert.equal(nodeSupported(v), false, v);
 });
