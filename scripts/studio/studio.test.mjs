@@ -2827,6 +2827,11 @@ test("a revision replaces a scene that only works with an invented number", asyn
       fs.readFileSync(path.join(dir, "storyboard.json"), "utf8"),
     );
     assert.equal(sb.scenes[0].scene, "tile-line");
+    assert.notEqual(
+      sb.scenes[0].proves,
+      "The speed.",
+      "the old visual's proof",
+    );
     assert.deepEqual(sb.scenes[0].screen.tiles, [
       { name: "Summary" }, // the invented "7 parts" is gone, the tile stays
       { name: "Action items" },
@@ -2861,13 +2866,15 @@ test("a locked Approve button says how many things to fix and leads to them", as
 
 test("removing invented numbers keeps the other tiles and never leaves a tile without its name", async () => {
   const { dropInventedNumbers } = await import("./compose.mjs");
-  const notIn = (t) => `"${t}" in "${t}" (x) is not in the research`;
+  const notIn = (n, t) => `"${n}" in "${t}" (x) is not in the research`;
   const run = (tiles, invented) => {
     const scene = { screen: { tiles } };
     dropInventedNumbers(scene, () =>
       scene.screen.tiles.flatMap((t) => [
         ...(t.name ? [] : ["each tile needs a 'name'"]),
-        ...Object.values(t).flatMap((v) => (invented[v] ?? []).map(notIn)),
+        ...Object.values(t).flatMap((v) =>
+          (invented[v] ?? []).map((n) => notIn(n, v)),
+        ),
       ]),
     );
     return scene.screen.tiles;
@@ -2892,6 +2899,13 @@ test("removing invented numbers keeps the other tiles and never leaves a tile wi
       },
     ),
     [{ name: "Plan", note: "v 2" }],
+  );
+  // only the invented text goes: a true number beside it does not cost the tile
+  assert.deepEqual(
+    run([{ name: "Summary" }, { note: "45 MB", name: "Plan 3" }], {
+      "45 MB": ["45"],
+    }),
+    [{ name: "Summary" }, { name: "Plan 3" }],
   );
   // two numbers in one name: dropping only the name would swap them for a missing name
   assert.deepEqual(

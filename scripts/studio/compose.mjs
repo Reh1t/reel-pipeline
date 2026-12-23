@@ -452,9 +452,11 @@ export function dropInventedNumbers(scene, problemsOf) {
   for (const [p, text] of screenLeaves(scene.screen).reverse()) {
     const parts = p.split(".");
     const at = parts.findLastIndex((x) => /^\d+$/.test(x));
-    if (at < 1 || !/\d/.test(text)) continue;
+    if (at < 1) continue;
     if (gone.some((item) => p.startsWith(item))) continue; // its item was removed: the index is another item's now
     const was = problemsOf();
+    if (!was.some((x) => INVENTED.test(x) && x.includes(`in "${text}" (`)))
+      continue; // this text is true
     const count = (list) => list.filter((x) => INVENTED.test(x)).length;
     const better = (now) =>
       count(now) < count(was) &&
@@ -490,6 +492,7 @@ const PLAIN = {
   fit: "template",
   shows:
     "A big centred line typed word by word, with small glass tiles naming the product's own things around it.",
+  proves: "The tiles name the real things the line is about.",
 };
 
 const STOP = new Set(
