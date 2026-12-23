@@ -5,11 +5,12 @@
  *   required: Node 20+, ffmpeg/ffprobe, uv (studio API), the Python venv with the voice stack, Remotion's packages
  *   writer:   Ollama running with the storyboard model pulled
  *   images:   ComfyUI + ComfyUI-GGUF + FLUX.2 model files (every generated object/background; build fails without them)
- *   optional: Chrome/Edge (research), yt-dlp (reference links), faster-whisper (reference transcripts)
+ *   optional: Chrome/Edge (research), Blender (ray-traced 3D shots), yt-dlp (reference links), faster-whisper (reference transcripts)
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { findBlender } from "../motion/blender.mjs";
 import { findBrowser } from "../research/local-browser.mjs";
 import { ROOT } from "./project.mjs";
 import { MODEL } from "./config.mjs";
@@ -237,6 +238,15 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     Boolean(chrome),
     chrome || "not found",
     "Install Chrome or Edge (or set CHROME_PATH); or pass --info with the product facts",
+  );
+
+  const blender = findBlender();
+  add(
+    "optional",
+    "Blender (ray-traced 3D shots)",
+    Boolean(blender),
+    blender || "not found",
+    "Install Blender (free, blender.org), or set BLENDER_PATH to its program file",
   );
 
   if (venv) {

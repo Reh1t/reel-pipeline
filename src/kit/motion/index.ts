@@ -17,3 +17,4 @@ export * from "./Object3D";
 export * from "./overlayMath";
 export * from "./FreezeClip";
 export * from "./GameOverlays";
+export * from "./Shot3D";

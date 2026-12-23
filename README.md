@@ -171,6 +171,7 @@ Projects live in `out/projects/<slug>/` (not in git).
 | [Ollama](https://ollama.com) + `ollama pull qwen3.5:9b` | storyboard and on-screen writer | yes |
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 klein (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | for `build` of any storyboard with generated images (the `metaphor` and `cloud-os` looks use them); preview stills work without it |
 | Chrome or Edge | product research | optional (use `--info`) |
+| [Blender](https://www.blender.org) 5 (set `BLENDER_PATH` if it isn't found) | ray-traced 3D shots in films (`scripts/motion/blender.mjs`) | optional |
 | `.venv-whisper` with `requirements-whisper.txt` | reference transcripts, QA word timing | optional |
 | `requirements-voice.txt` in `.venv` | Chatterbox (cloned or expressive voice) and Qwen3-TTS | optional |
 
@@ -394,7 +395,7 @@ scripts/brand/                     brand-kit.mjs + pixels.py: the product's logo
 scripts/library.mjs                list / add / check the reusable library
 scripts/device/                    android.mjs: film an app in the Android Emulator
 skills/                            instructions for coding agents (brand-kit, motion-director)
-scripts/motion/                    vo.mjs: voice a film's lines and get word timings
+scripts/motion/                    vo.mjs: voice a film's lines and get word timings; blender.mjs: render a ray-traced 3D shot
 scripts/make.mjs                   voice -> assets -> music -> preflight -> render -> master, for one video.json
 src/                               Remotion entry, composition, types and theme
 src/kit/                           every reusable building block: components/, motion/ (the motion-director kit:
