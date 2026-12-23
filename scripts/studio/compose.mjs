@@ -444,6 +444,10 @@ export function dropInventedCode(screen, researchText) {
   return removed;
 }
 
+/** Problems new on-screen text can't fix: script-wide errors, and footage that is missing or the wrong one. */
+const NOT_TEXT =
+  /^(script: |footage \S+ (file )?is |"phone-screen" needs |set "footage" |"shows" mentions |'src' public\/.* does not exist)/;
+
 /** The factProblems message for a number the research doesn't have. */
 const INVENTED = /^"[^"]+" in ".*\) is not in the research$/;
 
@@ -1260,8 +1264,12 @@ export function checkRenderable(
     // Its own file per process: a check while a stage composes must not read the other one's script.
     const file = path.join(dir, `video.preview.${process.pid}.json`);
     writeJSON(file, script);
-    const v = validate(file);
-    fs.rmSync(file);
+    let v;
+    try {
+      v = validate(file);
+    } finally {
+      fs.rmSync(file);
+    }
     const research = Object.values(sources).join("\n");
     script.scenes.forEach((scene, j) => {
       const i = map[j];
@@ -1479,7 +1487,7 @@ export async function composeScreens(
     .map((s, i) => i)
     .filter(
       (i) =>
-        kept[i]?.some((p) => !/^script: |footage|does not exist/.test(p)) && // a missing file or a script-wide error is not this scene's to fix
+        kept[i]?.some((p) => !NOT_TEXT.test(p)) &&
         !todo.includes(i) &&
         !gapReason(sb.scenes[i], examples),
     );
@@ -1547,6 +1555,7 @@ export async function composeScreens(
         `[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`,
       );
   }
+  const changes = []; // the review page lists them under "Last revision"
   // Invented numbers that survived too: leave them out, or use the scene that needs none.
   for (const i of work) {
     const s = sb.scenes[i];
@@ -1597,32 +1606,29 @@ export async function composeScreens(
       if (isBetter(was, now, i)) [best, was] = [next, now];
     }
     sb.scenes[i] = best;
-    if (best !== s)
-      log(
-        `[compose] scene ${i + 1}: ${s.scene} needs a number your facts don't have; using ${best.scene} instead`,
-      );
+    if (best === s) continue;
+    const request = `Scene ${s.id ?? i + 1}: ${s.scene} needs a number your facts don't have`;
+    changes.push({ request, change: `Uses ${best.scene} instead` });
+    log(`[compose] ${request}; using ${best.scene} instead`);
   }
   writeJSON(sbPath, sb);
-  // The person may have typed the text a repair replaced: the review page lists it under "Last revision".
-  const replaced = broken.flatMap((i) => {
+  // The person may have typed the text a repair replaced.
+  for (const i of broken) {
     const now = new Set(screenLeaves(sb.scenes[i].screen).map(([, t]) => t));
     const lost = old.get(i).filter(([p, t]) => !now.has(t) && !(p in ENUMS));
-    return lost.length
-      ? [
-          {
-            request: `Scene ${sb.scenes[i].id ?? i + 1} could not be approved`,
-            change: `Replaced or removed: ${lost.map(([, t]) => `"${t}"`).join(", ")}`,
-          },
-        ]
-      : [];
-  });
-  if (replaced.length) {
+    if (lost.length)
+      changes.push({
+        request: `Scene ${sb.scenes[i].id ?? i + 1} could not be approved`,
+        change: `Replaced or removed: ${lost.map(([, t]) => `"${t}"`).join(", ")}`,
+      });
+  }
+  if (changes.length) {
     const fbPath = path.join(dir, "feedback.json");
     const fb = readJSON(fbPath, {});
     writeJSON(fbPath, {
       notes: "",
       ...fb,
-      changesMade: [...(fb.changesMade || []), ...replaced],
+      changesMade: [...(fb.changesMade || []), ...changes],
     });
   }
   const result = checkRenderable(slug, sb, { sources, examples });

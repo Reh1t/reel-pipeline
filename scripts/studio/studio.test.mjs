@@ -2707,6 +2707,12 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readJSON } from "./project.mjs";
 
+const METER = {
+  line: "A summary in 2 minutes",
+  file: { name: "meeting.mp3", size: "45 MB footage", kind: "doc" },
+  tone: "sky",
+};
+
 /** A project whose facts have no file size, with a scene that can't be made without one. */
 function sizelessProject(root) {
   const dir = path.join(root, "acme-notes");
@@ -2733,11 +2739,7 @@ function sizelessProject(root) {
     proves: "The speed.",
     scene: "file-meter",
     fit: "template",
-    screen: {
-      line: "A summary in 2 minutes",
-      file: { name: "meeting.mp3", size: "45 MB", kind: "doc" },
-      tone: "sky",
-    },
+    screen: METER,
   };
   const end = {
     ...meter,
@@ -2792,11 +2794,7 @@ test("a revision replaces a scene that only works with an invented number", asyn
             ],
             tone: "paper",
           }
-        : {
-            line: "A summary in 2 minutes",
-            file: { name: "meeting.mp3", size: "45 MB", kind: "doc" },
-            tone: "sky",
-          };
+        : METER;
       res.end(
         JSON.stringify({ response: JSON.stringify(answer), done: true }) + "\n",
       );
@@ -2830,9 +2828,13 @@ test("a revision replaces a scene that only works with an invented number", asyn
     ]);
     assert.equal(sb.scenes[1].scene, "end-card", "a good scene is not touched");
     const { changesMade } = readJSON(path.join(dir, "feedback.json"));
-    assert.equal(changesMade.length, 1);
-    assert.match(changesMade[0].change, /"45 MB"/, "the page shows what went");
-    assert.doesNotMatch(changesMade[0].change, /"sky"/, "a style is no text");
+    assert.match(changesMade[0].change, /tile-line/, "the new visual is named");
+    assert.match(changesMade[1].change, /"45 MB footage"/, "and what went");
+    assert.doesNotMatch(changesMade[1].change, /"sky"/, "a style is no text");
+    assert.deepEqual(
+      fs.readdirSync(dir).filter((f) => /preview\.\d+/.test(f)),
+      [],
+    );
   } finally {
     server.close();
   }
@@ -2862,59 +2864,43 @@ test("a locked Approve button says how many things to fix and leads to them", as
 
 test("removing invented numbers keeps the other tiles and never leaves a tile without its name", async () => {
   const { dropInventedNumbers } = await import("./compose.mjs");
-  const notIn = (n, t) => `"${n}" in "${t}" (x) is not in the research`;
-  const run = (tiles, invented) => {
+  const run = (tiles, ...invented) => {
     const scene = { screen: { tiles } };
+    const notIn = (t) =>
+      t.match(/\d+/g).map((n) => `"${n}" in "${t}" (x) is not in the research`);
     dropInventedNumbers(scene, () =>
       scene.screen.tiles.flatMap((t) => [
         ...(t.name ? [] : ["each tile needs a 'name'"]), // one message for all of them, like the validator
         ...Object.values(t).flatMap((v) =>
-          (invented[v] ?? []).map((n) => notIn(n, v)),
+          invented.includes(v) ? notIn(v) : [],
         ),
       ]),
     );
     return scene.screen.tiles;
   };
+  const one = { name: "Summary" };
   // the last tile has two texts with digits: once it is gone, its other text must not be looked up
   assert.deepEqual(
-    run([{ name: "Summary" }, { note: "45 MB", name: "7 parts" }], {
-      "45 MB": ["45"],
-      "7 parts": ["7"],
-    }),
-    [{ name: "Summary" }],
+    run([one, { note: "45 MB", name: "7 parts" }], "45 MB", "7 parts"),
+    [one],
   );
   // a tile after it moves up and stays whole
-  assert.deepEqual(
-    run(
-      [
-        { note: "v 3", name: "7 parts" },
-        { name: "Plan", note: "v 2" },
-      ],
-      {
-        "7 parts": ["7"],
-      },
-    ),
-    [{ name: "Plan", note: "v 2" }],
-  );
+  const plan = { name: "Plan", note: "v 2" };
+  assert.deepEqual(run([{ note: "v 3", name: "7 parts" }, plan], "7 parts"), [
+    plan,
+  ]);
   // a tile that is already broken is no excuse to break another one
-  assert.deepEqual(
-    run([{ name: "Summary" }, { note: "x" }, { name: "7 parts" }], {
-      "7 parts": ["7"],
-    }),
-    [{ name: "Summary" }, { note: "x" }],
-  );
+  assert.deepEqual(run([one, { note: "x" }, { name: "7 parts" }], "7 parts"), [
+    one,
+    { note: "x" },
+  ]);
   // only the invented text goes: a true number beside it does not cost the tile
-  assert.deepEqual(
-    run([{ name: "Summary" }, { note: "45 MB", name: "Plan 3" }], {
-      "45 MB": ["45"],
-    }),
-    [{ name: "Summary" }, { name: "Plan 3" }],
-  );
+  assert.deepEqual(run([one, { note: "45 MB", name: "Plan 3" }], "45 MB"), [
+    one,
+    { name: "Plan 3" },
+  ]);
   // two numbers in one name: dropping only the name would swap them for a missing name
-  assert.deepEqual(
-    run([{ name: "Summary" }, { name: "7 of 8" }], { "7 of 8": ["7", "8"] }),
-    [{ name: "Summary" }],
-  );
+  assert.deepEqual(run([one, { name: "7 of 8" }], "7 of 8"), [one]);
 });
 
 test("a repair may not move its problem to a scene that was fine", async () => {
@@ -2940,6 +2926,7 @@ test("only the text a problem is about is marked on the review page", async () =
   assert.ok(!problemIsAbout(missing, "tiles.0.name", "Summary"));
   const dash = `'name' says "-", which this product must never say`;
   assert.ok(!problemIsAbout(dash, "tiles.0.name", "Summary"));
+  assert.ok(problemIsAbout(dash, "tiles.0.name", "-"));
   const line = "requires 'line': at most 9 words.";
   assert.ok(problemIsAbout(line, "line", "A long line"));
   assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
