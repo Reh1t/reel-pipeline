@@ -31,7 +31,12 @@ import {
   ROOT,
   writeJSON,
 } from "./project.mjs";
-import { avoidHits, footageProblems, storyBlockers } from "./storyboard.mjs";
+import {
+  avoidHits,
+  footageProblems,
+  maxUsesOf,
+  storyBlockers,
+} from "./storyboard.mjs";
 import { landsOf, missingPeaks } from "./skeleton.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
@@ -1472,7 +1477,7 @@ export async function composeScreens(
     .map((s, i) => i)
     .filter(
       (i) =>
-        kept[i]?.some((p) => !p.startsWith("footage ")) && // a missing file is not the writer's to fix
+        kept[i]?.some((p) => !/^(footage|script:) /.test(p)) && // a missing file or a script-wide error is not this scene's to fix
         !todo.includes(i) &&
         !gapReason(sb.scenes[i], examples),
     );
@@ -1560,7 +1565,8 @@ export async function composeScreens(
       !light ||
       s.scene === "end-card" ||
       s.scene === PLAIN.scene ||
-      plainUsed >= 2 // checkStoryboard's limit for one scene
+      (i === 0 && s.scene === "type-sky") || // the hook: a person decides
+      plainUsed >= maxUsesOf(PLAIN.scene)
     )
       continue;
     const before = { ...s };

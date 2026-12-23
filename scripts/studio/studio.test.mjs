@@ -2946,6 +2946,7 @@ test("only the text a problem is about is marked on the review page", async () =
   assert.ok(problemIsAbout(says, "tiles.0.name", "The Best plan"));
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Summary"));
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Bestow"));
+  assert.ok(problemIsAbout(says, "tiles.1.name", "Best2")); // as avoidHits reads it
   const dash = `'name' says "-", which this product must never say`;
   assert.ok(!problemIsAbout(dash, "tiles.0.name", "Summary"));
   const line = "requires 'line': at most 9 words.";

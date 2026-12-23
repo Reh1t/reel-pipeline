@@ -305,9 +305,7 @@ export function checkStoryboard(sb, sources = {}, ref = null, fmt = null) {
     if (s.scene && s.scene !== "new")
       counts[s.scene] = (counts[s.scene] || 0) + 1;
   for (const [id, n] of Object.entries(counts)) {
-    const max =
-      CATALOG.scenes.find((x) => x.id === id)?.maxUses ??
-      (id === "object-line" ? 4 : 2);
+    const max = maxUsesOf(id);
     if (n > max)
       errors.push(
         `scene "${id}" is used ${n} times (max ${max}): vary the visuals`,
@@ -398,6 +396,11 @@ export function footageProblems(sb, footage = []) {
       return out;
     });
 }
+
+/** How often one scene may be used in a storyboard. */
+export const maxUsesOf = (id) =>
+  CATALOG.scenes.find((x) => x.id === id)?.maxUses ??
+  (id === "object-line" ? 4 : 2);
 
 /** project.json "avoid": phrases the product must never say (claims, ad-policy words). Whole words, any case. */
 export function avoidHits(text, avoid = []) {

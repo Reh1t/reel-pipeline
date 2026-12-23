@@ -10,7 +10,12 @@ import path from "node:path";
 import { checkRenderable, screenLeaves } from "./compose.mjs";
 import { freshPreviews, previewKey } from "./preview.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
-import { CATALOG, checkStoryboard, storyboardHash } from "./storyboard.mjs";
+import {
+  CATALOG,
+  avoidHits,
+  checkStoryboard,
+  storyboardHash,
+} from "./storyboard.mjs";
 import { BRAND_HINT, brandRequest } from "./draft.mjs";
 import { projectFormat } from "./formats.mjs";
 import {
@@ -64,7 +69,9 @@ export function problemIsAbout(problem, leafPath, text) {
     );
   if (quoted && plain(quoted[2]))
     return (
-      quoted[1] === key && ` ${plain(text)} `.includes(` ${plain(quoted[2])} `)
+      quoted[1] === key &&
+      (avoidHits(text, [quoted[2]]).length > 0 ||
+        ` ${plain(text)} `.includes(` ${plain(quoted[2])} `))
     );
   return !quoted && problem.includes(`'${key}'`);
 }
