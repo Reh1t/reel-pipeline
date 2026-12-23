@@ -221,14 +221,15 @@ computer, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/n
 didn't: that's the most useful contribution right now.
 
 Three parts need power, one at a time: the **writer** (Ollama), the **voice** (Kokoro) and the **images**
-(ComfyUI with FLUX.2). The images need a graphics card most.
+(ComfyUI with FLUX.2). The images need a graphics card most. With 8 GB of RAM or less, go by the RAM row, whatever
+your card.
 
 | Your computer | What to expect | Writer to download | Images (ComfyUI) |
 | --- | --- | --- | --- |
 | NVIDIA, 8 GB VRAM, 16 GB RAM | everything (tested) | `qwen3.5:9b` (6.6 GB) | yes |
-| NVIDIA, 12 GB VRAM or more | everything, with more room | `qwen3.5:9b`; with 24 GB you can try `qwen3.5:27b` (17.5 GB) | yes |
+| NVIDIA, 10 GB VRAM or more | everything, with more room | `qwen3.5:9b`; with 24 GB you can try `qwen3.5:27b` (17.5 GB) | yes |
 | NVIDIA, 4 to 6 GB VRAM, 16 GB RAM | probably everything, slower | `qwen3.5:4b` (3.3 GB) | try it; low-memory mode is already on |
-| 2 GB VRAM or no graphics card, 16 GB RAM | storyboard, preview stills, voice and rendering, all slow | `qwen3.5:4b` | skip |
+| Less than 4 GB VRAM or no graphics card, 16 GB RAM | storyboard, preview stills, voice and rendering, all slow | `qwen3.5:4b` | skip |
 | 8 GB RAM | tight: close other apps and expect it to be slow | `qwen3.5:2b` (2.7 GB) | skip, unless you have 4 GB VRAM or more |
 | 4 GB RAM | not enough for the full tool | none | use the [mini-studio](https://reh1t.github.io/reel-pipeline/#try) in your browser |
 | AMD or Intel Arc card | the writer and images may use your card; the voice runs on the processor | by VRAM, as above | yes, with ComfyUI's [AMD or Intel setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md) |
