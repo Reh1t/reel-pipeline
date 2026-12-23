@@ -183,14 +183,10 @@ def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: 
 def _synthesize_with_qwen3(
     dirty_items: list[dict[str, Any]], total_count: int, model_id: str
 ) -> None:
-    from qwen_tts import Qwen3TTSModel
+    from qwen_voice import load_qwen3
 
     print(f"Loading {model_id} once (bf16, cuda) for {len(dirty_items)} dirty scene(s)...")
-    tts_model = Qwen3TTSModel.from_pretrained(
-        model_id,
-        device_map="cuda:0",
-        dtype=torch.bfloat16,
-    )
+    tts_model = load_qwen3(model_id)
     try:
         supported = {s.lower(): s for s in tts_model.get_supported_speakers()}
         for item in dirty_items:

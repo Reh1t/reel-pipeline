@@ -34,9 +34,10 @@ def save(out_dir: Path, name: str, wav: np.ndarray, sr: int) -> None:
 
 def qwen(out_dir: Path) -> None:
     import torch
-    from qwen_tts import Qwen3TTSModel
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
+    from qwen_voice import load_qwen3
 
-    m = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map="cuda:0", dtype=torch.bfloat16)
+    m = load_qwen3("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign")
     for label, desc in VOICES.items():
         torch.manual_seed(7)
         wavs, sr = m.generate_voice_design(text=LINE, instruct=desc, language="English")
