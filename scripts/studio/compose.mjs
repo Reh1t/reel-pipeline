@@ -464,7 +464,9 @@ export function dropInventedNumbers(scene, problemsOf) {
     if (at < 1) continue;
     if (gone.some((item) => p.startsWith(item))) continue; // its item was removed: the index is another item's now
     const was = problemsOf();
-    if (!was.some((x) => INVENTED.test(x) && x.includes(`in "${text}" (`)))
+    if (
+      !was.some((x) => INVENTED.test(x) && x.includes(`in "${text.trim()}" (`))
+    )
       continue; // this text is true
     const count = (list) => list.filter((x) => INVENTED.test(x)).length;
     const better = (now) =>
@@ -1572,6 +1574,7 @@ export async function composeScreens(
       CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor";
     const plainUsed = sb.scenes.filter((x) => x.scene === PLAIN.scene).length;
     if (
+      only || // Recompose: a person chose this scene
       !invented() ||
       !light ||
       s.scene === "end-card" ||
@@ -1580,8 +1583,7 @@ export async function composeScreens(
       plainUsed >= maxUsesOf(PLAIN.scene)
     )
       continue;
-    let best = s;
-    let was = all();
+    let [best, was] = [s, all()];
     // The same number of tries as any other scene: one, then two with its problems. The best one stays.
     for (let left = null, n = 0; n < 3 && left?.length !== 0; n++) {
       const next = (sb.scenes[i] = { ...s, ...PLAIN });

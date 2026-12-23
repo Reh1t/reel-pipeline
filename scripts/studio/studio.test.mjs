@@ -2807,14 +2807,16 @@ test("a revision replaces a scene that only works with an invented number", asyn
     const stdout = await inProjects(
       root,
       `import { composeScreens } from "./compose.mjs";
+       const own = await composeScreens("acme-notes", { model: "m", only: [0], log() {} });
        const r = await composeScreens("acme-notes", { model: "m", fixBroken: true, log() {} });
-       console.log(JSON.stringify(r.left));`,
+       console.log(JSON.stringify([own.left.length, r.left]));`,
       {
         OLLAMA_HOST: `127.0.0.1:${server.address().port}`,
         STUDIO_GPU_MAX_C: "999",
       },
     );
-    assert.deepEqual(JSON.parse(stdout), [], "nothing is left to fix by hand");
+    // Recompose keeps the scene a person chose; a revision leaves nothing to fix by hand.
+    assert.deepEqual(JSON.parse(stdout), [1, []]);
     const sb = readJSON(path.join(dir, "storyboard.json"));
     assert.equal(sb.scenes[0].scene, "tile-line");
     assert.notEqual(
@@ -2913,9 +2915,9 @@ test("a repair may not move its problem to a scene that was fine", async () => {
 test("only the text a problem is about is marked on the review page", async () => {
   const { problemIsAbout } = await import("./review.mjs");
   const p = '"5" in "Save 5 files" (note) is not in the research';
-  assert.ok(problemIsAbout(p, "tiles.0.note", "Save 5 files"));
+  assert.ok(problemIsAbout(p, "tiles.0.note", "Save 5 files\n")); // as typed on the page
   assert.ok(!problemIsAbout(p, "tiles.1.note", "5"));
-  const says = `'name' says "best", which this product must never say`;
+  const says = `'name' says "no \\"1\\"", "best", which this product must never say`;
   assert.ok(problemIsAbout(says, "tiles.0.name", "The Best plan"));
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Summary"));
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Bestow"));

@@ -62,17 +62,18 @@ export function problemIsAbout(problem, leafPath, text) {
     .split(".")
     .filter((x) => !/^\d+$/.test(x))
     .pop();
-  if (problem.includes(`"${text}" (${key})`)) return true;
-  const said =
-    /^'(\w+)' (says|repeats|is the example's text \()\s*"([^"]+)"/.exec(
-      problem,
+  if (problem.includes(`"${text.trim()}" (${key})`)) return true;
+  const says = /^'(\w+)' says (".*"), which this/.exec(problem);
+  if (says)
+    return (
+      says[1] === key && avoidHits(text, JSON.parse(`[${says[2]}]`)).length > 0
     );
+  const said = /^'(\w+)' (?:repeats|is the example's text \()\s*"([^"]+)"/.exec(
+    problem,
+  );
   if (said)
     return (
-      said[1] === key &&
-      (said[2] === "says"
-        ? avoidHits(text, [said[3]]).length > 0
-        : ` ${plain(text)} `.includes(` ${plain(said[3])} `))
+      said[1] === key && ` ${plain(text)} `.includes(` ${plain(said[2])} `)
     );
   // A rule about one slot ("requires 'line'"). In a list it can't tell which item is wrong: the row is marked.
   return !/\d/.test(leafPath) && problem.includes(`'${key}'`);
