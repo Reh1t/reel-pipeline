@@ -12,6 +12,7 @@
   Demo media (made with this repo):
     .github/media/demo.gif  (inline preview, keep it under ~10 MB)
     .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
+    .github/media/watch-ad.webp / .mp4  (the watch ad: made in Blender by a coding agent, voice from Qwen3-TTS)
   Never use footage or frames from a reference video, and never show a brand without its owner's permission.
   This film and the web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
 -->
@@ -22,6 +23,13 @@
 <p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
 script, voice, mix and QA, with the animation built by a coding agent. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
 The clips inside it are other films this repo made. The HeyClicky one is an unofficial example, not affiliated with HeyClicky.</p>
+
+<p align="center">
+  <a href=".github/media/watch-ad.mp4"><img src=".github/media/watch-ad.webp" alt="Watch parts fly in and close into a finished watch" width="720"></a>
+</p>
+
+<p align="center"><b>An ad for a watch we made up</b>, built in Blender by a coding agent on the same laptop at $0,
+with a local AI voice. <a href=".github/media/watch-ad.mp4">Watch it with sound (MP4, 8 s)</a>.</p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-333333.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-555555.svg)](https://www.remotion.dev/)
