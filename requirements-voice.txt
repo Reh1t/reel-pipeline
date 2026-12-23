@@ -6,7 +6,7 @@
 # That qwen-tts is 0.1.1 plus the open transformers 5 fix (QwenLM/Qwen3-TTS pull request 360), at a fixed commit.
 # pipeline/qwen_voice.py covers what changed after it. Go back to the PyPI package once a release has the fix.
 # Upgrading: a wrong pair can load fine and speak nonsense. Compare seeded takes before and after; these versions gave
-# bit-identical audio to transformers 4.57.3 for Kokoro, Chatterbox and Qwen3-TTS (2026-12-24, 8 takes).
+# bit-identical audio to transformers 4.57.3 for Kokoro, Chatterbox and Qwen3-TTS (2026-12-24, 10 takes).
 # Keep torch 2.6 and numpy < 2 (requirements.txt): don't upgrade one of these alone.
 transformers==5.25.0
 tokenizers==0.23.3

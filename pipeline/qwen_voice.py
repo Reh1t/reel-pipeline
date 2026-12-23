@@ -18,10 +18,10 @@ def load_qwen3(model_id: str) -> Any:
 
     One text per call: a padded batch would need the attention mask that transformers 5.25 no longer passes on.
     """
-    if model_id.endswith("-Base"):
+    if model_id.rstrip("/\\").lower().endswith("-base"):
         raise ValueError(f"{model_id} clones voices; use Chatterbox for that (tts: chatterbox)")
     # transformers 5 can download and run extra GPU code from the Hub while loading; everything here stays local.
-    os.environ.setdefault("USE_HUB_KERNELS", "NO")
+    os.environ["USE_HUB_KERNELS"] = "NO"
     import torch
     from qwen_tts import Qwen3TTSModel, Qwen3TTSTokenizer
     from qwen_tts.core.tokenizer_12hz import modeling_qwen3_tts_tokenizer_v2 as codec
