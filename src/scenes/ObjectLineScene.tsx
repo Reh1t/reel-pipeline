@@ -241,7 +241,8 @@ export const ObjectLineScene: React.FC<{
                 filter: "drop-shadow(0 26px 36px rgba(16,36,58,0.20))",
               }}
             />
-          ) : (
+          ) : scene.audio ? null : (
+            // Preview only (previews have no voice): this note must never reach a finished video.
             <div
               style={{
                 position: "absolute",

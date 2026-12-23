@@ -165,7 +165,7 @@ export const StrokeMark: React.FC<{
 /** The brand's stroke mark, or the demo "A" when the brand has neither a mark nor a name. */
 export function strokeMarkOf(brand: Brand): BrandStrokeMark | null {
   if (brand.mark?.paths?.length) return brand.mark;
-  return brand.name ? null : DEMO_STROKE_MARK;
+  return brand.name?.trim() ? null : DEMO_STROKE_MARK;
 }
 
 /**
