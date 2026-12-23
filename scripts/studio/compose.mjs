@@ -448,15 +448,17 @@ const INVENTED = /^"[^"]+" in ".*\) is not in the research$/;
  */
 export function dropInventedNumbers(scene, problemsOf) {
   let removed = 0;
+  const gone = [];
   for (const [p, text] of screenLeaves(scene.screen).reverse()) {
     const parts = p.split(".");
     const at = parts.findLastIndex((x) => /^\d+$/.test(x));
     if (at < 1 || !/\d/.test(text)) continue;
+    if (gone.some((item) => p.startsWith(item))) continue; // its item was removed: the index is another item's now
     const was = problemsOf();
+    const count = (list) => list.filter((x) => INVENTED.test(x)).length;
     const better = (now) =>
-      now.length < was.length &&
-      now.filter((x) => INVENTED.test(x)).length <
-        was.filter((x) => INVENTED.test(x)).length;
+      count(now) < count(was) &&
+      now.every((x) => INVENTED.test(x) || was.includes(x)); // no new problem, like a tile without its name
     const before = structuredClone(scene.screen);
     const listOf = () =>
       parts.slice(0, at).reduce((o, k) => o[k], scene.screen);
@@ -467,6 +469,8 @@ export function dropInventedNumbers(scene, problemsOf) {
     for (const attempt of tries) {
       if (attempt() && better(problemsOf())) {
         removed++;
+        if (attempt === tries[1])
+          gone.push(`${parts.slice(0, at + 1).join(".")}.`);
         break;
       }
       scene.screen = structuredClone(before);
@@ -474,6 +478,11 @@ export function dropInventedNumbers(scene, problemsOf) {
   }
   return removed;
 }
+
+/** A repair of scene i counts only if it has fewer problems and gives the other scenes none. */
+export const isBetter = (before, after, i) =>
+  after[i].length < before[i].length &&
+  after.every((list, k) => k === i || list.length <= before[k].length);
 
 /** The scene that needs no number: a typed line with the product's own nouns around it. */
 const PLAIN = {
@@ -1494,7 +1503,8 @@ export async function composeScreens(
     );
     for (const i of bad) {
       const s = sb.scenes[i];
-      const before = { screen: s.screen, n: per[i].length };
+      const before = s.screen;
+      const was = checkRenderable(slug, sb, { sources, examples }).perScene;
       s.screen = await fillContent(
         model,
         s,
@@ -1505,9 +1515,8 @@ export async function composeScreens(
         slug,
       );
       // Count everything the approval lock counts (schema + facts), not only the facts.
-      const after = checkRenderable(slug, sb, { sources, examples }).perScene[i]
-        .length;
-      if (after >= before.n) s.screen = before.screen; // not better: keep the old one
+      const after = checkRenderable(slug, sb, { sources, examples }).perScene;
+      if (!isBetter(was, after, i)) s.screen = before; // not better: keep the old one
     }
     per = problemsOf();
   }
@@ -1522,8 +1531,8 @@ export async function composeScreens(
   // Invented numbers that survived too: leave them out, or use the scene that needs none.
   for (const i of work) {
     const s = sb.scenes[i];
-    const problems = () =>
-      checkRenderable(slug, sb, { sources, examples }).perScene[i];
+    const all = () => checkRenderable(slug, sb, { sources, examples }).perScene;
+    const problems = () => all()[i];
     const invented = () => problems().some((p) => INVENTED.test(p));
     if (!invented()) continue;
     const n = dropInventedNumbers(s, problems);
@@ -1543,20 +1552,28 @@ export async function composeScreens(
     )
       continue;
     const before = { ...s };
-    const count = problems().length;
+    const was = all();
     Object.assign(s, PLAIN);
-    s.screen = await fillContent(
-      model,
-      s,
-      examples[s.scene],
-      facts,
-      brandName,
-      null,
-      slug,
-    );
+    try {
+      s.screen = await fillContent(
+        model,
+        s,
+        examples[s.scene],
+        facts,
+        brandName,
+        null,
+        slug,
+      );
+    } catch (err) {
+      Object.assign(s, before); // what is already repaired is still saved below
+      log(
+        `[compose] scene ${i + 1}: no replacement made (${err.message}); fix its number on the review page`,
+      );
+      continue;
+    }
     s.screenKey = screenKey(s);
     dropInventedNumbers(s, problems);
-    if (problems().length < count)
+    if (isBetter(was, all(), i))
       log(
         `[compose] scene ${i + 1}: ${before.scene} needs a number your facts don't have; using ${s.scene} instead`,
       );

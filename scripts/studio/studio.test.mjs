@@ -2851,10 +2851,71 @@ test("a locked Approve button says how many things to fix and leads to them", as
     /onclick="showProblem\(\)"[^>]*>Fix 1 thing to approve</,
   );
   assert.doesNotMatch(locked, /onclick="approve\(\)"/);
-  assert.match(locked, /class="leaf bad"><small>file · size</);
+  assert.match(locked, /class="leaf bad first"><small>file · size</);
   assert.match(locked, /msg\("First: Scene 1: .*45 MB/);
   const sb = JSON.parse(fs.readFileSync(file, "utf8"));
   sb.scenes[0].screen.file.size = "Audio";
   writeJSON(file, sb);
   assert.match(await page(), /onclick="approve\(\)"[^>]*>Approve storyboard</);
+});
+
+test("removing invented numbers keeps the other tiles and never leaves a tile without its name", async () => {
+  const { dropInventedNumbers } = await import("./compose.mjs");
+  const notIn = (t) => `"${t}" in "${t}" (x) is not in the research`;
+  const run = (tiles, invented) => {
+    const scene = { screen: { tiles } };
+    dropInventedNumbers(scene, () =>
+      scene.screen.tiles.flatMap((t) => [
+        ...(t.name ? [] : ["each tile needs a 'name'"]),
+        ...Object.values(t).flatMap((v) => (invented[v] ?? []).map(notIn)),
+      ]),
+    );
+    return scene.screen.tiles;
+  };
+  // the last tile has two texts with digits: once it is gone, its other text must not be looked up
+  assert.deepEqual(
+    run([{ name: "Summary" }, { note: "45 MB", name: "7 parts" }], {
+      "45 MB": ["45"],
+      "7 parts": ["7"],
+    }),
+    [{ name: "Summary" }],
+  );
+  // a tile after it moves up and stays whole
+  assert.deepEqual(
+    run(
+      [
+        { note: "v 3", name: "7 parts" },
+        { name: "Plan", note: "v 2" },
+      ],
+      {
+        "7 parts": ["7"],
+      },
+    ),
+    [{ name: "Plan", note: "v 2" }],
+  );
+  // two numbers in one name: dropping only the name would swap them for a missing name
+  assert.deepEqual(
+    run([{ name: "Summary" }, { name: "7 of 8" }], { "7 of 8": ["7", "8"] }),
+    [{ name: "Summary" }],
+  );
+});
+
+test("a repair may not move its problem to a scene that was fine", async () => {
+  const { isBetter } = await import("./compose.mjs");
+  assert.ok(isBetter([["a"], []], [[], []], 0));
+  assert.ok(!isBetter([["a", "b"], []], [[], ["repeats"]], 0));
+  assert.ok(!isBetter([["a"], []], [["c"], []], 0));
+});
+
+test("only the text a problem is about is marked on the review page", async () => {
+  const { problemIsAbout } = await import("./review.mjs");
+  const p = '"5" in "Save 5 files" (note) is not in the research';
+  assert.ok(problemIsAbout(p, "tiles.0.note", "Save 5 files"));
+  assert.ok(!problemIsAbout(p, "tiles.1.note", "5"));
+  const says = `'name' says "best", which this product must never say`;
+  assert.ok(problemIsAbout(says, "tiles.0.name", "The Best plan"));
+  assert.ok(!problemIsAbout(says, "tiles.1.name", "Summary"));
+  const line = "requires 'line': at most 9 words.";
+  assert.ok(problemIsAbout(line, "line", "A long line"));
+  assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
 });

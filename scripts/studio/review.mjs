@@ -45,6 +45,28 @@ function sel(p, value, options) {
     .join("")}</select>`;
 }
 
+const plain = (t) =>
+  t
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Is this problem (a line from checkRenderable) about this on-screen text? Path as in screenLeaves. */
+export function problemIsAbout(problem, leafPath, text) {
+  const key = leafPath
+    .split(".")
+    .filter((x) => !/^\d+$/.test(x))
+    .pop();
+  if (problem.includes(`"${text}" (${key})`)) return true;
+  const quoted =
+    /^'(\w+)' (?:says|repeats|is the example's text \()\s*"([^"]+)"/.exec(
+      problem,
+    );
+  if (quoted)
+    return quoted[1] === key && plain(text).includes(plain(quoted[2]));
+  return problem.includes(`'${key}'`);
+}
+
 export function renderReview(slug) {
   const dir = projectDir(slug);
   const project = loadProject(slug);
@@ -61,6 +83,7 @@ export function renderReview(slug) {
   // Can this become a valid video.json? Approve stays locked until it can (no failures after approval).
   const ren = sb ? checkRenderable(slug, sb, { sources }) : null;
   const mustFix = sb ? [...check.errors, ...ren.blockers] : [];
+  const firstBad = ren?.perScene.findIndex((list) => list.length);
   const firstFix = ren?.blockers[0] ?? mustFix[0]; // scene problems come first: the button jumps to the scene
   const fresh = sb ? freshPreviews(slug, sb) : {};
   const previewErrors = readJSON(path.join(dir, "previews", "errors.json"), {});
@@ -145,11 +168,12 @@ export function renderReview(slug) {
       .map((a, i) => `<li>${ed(`story.arc.${i}`, a)}</li>`)
       .join("");
     const screenRow = (s, i, problems) => {
+      const first = i === firstBad; // the scene the Approve button leads to
       const leaves = s.screen ? screenLeaves(s.screen) : [];
       const fields = leaves
         .map(
           ([p, t]) =>
-            `<div class="leaf${problems.some((x) => x.includes(`"${t}"`) || x.includes(`'${p.split(".").pop()}'`)) ? " bad" : ""}"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`,
+            `<div class="leaf${problems.some((x) => problemIsAbout(x, p, t)) ? " bad" : ""}${first && problemIsAbout(problems[0], p, t) ? " first" : ""}"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`,
         )
         .join("");
       const probs = problems.length
@@ -344,8 +368,7 @@ async function previews() {
 // Approve is locked: save what was typed (the page then checks again), or go to the first thing to fix.
 async function showProblem() {
   if (DIRTY) return save();
-  const row = document.querySelector("tr.screenrow.bad");
-  const el = row?.querySelector(".leaf.bad .ed") || row || document.getElementById("mustfix");
+  const el = document.querySelector(".leaf.first .ed") || document.querySelector("tr.screenrow.bad") || document.getElementById("mustfix");
   el.scrollIntoView({ block: "center" });
   if (el.isContentEditable) el.focus({ preventScroll: true });
   msg(${JSON.stringify(mustFix.length ? `First: ${firstFix}. Change it, then press Save edits.` : "").replace(/</g, "\\u003c")});
