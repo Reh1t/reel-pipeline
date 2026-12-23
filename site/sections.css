@@ -298,10 +298,18 @@ code {
   margin-top: 2.5rem;
   font-size: 0.9375rem;
 }
-.needs dt {
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 2rem;
+  align-content: start;
+}
+.needs dt,
+.ways dt {
   font-weight: 500;
 }
-.needs dd {
+.needs dd,
+.ways dd {
   color: var(--soft);
 }
 .fits-title {
