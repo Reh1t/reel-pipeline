@@ -1567,15 +1567,25 @@ export async function composeScreens(
     const was = all();
     Object.assign(s, PLAIN);
     try {
-      s.screen = await fillContent(
-        model,
-        s,
-        examples[s.scene],
-        facts,
-        brandName,
-        null,
-        slug,
-      );
+      // The same number of tries as any other scene: one, then two with its problems.
+      for (
+        let left = null, tries = 0;
+        tries < 3 && left?.length !== 0;
+        tries++
+      ) {
+        s.screen = await fillContent(
+          model,
+          s,
+          examples[s.scene],
+          facts,
+          brandName,
+          left,
+          slug,
+        );
+        s.screenKey = screenKey(s);
+        dropInventedNumbers(s, problems);
+        left = problems();
+      }
     } catch (err) {
       sb.scenes[i] = before; // what is already repaired is still saved below
       log(
@@ -1583,8 +1593,6 @@ export async function composeScreens(
       );
       continue;
     }
-    s.screenKey = screenKey(s);
-    dropInventedNumbers(s, problems);
     if (isBetter(was, all(), i))
       log(
         `[compose] scene ${i + 1}: ${before.scene} needs a number your facts don't have; using ${s.scene} instead`,
@@ -1595,7 +1603,7 @@ export async function composeScreens(
   // The person may have typed the text a repair replaced: the review page lists it under "Last revision".
   const replaced = broken.flatMap((i) => {
     const now = new Set(screenLeaves(sb.scenes[i].screen).map(([, t]) => t));
-    const lost = old.get(i).filter(([, t]) => !now.has(t));
+    const lost = old.get(i).filter(([p, t]) => !now.has(t) && !(p in ENUMS));
     return lost.length
       ? [
           {

@@ -2791,7 +2791,10 @@ test("a revision replaces a scene that only works with an invented number", asyn
     req.on("end", () => {
       const answer = body.includes("EXAMPLE (tile-line")
         ? {
-            line: "A summary in 2 minutes",
+            // the real model's first try was too long for this scene
+            line: body.includes("FAILED THESE CHECKS")
+              ? "A summary in 2 minutes"
+              : "Acme Notes turns recordings into one-page summaries in two minutes.",
             tiles: [
               { name: "Summary", note: "7 parts" },
               { name: "Action items" },
@@ -2842,6 +2845,7 @@ test("a revision replaces a scene that only works with an invented number", asyn
     );
     assert.equal(changesMade.length, 1);
     assert.match(changesMade[0].change, /"45 MB"/, "the page shows what went");
+    assert.doesNotMatch(changesMade[0].change, /"sky"/, "a style is no text");
   } finally {
     server.close();
   }
