@@ -23,6 +23,4 @@ omegaconf==2.4.0
 pykakasi==2.3.0
 resemble-perth==1.0.1
 s3tokenizer==0.3.0
-# resemble-perth needs pkg_resources, which newer setuptools no longer has.
-setuptools==80.9.0
 spacy-pkuseg

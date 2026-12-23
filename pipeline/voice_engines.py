@@ -121,10 +121,10 @@ def master_scene_wav(raw_wav: Path, final_wav: Path) -> float:
 
 
 def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: int) -> None:
-    from chatterbox.tts import ChatterboxTTS
+    from chatterbox_voice import load_chatterbox
 
     print(f"Loading ChatterboxTTS once for {len(dirty_items)} dirty scene(s)...")
-    tts_model = ChatterboxTTS.from_pretrained(device="cuda")
+    tts_model = load_chatterbox("cuda")
     active_cond_state: tuple[str | None, float] | None = None
     try:
         for item in dirty_items:
