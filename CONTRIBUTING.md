@@ -3,6 +3,10 @@
 Thanks for helping. Bug reports, platform reports (Linux/macOS especially), new scenes, new looks and doc
 fixes are all welcome. Please read the [Code of Conduct](./CODE_OF_CONDUCT.md) first.
 
+**New here?** Pick a [good first issue](https://github.com/Reh1t/reel-pipeline/issues?q=is%3Aopen+label%3A%22good+first+issue%22)
+and comment on it, so nobody else starts the same one. Then fork the repo, make the change on a branch and open a
+pull request. Stuck? Ask on the issue or in [Discussions](https://github.com/Reh1t/reel-pipeline/discussions).
+
 ## Ground rules
 
 - **Local and $0 only.** No cloud models, paid APIs or API keys in the pipeline, not even free tiers.
@@ -29,13 +33,24 @@ Python, GPU or models. For voice, assets and full builds, follow the
 ## Checks before a pull request
 
 ```bash
-npm run lint       # ESLint on src/ + TypeScript typecheck
-npm test           # studio unit tests (scripts/studio/studio.test.mjs)
-npm run validate   # schema check of video.json, examples/*.json and branding files
-npm run build      # Remotion bundle compiles
+npm run format        # formats src/, scripts/ and site/ (CI fails on unformatted files)
+npm run lint          # ESLint + TypeScript typecheck
+npm test              # unit tests
+npm run validate      # schema check of video.json, examples/*.json and branding files
+npm run build         # Remotion bundle compiles
 ```
 
-CI runs the same four on every pull request, plus a Python syntax check.
+Changed `studio_api/` or `tests/`? Run these too (they need [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv run --extra dev ruff check studio_api tests
+uv run --extra dev ruff format --check studio_api tests
+uv run --extra dev mypy
+uv run --extra dev pytest
+```
+
+CI runs all of these on every pull request, plus self-checks of the Python scripts. Keep a pull request to one change
+and 500 changed lines or fewer.
 
 For visual changes, render a frame and look at it:
 
