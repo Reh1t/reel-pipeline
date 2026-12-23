@@ -29,7 +29,7 @@ The clips inside it are other films this repo made. The HeyClicky one is an unof
 [![Status: v0.2 MVP](https://img.shields.io/badge/Status-v0.2_MVP-777777.svg)](./CHANGELOG.md)
 
 **Who it's for:** founders, indie hackers and developers who need a launch or feature video, have a
-reasonably recent NVIDIA GPU, and would rather approve a storyboard than learn After Effects or pay per
+reasonably recent NVIDIA GPU ([other computers](#hardware-and-platforms)), and would rather approve a storyboard than learn After Effects or pay per
 render.
 
 **Contents:** [Mission](#mission-and-vision) · [Looks and formats](#looks-and-formats) · [How it works](#how-it-works) ·
@@ -215,17 +215,44 @@ scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–1
 
 ## Hardware and platforms
 
-- **Tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM). GPU jobs run one at a time (writer,
-  voice, image generation), so 8 GB is enough.
-- **Untested:** Linux and macOS. The scripts have POSIX paths and one cross-platform `scripts/make.mjs`, but nobody
-  has run the full studio there yet, and there are known gaps (see
-  [CHANGELOG](./CHANGELOG.md#known-limitations)). If you try
-  it, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and
-  what didn't: that's the most useful contribution right now.
-- **No NVIDIA GPU?** Kokoro and Ollama can run on CPU (slowly); FLUX image generation on CPU is not
-  practical. You can still develop scenes, run the studio up to the preview stills, and render
-  hand-written videos.
-- **Disk:** plan for well over 10 GB of models (Ollama writer, FLUX.2, optional LTX-Video, PyTorch).
+**Only one setup is tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM), 16 GB RAM. The rest of this
+section is our estimate, from the model sizes and from what Ollama and ComfyUI say they support. If you try another
+computer, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and what
+didn't: that's the most useful contribution right now.
+
+Three parts need power, one at a time: the **writer** (Ollama), the **voice** (Kokoro) and the **images**
+(ComfyUI with FLUX.2). The images need a graphics card most.
+
+| Your computer | What to expect | Writer to download | Images (ComfyUI) |
+| --- | --- | --- | --- |
+| NVIDIA, 8 GB VRAM, 16 GB RAM | everything (tested) | `qwen3.5:9b` (6.6 GB) | yes |
+| NVIDIA, 12 GB VRAM or more | everything, with more room | `qwen3.5:9b`; with 24 GB you can try `qwen3.5:27b` (17.5 GB) | yes |
+| NVIDIA, 4 to 6 GB VRAM, 16 GB RAM | probably everything, slower | `qwen3.5:4b` (3.3 GB) | try it; low-memory mode is already on |
+| 2 GB VRAM or no graphics card, 16 GB RAM | storyboard, preview stills, voice and rendering, all slow | `qwen3.5:4b` | skip |
+| 8 GB RAM | tight: close other apps and expect it to be slow | `qwen3.5:2b` (2.7 GB) | skip, unless you have 4 GB VRAM or more |
+| 4 GB RAM | not enough for the full tool | none | use the [mini-studio](https://reh1t.github.io/reel-pipeline/#try) in your browser |
+| AMD or Intel Arc card | the writer and images may use your card; the voice runs on the processor | by VRAM, as above | yes, with ComfyUI's [AMD or Intel setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md) |
+| Mac with an M chip, 16 GB or more | probably everything, slower | `qwen3.5:9b`, or `qwen3.5:4b` if it feels tight | try it, with ComfyUI's [Mac setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md#apple-mac-silicon) |
+| Mac with an M chip, 8 GB | storyboard, preview stills, voice and rendering | `qwen3.5:2b` | skip |
+| Mac with an Intel chip | the setup below won't work: PyTorch 2.6 has no version for it | none | use the mini-studio |
+
+- **Using a smaller writer.** Download it, then set `STUDIO_MODEL` in the same terminal before `doctor` and `start`.
+  Smaller writers make weaker storyboards, so check every line.
+  ```bash
+  ollama pull qwen3.5:4b
+  export STUDIO_MODEL=qwen3.5:4b          # Linux and macOS
+  $env:STUDIO_MODEL = "qwen3.5:4b"        # Windows PowerShell
+  ```
+- **Skipping images.** Leave out `--look metaphor` and add `--catalog-only` to `start`. If the storyboard still asks for
+  a new object, `build` stops because it needs ComfyUI: swap that scene, or use an object from the
+  [library](#reusable-library). `doctor` keeps listing ComfyUI as missing; you can ignore that.
+- **Macs share one memory** between the processor and the graphics, so "16 GB" covers both, plus macOS itself.
+  Ollama uses the M chip's graphics; Kokoro runs on the processor.
+- **Linux:** go by your graphics card in the table and use the Linux commands above. Ollama and ComfyUI both support it.
+- **No NVIDIA card on Windows:** install PyTorch with `pip install torch==2.6.0 torchaudio==2.6.0` instead of the
+  `+cu124` line. Kokoro works without a graphics card. The Chatterbox and Qwen3-TTS voices need NVIDIA.
+- **Disk:** plan for about 25 GB with images, or about 10 GB without. LTX-Video adds 7.4 GB.
+- **Known gaps** are in the [CHANGELOG](./CHANGELOG.md#known-limitations).
 
 ---
 
