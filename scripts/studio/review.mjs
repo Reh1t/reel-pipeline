@@ -63,17 +63,19 @@ export function problemIsAbout(problem, leafPath, text) {
     .filter((x) => !/^\d+$/.test(x))
     .pop();
   if (problem.includes(`"${text}" (${key})`)) return true;
-  const quoted =
-    /^'(\w+)' (?:says|repeats|is the example's text \()\s*"([^"]+)"/.exec(
+  const said =
+    /^'(\w+)' (says|repeats|is the example's text \()\s*"([^"]+)"/.exec(
       problem,
     );
-  if (quoted && plain(quoted[2]))
+  if (said)
     return (
-      quoted[1] === key &&
-      (avoidHits(text, [quoted[2]]).length > 0 ||
-        ` ${plain(text)} `.includes(` ${plain(quoted[2])} `))
+      said[1] === key &&
+      (said[2] === "says"
+        ? avoidHits(text, [said[3]]).length > 0
+        : ` ${plain(text)} `.includes(` ${plain(said[3])} `))
     );
-  return !quoted && problem.includes(`'${key}'`);
+  // A rule about one slot ("requires 'line'"). In a list it can't tell which item is wrong: the row is marked.
+  return !/\d/.test(leafPath) && problem.includes(`'${key}'`);
 }
 
 export function renderReview(slug) {

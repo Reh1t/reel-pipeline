@@ -2704,6 +2704,8 @@ test("only a preview still carries the note about the object to come", () => {
 });
 
 import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readJSON } from "./project.mjs";
 
 /** A project whose facts have no file size, with a scene that can't be made without one. */
 function sizelessProject(root) {
@@ -2738,13 +2740,10 @@ function sizelessProject(root) {
     },
   };
   const end = {
+    ...meter,
     id: 2,
-    role: "cta",
     say: "Acme Notes.",
-    shows: "A light card.",
-    proves: "The name.",
     scene: "end-card",
-    fit: "template",
     screen: { name: "Acme Notes", tagline: "Notes for teams", tone: "mist" },
   };
   for (const s of [meter, end]) s.screenKey = screenKey(s);
@@ -2753,14 +2752,7 @@ function sizelessProject(root) {
     project: "acme-notes",
     findings: {
       ...good().findings,
-      features: [
-        {
-          name: "Summary",
-          detail: "One page.",
-          proofShot: "A page.",
-          sources: ["U1"],
-        },
-      ],
+      features: [{ ...good().findings.features[0], sources: ["U1"] }],
       proofPoints: [],
     },
     story: { ...good().story, format: "16:9", targetSec: 30 },
@@ -2771,18 +2763,17 @@ function sizelessProject(root) {
 }
 
 /** Runs `code` in its own process: the projects folder and Ollama's address are read when the modules load. */
-const inProjects = (root, code, env = {}) =>
-  new Promise((resolve, reject) =>
-    execFile(
+const inProjects = async (root, code, env = {}) =>
+  (
+    await promisify(execFile)(
       process.execPath,
       ["--input-type=module", "-e", code],
       {
         cwd: import.meta.dirname,
         env: { ...process.env, STUDIO_PROJECTS_DIR: root, ...env },
       },
-      (err, stdout) => (err ? reject(err) : resolve(stdout)),
-    ),
-  );
+    )
+  ).stdout;
 
 test("a revision replaces a scene that only works with an invented number", async () => {
   const server = http.createServer((req, res) => {
@@ -2792,7 +2783,7 @@ test("a revision replaces a scene that only works with an invented number", asyn
       const answer = body.includes("EXAMPLE (tile-line")
         ? {
             // the real model's first try was too long for this scene
-            line: body.includes("FAILED THESE CHECKS")
+            line: body.includes("requires 'line'")
               ? "A summary in 2 minutes"
               : "Acme Notes turns recordings into one-page summaries in two minutes.",
             tiles: [
@@ -2826,9 +2817,7 @@ test("a revision replaces a scene that only works with an invented number", asyn
       },
     );
     assert.deepEqual(JSON.parse(stdout), [], "nothing is left to fix by hand");
-    const sb = JSON.parse(
-      fs.readFileSync(path.join(dir, "storyboard.json"), "utf8"),
-    );
+    const sb = readJSON(path.join(dir, "storyboard.json"));
     assert.equal(sb.scenes[0].scene, "tile-line");
     assert.notEqual(
       sb.scenes[0].proves,
@@ -2840,9 +2829,7 @@ test("a revision replaces a scene that only works with an invented number", asyn
       { name: "Action items" },
     ]);
     assert.equal(sb.scenes[1].scene, "end-card", "a good scene is not touched");
-    const { changesMade } = JSON.parse(
-      fs.readFileSync(path.join(dir, "feedback.json"), "utf8"),
-    );
+    const { changesMade } = readJSON(path.join(dir, "feedback.json"));
     assert.equal(changesMade.length, 1);
     assert.match(changesMade[0].change, /"45 MB"/, "the page shows what went");
     assert.doesNotMatch(changesMade[0].change, /"sky"/, "a style is no text");
@@ -2867,7 +2854,7 @@ test("a locked Approve button says how many things to fix and leads to them", as
   assert.doesNotMatch(locked, /onclick="approve\(\)"/);
   assert.match(locked, /class="leaf bad first"><small>file · size</);
   assert.match(locked, /msg\("First: Scene 1: .*45 MB/);
-  const sb = JSON.parse(fs.readFileSync(file, "utf8"));
+  const sb = readJSON(file);
   sb.scenes[0].screen.file.size = "Audio";
   writeJSON(file, sb);
   assert.match(await page(), /onclick="approve\(\)"[^>]*>Approve storyboard</);
@@ -2947,6 +2934,10 @@ test("only the text a problem is about is marked on the review page", async () =
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Summary"));
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Bestow"));
   assert.ok(problemIsAbout(says, "tiles.1.name", "Best2")); // as avoidHits reads it
+  const two = `'name' says "best plan", which this product must never say`;
+  assert.ok(!problemIsAbout(two, "tiles.0.name", "Best-plan"));
+  const missing = "each tile needs a 'name'"; // about a tile without a text to mark
+  assert.ok(!problemIsAbout(missing, "tiles.0.name", "Summary"));
   const dash = `'name' says "-", which this product must never say`;
   assert.ok(!problemIsAbout(dash, "tiles.0.name", "Summary"));
   const line = "requires 'line': at most 9 words.";

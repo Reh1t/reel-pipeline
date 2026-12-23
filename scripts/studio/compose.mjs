@@ -474,7 +474,9 @@ export function dropInventedNumbers(scene, problemsOf) {
         at === parts.length - 2 &&
         parts.at(-1) !== "name" && // a list item is nothing without its name
         delete listOf()[parts[at]][parts.at(-1)],
-      () => listOf().length > 1 && listOf().splice(Number(parts[at]), 1),
+      () =>
+        (listOf().length > 1 || scene.scene === PLAIN.scene) && // its line works without tiles
+        listOf().splice(Number(parts[at]), 1),
     ];
     for (const attempt of tries) {
       if (attempt() && better(problemsOf())) {
@@ -1477,7 +1479,7 @@ export async function composeScreens(
     .map((s, i) => i)
     .filter(
       (i) =>
-        kept[i]?.some((p) => !/^(footage|script:) /.test(p)) && // a missing file or a script-wide error is not this scene's to fix
+        kept[i]?.some((p) => !/^script: |footage|does not exist/.test(p)) && // a missing file or a script-wide error is not this scene's to fix
         !todo.includes(i) &&
         !gapReason(sb.scenes[i], examples),
     );
@@ -1569,41 +1571,36 @@ export async function composeScreens(
       plainUsed >= maxUsesOf(PLAIN.scene)
     )
       continue;
-    const before = { ...s };
-    const was = all();
-    Object.assign(s, PLAIN);
-    try {
-      // The same number of tries as any other scene: one, then two with its problems.
-      for (
-        let left = null, tries = 0;
-        tries < 3 && left?.length !== 0;
-        tries++
-      ) {
-        s.screen = await fillContent(
+    let best = s;
+    let was = all();
+    // The same number of tries as any other scene: one, then two with its problems. The best one stays.
+    for (let left = null, n = 0; n < 3 && left?.length !== 0; n++) {
+      const next = (sb.scenes[i] = { ...s, ...PLAIN });
+      try {
+        next.screen = await fillContent(
           model,
-          s,
-          examples[s.scene],
+          next,
+          examples[next.scene],
           facts,
           brandName,
           left,
           slug,
         );
-        s.screenKey = screenKey(s);
-        dropInventedNumbers(s, problems);
-        left = problems();
+      } catch (err) {
+        log(`[compose] scene ${i + 1}: no replacement made (${err.message})`);
+        break;
       }
-    } catch (err) {
-      sb.scenes[i] = before; // what is already repaired is still saved below
-      log(
-        `[compose] scene ${i + 1}: no replacement made (${err.message}); fix its number on the review page`,
-      );
-      continue;
+      next.screenKey = screenKey(next);
+      dropInventedNumbers(next, problems);
+      const now = all();
+      left = now[i];
+      if (isBetter(was, now, i)) [best, was] = [next, now];
     }
-    if (isBetter(was, all(), i))
+    sb.scenes[i] = best;
+    if (best !== s)
       log(
-        `[compose] scene ${i + 1}: ${before.scene} needs a number your facts don't have; using ${s.scene} instead`,
+        `[compose] scene ${i + 1}: ${s.scene} needs a number your facts don't have; using ${best.scene} instead`,
       );
-    else sb.scenes[i] = before;
   }
   writeJSON(sbPath, sb);
   // The person may have typed the text a repair replaced: the review page lists it under "Last revision".
