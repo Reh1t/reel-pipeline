@@ -141,7 +141,7 @@ Install what `doctor` asks for (see [Prerequisites](#prerequisites)), then make 
 
 ```bash
 node scripts/studio.mjs start \
-  --product https://your-product.com \
+  --product https://your-product.example \
   --reference path/to/a-launch-video-you-like.mp4 \
   --idea "Open with the product name, then the pain, one clear visual per feature. Calm, light, 30 seconds." \
   --look metaphor
@@ -192,13 +192,13 @@ python3.11 -m venv .venv
 need to keep it running. It expects ComfyUI's own venv at `$COMFYUI_DIR/.venv`, the
 [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) custom node, and these files:
 
-| File | Folder under `$COMFYUI_DIR/models/` | Used for |
-| --- | --- | --- |
-| `flux-2-klein-4b-Q4_K_M.gguf` | `diffusion_models/` | still images and 3D objects |
-| `Qwen3-4B-Q4_K_M.gguf` | `text_encoders/` | FLUX.2 text encoder |
-| `flux2-vae.safetensors` | `vae/` | FLUX.2 VAE |
-| `ltxv-2b-0.9.8-distilled-fp8.safetensors` | `checkpoints/` | motion loops (LTX-Video), only scenes that ask for one |
-| `t5-v1_1-xxl-encoder-Q4_K_M.gguf` | `text_encoders/` | LTX-Video text encoder |
+| File (click to download) | Size | Folder under `$COMFYUI_DIR/models/` | Used for |
+| --- | --- | --- | --- |
+| [`flux-2-klein-4b-Q4_K_M.gguf`](https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf) | 2.6 GB | `diffusion_models/` | still images and 3D objects |
+| [`Qwen3-4B-Q4_K_M.gguf`](https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf) | 2.5 GB | `text_encoders/` | FLUX.2 text encoder |
+| [`flux2-vae.safetensors`](https://huggingface.co/Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors) | 0.3 GB | `vae/` | FLUX.2 VAE |
+| [`ltxv-2b-0.9.8-distilled-fp8.safetensors`](https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltxv-2b-0.9.8-distilled-fp8.safetensors) | 4.5 GB | `checkpoints/` | motion loops (LTX-Video), only scenes that ask for one |
+| [`t5-v1_1-xxl-encoder-Q4_K_M.gguf`](https://huggingface.co/city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.gguf) | 2.9 GB | `text_encoders/` | LTX-Video text encoder |
 
 Generated images are cached in `public/build/images/` (keyed by their prompt and settings), so rebuilding a
 video doesn't regenerate them. Objects the [library](#reusable-library) already has are never generated.
