@@ -2702,3 +2702,159 @@ test("only a preview still carries the note about the object to come", () => {
     "the video's own scene is untouched",
   );
 });
+
+import { execFile } from "node:child_process";
+
+/** A project whose facts have no file size, with a scene that can't be made without one. */
+function sizelessProject(root) {
+  const dir = path.join(root, "acme-notes");
+  fs.mkdirSync(path.join(dir, "research"), { recursive: true });
+  const info =
+    "Acme Notes turns a meeting recording into a one-page summary in 2 minutes. Every action item has an owner.";
+  fs.writeFileSync(path.join(dir, "research", "user-info.txt"), info);
+  writeJSON(path.join(dir, "research", "index.json"), {
+    sources: [
+      { id: "U1", kind: "user", title: "Facts", file: "user-info.txt" },
+    ],
+  });
+  writeJSON(path.join(dir, "project.json"), {
+    slug: "acme-notes",
+    brand: "Acme Notes",
+    product: { url: "", info },
+    look: "metaphor",
+  });
+  const meter = {
+    id: 1,
+    role: "core",
+    say: "A recording becomes a summary in two minutes.",
+    shows: "A glass file card.",
+    proves: "The speed.",
+    scene: "file-meter",
+    fit: "template",
+    screen: {
+      line: "A summary in 2 minutes",
+      file: { name: "meeting.mp3", size: "45 MB", kind: "doc" },
+      tone: "sky",
+    },
+  };
+  const end = {
+    id: 2,
+    role: "cta",
+    say: "Acme Notes.",
+    shows: "A light card.",
+    proves: "The name.",
+    scene: "end-card",
+    fit: "template",
+    screen: { name: "Acme Notes", tagline: "Notes for teams", tone: "mist" },
+  };
+  for (const s of [meter, end]) s.screenKey = screenKey(s);
+  writeJSON(path.join(dir, "storyboard.json"), {
+    version: 1,
+    project: "acme-notes",
+    findings: {
+      ...good().findings,
+      features: [
+        {
+          name: "Summary",
+          detail: "One page.",
+          proofShot: "A page.",
+          sources: ["U1"],
+        },
+      ],
+      proofPoints: [],
+    },
+    story: { ...good().story, format: "16:9", targetSec: 30 },
+    scenes: [meter, end],
+    openQuestions: [],
+  });
+  return dir;
+}
+
+/** Runs `code` in its own process: the projects folder and Ollama's address are read when the modules load. */
+const inProjects = (root, code, env = {}) =>
+  new Promise((resolve, reject) =>
+    execFile(
+      process.execPath,
+      ["--input-type=module", "-e", code],
+      {
+        cwd: import.meta.dirname,
+        env: { ...process.env, STUDIO_PROJECTS_DIR: root, ...env },
+      },
+      (err, stdout) => (err ? reject(err) : resolve(stdout)),
+    ),
+  );
+
+test("a revision replaces a scene that only works with an invented number", async () => {
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      const answer = body.includes("EXAMPLE (tile-line")
+        ? {
+            line: "A summary in 2 minutes",
+            tiles: [
+              { name: "Summary", note: "7 parts" },
+              { name: "Action items" },
+            ],
+            tone: "paper",
+          }
+        : {
+            line: "A summary in 2 minutes",
+            file: { name: "meeting.mp3", size: "45 MB", kind: "doc" },
+            tone: "sky",
+          };
+      res.end(
+        JSON.stringify({ response: JSON.stringify(answer), done: true }) + "\n",
+      );
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "invented-"));
+  const dir = sizelessProject(root);
+  try {
+    const stdout = await inProjects(
+      root,
+      `import { composeScreens } from "./compose.mjs";
+       const r = await composeScreens("acme-notes", { model: "m", fixBroken: true, log() {} });
+       console.log(JSON.stringify(r.left));`,
+      {
+        OLLAMA_HOST: `127.0.0.1:${server.address().port}`,
+        STUDIO_GPU_MAX_C: "999",
+      },
+    );
+    assert.deepEqual(JSON.parse(stdout), [], "nothing is left to fix by hand");
+    const sb = JSON.parse(
+      fs.readFileSync(path.join(dir, "storyboard.json"), "utf8"),
+    );
+    assert.equal(sb.scenes[0].scene, "tile-line");
+    assert.deepEqual(sb.scenes[0].screen.tiles, [
+      { name: "Summary" }, // the invented "7 parts" is gone, the tile stays
+      { name: "Action items" },
+    ]);
+    assert.equal(sb.scenes[1].scene, "end-card", "a good scene is not touched");
+  } finally {
+    server.close();
+  }
+});
+
+test("a locked Approve button says how many things to fix and leads to them", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "locked-"));
+  const file = path.join(sizelessProject(root), "storyboard.json");
+  const page = () =>
+    inProjects(
+      root,
+      `import { renderReview } from "./review.mjs"; console.log(renderReview("acme-notes"));`,
+    );
+  const locked = await page();
+  assert.match(
+    locked,
+    /onclick="showProblem\(\)"[^>]*>Fix 1 thing to approve</,
+  );
+  assert.doesNotMatch(locked, /onclick="approve\(\)"/);
+  assert.match(locked, /class="leaf bad"><small>file · size</);
+  assert.match(locked, /msg\("First: Scene 1: .*45 MB/);
+  const sb = JSON.parse(fs.readFileSync(file, "utf8"));
+  sb.scenes[0].screen.file.size = "Audio";
+  writeJSON(file, sb);
+  assert.match(await page(), /onclick="approve\(\)"[^>]*>Approve storyboard</);
+});

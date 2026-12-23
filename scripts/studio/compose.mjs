@@ -439,6 +439,50 @@ export function dropInventedCode(screen, researchText) {
   return removed;
 }
 
+/** The factProblems message for a number the research doesn't have. */
+const INVENTED = /^"[^"]+" in ".*\) is not in the research$/;
+
+/**
+ * Invented numbers that survived the retries, inside a list: drop that text, or its whole item, when that
+ * leaves fewer problems. Never a single slot: its scene would show its own default ("Zero bytes") instead.
+ */
+export function dropInventedNumbers(scene, problemsOf) {
+  let removed = 0;
+  for (const [p, text] of screenLeaves(scene.screen).reverse()) {
+    const parts = p.split(".");
+    const at = parts.findLastIndex((x) => /^\d+$/.test(x));
+    if (at < 1 || !/\d/.test(text)) continue;
+    const was = problemsOf();
+    const better = (now) =>
+      now.length < was.length &&
+      now.filter((x) => INVENTED.test(x)).length <
+        was.filter((x) => INVENTED.test(x)).length;
+    const before = structuredClone(scene.screen);
+    const listOf = () =>
+      parts.slice(0, at).reduce((o, k) => o[k], scene.screen);
+    const tries = [
+      () => at === parts.length - 2 && delete listOf()[parts[at]][parts.at(-1)],
+      () => listOf().length > 1 && listOf().splice(Number(parts[at]), 1),
+    ];
+    for (const attempt of tries) {
+      if (attempt() && better(problemsOf())) {
+        removed++;
+        break;
+      }
+      scene.screen = structuredClone(before);
+    }
+  }
+  return removed;
+}
+
+/** The scene that needs no number: a typed line with the product's own nouns around it. */
+const PLAIN = {
+  scene: "tile-line",
+  fit: "template",
+  shows:
+    "A big centred line typed word by word, with small glass tiles naming the product's own things around it.",
+};
+
 const STOP = new Set(
   "the and for with you your our this that from into over off now its it's are was were has have will".split(
     " ",
@@ -1361,7 +1405,8 @@ export function fixEnums(screen, example) {
 
 /**
  * Make (or remake) the on-screen content. Default: every scene that has none or a stale one.
- * `all: true` remakes everything; `only: [indexes]` remakes just those. Reads and writes storyboard.json
+ * `all: true` remakes everything; `only: [indexes]` remakes just those; `fixBroken: true` (a revision) also
+ * repairs kept scenes that would lock Approve. Reads and writes storyboard.json
  * (so any earlier approval no longer matches: the user approves again).
  */
 export async function composeScreens(
@@ -1370,6 +1415,7 @@ export async function composeScreens(
     model = MODEL,
     only = null,
     all = false,
+    fixBroken = false,
     log = (m) => process.stderr.write(`${m}\n`),
   } = {},
 ) {
@@ -1401,7 +1447,18 @@ export async function composeScreens(
           !sb.scenes[i].screen ||
           sb.scenes[i].screenKey !== screenKey(sb.scenes[i]),
     );
-  if (!todo.length) {
+  const kept = fixBroken
+    ? checkRenderable(slug, sb, { sources, examples }).perScene
+    : [];
+  const broken = sb.scenes
+    .map((s, i) => i)
+    .filter(
+      (i) =>
+        kept[i]?.length &&
+        !todo.includes(i) &&
+        !gapReason(sb.scenes[i], examples),
+    );
+  if (!todo.length && !broken.length) {
     log("[compose] every scene already has current on-screen content");
     return {
       composed: [],
@@ -1422,6 +1479,7 @@ export async function composeScreens(
     );
     s.screenKey = screenKey(s);
   }
+  const work = [...todo, ...broken];
   // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
   const problemsOf = () => {
     writeJSON(sbPath, sb);
@@ -1429,7 +1487,7 @@ export async function composeScreens(
   };
   let per = problemsOf();
   for (let pass = 1; pass <= 2; pass++) {
-    const bad = todo.filter((i) => per[i].length);
+    const bad = work.filter((i) => per[i].length);
     if (!bad.length) break;
     log(
       `[compose] ${bad.reduce((n, i) => n + per[i].length, 0)} problem(s) in ${bad.length} scene(s); fix pass ${pass}…`,
@@ -1454,17 +1512,60 @@ export async function composeScreens(
     per = problemsOf();
   }
   // Invented commands that survived the retries: drop them. A shorter list of real commands is still true.
-  for (const i of todo) {
+  for (const i of work) {
     const n = dropInventedCode(sb.scenes[i].screen, research);
     if (n)
       log(
         `[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`,
       );
   }
+  // Invented numbers that survived too: leave them out, or use the scene that needs none.
+  for (const i of work) {
+    const s = sb.scenes[i];
+    const problems = () =>
+      checkRenderable(slug, sb, { sources, examples }).perScene[i];
+    const invented = () => problems().some((p) => INVENTED.test(p));
+    if (!invented()) continue;
+    const n = dropInventedNumbers(s, problems);
+    if (n)
+      log(
+        `[compose] scene ${i + 1}: removed ${n} number(s) that are not in your facts`,
+      );
+    const light =
+      CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor";
+    const plainUsed = sb.scenes.filter((x) => x.scene === PLAIN.scene).length;
+    if (
+      !invented() ||
+      !light ||
+      s.scene === "end-card" ||
+      s.scene === PLAIN.scene ||
+      plainUsed >= 2 // checkStoryboard's limit for one scene
+    )
+      continue;
+    const before = { ...s };
+    const count = problems().length;
+    Object.assign(s, PLAIN);
+    s.screen = await fillContent(
+      model,
+      s,
+      examples[s.scene],
+      facts,
+      brandName,
+      null,
+      slug,
+    );
+    s.screenKey = screenKey(s);
+    dropInventedNumbers(s, problems);
+    if (problems().length < count)
+      log(
+        `[compose] scene ${i + 1}: ${before.scene} needs a number your facts don't have; using ${s.scene} instead`,
+      );
+    else Object.assign(s, before);
+  }
   writeJSON(sbPath, sb);
   const result = checkRenderable(slug, sb, { sources, examples });
   log(
-    `[compose] done: ${todo.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
+    `[compose] done: ${work.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
   );
-  return { composed: todo, left: result.blockers };
+  return { composed: work, left: result.blockers };
 }

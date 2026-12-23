@@ -61,6 +61,7 @@ export function renderReview(slug) {
   // Can this become a valid video.json? Approve stays locked until it can (no failures after approval).
   const ren = sb ? checkRenderable(slug, sb, { sources }) : null;
   const mustFix = sb ? [...check.errors, ...ren.blockers] : [];
+  const firstFix = ren?.blockers[0] ?? mustFix[0]; // scene problems come first: the button jumps to the scene
   const fresh = sb ? freshPreviews(slug, sb) : {};
   const previewErrors = readJSON(path.join(dir, "previews", "errors.json"), {});
   const approval = readJSON(path.join(dir, "approval.json"));
@@ -148,7 +149,7 @@ export function renderReview(slug) {
       const fields = leaves
         .map(
           ([p, t]) =>
-            `<div class="leaf"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`,
+            `<div class="leaf${problems.some((x) => x.includes(`"${t}"`) || x.includes(`'${p.split(".").pop()}'`)) ? " bad" : ""}"><small>${esc(p.split(".").slice(-2).join(" · "))}</small>${ed(`scenes.${i}.screen.${p}`, t)}</div>`,
         )
         .join("");
       const probs = problems.length
@@ -215,7 +216,7 @@ export function renderReview(slug) {
     </section>
     <section><h2>Checks</h2>
       <div class="checks">
-        <div><h3 class="err">Must fix (${mustFix.length})</h3>${list(mustFix, "err")}</div>
+        <div id="mustfix"><h3 class="err">Must fix (${mustFix.length})</h3>${list(mustFix, "err")}</div>
         <div><h3 class="wrn">Worth a look (${check.warnings.length})</h3>${list(check.warnings, "wrn")}</div>
         <div><h3 class="gap">Scenes to build or change (${check.gaps.length})</h3>${list(
           check.gaps.map((g) => `Scene ${g.scene}: ${g.need}`),
@@ -252,9 +253,9 @@ select{font:inherit;font-size:13px;padding:2px 4px;margin:2px 0;border:1px solid
 .checks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.checks ul{padding-left:18px;font-size:13px}
 h3.err{color:#b91c1c}h3.wrn{color:#b45309}h3.gap{color:#1d4ed8}.row{display:flex;gap:8px;align-items:center}
 footer{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:12px 32px;display:flex;gap:12px;align-items:center}
-footer textarea{flex:1;height:44px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
+footer textarea{flex:1;min-width:240px;height:44px;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;resize:vertical}
 footer button{font:inherit;font-weight:600;padding:10px 16px;border-radius:9px;border:1px solid var(--line);background:#fff;cursor:pointer}
-footer button.primary{background:#16a34a;color:#fff;border-color:#16a34a}footer button:disabled{opacity:.45;cursor:not-allowed}
+footer button.primary{background:#16a34a;color:#fff;border-color:#16a34a}footer button.locked{background:#b91c1c;color:#fff;border-color:#b91c1c}.leaf.bad .ed{outline:2px solid #b91c1c;border-radius:4px}footer button:disabled{opacity:.45;cursor:not-allowed}
 #msg{font-size:13px;color:var(--mut)}
 tr.screenrow td{background:#fafafb;border-bottom:1px solid var(--line);padding:8px 6px 14px}tr.screenrow.bad td{background:#fef2f2}
 .screenhead{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
@@ -288,7 +289,11 @@ ${body}
   <textarea id="notes" placeholder="Request changes: tell the writer what to change, then press Request changes"></textarea>
   <button onclick="requestChanges()">Request changes</button>
   <button onclick="requestChanges(true)" title="Redraft so every scene uses a scene we already have">Redraft with existing scenes only</button>
-  <button class="primary" onclick="approve()" ${!sb || mustFix.length ? "disabled title=\"Fix the 'Must fix' items first\"" : ""}>Approve storyboard</button>
+  ${
+    mustFix.length
+      ? `<button class="locked" onclick="showProblem()">Fix ${mustFix.length} thing${mustFix.length === 1 ? "" : "s"} to approve</button>`
+      : `<button class="primary" onclick="approve()" ${sb ? "" : "disabled"}>Approve storyboard</button>`
+  }
   <span id="msg"></span>
 </footer>
 <script>
@@ -335,6 +340,15 @@ async function previews() {
   document.querySelectorAll("button").forEach((b) => (b.disabled = true));
   try { await saveSB(); await post(BASE + "/previews", {}); location.reload(); }
   catch (e) { msg("Previews failed: " + e.message); document.querySelectorAll("button").forEach((b) => (b.disabled = false)); }
+}
+// Approve is locked: save what was typed (the page then checks again), or go to the first thing to fix.
+async function showProblem() {
+  if (DIRTY) return save();
+  const row = document.querySelector("tr.screenrow.bad");
+  const el = row?.querySelector(".leaf.bad .ed") || row || document.getElementById("mustfix");
+  el.scrollIntoView({ block: "center" });
+  if (el.isContentEditable) el.focus({ preventScroll: true });
+  msg(${JSON.stringify(mustFix.length ? `First: ${firstFix}. Change it, then press Save edits.` : "").replace(/</g, "\\u003c")});
 }
 async function approve() {
   try { await saveSB(); window.open(${JSON.stringify(approveUrl(slug))}, "_blank"); msg("Saved. Approve on the page that just opened (the studio API must be running: python -m studio_api.app)."); }
