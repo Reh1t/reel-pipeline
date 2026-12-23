@@ -11,7 +11,7 @@
  * Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH (full path) if it isn't found.
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -42,11 +42,13 @@ function installedBlenders() {
   return [...onPath, ...dirs.map((d) => path.join(root, d, "blender.exe"))];
 }
 
+const isFile = (p) => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+
 /** The Blender to run: BLENDER_PATH if set (and only that), else the newest one installed, else "". */
 export function findBlender({
   env = process.env,
   installed = installedBlenders,
-  exists = existsSync,
+  exists = isFile,
 } = {}) {
   if (env.BLENDER_PATH) return exists(env.BLENDER_PATH) ? env.BLENDER_PATH : "";
   const version = (p) => {
@@ -86,7 +88,9 @@ export function parseShot(argv) {
     throw new Error(`--size must look like 1920x1080, got "${v.size}"`);
   const whole = (name) => {
     if (!/^[1-9]\d*$/.test(v[name]))
-      throw new Error(`--${name} must be a whole number above 0`);
+      throw new Error(
+        `--${name} must be a whole number above 0 (no fractions)`,
+      );
     return Number(v[name]);
   };
   return {

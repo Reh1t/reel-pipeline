@@ -47,6 +47,8 @@ test("findBlender: BLENDER_PATH wins, a wrong one is not hidden, newest install 
   assert.equal(at({}), files[1]);
   const none = { env: {}, installed: () => [], exists: () => false };
   assert.equal(findBlender(none), "");
+  // a folder, such as Blender.app on macOS, is not the program
+  assert.equal(findBlender({ env: { BLENDER_PATH: import.meta.dirname } }), "");
   const two = ["/a/Blender 5.9/blender.exe", "/a/Blender 5.10/blender.exe"];
   assert.equal(
     findBlender({ env: {}, installed: () => two, exists: () => true }),

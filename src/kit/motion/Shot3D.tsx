@@ -9,7 +9,7 @@ import { shotFrame } from "./overlayMath";
 export const Shot3D: React.FC<{
   /** Folder under public/ with 0000.png, 0001.png, … */
   readonly src: string;
-  /** The range given to --frames. */
+  /** The range given to --frames; a shot that does not start at 0 needs `first`. */
   readonly first?: number;
   readonly last: number;
   /** The --fps it was rendered at. */
@@ -17,6 +17,8 @@ export const Shot3D: React.FC<{
   readonly style?: React.CSSProperties;
 }> = ({ src, first = 0, last, fps: shotFps = 30, style }) => {
   const { fps } = useVideoConfig();
+  if (last < first)
+    throw new Error(`Shot3D ${src}: last (${last}) is before first (${first})`);
   const n = shotFrame({ frame: useCurrentFrame(), fps, first, last, shotFps });
   return (
     <Img
