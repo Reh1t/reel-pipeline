@@ -1,7 +1,13 @@
 // The Blender shot runner (scripts/motion/blender.mjs) and the frame picker of <Shot3D>. No Blender needed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blenderArgs, findBlender, parseShot, verdict } from "./blender.mjs";
+import {
+  blenderArgs,
+  findBlender,
+  missingFrames,
+  parseShot,
+  verdict,
+} from "./blender.mjs";
 import { shotFrame } from "../../src/kit/motion/overlayMath.ts";
 
 test("parseShot reads the frame range and settings", () => {
@@ -31,19 +37,34 @@ test("findBlender: BLENDER_PATH wins, a wrong one is not hidden, newest install 
     "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
   ];
   const at = (env) =>
-    findBlender({ env, installed: files, exists: (p) => files.includes(p) });
+    findBlender({
+      env,
+      installed: () => files,
+      exists: (p) => files.includes(p),
+    });
   assert.equal(at({ BLENDER_PATH: files[0] }), files[0]);
   assert.equal(at({ BLENDER_PATH: "D:\\nope.exe" }), "");
   assert.equal(at({}), files[1]);
+  const none = { env: {}, installed: () => [], exists: () => false };
+  assert.equal(findBlender(none), "");
+  const two = ["/a/Blender 5.9/blender.exe", "/a/Blender 5.10/blender.exe"];
   assert.equal(
-    findBlender({ env: {}, installed: [], exists: () => false }),
-    "",
+    findBlender({ env: {}, installed: () => two, exists: () => true }),
+    two[1],
+  );
+  const unreadable = () => assert.fail("listed installs despite BLENDER_PATH");
+  const env = { BLENDER_PATH: "/x/blender" };
+  assert.equal(
+    findBlender({ env, installed: unreadable, exists: () => true }),
+    "/x/blender",
   );
 });
 
 test("blenderArgs: script errors fail the run and settings follow --", () => {
   const a = blenderArgs(parseShot(["a.py", "o", "--frames", "0-3"]));
-  assert.ok(a.indexOf("--python-exit-code") < a.indexOf("--python"));
+  const flag = a.indexOf("--python-exit-code");
+  assert.equal(a[flag + 1], "1");
+  assert.ok(flag >= 0 && flag < a.indexOf("--python"));
   assert.ok(a.includes("--factory-startup"));
   const shot = JSON.parse(a[a.indexOf("--") + 1]);
   assert.deepEqual([shot.first, shot.last], [0, 3]);
@@ -54,6 +75,16 @@ test("verdict tells heat, mixed versions and real errors apart", () => {
   assert.match(verdict(98), /new folder/i);
   assert.match(verdict(1), /failed/i);
   assert.equal(verdict(0), "");
+});
+
+test("missingFrames names the frames a scene did not write", () => {
+  const shot = { out: "o", first: 2, last: 4 };
+  const have = (p) => /000[24]\.png$/.test(p);
+  assert.deepEqual(missingFrames(shot, have), ["0003.png"]);
+  assert.deepEqual(
+    missingFrames(shot, () => true),
+    [],
+  );
 });
 
 test("shotFrame follows time, starts at `first` and holds the last frame", () => {

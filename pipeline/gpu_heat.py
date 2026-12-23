@@ -32,10 +32,10 @@ def rest_if_hot(read=gpu_temp, sleep=time.sleep, log=print):
     temp = read()
     if temp is None or temp < PAUSE_AT:
         return
-    if temp >= STOP_AT:
-        raise TooHot(f"{temp:.0f} °C")
     log(f"  resting: GPU at {temp:.0f} °C, going on at {RESUME_AT} °C", flush=True)
     while temp is not None and temp > RESUME_AT:
+        if temp >= STOP_AT:
+            raise TooHot(f"{temp:.0f} °C")
         sleep(4)
         temp = read()
 
@@ -49,6 +49,12 @@ def check():
     assert run(60) == (0, [])
     assert run(None) == (0, [])
     assert run(85, 80, 74, 50) == (2, [50])  # rests until 74, then stops reading
+    try:
+        run(85, STOP_AT, 74)
+    except TooHot:
+        pass
+    else:
+        raise AssertionError("no stop when it heats up while resting")
     assert run(85, None) == (1, [])  # a lost reading must not hang the render
     try:
         run(STOP_AT)
