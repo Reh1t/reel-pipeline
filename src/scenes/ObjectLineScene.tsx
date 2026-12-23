@@ -241,6 +241,27 @@ export const ObjectLineScene: React.FC<{
                 filter: "drop-shadow(0 26px 36px rgba(16,36,58,0.20))",
               }}
             />
+          ) : scene.previewNote ? (
+            <div
+              style={{
+                position: "absolute",
+                inset: "12%",
+                borderRadius: "34%",
+                border: "4px dashed currentColor",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+                padding: 40,
+                color: tone.ink,
+                opacity: 0.7,
+                fontSize: 34,
+                lineHeight: 1.3,
+                fontWeight: 600,
+              }}
+            >
+              3D object goes here. It is made after you approve.
+            </div>
           ) : (
             <div
               style={{

@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { isStorePage } from "../brand/brand-kit.mjs";
+import { isStorePage } from "../brand/store-page.mjs";
 import { researchPage } from "../research/local-browser.mjs";
 import { storyboardHash } from "./storyboard.mjs";
 
