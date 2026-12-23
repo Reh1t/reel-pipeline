@@ -2690,3 +2690,15 @@ test("doctor accepts the Node versions package.json asks for", () => {
   for (const v of ["20.19.0", "22.17.9", "23.11.0"])
     assert.equal(nodeSupported(v), false, v);
 });
+
+import { previewScene } from "./preview.mjs";
+
+test("only a preview still carries the note about the object to come", () => {
+  const scene = { type: "object-line", lines: ["Works offline."] };
+  assert.equal(previewScene(scene, 3).previewNote, true);
+  assert.equal(
+    scene.previewNote,
+    undefined,
+    "the video's own scene is untouched",
+  );
+});

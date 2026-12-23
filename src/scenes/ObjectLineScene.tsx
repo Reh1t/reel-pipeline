@@ -272,8 +272,17 @@ export const ObjectLineScene: React.FC<{
                   "radial-gradient(circle at 32% 26%, #FFFFFF 0%, #CFE6F6 38%, #86BDE6 100%)",
                 boxShadow:
                   "inset -18px -24px 46px rgba(40,100,160,0.28), 0 26px 40px rgba(16,36,58,0.18)",
+                display: "flex",
+                alignItems: "flex-end",
+                justifyContent: "center",
+                paddingBottom: 34,
+                color: "rgba(16,36,58,0.5)",
+                fontSize: 24,
+                fontWeight: 600,
               }}
-            />
+            >
+              object renders after approval
+            </div>
           )}
         </div>
         {/* the line */}
