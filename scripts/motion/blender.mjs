@@ -45,13 +45,18 @@ function installedBlenders() {
 /** The Blender to run: BLENDER_PATH if set (and only that), else the newest one installed, else "". */
 export function findBlender({
   env = process.env,
-  installed = installedBlenders(),
+  installed = installedBlenders,
   exists = existsSync,
 } = {}) {
   if (env.BLENDER_PATH) return exists(env.BLENDER_PATH) ? env.BLENDER_PATH : "";
-  const version = (p) => Number(/Blender (\d+\.\d+)/.exec(p)?.[1] ?? 0);
+  const version = (p) => {
+    const [, major = 0, minor = 0] = /Blender (\d+)\.(\d+)/.exec(p) ?? [];
+    return Number(major) * 1000 + Number(minor);
+  };
   return (
-    installed.filter(exists).sort((a, b) => version(b) - version(a))[0] ?? ""
+    installed()
+      .filter(exists)
+      .sort((a, b) => version(b) - version(a))[0] ?? ""
   );
 }
 
@@ -111,6 +116,13 @@ export const blenderArgs = (shot) => [
   JSON.stringify(shot),
 ];
 
+/** Frames the shot should have but the scene did not write (a scene that never calls render() still exits 0). */
+export const missingFrames = (shot, exists = existsSync) =>
+  Array.from(
+    { length: shot.last - shot.first + 1 },
+    (_, i) => `${String(shot.first + i).padStart(4, "0")}.png`,
+  ).filter((f) => !exists(path.join(shot.out, f)));
+
 /** What a Blender exit code means for the person, "" when it went well. */
 export function verdict(code) {
   if (code === 0) return "";
@@ -148,6 +160,13 @@ function main() {
   if (problem) {
     console.error(problem);
     process.exit(run.status ?? 1);
+  }
+  const missing = missingFrames(shot);
+  if (missing.length) {
+    console.error(
+      `The scene finished but wrote no ${missing[0]} (${missing.length} missing). Does it end with shot.render()?`,
+    );
+    process.exit(1);
   }
   console.log(`→ ${shot.out} (frames ${shot.first}-${shot.last})`);
 }
