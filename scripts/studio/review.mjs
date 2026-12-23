@@ -62,9 +62,11 @@ export function problemIsAbout(problem, leafPath, text) {
     /^'(\w+)' (?:says|repeats|is the example's text \()\s*"([^"]+)"/.exec(
       problem,
     );
-  if (quoted)
-    return quoted[1] === key && plain(text).includes(plain(quoted[2]));
-  return problem.includes(`'${key}'`);
+  if (quoted && plain(quoted[2]))
+    return (
+      quoted[1] === key && ` ${plain(text)} `.includes(` ${plain(quoted[2])} `)
+    );
+  return !quoted && problem.includes(`'${key}'`);
 }
 
 export function renderReview(slug) {

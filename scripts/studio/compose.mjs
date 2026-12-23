@@ -465,7 +465,10 @@ export function dropInventedNumbers(scene, problemsOf) {
     const listOf = () =>
       parts.slice(0, at).reduce((o, k) => o[k], scene.screen);
     const tries = [
-      () => at === parts.length - 2 && delete listOf()[parts[at]][parts.at(-1)],
+      () =>
+        at === parts.length - 2 &&
+        parts.at(-1) !== "name" && // a list item is nothing without its name
+        delete listOf()[parts[at]][parts.at(-1)],
       () => listOf().length > 1 && listOf().splice(Number(parts[at]), 1),
     ];
     for (const attempt of tries) {
@@ -1246,9 +1249,12 @@ export function checkRenderable(
     examples,
   );
   if (script.scenes.length) {
-    const file = path.join(dir, "video.preview.json");
+    writeJSON(path.join(dir, "video.preview.json"), script); // to look at
+    // Its own file per process: a check while a stage composes must not read the other one's script.
+    const file = path.join(dir, `video.preview.${process.pid}.json`);
     writeJSON(file, script);
     const v = validate(file);
+    fs.rmSync(file);
     const research = Object.values(sources).join("\n");
     script.scenes.forEach((scene, j) => {
       const i = map[j];
@@ -1466,7 +1472,7 @@ export async function composeScreens(
     .map((s, i) => i)
     .filter(
       (i) =>
-        kept[i]?.length &&
+        kept[i]?.some((p) => !p.startsWith("footage ")) && // a missing file is not the writer's to fix
         !todo.includes(i) &&
         !gapReason(sb.scenes[i], examples),
     );
@@ -1492,6 +1498,9 @@ export async function composeScreens(
     s.screenKey = screenKey(s);
   }
   const work = [...todo, ...broken];
+  const old = new Map(
+    broken.map((i) => [i, screenLeaves(sb.scenes[i].screen)]),
+  );
   // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
   const problemsOf = () => {
     writeJSON(sbPath, sb);
@@ -1568,7 +1577,7 @@ export async function composeScreens(
         slug,
       );
     } catch (err) {
-      Object.assign(s, before); // what is already repaired is still saved below
+      sb.scenes[i] = before; // what is already repaired is still saved below
       log(
         `[compose] scene ${i + 1}: no replacement made (${err.message}); fix its number on the review page`,
       );
@@ -1580,9 +1589,31 @@ export async function composeScreens(
       log(
         `[compose] scene ${i + 1}: ${before.scene} needs a number your facts don't have; using ${s.scene} instead`,
       );
-    else Object.assign(s, before);
+    else sb.scenes[i] = before;
   }
   writeJSON(sbPath, sb);
+  // The person may have typed the text a repair replaced: the review page lists it under "Last revision".
+  const replaced = broken.flatMap((i) => {
+    const now = new Set(screenLeaves(sb.scenes[i].screen).map(([, t]) => t));
+    const lost = old.get(i).filter(([, t]) => !now.has(t));
+    return lost.length
+      ? [
+          {
+            request: `Scene ${sb.scenes[i].id ?? i + 1} could not be approved`,
+            change: `Replaced or removed: ${lost.map(([, t]) => `"${t}"`).join(", ")}`,
+          },
+        ]
+      : [];
+  });
+  if (replaced.length) {
+    const fbPath = path.join(dir, "feedback.json");
+    const fb = readJSON(fbPath, {});
+    writeJSON(fbPath, {
+      notes: "",
+      ...fb,
+      changesMade: [...(fb.changesMade || []), ...replaced],
+    });
+  }
   const result = checkRenderable(slug, sb, { sources, examples });
   log(
     `[compose] done: ${work.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,

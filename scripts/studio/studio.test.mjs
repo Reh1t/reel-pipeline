@@ -2837,6 +2837,11 @@ test("a revision replaces a scene that only works with an invented number", asyn
       { name: "Action items" },
     ]);
     assert.equal(sb.scenes[1].scene, "end-card", "a good scene is not touched");
+    const { changesMade } = JSON.parse(
+      fs.readFileSync(path.join(dir, "feedback.json"), "utf8"),
+    );
+    assert.equal(changesMade.length, 1);
+    assert.match(changesMade[0].change, /"45 MB"/, "the page shows what went");
   } finally {
     server.close();
   }
@@ -2871,7 +2876,7 @@ test("removing invented numbers keeps the other tiles and never leaves a tile wi
     const scene = { screen: { tiles } };
     dropInventedNumbers(scene, () =>
       scene.screen.tiles.flatMap((t) => [
-        ...(t.name ? [] : ["each tile needs a 'name'"]),
+        ...(t.name ? [] : ["each tile needs a 'name'"]), // one message for all of them, like the validator
         ...Object.values(t).flatMap((v) =>
           (invented[v] ?? []).map((n) => notIn(n, v)),
         ),
@@ -2899,6 +2904,13 @@ test("removing invented numbers keeps the other tiles and never leaves a tile wi
       },
     ),
     [{ name: "Plan", note: "v 2" }],
+  );
+  // a tile that is already broken is no excuse to break another one
+  assert.deepEqual(
+    run([{ name: "Summary" }, { note: "x" }, { name: "7 parts" }], {
+      "7 parts": ["7"],
+    }),
+    [{ name: "Summary" }, { note: "x" }],
   );
   // only the invented text goes: a true number beside it does not cost the tile
   assert.deepEqual(
@@ -2929,6 +2941,9 @@ test("only the text a problem is about is marked on the review page", async () =
   const says = `'name' says "best", which this product must never say`;
   assert.ok(problemIsAbout(says, "tiles.0.name", "The Best plan"));
   assert.ok(!problemIsAbout(says, "tiles.1.name", "Summary"));
+  assert.ok(!problemIsAbout(says, "tiles.1.name", "Bestow"));
+  const dash = `'name' says "-", which this product must never say`;
+  assert.ok(!problemIsAbout(dash, "tiles.0.name", "Summary"));
   const line = "requires 'line': at most 9 words.";
   assert.ok(problemIsAbout(line, "line", "A long line"));
   assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
