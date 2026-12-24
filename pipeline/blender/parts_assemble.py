@@ -5,10 +5,12 @@
 
 `model` (.glb) and `font` (.ttf or .otf) sit next to the JSON file. Every separate object in the model is one part.
 `axis` is the way the parts come apart: "y" is towards the viewer, "x" sideways, "z" up. Every key has a default, so
-the scene also renders without props; a model without "words" gets none. `seconds` and --frames go together: 8 seconds at 30 fps is --frames 0-239.
+the scene also renders without props; a model without "words" gets none. `seconds` and --frames go together:
+8 seconds at 30 fps is --frames 0-239.
 When it is done, cues.json in the output folder lists the frames where parts land and close, for <SfxTrack>.
 """
 
+import itertools
 import random
 
 import assemble_plan as plan
@@ -129,6 +131,7 @@ line_view = max((line_length * slant.x + 0.9 * SIZE) * 1.2, (line_length * slant
 # --- the finished product, with room above and below for the words
 tall = max(m.z + s.z / 2 for _, m, s in parts) - min(m.z - s.z / 2 for _, m, s in parts)
 wide = max(m.x + s.x / 2 for _, m, s in parts) - min(m.x - s.x / 2 for _, m, s in parts)
+deep = max(m.y + s.y / 2 for _, m, s in parts) - min(m.y - s.y / 2 for _, m, s in parts)
 room = 0.60 if p["words"] else 0.78
 end_view = max(tall / room * aspect, wide / 0.8)
 
@@ -249,9 +252,12 @@ def view(f):
     to_end = plan.progress(f, length, (plan.CLOSE[0], plan.CLOSE[1] + 0.05))
     shown = page_view + (line_view - page_view) * to_line
     apart = max(abs(at) * (1 - plan.progress(f, length, plan.close_span(t, max(turns) + 1))) for at, t in zip(places, turns))
-    way = root(f).to_quaternion() @ toward
-    needed = max(2 * apart * abs(way.x) + wide, (2 * apart * abs(way.z) + tall) * aspect) * 1.2 * to_line
-    return max((shown + (end_view - shown) * to_end), needed) * (1 - 0.03 * f / length)
+    needed = 0  # every corner of the product and its line stays in the frame, also when a deep product turns
+    for x, y, z in itertools.product((-0.5, 0.5), repeat=3):
+        for side in (-apart, apart):
+            at = root(f) @ (Vector((x * wide, y * deep, z * tall)) + toward * side)
+            needed = max(needed, 2 * max(abs(at.x), abs(at.z) * aspect) * (-3 - CAMERA_Y) / (at.y - CAMERA_Y))
+    return max(shown + (end_view - shown) * to_end, needed * 1.12 * to_line) * (1 - 0.03 * f / length)
 
 
 cam = camera(shot, lambda f: ((0, CAMERA_Y, 5), (0, 0, 0), (0, -3, 0)), fstop=11)
