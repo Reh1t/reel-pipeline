@@ -29,7 +29,7 @@ TOO_HOT, OTHER_VERSION = 99, 98  # exit codes, shared with blender.mjs
 class Shot:
     def __init__(self, cfg):
         self.cfg, self.first, self.last, self.fps = cfg, cfg["first"], cfg["last"], cfg["fps"]
-        self.props = json.loads(Path(cfg["props"]).read_text("utf-8")) if cfg["props"] else {}
+        self.props = json.loads(Path(cfg["props"]).read_text("utf-8-sig")) if cfg["props"] else {}
         self.assets = []
 
     def asset(self, name):
