@@ -72,7 +72,7 @@ def load_parts():
         demo_product()
     bpy.context.view_layer.update()
     everything = list(bpy.context.scene.objects)
-    meshes = [(o, o.matrix_world.copy()) for o in everything if o.type == "MESH" and o.data.vertices]
+    meshes = [(o, o.matrix_world.copy()) for o in everything if o.type == "MESH" and o.data.polygons]
     if not 2 <= len(meshes) <= 150:
         raise ValueError(f"the model has {len(meshes)} separate parts; this scene needs 2 to 150 (split or join them first)")
     found = []
@@ -80,6 +80,8 @@ def load_parts():
         o.animation_data_clear()
         o.data = o.data.copy()
         o.data.transform(world)
+        if world.determinant() < 0:
+            o.data.flip_normals()  # a mirrored part (a left earcup) would end up inside out
         o.parent, o.matrix_world = None, Matrix()
         found.append((o, *box_of(o)))
     for o in everything:
@@ -196,6 +198,8 @@ def write(text, share, z, order):
     bpy.context.view_layer.update()
     mesh = bpy.data.meshes.new_from_object(flat.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     bpy.data.objects.remove(flat)
+    if not mesh.vertices:
+        raise ValueError(f'the font has no letters for {text!r}; set "font" to a .ttf or .otf that does')
     view = end_view * (PAGE - CAMERA_Y) / (END_Y - CAMERA_Y)  # the page is a little farther away than the product
     size = min(share * view / aspect, 0.78 * view / (max(v.co.x for v in mesh.vertices) * 2))
     whole = bmesh.new()
