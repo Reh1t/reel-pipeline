@@ -277,7 +277,8 @@ import {
   screenKey,
   screenLeaves,
 } from "./compose.mjs";
-import { projectDir, writeJSON } from "./project.mjs";
+import { createProject, projectDir, writeJSON } from "./project.mjs";
+import { nodeSupported } from "./doctor.mjs";
 
 function tempProject(fn) {
   const slug = `_test-${process.pid}`;
@@ -2059,7 +2060,7 @@ test("the game look writes from footage only and opens on gameplay with the stak
   );
 });
 
-import { isStorePage } from "../brand/brand-kit.mjs";
+import { isStorePage } from "../brand/store-page.mjs";
 
 test("an app-store listing is the store's page, not the product's brand", () => {
   assert.equal(
@@ -2074,6 +2075,20 @@ test("an app-store listing is the store's page, not the product's brand", () => 
   );
   assert.equal(isStorePage("https://example.com"), false);
   assert.equal(isStorePage(""), false);
+});
+
+test("the brand kit command loads a project instead of deadlocking on its imports", () => {
+  const r = spawnSync(
+    process.execPath,
+    [
+      path.resolve(import.meta.dirname, "..", "brand", "brand-kit.mjs"),
+      "--project",
+      "no-such-project-for-this-test",
+    ],
+    { encoding: "utf8" },
+  );
+  assert.doesNotMatch(r.stderr, /unsettled top-level await/);
+  assert.match(r.stderr, /no-such-project-for-this-test/);
 });
 
 import { projectHero } from "../brand/brand-kit.mjs";
@@ -2589,6 +2604,32 @@ test("a written-out number needs a source, the same as digits", () => {
   ]);
   assert.deepEqual(missing("Open twenty-four seven.", "24/7 support"), []);
 
+  // Halves and decimals of a large number.
+  assert.deepEqual(missing("Half a million users.", "500,000 users"), []);
+  assert.deepEqual(missing("A half million users.", "500k users"), []);
+  assert.deepEqual(missing("Half a million users.", "1 million users"), [
+    "Half a million",
+  ]);
+  assert.deepEqual(missing("Two and a half million.", "2.5 million"), []);
+  assert.deepEqual(missing("Two point three million.", "2.3 million"), []);
+  assert.deepEqual(missing("A million and a half.", "1.5 million"), []);
+  assert.deepEqual(missing("Two million and a half.", "2,500,000"), []);
+  assert.deepEqual(missing("A half-million users.", "500k users"), []);
+  assert.deepEqual(missing("Two-and-a-half hours."), ["Two-and-a-half"]);
+  assert.deepEqual(missing("One and a half hours.", "2 hours"), [
+    "One and a half",
+  ]);
+  assert.deepEqual(missing("One point zero five.", "1.05"), []);
+  assert.deepEqual(missing("One point zero five.", "1.5"), [
+    "One point zero five",
+  ]);
+
+  // The line may use digits where the research uses words.
+  assert.deepEqual(missing("50 receipts.", "fifty receipts free"), []);
+  assert.deepEqual(missing("20,000 teams.", "twenty thousand teams"), []);
+  assert.deepEqual(missing("25 thousand.", "twenty-five thousand"), []);
+  assert.deepEqual(missing("60 receipts.", "fifty receipts free"), ["60"]);
+
   // Everyday words and cricket's "six" are not claims.
   for (const say of [
     "All in one place.",
@@ -2597,6 +2638,298 @@ test("a written-out number needs a source, the same as digits", () => {
     "A six over cover.",
     "The two of you.",
     "Zero in on it.",
+    "A two-way sync.",
+    "Two-factor login.",
+    "The twenty-first release.",
+    "The twenty first of May.",
+    "Built for the twenty first century.",
+    "It ships on the twenty first.",
+    "A 2-way sync.",
+    "Two factor login.",
+    "Split it fifty-fifty.",
+    "Split it fifty fifty.",
+    "The two that matter.",
+    "Pick two, then go.",
   ])
     assert.deepEqual(missing(say), [], say);
+  // Close to those, but still claims.
+  assert.deepEqual(missing("A two-minute setup."), ["two"]);
+  assert.deepEqual(missing("A ten-fold gain."), ["ten"]);
+  assert.deepEqual(missing("Three are free."), ["Three"]);
+  assert.deepEqual(missing("Five who tried it."), ["Five"]);
+  assert.deepEqual(missing("Now 40 way faster."), ["40"]);
+  assert.deepEqual(missing("Fifty first-time users."), ["Fifty"]);
+  assert.deepEqual(missing("Fifty first time users."), ["Fifty"]);
+  assert.deepEqual(missing("Thirty third parties."), ["Thirty"]);
+  assert.deepEqual(missing("Fifty first responders."), ["Fifty"]);
+  assert.deepEqual(missing("50 first time users."), ["50"]);
+  assert.deepEqual(missing("300 third party tools."), ["300"]);
+  assert.deepEqual(missing("Ten third party apps."), ["Ten"]);
+  assert.deepEqual(missing("A sixty-forty split."), ["sixty-forty"]);
+  assert.deepEqual(missing("Since twenty twenty."), ["twenty twenty"]);
+  assert.deepEqual(missing("A twenty-second clip."), ["twenty"]);
+});
+
+test("a new project refuses a reference video that isn't there, and says how to go on", () => {
+  const name = `test-ref-${process.pid}`;
+  const make = (reference) =>
+    createProject({ info: "A notes app.", name, reference });
+  assert.throws(() => make("no-such-video.mp4"), /no-such-video\.mp4/);
+  assert.equal(fs.existsSync(projectDir(name)), false); // nothing half-made is left behind
+  try {
+    assert.equal(make("https://example.com/v").slug, name);
+    assert.throws(() => make(""), /already exists.*another --name/s);
+  } finally {
+    fs.rmSync(projectDir(name), { recursive: true, force: true });
+  }
+});
+
+test("doctor accepts the Node versions package.json asks for", () => {
+  for (const v of ["22.18.0", "22.20.1", "24.0.0", "25.1.0"])
+    assert.equal(nodeSupported(v), true, v);
+  for (const v of ["20.19.0", "22.17.9", "23.11.0"])
+    assert.equal(nodeSupported(v), false, v);
+});
+
+import { previewScene } from "./preview.mjs";
+
+test("only a preview still carries the note about the object to come", () => {
+  const scene = { type: "object-line", lines: ["Works offline."] };
+  assert.equal(previewScene(scene, 3).previewNote, true);
+  assert.equal(
+    scene.previewNote,
+    undefined,
+    "the video's own scene is untouched",
+  );
+});
+
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { readJSON } from "./project.mjs";
+
+const METER = {
+  line: "A summary in 2 minutes",
+  file: { name: "meeting.mp3", size: "45 MB footage", kind: "doc" },
+  tone: "sky",
+};
+
+/** A project whose facts have no file size, with a scene that can't be made without one. */
+function sizelessProject(root) {
+  const dir = path.join(root, "acme-notes");
+  fs.mkdirSync(path.join(dir, "research"), { recursive: true });
+  const info =
+    "Acme Notes turns a meeting recording into a one-page summary in 2 minutes. Every action item has an owner.";
+  fs.writeFileSync(path.join(dir, "research", "user-info.txt"), info);
+  writeJSON(path.join(dir, "research", "index.json"), {
+    sources: [
+      { id: "U1", kind: "user", title: "Facts", file: "user-info.txt" },
+    ],
+  });
+  writeJSON(path.join(dir, "project.json"), {
+    slug: "acme-notes",
+    brand: "Acme Notes",
+    product: { url: "", info },
+    look: "metaphor",
+  });
+  const meter = {
+    id: 1,
+    role: "core",
+    say: "A recording becomes a summary in two minutes.",
+    shows: "A glass file card.",
+    proves: "The speed.",
+    scene: "file-meter",
+    fit: "template",
+    screen: METER,
+  };
+  const end = {
+    ...meter,
+    id: 2,
+    say: "Acme Notes.",
+    scene: "end-card",
+    screen: { name: "Acme Notes", tagline: "Notes for teams", tone: "mist" },
+  };
+  for (const s of [meter, end]) s.screenKey = screenKey(s);
+  writeJSON(path.join(dir, "storyboard.json"), {
+    version: 1,
+    project: "acme-notes",
+    findings: {
+      ...good().findings,
+      features: [{ ...good().findings.features[0], sources: ["U1"] }],
+      proofPoints: [],
+    },
+    story: { ...good().story, format: "16:9", targetSec: 30 },
+    scenes: [meter, end],
+    openQuestions: [],
+  });
+  return dir;
+}
+
+/** Runs `code` in its own process: the projects folder and Ollama's address are read when the modules load. */
+const inProjects = async (root, code, env = {}) =>
+  (
+    await promisify(execFile)(
+      process.execPath,
+      ["--input-type=module", "-e", code],
+      {
+        cwd: import.meta.dirname,
+        env: { ...process.env, STUDIO_PROJECTS_DIR: root, ...env },
+      },
+    )
+  ).stdout;
+
+test("a revision replaces a scene that only works with an invented number", async () => {
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      const answer = body.includes("EXAMPLE (tile-line")
+        ? {
+            // the real model's first try was too long for this scene
+            line: body.includes("requires 'line'")
+              ? "A summary in 2 minutes"
+              : "Acme Notes turns recordings into one-page summaries in two minutes.",
+            tiles: [
+              { name: "Summary", note: "7 parts" },
+              { name: "Action items" },
+            ],
+            tone: "paper",
+          }
+        : METER;
+      res.end(
+        JSON.stringify({ response: JSON.stringify(answer), done: true }) + "\n",
+      );
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "invented-"));
+  const dir = sizelessProject(root);
+  try {
+    const stdout = await inProjects(
+      root,
+      `import { composeScreens } from "./compose.mjs";
+       const own = await composeScreens("acme-notes", { model: "m", only: [0], log() {} });
+       const r = await composeScreens("acme-notes", { model: "m", fixBroken: true, log() {} });
+       console.log(JSON.stringify([own.left.length, r.left]));`,
+      {
+        OLLAMA_HOST: `127.0.0.1:${server.address().port}`,
+        STUDIO_GPU_MAX_C: "999",
+      },
+    );
+    // Recompose keeps the scene a person chose; a revision leaves nothing to fix by hand.
+    assert.deepEqual(JSON.parse(stdout), [1, []]);
+    const sb = readJSON(path.join(dir, "storyboard.json"));
+    assert.equal(sb.scenes[0].scene, "tile-line");
+    assert.notEqual(
+      sb.scenes[0].proves,
+      "The speed.",
+      "the old visual's proof",
+    );
+    assert.deepEqual(sb.scenes[0].screen.tiles, [
+      { name: "Summary" }, // the invented "7 parts" is gone, the tile stays
+      { name: "Action items" },
+    ]);
+    assert.equal(sb.scenes[1].scene, "end-card", "a good scene is not touched");
+    const { changesMade } = readJSON(path.join(dir, "feedback.json"));
+    assert.match(changesMade[0].change, /tile-line/, "the new visual is named");
+    assert.match(changesMade[1].change, /"45 MB footage"/, "and what went");
+    assert.doesNotMatch(changesMade[1].change, /"sky"/, "a style is no text");
+    assert.deepEqual(
+      fs.readdirSync(dir).filter((f) => /preview\.\d+/.test(f)),
+      [],
+    );
+  } finally {
+    server.close();
+  }
+});
+
+test("a locked Approve button says how many things to fix and leads to them", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "locked-"));
+  const file = path.join(sizelessProject(root), "storyboard.json");
+  const page = () =>
+    inProjects(
+      root,
+      `import { renderReview } from "./review.mjs"; console.log(renderReview("acme-notes"));`,
+    );
+  const locked = await page();
+  assert.match(
+    locked,
+    /onclick="showProblem\(\)"[^>]*>Fix 1 thing to approve</,
+  );
+  assert.doesNotMatch(locked, /onclick="approve\(\)"/);
+  assert.match(locked, /class="leaf bad first"><small>file · size</);
+  assert.match(locked, /msg\("First: Scene 1: .*45 MB/);
+  const sb = readJSON(file);
+  sb.scenes[0].screen.file.size = "Audio";
+  writeJSON(file, sb);
+  assert.match(await page(), /onclick="approve\(\)"[^>]*>Approve storyboard</);
+});
+
+test("removing invented numbers keeps the other tiles and never leaves a tile without its name", async () => {
+  const { dropInventedNumbers } = await import("./compose.mjs");
+  const run = (tiles, ...invented) => {
+    const scene = { screen: { tiles } };
+    const notIn = (t) =>
+      t.match(/\d+/g).map((n) => `"${n}" in "${t}" (x) is not in the research`);
+    dropInventedNumbers(scene, () =>
+      scene.screen.tiles.flatMap((t) => [
+        ...(t.name ? [] : ["each tile needs a 'name'"]), // one message for all of them, like the validator
+        ...Object.values(t).flatMap((v) =>
+          invented.includes(v) ? notIn(v) : [],
+        ),
+      ]),
+    );
+    return scene.screen.tiles;
+  };
+  const one = { name: "Summary" };
+  // the last tile has two texts with digits: once it is gone, its other text must not be looked up
+  assert.deepEqual(
+    run([one, { note: "45 MB", name: "7 parts" }], "45 MB", "7 parts"),
+    [one],
+  );
+  // a tile after it moves up and stays whole
+  const plan = { name: "Plan", note: "v 2" };
+  assert.deepEqual(run([{ note: "v 3", name: "7 parts" }, plan], "7 parts"), [
+    plan,
+  ]);
+  // a tile that is already broken is no excuse to break another one
+  assert.deepEqual(run([one, { note: "x" }, { name: "7 parts" }], "7 parts"), [
+    one,
+    { note: "x" },
+  ]);
+  // only the invented text goes: a true number beside it does not cost the tile
+  assert.deepEqual(run([one, { note: "45 MB", name: "Plan 3" }], "45 MB"), [
+    one,
+    { name: "Plan 3" },
+  ]);
+  // two numbers in one name: dropping only the name would swap them for a missing name
+  assert.deepEqual(run([one, { name: "7 of 8" }], "7 of 8"), [one]);
+});
+
+test("a repair may not move its problem to a scene that was fine", async () => {
+  const { isBetter } = await import("./compose.mjs");
+  assert.ok(isBetter([["a"], []], [[], []], 0));
+  assert.ok(!isBetter([["a", "b"], []], [[], ["repeats"]], 0));
+  assert.ok(!isBetter([["a"], []], [["c"], []], 0));
+});
+
+test("only the text a problem is about is marked on the review page", async () => {
+  const { problemIsAbout } = await import("./review.mjs");
+  const p = '"5" in "Save 5 files" (note) is not in the research';
+  assert.ok(problemIsAbout(p, "tiles.0.note", "Save 5 files\n")); // as typed on the page
+  assert.ok(!problemIsAbout(p, "tiles.1.note", "5"));
+  const says = `'name' says "no \\"1\\"", "best", which this product must never say`;
+  assert.ok(problemIsAbout(says, "tiles.0.name", "The Best plan"));
+  assert.ok(!problemIsAbout(says, "tiles.1.name", "Summary"));
+  assert.ok(!problemIsAbout(says, "tiles.1.name", "Bestow"));
+  assert.ok(problemIsAbout(says, "tiles.1.name", "Best2")); // as avoidHits reads it
+  const two = `'name' says "best plan", which this product must never say`;
+  assert.ok(!problemIsAbout(two, "tiles.0.name", "Best-plan"));
+  const missing = "each tile needs a 'name'"; // about a tile without a text to mark
+  assert.ok(!problemIsAbout(missing, "tiles.0.name", "Summary"));
+  const dash = `'name' says "-", which this product must never say`;
+  assert.ok(!problemIsAbout(dash, "tiles.0.name", "Summary"));
+  assert.ok(problemIsAbout(dash, "tiles.0.name", "-"));
+  const line = "requires 'line': at most 9 words.";
+  assert.ok(problemIsAbout(line, "line", "A long line"));
+  assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
 });

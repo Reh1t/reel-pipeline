@@ -92,7 +92,8 @@ def begin(view="Khronos PBR Neutral", look="None", exposure=0.0, background=(0, 
     s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
     r.use_persistent_data, r.use_motion_blur, r.motion_blur_shutter = True, True, 0.5
     r.resolution_x, r.resolution_y = map(int, shot.cfg["size"].split("x"))
-    r.resolution_percentage, r.fps = shot.cfg["scale"], shot.fps
+    r.resolution_percentage, r.fps = shot.cfg["scale"], math.ceil(shot.fps)
+    r.fps_base = r.fps / shot.fps  # Blender writes 29.97 as 30 / 1.001
     r.film_transparent = shot.cfg["alpha"]
     r.image_settings.file_format = "PNG"
     r.image_settings.color_mode = "RGBA" if shot.cfg["alpha"] else "RGB"

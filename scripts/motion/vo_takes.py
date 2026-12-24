@@ -86,9 +86,10 @@ def main(slug: str, lines_path: str) -> None:
 
     need = [ln for ln in lines if not (takes / f"{ln['id']}-take{n_takes}.wav").exists()]
     if need:
-        from chatterbox.tts import ChatterboxTTS
+        sys.path.insert(0, str(ROOT / "pipeline"))
+        from chatterbox_voice import load_chatterbox
 
-        cb = ChatterboxTTS.from_pretrained(device=dev)
+        cb = load_chatterbox(dev)
         for ln in need:
             for k in range(n_takes):
                 torch.manual_seed(300 + k)

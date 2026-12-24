@@ -298,11 +298,48 @@ code {
   margin-top: 2.5rem;
   font-size: 0.9375rem;
 }
-.needs dt {
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 2rem;
+  align-content: start;
+}
+.needs dt,
+.ways dt {
   font-weight: 500;
 }
-.needs dd {
+.needs dd,
+.ways dd {
   color: var(--soft);
+}
+.fits-title {
+  margin-top: 3.5rem;
+}
+.fits-note {
+  margin: 0.35rem 0 1.25rem;
+  color: var(--soft);
+}
+.fits {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  text-align: left;
+}
+.fits th,
+.fits td {
+  width: 33%;
+  padding: 0.85rem 2rem 0.85rem 0;
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+  font-weight: 400;
+  vertical-align: top;
+}
+.fits tbody th {
+  color: var(--ink);
+  font-weight: 500;
+}
+.fits .get {
+  display: none;
 }
 #faq details {
   border-top: 1px solid var(--line);
@@ -351,6 +388,25 @@ code {
 }
 
 @media (max-width: 40rem) {
+  .fits thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .fits tr {
+    display: block;
+    padding: 0.85rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .fits th,
+  .fits td {
+    display: block;
+    width: auto;
+    padding: 0.15rem 0;
+    border: 0;
+  }
+  .fits .get {
+    display: inline;
+  }
   pre {
     padding: 3.1rem 1.1rem 1.1rem;
     font-size: 0.8125rem;

@@ -69,6 +69,12 @@
         <p class="fine">
           Our own launch film, animated with a coding agent. <a href="#work">See one the tool made start to finish.</a>
         </p>
+        <a class="play" href="media/watch-ad.mp4" aria-label="Play the watch ad with sound">
+          <video muted loop playsinline preload="none" width="1280" height="720" poster="media/watch-ad.jpg" src="media/watch-ad.mp4"></video>
+        </a>
+        <p class="fine">
+          An ad for a watch we made up. A coding agent built it in Blender, with a local AI voice.
+        </p>
       </section>
 
       <figure class="strip">
@@ -314,7 +320,7 @@ npm install</code></pre>
               <h3>Get your storyboard</h3>
               <p>Use your own link, video and idea. It prints a link to your review page. This look needs ComfyUI for the final video.</p>
               <div class="code">
-                <pre tabindex="0" aria-label="Commands: get your storyboard"><code>node scripts/studio.mjs start --name my-video --product https://your-product.com --reference a-video-you-like.mp4 --idea "Calm, light, 30 seconds." --look metaphor</code></pre>
+                <pre tabindex="0" aria-label="Commands: get your storyboard"><code>node scripts/studio.mjs start --name my-video --product https://your-product.example --reference a-video-you-like.mp4 --idea "Calm, light, 30 seconds." --look metaphor</code></pre>
                 <button class="btn" type="button" hidden>Copy</button>
               </div>
             </li>
@@ -333,8 +339,8 @@ node scripts/studio.mjs build my-video</code></pre>
           <div>
             <dt>Works on</dt>
             <dd>
-              Windows 11 with an NVIDIA card. We tested it on a laptop RTX 3070 Ti with 8 GB. Nobody has tried the full
-              version on Mac or Linux yet.
+              Tested on Windows 11 with 16 GB of RAM and an NVIDIA RTX 3070 Ti laptop card (8 GB). Nobody has tried
+              the full version on Mac or Linux yet.
               <a href="https://github.com/Reh1t/reel-pipeline/issues/18">Tell us if you do.</a>
             </dd>
           </div>
@@ -344,7 +350,102 @@ node scripts/studio.mjs build my-video</code></pre>
           </div>
           <div>
             <dt>Free disk space</dt>
-            <dd>Well over 10 GB, because the AI models live on your PC.</dd>
+            <dd>About 25 GB, because the AI models live on your PC. About 10 GB if you skip the 3D objects.</dd>
+          </div>
+        </dl>
+        <h3 class="fits-title" id="computers">Not the same computer? Find yours.</h3>
+        <p class="fits-note">Only the 8 GB NVIDIA card is tested. The rest is our best estimate. <a href="https://github.com/Reh1t/reel-pipeline#hardware-and-platforms">See the details and commands</a></p>
+        <table class="fits" aria-labelledby="computers">
+          <thead>
+            <tr>
+              <th scope="col">Your computer</th>
+              <th scope="col">What to expect</th>
+              <th scope="col">What to download</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">NVIDIA card with 8 GB or more</th>
+              <td>Everything works. We tested 8 GB, with 16 GB of RAM.</td>
+              <td><span class="get">Download: </span>The standard setup</td>
+            </tr>
+            <tr>
+              <th scope="row">NVIDIA card with 4 to 6 GB</th>
+              <td>Probably everything, but slower.</td>
+              <td><span class="get">Download: </span>The smaller writer, <code>qwen3.5:4b</code></td>
+            </tr>
+            <tr>
+              <th scope="row">Graphics card under 4 GB, or none</th>
+              <td>Storyboard, scene pictures, voice and video. No new 3D objects.</td>
+              <td><span class="get">Download: </span><code>qwen3.5:4b</code>, and skip ComfyUI</td>
+            </tr>
+            <tr>
+              <th scope="row">8 GB of RAM</th>
+              <td>Tight and slow, whatever your card. Skip the 3D objects unless your card has 4 GB or more.</td>
+              <td><span class="get">Download: </span>The smallest writer, <code>qwen3.5:2b</code></td>
+            </tr>
+            <tr>
+              <th scope="row">4 GB of RAM</th>
+              <td>Not enough for the full version.</td>
+              <td><span class="get">Download: </span>Nothing. <a href="#try">Use the mini-studio</a></td>
+            </tr>
+            <tr>
+              <th scope="row">AMD or Intel Arc card</th>
+              <td>May work. The writer and 3D objects can use your card, and the voice uses your processor.</td>
+              <td><span class="get">Download: </span>ComfyUI for your card</td>
+            </tr>
+            <tr>
+              <th scope="row">Mac with an M chip</th>
+              <td>With 16 GB of RAM, probably everything, but slower. With 8 GB, skip the 3D objects.</td>
+              <td><span class="get">Download: </span><code>qwen3.5:9b</code> for 16 GB, <code>qwen3.5:2b</code> for 8 GB</td>
+            </tr>
+            <tr>
+              <th scope="row">Linux</th>
+              <td>Should match the same card on Windows.</td>
+              <td><span class="get">Download: </span>Go by your card above</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="split" id="help">
+        <div>
+          <h2>Help build it. <span>No graphics card needed.</span></h2>
+          <p class="lead">
+            It's a young project, so a small change makes a real difference. For most tasks you only need Node.js.
+          </p>
+          <p class="actions">
+            <a class="btn" href="https://github.com/Reh1t/reel-pipeline/issues?q=is%3Aopen+label%3A%22good+first+issue%22">Pick a first task</a>
+            <a class="btn quiet" href="https://github.com/Reh1t/reel-pipeline/blob/main/CONTRIBUTING.md">Read the guide</a>
+          </p>
+        </div>
+        <dl class="ways">
+          <div>
+            <dt>Design a new scene</dt>
+            <dd>
+              Scenes are small React components, and every video can use yours.
+              <a href="https://github.com/Reh1t/reel-pipeline/blob/main/CONTRIBUTING.md#adding-a-scene">See how scenes work</a>
+            </dd>
+          </div>
+          <div>
+            <dt>Try it on your computer</dt>
+            <dd>
+              Tell us what worked and what broke on <a href="https://github.com/Reh1t/reel-pipeline/issues/18">Linux</a> or
+              <a href="https://github.com/Reh1t/reel-pipeline/issues/19">a Mac</a>. No code needed.
+            </dd>
+          </div>
+          <div>
+            <dt>Show us your video</dt>
+            <dd>
+              Made something with it? <a href="https://github.com/Reh1t/reel-pipeline/discussions/categories/show-and-tell">Share it</a>, even if it went
+              wrong.
+            </dd>
+          </div>
+          <div>
+            <dt>Ask or suggest</dt>
+            <dd>
+              Got a question or an idea? <a href="https://github.com/Reh1t/reel-pipeline/discussions">Start a discussion</a>.
+            </dd>
           </div>
         </dl>
       </section>
@@ -377,8 +478,12 @@ node scripts/studio.mjs build my-video</code></pre>
             <p>Yes, it can, but they take more work today. The guided studio makes widescreen videos. The vertical ones on this page were animated with a coding agent, using the same tool.</p>
           </details>
           <details>
-            <summary>Will it run on a Mac or Linux?</summary>
-            <p>Maybe, but nobody has tested it yet. It's been tested on Windows 11 with an NVIDIA card with 8 GB of memory. If you try it somewhere else, <a href="https://github.com/Reh1t/reel-pipeline/issues/18">tell us how it goes</a>.</p>
+            <summary>Will it run on my computer?</summary>
+            <p>Yes, if you have Windows 11 and an NVIDIA card with 8 GB, like the laptop we tested. Weaker PCs can run parts of it with smaller downloads, and 4 GB of RAM isn't enough. <a href="#computers">Find your computer in the list</a>.</p>
+          </details>
+          <details>
+            <summary>What about a Mac, Linux or an AMD card?</summary>
+            <p>Probably, but nobody has tested it yet. The programs it uses support all three, though it will be slower without an NVIDIA card. A Mac shares its memory with its graphics, so go for 16 GB or more. Older Macs with an Intel chip won't work. If you try it, <a href="https://github.com/Reh1t/reel-pipeline/issues/18">tell us how it goes</a>.</p>
           </details>
         </div>
       </section>
@@ -393,6 +498,7 @@ node scripts/studio.mjs build my-video</code></pre>
       <img src="brand/nollaframe-lockup-ink.svg" alt="NollaFrame" width="134" height="32" />
       <p>
         <a href="https://github.com/Reh1t/reel-pipeline">GitHub</a>
+        <a href="#help">Contribute</a>
         <a href="https://x.com/nollaframe">X</a>
         <a href="https://www.instagram.com/nollaframe">Instagram</a>
         <a href="https://www.threads.net/@nollaframe">Threads</a>
