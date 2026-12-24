@@ -72,7 +72,7 @@ jobs:
           done
 
       - name: Voice take scoring self-checks
-        run: python scripts/motion/vo_takes.py --check && python scripts/qa/prosody.py --check && python pipeline/pronounce.py --check && python scripts/qa/stems.py --check && python pipeline/timing.py --check && python scripts/qa/measure.py --check && python scripts/qa/check.py --check && python scripts/qa/calibrate.py --check && python scripts/refs/breakdown.py --check && python pipeline/qwen_voice.py --check && python pipeline/chatterbox_voice.py --check
+        run: python scripts/motion/vo_takes.py --check && python scripts/qa/prosody.py --check && python pipeline/pronounce.py --check && python scripts/qa/stems.py --check && python pipeline/timing.py --check && python pipeline/gpu_heat.py --check && python scripts/qa/measure.py --check && python scripts/qa/check.py --check && python scripts/qa/calibrate.py --check && python scripts/refs/breakdown.py --check && python pipeline/qwen_voice.py --check && python pipeline/chatterbox_voice.py --check
 
       # The voice packages are too big to install here, but an update that cannot be installed must not look green.
       - name: Voice requirements fit together
