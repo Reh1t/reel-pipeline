@@ -91,7 +91,7 @@ export function parseShot(argv) {
   const last = Number(range?.[2] ?? range?.[1]);
   if (!range || last < first)
     throw new Error(`--frames must look like 0-89, got "${v.frames}"`);
-  if (!/^[1-9]\d*x[1-9]\d*$/.test(v.size))
+  if (!/^[1-9]\d*x[1-9]\d*$/i.test(v.size))
     throw new Error(`--size must look like 1920x1080, got "${v.size}"`);
   const whole = (name) => {
     if (!/^[1-9]\d*$/.test(v[name]))
@@ -108,7 +108,7 @@ export function parseShot(argv) {
     props: v.props ? path.resolve(v.props) : null,
     first,
     last,
-    size: v.size,
+    size: v.size.toLowerCase(),
     samples: whole("samples"),
     scale: whole("scale"),
     fps: Number(v.fps),

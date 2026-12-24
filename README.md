@@ -179,7 +179,7 @@ Projects live in `out/projects/<slug>/` (not in git).
 | [Ollama](https://ollama.com) + `ollama pull qwen3.5:9b` | storyboard and on-screen writer | yes |
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 klein (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | for `build` of any storyboard with generated images (the `metaphor` and `cloud-os` looks use them); preview stills work without it |
 | Chrome or Edge | product research | optional (use `--info`) |
-| [Blender](https://www.blender.org) 5 (set `BLENDER_PATH` if it isn't found) | ray-traced 3D shots in films (`scripts/motion/blender.mjs`) | optional |
+| [Blender](https://www.blender.org) 4.2 or newer (set `BLENDER_PATH` if it isn't found) | ray-traced 3D shots in films (`scripts/motion/blender.mjs`) | optional |
 | `.venv-whisper` with `requirements-whisper.txt` | reference transcripts, QA word timing | optional |
 | `requirements-voice.txt` in `.venv` | Chatterbox (cloned or expressive voice) and Qwen3-TTS | optional |
 
