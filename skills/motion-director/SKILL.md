@@ -132,6 +132,8 @@ cp -r src/motion/films/_template src/motion/films/<slug>
 - `Film.tsx`: Sequences per beat (default), or one `<Camera>` world, or `<TransitionSeries>`.
 - 3D: model the object with `node scripts/motion/model.mjs <obj.sculta> public/motion/<slug>/models/<obj>.glb`,
   look at its preview, then place it with `<Object3D>` (`references/3d.md`).
+- Ray-traced 3D (real metal, glass, soft shadows, depth of field): render the shot with
+  `node scripts/motion/blender.mjs <scene.py> public/motion/<slug>/shots/<shot> --frames 0-89`, play it with `<Shot3D>`.
 - Build the **poster frame's beat first**, then the rest in order.
 - Register it in `src/motion/films/index.ts` (`{ id: "<Slug>Film", component: Film, ...FILM_META }`).
 
