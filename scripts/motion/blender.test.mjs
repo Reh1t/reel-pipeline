@@ -86,8 +86,7 @@ test("verdict tells heat, mixed versions and real errors apart", () => {
   assert.match(verdict(98), /new folder/i);
   assert.match(verdict(1), /failed/i);
   assert.equal(verdict(0), "");
-  assert.match(verdict(null, "SIGINT"), /was stopped.*same command/i);
-  assert.match(verdict(0xc000013a), /was stopped/i); // Ctrl-C on Windows
+  assert.match(verdict(1, true), /was stopped.*same command/i);
 });
 
 test("missingFrames names the frames a scene did not write", () => {

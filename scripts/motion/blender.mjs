@@ -8,9 +8,10 @@
  * The scene is a Python script on pipeline/blender/kit3d.py (example: pipeline/blender/product_stage.py).
  * Finished frames are kept: run the same command again to carry on after a stop. A folder never mixes two
  * versions of a shot. Try a look first with --scale 25 --samples 16 in its own folder.
- * Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH (full path) if it isn't found.
+ * Needs Blender 4.2 or newer. Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH (full path) if it isn't found.
  */
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -24,8 +25,6 @@ const KIT = path.resolve(
 /** Exit codes shared with kit3d.py. */
 const TOO_HOT = 99;
 const OTHER_VERSION = 98;
-/** Ctrl-C on Windows, which has no signals. */
-const CTRL_C = 0xc000013a;
 
 function installedBlenders() {
   const win = process.platform === "win32";
@@ -44,7 +43,13 @@ function installedBlenders() {
   return [...onPath, ...dirs.map((d) => path.join(root, d, "blender.exe"))];
 }
 
-const isFile = (p) => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+const isFile = (p) => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false; // missing, or a folder on PATH we may not read
+  }
+};
 
 /** The Blender to run: BLENDER_PATH if set (and only that), else the newest one installed, else "". */
 export function findBlender({
@@ -132,8 +137,8 @@ export const missingFrames = (shot, exists = existsSync) =>
   ).filter((f) => !exists(path.join(shot.out, f)));
 
 /** What a Blender exit code means for the person, "" when it went well. */
-export function verdict(code, signal = null) {
-  if (signal || code === CTRL_C)
+export function verdict(code, stopped = false) {
+  if (stopped)
     return "Blender was stopped. Finished frames are kept; run the same command again to carry on.";
   if (code === 0) return "";
   if (code === TOO_HOT)
@@ -143,7 +148,7 @@ export function verdict(code, signal = null) {
   return `Blender failed (exit ${code}); the reason is in the lines above.`;
 }
 
-function main() {
+async function main() {
   let shot;
   try {
     shot = parseShot(process.argv.slice(2));
@@ -164,12 +169,17 @@ function main() {
     );
     process.exit(2);
   }
-  const run = spawnSync(blender, blenderArgs(shot), { stdio: "inherit" });
-  if (run.error) console.error(run.error.message);
-  const problem = verdict(run.status ?? 1, run.signal);
+  let stopped = false; // Ctrl-C reaches Blender too, which then exits like after any error
+  process.on("SIGINT", () => (stopped = true));
+  const run = spawn(blender, blenderArgs(shot), { stdio: "inherit" });
+  const [code, signal] = await once(run, "close").catch((e) => {
+    console.error(e.message);
+    return [1, null];
+  });
+  const problem = verdict(code ?? 1, stopped || signal !== null);
   if (problem) {
     console.error(problem);
-    process.exit(run.status ?? 1);
+    process.exit(code || 1);
   }
   const missing = missingFrames(shot);
   if (missing.length) {
@@ -185,5 +195,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main();
+  await main();
 }
