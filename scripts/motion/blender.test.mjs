@@ -14,6 +14,7 @@ test("parseShot reads the frame range and settings", () => {
   const s = parseShot(["a.py", "out/x", "--frames", "10-43", "--alpha"]);
   assert.deepEqual([s.first, s.last, s.alpha, s.samples], [10, 43, true, 96]);
   assert.equal(s.size, "1920x1080");
+  assert.equal(parseShot(["a.py", "o", "--size", "9X16"]).size, "9x16");
   assert.deepEqual(parseShot(["a.py", "o", "--frames", "7"]).last, 7);
   assert.equal(parseShot(["a.py", "o", "--fps", "29.97"]).fps, 29.97);
 });
