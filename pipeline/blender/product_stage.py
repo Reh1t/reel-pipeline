@@ -44,7 +44,7 @@ area_light((-4.5, -5, 6.5), (0, 0, 1.5), 900, 1.2, "#FFF1E0")  # sun
 area_light((5, -4, 3), (0, 0, 1.8), 220, 3)  # fill, and the long highlight on the can
 area_light((0, 1.8, 6), (0, 0, 1.5), 160, 2)  # rim
 
-if not isinstance(p["seconds"], (int, float)) or p["seconds"] <= 0:
+if type(p["seconds"]) not in (int, float) or p["seconds"] <= 0:
     raise ValueError(f'"seconds" must be a number above 0, got {p["seconds"]!r}')
 length = p["seconds"] * shot.fps
 animate(hero, lambda f: setattr(hero, "rotation_euler", (0, 0, front - 1.4 * (1 - ease_out(f / length)) + 0.05)), shot)
