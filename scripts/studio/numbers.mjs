@@ -54,14 +54,27 @@ const TENS = Object.fromEntries(
     .map((w, i) => [w, (i + 2) * 10]),
 );
 const LARGE = { hundred: 100, thousand: 1e3, million: 1e6, billion: 1e9 };
-const WORD = Object.keys({ ...SMALL, ...TENS, ...LARGE }).join("|");
+const UNDER_100 = Object.keys({ ...SMALL, ...TENS }).join("|");
+const BIG = Object.keys(LARGE).join("|");
+const WORD = `${UNDER_100}|${BIG}`;
 const SPELLED = new RegExp(
-  `(?<![\\w-]|\\d\\s)(?:${WORD})(?:(?:-|\\s+(?:and\\s+)?)(?:${WORD}))*(?:\\s+point(?:\\s+(?:${WORD}))+)?(?![\\w])|\\btwice(?=\\s+(?:as|the)\\b)`,
+  `(?<![\\w-]|\\d\\s)(?:half[\\s-]+(?:an?[\\s-]+)?(?:${BIG})|(?:${WORD})(?:(?:-|\\s+(?:and\\s+)?)(?:${WORD}))*` +
+    `(?:(?:\\s+point(?:[\\s-]+(?:${UNDER_100}))+|[\\s-]+and[\\s-]+a[\\s-]+half)(?:[\\s-]+(?:${BIG}))?)?)(?!\\w)` +
+    `|\\btwice(?=\\s+(?:as|the)\\b)`,
   "gi",
 );
+const RANK = "(?:first|third|fourth|fifth|sixth|seventh|eighth|ninth)"; // "second" can be time, so it counts
+const HYPHEN_NAME = new RegExp(`^-(?:way|factor|${RANK})\\b(?!-)`, "i");
+const SPACED_RANK = new RegExp(
+  `^\\s${RANK}(?=\\s+(?:of|century)\\b|\\s*(?:[.,;:!?]|$))`,
+  "i",
+);
+/** Is this number only part of a name or a rank ("two-way", "twenty-first", "the twenty first of May")? */
+const isName = (number, after) =>
+  HYPHEN_NAME.test(after) || (/ty$/i.test(number) && SPACED_RANK.test(after));
 /** After a small number, these words mean it doesn't count anything ("a six over cover", "two of you"). */
 const NOT_A_UNIT =
-  /^(a|an|and|as|at|by|for|from|in|into|is|of|off|on|or|over|the|to|with)$/i;
+  /^(a|an|and|as|at|but|by|factor|for|from|if|in|into|is|it|of|off|on|or|over|so|that|the|then|they|to|way|we|when|which|with|you)$/i;
 
 /** The numbers in a run of number words: "two hundred and fifty" → [250], "twenty twenty-six" → [20, 26]. */
 function wordValues(text) {
@@ -79,7 +92,11 @@ function wordValues(text) {
       const room = current ? (current % 100 ? 10 : 100) : Infinity;
       const fits =
         current === null ||
-        (n > 0 && n < room && current % 10 === 0 && current % 100 !== 10);
+        (n > 0 &&
+          current > 0 &&
+          n < room &&
+          current % 10 === 0 &&
+          current % 100 !== 10);
       if (!fits) next();
       current = (current || 0) + n;
     } else if (w === "hundred") current = (current ?? 1) * 100;
@@ -95,10 +112,30 @@ function wordValues(text) {
 /** Digits for a written-out number, and its parts when it is spoken in parts ("twenty-four seven" → 24 and 7). */
 function spelledDigits(text) {
   if (/^twice$/i.test(text)) return { digits: "2", parts: [] };
-  const [whole, decimals] = text.split(/\s+point\s+/i);
+  const words = text.toLowerCase().split(/[\s-]+/);
+  const scale = LARGE[words.at(-1)] ?? 1;
+  if (words[0] === "half") return { digits: String(scale / 2), parts: [] };
+  const [whole, decimals] = text.split(
+    /[\s-]+(?:point|and[\s-]+a(?=[\s-]+half))[\s-]+/i,
+  );
   const parts = wordValues(whole).map(String);
-  const fraction = decimals ? `.${wordValues(decimals).join("")}` : "";
-  return { digits: parts.join("") + fraction, parts };
+  if (!decimals) return { digits: parts.join(""), parts };
+  const n = Number(parts.join(""));
+  // "two and a half" adds 0.5, "a million and a half" adds half a million.
+  const value = /^half/i.test(decimals)
+    ? (n +
+        (LARGE[
+          whole
+            .toLowerCase()
+            .split(/[\s-]+/)
+            .at(-1)
+        ] ?? 1) /
+          2) *
+      scale
+    : Number(
+        `${n}.${wordValues(decimals.replace(new RegExp(`\\s+(${BIG})$`, "i"), "")).join("")}`,
+      ) * scale;
+  return { digits: String(Number(value.toPrecision(12))), parts: [] };
 }
 
 /**
@@ -117,9 +154,10 @@ const spelledNumbers = (text) =>
     }))
     .filter(
       ({ text: t, digits, unit }) =>
-        Number(digits) > 10 ||
-        /^twice$|\spoint\s/i.test(t) ||
-        (Number(digits) > 1 && unit && !NOT_A_UNIT.test(unit)),
+        !/^fifty[\s-]fifty$/i.test(t) &&
+        (Number(digits) > 10 ||
+          /^twice$|^half\b|[\s-](?:point|half)\b/i.test(t) ||
+          (Number(digits) > 1 && unit && !NOT_A_UNIT.test(unit))),
     );
 
 /** Numbers in a text with the word after them: [{text, digits, unit}] ("48.6 gigabytes" → "48.6", "gigabytes"). */
@@ -137,6 +175,7 @@ export const findNumbers = (s) =>
     })),
     ...spelledNumbers(s),
   ]
+    .filter((n) => !isName(n.text, String(s).slice(n.index + n.text.length)))
     .sort((a, b) => a.index - b.index)
     .map(({ index: _, ...n }) => n);
 
@@ -154,7 +193,9 @@ const UNIT_SCALES = [
 const inOtherForm = (value, research) =>
   spelledNumbers(research).some((n) => Number(n.digits) === value) ||
   [...research.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]+)/g)].some(([, n, unit]) =>
-    UNIT_SCALES.find(([re]) => re.test(unit))?.[1].includes(value / Number(n)),
+    UNIT_SCALES.find(([re]) => re.test(unit))?.[1].some(
+      (sc) => Math.abs(value / Number(n) / sc - 1) < 1e-9,
+    ),
   );
 
 /**
@@ -164,11 +205,12 @@ const inOtherForm = (value, research) =>
  */
 export function numberSourced({ digits, unit = "", parts }, research) {
   if (hasNumber(research, digits)) return true;
-  if (parts && inOtherForm(Number(digits), research)) return true;
   if (parts?.length > 1 && parts.every((p) => hasNumber(research, p)))
     return true;
   const scales = UNIT_SCALES.find(([re]) => re.test(unit))?.[1];
   const n = Number(digits);
+  if ([1, ...(scales ?? [])].some((sc) => inOtherForm(n * sc, research)))
+    return true;
   if (!scales || !n) return false;
   const half = 0.5 * 10 ** -(digits.split(".")[1] || "").length;
   return (research.match(/\d+(?:\.\d+)?/g) || []).some((x) => {

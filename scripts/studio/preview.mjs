@@ -93,6 +93,14 @@ async function serveUrl(log) {
   return BUNDLE_DIR;
 }
 
+/** The scene as a still shows it: no voice, and a note for the reviewer where an object is still to be made. */
+export const previewScene = (scene, seconds) => ({
+  ...scene,
+  seconds,
+  audio: "",
+  previewNote: true,
+});
+
 /** What a preview image was rendered from; the review page shows it only while this still matches. */
 export const previewKey = (s) =>
   contentId({ scene: s.scene, screen: s.screen, model: s.model });
@@ -164,7 +172,10 @@ export async function renderPreviews(
         title: branding.title,
         handle: branding.handle,
       },
-      script: { ...script, scenes: [{ ...scene, seconds, audio: "" }] },
+      script: {
+        ...script,
+        scenes: [previewScene(scene, seconds)],
+      },
     };
     const gl = glFor(inputProps.script);
     const chromiumOptions = gl ? { gl } : {};

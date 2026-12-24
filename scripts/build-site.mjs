@@ -26,7 +26,8 @@ const copy = (from, to) =>
 const styles = fs
   .readdirSync(path.join(ROOT, "site"))
   .filter((f) => f.endsWith(".css"));
-for (const f of ["index.html", ...styles]) copy(path.join(ROOT, "site", f), f);
+for (const f of ["index.html", "sitemap.xml", ...styles])
+  copy(path.join(ROOT, "site", f), f);
 copy(path.join(ROOT, "public", "fonts"), "fonts");
 copy(path.join(ROOT, "brand"), "brand");
 copy(path.resolve(media), "media");

@@ -24,6 +24,8 @@ const KIT = path.resolve(
 /** Exit codes shared with kit3d.py. */
 const TOO_HOT = 99;
 const OTHER_VERSION = 98;
+/** Ctrl-C on Windows, which has no signals. */
+const CTRL_C = 0xc000013a;
 
 function installedBlenders() {
   const win = process.platform === "win32";
@@ -52,7 +54,7 @@ export function findBlender({
 } = {}) {
   if (env.BLENDER_PATH) return exists(env.BLENDER_PATH) ? env.BLENDER_PATH : "";
   const version = (p) => {
-    const [, major = 0, minor = 0] = /Blender (\d+)\.(\d+)/.exec(p) ?? [];
+    const [, major = 0, minor = 0] = /blender[ -](\d+)\.(\d+)/i.exec(p) ?? [];
     return Number(major) * 1000 + Number(minor);
   };
   return (
@@ -93,6 +95,8 @@ export function parseShot(argv) {
       );
     return Number(v[name]);
   };
+  if (!/^\d+(\.\d+)?$/.test(v.fps) || !Number(v.fps))
+    throw new Error(`--fps must be a number above 0, got "${v.fps}"`);
   return {
     scene: path.resolve(positionals[0]),
     out: path.resolve(positionals[1]),
@@ -102,7 +106,7 @@ export function parseShot(argv) {
     size: v.size,
     samples: whole("samples"),
     scale: whole("scale"),
-    fps: whole("fps"),
+    fps: Number(v.fps),
     alpha: v.alpha,
   };
 }
@@ -128,7 +132,9 @@ export const missingFrames = (shot, exists = existsSync) =>
   ).filter((f) => !exists(path.join(shot.out, f)));
 
 /** What a Blender exit code means for the person, "" when it went well. */
-export function verdict(code) {
+export function verdict(code, signal = null) {
+  if (signal || code === CTRL_C)
+    return "Blender was stopped. Finished frames are kept; run the same command again to carry on.";
   if (code === 0) return "";
   if (code === TOO_HOT)
     return "Stopped: the GPU got too hot. Finished frames are kept; let it cool, then run the same command again.";
@@ -160,7 +166,7 @@ function main() {
   }
   const run = spawnSync(blender, blenderArgs(shot), { stdio: "inherit" });
   if (run.error) console.error(run.error.message);
-  const problem = verdict(run.status ?? 1);
+  const problem = verdict(run.status ?? 1, run.signal);
   if (problem) {
     console.error(problem);
     process.exit(run.status ?? 1);
