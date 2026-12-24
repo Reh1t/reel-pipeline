@@ -10,26 +10,19 @@
 
 <!--
   Demo media (made with this repo):
-    .github/media/demo.gif  (inline preview, keep it under ~10 MB)
-    .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
-    .github/media/watch-ad.webp / .mp4  (the watch ad: made in Blender by a coding agent, voice from Qwen3-TTS)
+    .github/media/launch-2.webp  (inline preview, keep it under ~10 MB)
+    .github/media/launch-2.mp4  (the launch film; .gitignore allows *.mp4 in .github/media/ only)
+    .github/media/demo.mp4  (our first launch film)
   Never use footage or frames from a reference video, and never show a brand without its owner's permission.
   This film and the web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
 -->
 <p align="center">
-  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>
+  <a href=".github/media/launch-2.mp4"><img src=".github/media/launch-2.webp" alt="NollaFrame launch film: watch parts close into a watch, a coin spins on a desk, and the NollaFrame logo ends it" width="720"></a>
 </p>
 
-<p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
-script, voice, mix and QA, with the animation built by a coding agent. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
-The clips inside it are other films this repo made. The HeyClicky one is an unofficial example, not affiliated with HeyClicky.</p>
-
-<p align="center">
-  <a href=".github/media/watch-ad.mp4"><img src=".github/media/watch-ad.webp" alt="Watch parts fly in and close into a finished watch" width="720"></a>
-</p>
-
-<p align="center"><b>An ad for a watch we made up</b>, built in Blender by a coding agent on the same laptop at $0,
-with a local AI voice. <a href=".github/media/watch-ad.mp4">Watch it with sound (MP4, 8 s)</a>.</p>
+<p align="center"><b>NollaFrame's launch film.</b> It shows where the tool is going. A coding agent built it, rendered in Blender
+on one laptop with a local AI voice; the watch is made up. <a href=".github/media/launch-2.mp4">Watch it with sound (MP4, 48 s)</a>.<br>
+Our first film is <a href=".github/media/demo.mp4">here (MP4, 33 s)</a>. The HeyClicky clip in it is an unofficial example, not affiliated with HeyClicky.</p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-333333.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-555555.svg)](https://www.remotion.dev/)
