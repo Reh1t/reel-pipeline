@@ -29,6 +29,8 @@ if not isinstance(p["seconds"], (int, float)) or p["seconds"] < 4:
     raise ValueError(f'"seconds" must be a number, 4 or more, got {p["seconds"]!r}')
 if not isinstance(p["words"], list) or len(p["words"]) > 2 or not all(isinstance(w, str) for w in p["words"]):
     raise ValueError(f'"words" is a list of up to two lines, got {p["words"]!r}')
+if p["font"] and not str(p["font"]).lower().endswith((".ttf", ".otf")):
+    raise ValueError(f'"font" must be a .ttf or .otf file, got {p["font"]!r}')
 length = p["seconds"] * shot.fps
 rnd = random.Random(8)  # noqa: S311  (the same scatter every time)
 frame_w, frame_h = map(int, shot.cfg["size"].split("x"))
@@ -85,8 +87,8 @@ def load_parts():
         o.parent, o.matrix_world = None, Matrix()
         found.append((o, *box_of(o)))
     for o in everything:
-        if o.type != "MESH":
-            bpy.data.objects.remove(o)  # the model's own cameras, lights and empties
+        if o.type != "MESH" or not o.data.polygons:
+            bpy.data.objects.remove(o)  # the model's own cameras, lights, empties and stray points
     low = Vector(map(min, *(a for _, a, _ in found)))
     high = Vector(map(max, *(b for _, _, b in found)))
     size = SIZE / max(high.x - low.x, high.z - low.z, (high.y - low.y) / 2)
