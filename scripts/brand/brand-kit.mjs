@@ -21,6 +21,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isStorePage } from "./store-page.mjs";
 import {
   decodeEntities,
   findBrowser,
@@ -426,17 +427,6 @@ export function pickColors({
     palette,
     mono: !accent,
   };
-}
-
-const STORE_HOSTS = new Set(["play.google.com", "apps.apple.com"]);
-
-/** An app-store listing: its styles, fonts and logos are the store's, never the product's. */
-export function isStorePage(url) {
-  try {
-    return STORE_HOSTS.has(new URL(url).hostname);
-  } catch {
-    return false;
-  }
 }
 
 /** The project's research screenshot of the product page, unless that page is a store listing (the store's colours). */

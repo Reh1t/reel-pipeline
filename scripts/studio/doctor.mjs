@@ -2,7 +2,7 @@
  * doctor — is this machine ready to make a video? Checks every local tool the studio uses and says
  * how to fix what is missing. Nothing here calls a paid or cloud service.
  *
- *   required: Node 20+, ffmpeg/ffprobe, uv (studio API), the Python venv with the voice stack, Remotion's packages
+ *   required: Node 22.18+ or 24+, ffmpeg/ffprobe, uv (studio API), the Python venv with the voice stack, Remotion's packages
  *   writer:   Ollama running with the storyboard model pulled
  *   images:   ComfyUI + ComfyUI-GGUF + FLUX.2 model files (every generated object/background; build fails without them)
  *   optional: Chrome/Edge (research), Blender (ray-traced 3D shots), yt-dlp (reference links), faster-whisper (reference transcripts)
@@ -58,18 +58,23 @@ function firstExisting(paths) {
   return paths.find((p) => p && fs.existsSync(p)) || "";
 }
 
+/** The range in package.json "engines": 22.18 or newer in the 22 line, or 24 and up. */
+export function nodeSupported(version) {
+  const [major, minor] = version.split(".").map(Number);
+  return major >= 24 || (major === 22 && minor >= 18);
+}
+
 export async function doctor({ model = MODEL, log = console.log } = {}) {
   const rows = [];
   const add = (level, name, ok, detail, fix = "") =>
     rows.push({ level, name, ok, detail, fix });
 
-  const major = Number(process.versions.node.split(".")[0]);
   add(
     "required",
-    "Node.js 20+",
-    major >= 20,
+    "Node.js 22.18+ or 24+",
+    nodeSupported(process.versions.node),
     `v${process.versions.node}`,
-    "Install Node.js 20 or newer from nodejs.org",
+    "Install Node.js 24 from nodejs.org",
   );
 
   const ff = run("ffmpeg", ["-version"]);
@@ -227,7 +232,7 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
       "FLUX.2 model files",
       missing.length === 0,
       missing.length ? `missing ${missing.join(", ")}` : "found",
-      "Download the files listed in README (Prerequisites) into ComfyUI/models",
+      "Download them from the links in README (Prerequisites, ComfyUI models) into ComfyUI/models",
     );
   }
 

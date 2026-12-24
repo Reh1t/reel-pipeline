@@ -13,6 +13,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
+
 LINE = "Every video here was voiced, scored and rendered by free, local A.I."
 STYLE = "natural, relaxed conversational delivery, like a creator talking to camera, slightly excited, not an announcer"
 VOICES = {
@@ -34,9 +36,9 @@ def save(out_dir: Path, name: str, wav: np.ndarray, sr: int) -> None:
 
 def qwen(out_dir: Path) -> None:
     import torch
-    from qwen_tts import Qwen3TTSModel
+    from qwen_voice import load_qwen3
 
-    m = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", device_map="cuda:0", dtype=torch.bfloat16)
+    m = load_qwen3("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign")
     for label, desc in VOICES.items():
         torch.manual_seed(7)
         wavs, sr = m.generate_voice_design(text=LINE, instruct=desc, language="English")
@@ -45,9 +47,9 @@ def qwen(out_dir: Path) -> None:
 
 def chatterbox(out_dir: Path) -> None:
     import torch
-    from chatterbox.tts import ChatterboxTTS
+    from chatterbox_voice import load_chatterbox
 
-    m = ChatterboxTTS.from_pretrained(device="cuda")
+    m = load_chatterbox("cuda")
     # Chatterbox has one built-in voice; the three takes vary the delivery instead.
     for label, exa, cfg in [("default-calm", 0.4, 0.5), ("default-lively", 0.6, 0.45), ("default-fast", 0.5, 0.3)]:
         torch.manual_seed(7)
