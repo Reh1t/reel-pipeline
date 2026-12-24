@@ -160,7 +160,7 @@ farthest = max(math.hypot(*s) for s in spots) or 1
 
 def travel(o, middle, size, spot, k, n):
     home = Vector((spot[0], PAGE - size.y * k / 2 - 0.02, spot[1]))
-    land = plan.LAND[1] * (0.45 + 0.55 * math.hypot(*spot) / farthest) + rnd.uniform(0, 0.02)
+    land = plan.LAND[1] * (0.7 + 0.3 * math.hypot(*spot) / farthest) + rnd.uniform(0, 0.02)
     spin = [rnd.uniform(-1.1, 1.1) for _ in "xyz"]
     apart = middle + toward * (places[n] - middle.dot(toward))
     glide = (plan.GLIDE[0] + 0.05 * n / count, plan.GLIDE[1] + 0.05 * n / count)
@@ -178,7 +178,7 @@ def travel(o, middle, size, spot, k, n):
     o.visible_shadow = not is_glass(o)  # without caustics, glass lying on the page would turn black
     o.rotation_mode = "XYZ"
     animate(o, pose, shot)
-    return land
+    return land - 0.47 * MOVE_IN  # the drop slows down: here 95% of it is done and the part looks landed
 
 
 landings = [travel(o, m, s, spot, k, n) for (o, m, s), spot, k, n in zip(parts, spots, grow, layer)]
@@ -272,5 +272,5 @@ for f in range(shot.first - 1, shot.last + 2):
     cam.data.keyframe_insert("lens", frame=f)
 
 shot.render()
-moments = plan.cues(length, landings, max(turns) + 1)
+moments = plan.cues(length, landings, max(turns) + 1, any(w.strip() for w in p["words"]))
 (Path(shot.cfg["out"]) / "cues.json").write_text(json.dumps(moments, indent=2), "utf-8")

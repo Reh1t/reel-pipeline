@@ -86,10 +86,11 @@ def close_span(turn, count):
     return start, start + MOVE
 
 
-def cues(length, landings, count):
-    """The frames sound should hit."""
+def cues(length, landings, count, words=True):
+    """The frames sound should hit; "words" only when the shot has words."""
     closed = [round(length * close_span(n, count)[1]) for n in range(count)]
-    return {"landed": sorted(round(length * t) for t in landings), "closed": closed, "whole": closed[-1], "words": round(length * WORDS[1])}
+    found = {"landed": sorted(round(length * t) for t in landings), "closed": closed, "whole": closed[-1]}
+    return {**found, "words": round(length * WORDS[1])} if words else found
 
 
 def check():
@@ -104,6 +105,7 @@ def check():
     spots, total = line([0, 1, 2], [1, 3, 1], 12)
     assert math.isclose(total, 12) and spots == sorted(spots) and math.isclose(spots[1], 0)
     assert closing_order([-4, -1, 1, 4], True) == [1, 0, 0, 1] and closing_order([-1, 0, 1], False) == [0, 1, 2]
+    assert "words" not in cues(240, [0.1], 2, words=False)
     for count in (1, 2, 9):
         c = cues(240, [0.1, 0.05], count)
         assert c["landed"] == [12, 24] and c["closed"] == sorted(c["closed"]) and c["whole"] <= 192 < c["words"]
