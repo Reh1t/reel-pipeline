@@ -205,20 +205,20 @@ def write(text, share, z, order):
     whole = bmesh.new()
     whole.from_mesh(mesh)
     bmesh.ops.remove_doubles(whole, verts=whole.verts, dist=1e-5)
-    left = set(whole.verts)
+    left = dict.fromkeys(whole.verts)  # dicts keep their order, sets do not: a resumed render needs the same scatter
     while left:  # one connected shape is one letter (the dot of an i is its own)
-        letter, todo = set(), [left.pop()]
+        letter, todo = {}, [left.popitem()[0]]
         while todo:
             v = todo.pop()
-            letter.add(v)
+            letter[v] = None
             for near in (e.other_vert(v) for e in v.link_edges):
                 if near in left:
-                    left.remove(near)
+                    del left[near]
                     todo.append(near)
         middle = sum((v.co for v in letter), Vector()) / len(letter)
         bm = bmesh.new()
         copy = {v: bm.verts.new((v.co - middle) * size) for v in letter}
-        for face in {face for v in letter for face in v.link_faces}:
+        for face in dict.fromkeys(face for v in letter for face in v.link_faces):
             bm.faces.new([copy[v] for v in face.verts])
         fall(kit_object("letter", bm, ink, (0, 0, 0), (0, 0, 0)), Vector((middle.x * size, PAGE - 0.03, z * view / aspect + middle.y * size)), order)
     whole.free()
