@@ -134,7 +134,8 @@ line_view = max((line_length * slant.x + 0.9 * SIZE) * 1.2, (line_length * slant
 tall = max(m.z + s.z / 2 for _, m, s in parts) - min(m.z - s.z / 2 for _, m, s in parts)
 wide = max(m.x + s.x / 2 for _, m, s in parts) - min(m.x - s.x / 2 for _, m, s in parts)
 deep = max(m.y + s.y / 2 for _, m, s in parts) - min(m.y - s.y / 2 for _, m, s in parts)
-room = 0.60 if p["words"] else 0.78
+has_words = any(w.strip() for w in p["words"])
+room = 0.60 if has_words else 0.78
 end_view = max(tall / room * aspect, wide / 0.8)
 
 
@@ -272,5 +273,5 @@ for f in range(shot.first - 1, shot.last + 2):
     cam.data.keyframe_insert("lens", frame=f)
 
 shot.render()
-moments = plan.cues(length, landings, max(turns) + 1, any(w.strip() for w in p["words"]))
+moments = plan.cues(length, landings, max(turns) + 1, has_words)
 (Path(shot.cfg["out"]) / "cues.json").write_text(json.dumps(moments, indent=2), "utf-8")
