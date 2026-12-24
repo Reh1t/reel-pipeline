@@ -55,7 +55,7 @@ class Shot:
         out.mkdir(parents=True, exist_ok=True)
         stamp, version = out / "shot.json", self.version()
         old = json.loads(stamp.read_text("utf-8"))["version"] if stamp.exists() else None
-        if old != version and (old or any(out.glob("*.png"))):
+        if old != version and any(out.glob("[0-9]*.png")):  # finished frames only; a stopped run leaves rendering.png
             _quit(OTHER_VERSION)
         fresh = out / "shot.json.tmp"
         fresh.write_text(json.dumps({"version": version, "scene": Path(self.cfg["scene"]).name}), "utf-8")
@@ -125,7 +125,7 @@ def rgb(color):
     """ "#RRGGBB" or "#RGB" → linear light; a tuple is taken as linear already."""
     if isinstance(color, (tuple, list)) and len(color) == 3:
         return color
-    if not re.fullmatch(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", str(color)):
+    if not isinstance(color, str) or not re.fullmatch(r"#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})", color):
         raise ValueError(f'colours look like "#F0503C" or "#FFF", got {color!r}')
     digits = color.lstrip("#")
     if len(digits) == 3:
