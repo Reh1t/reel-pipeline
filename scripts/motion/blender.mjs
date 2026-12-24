@@ -8,7 +8,7 @@
  * The scene is a Python script on pipeline/blender/kit3d.py (example: pipeline/blender/product_stage.py).
  * Finished frames are kept: run the same command again to carry on after a stop. A folder never mixes two
  * versions of a shot. Try a look first with --scale 25 --samples 16 in its own folder.
- * Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH (full path) if it isn't found.
+ * Needs Blender 4.2 or newer. Blender (GPL) is run as an external program and is not a dependency of this repo. Set BLENDER_PATH (full path) if it isn't found.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
@@ -44,7 +44,13 @@ function installedBlenders() {
   return [...onPath, ...dirs.map((d) => path.join(root, d, "blender.exe"))];
 }
 
-const isFile = (p) => statSync(p, { throwIfNoEntry: false })?.isFile() ?? false;
+const isFile = (p) => {
+  try {
+    return statSync(p).isFile();
+  } catch {
+    return false; // missing, or a folder on PATH we may not read
+  }
+};
 
 /** The Blender to run: BLENDER_PATH if set (and only that), else the newest one installed, else "". */
 export function findBlender({
@@ -164,6 +170,7 @@ function main() {
     );
     process.exit(2);
   }
+  process.on("SIGINT", () => {}); // Ctrl-C stops Blender; stay to say that the frames are kept
   const run = spawnSync(blender, blenderArgs(shot), { stdio: "inherit" });
   if (run.error) console.error(run.error.message);
   const problem = verdict(run.status ?? 1, run.signal);
