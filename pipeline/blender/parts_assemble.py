@@ -5,7 +5,7 @@
 
 `model` (.glb) and `font` (.ttf or .otf) sit next to the JSON file. Every separate object in the model is one part.
 `axis` is the way the parts come apart: "y" is towards the viewer, "x" sideways, "z" up. Every key has a default, so
-the scene also renders without props. `seconds` and --frames go together: 8 seconds at 30 fps is --frames 0-239.
+the scene also renders without props; a model without "words" gets none. `seconds` and --frames go together: 8 seconds at 30 fps is --frames 0-239.
 When it is done, cues.json in the output folder lists the frames where parts land and close, for <SfxTrack>.
 """
 
@@ -18,7 +18,8 @@ from mathutils import Euler, Matrix, Quaternion
 
 shot = begin(exposure=0.0, background=(0.16, 0.165, 0.18))
 shot.assets.append(plan.__file__)  # a change to the plan is another version of the shot
-p = {"model": None, "words": ["Every part matters.", "MADE UP FOR THIS DEMO"], "background": "#F4F4F5", "ink": "#0B0D12",
+demo_words = [] if shot.props.get("model") else ["Every part matters.", "MADE UP FOR THIS DEMO"]  # never on a real product
+p = {"model": None, "words": demo_words, "background": "#F4F4F5", "ink": "#0B0D12",
      "font": None, "axis": "y", "seconds": 8, **shot.props}
 if p["axis"] not in ("x", "y", "z"):
     raise ValueError(f'"axis" must be "x", "y" or "z", got {p["axis"]!r}')
