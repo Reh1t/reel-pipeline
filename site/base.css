@@ -378,11 +378,6 @@ section {
 .more {
   margin-top: 2.25rem;
 }
-@media (min-width: 52.01rem) {
-  .more .films:not(.tall) {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
 .more summary {
   list-style: none;
 }
