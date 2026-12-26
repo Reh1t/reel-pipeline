@@ -479,3 +479,78 @@ test("boxes on a recording follow the crop when it covers a 9:16 frame", () => {
   // Size unknown (no ffprobe, an unreadable file): as they were.
   assert.deepEqual(coverBoxes(gone, undefined), gone);
 });
+
+import { closeUp, closeUpsFor } from "./compose.mjs";
+
+test("gameplay close-ups: the action, then what the hit changed; a spoken number; never on a follow-up", () => {
+  // What shows at a zoom: from o * (1 - 1/s), 1/s wide. The box is inside it, and it never leaves the frame.
+  for (const box of [
+    [0.64, 0.17, 0.14, 0.02],
+    [0, 0.9, 0.1, 0.1],
+    [0.22, 0.12, 0.56, 0.3],
+  ]) {
+    const { x, y, scale } = closeUp(box);
+    assert.ok(scale > 1.4 && scale <= 1.6, String(scale));
+    for (const [o, from, size] of [
+      [x, box[0], box[2]],
+      [y, box[1], box[3]],
+    ]) {
+      const start = o * (1 - 1 / scale);
+      assert.ok(o >= 0 && o <= 1 && start <= from + 1e-9);
+      assert.ok(from + size <= start + 1 / scale + 1e-9);
+    }
+  }
+  assert.equal(closeUp([0, 0, 1, 1]).scale, 1);
+
+  const item = footageItem({
+    id: "A",
+    file: "a.mp4",
+    shows: "a six",
+    peak: 16.4,
+    action_at: [0.1, 0.375, 0.625, 0.625],
+    result_at: [0.2, 0.3, 0.6, 0.12],
+  });
+  const hit = { fullScreen: true, lands: "on-peak" };
+  const times = (scene, it = item) =>
+    closeUpsFor(scene, it).map((c) => c.atSec);
+  assert.deepEqual(times(hit), [0, 16.9]);
+  assert.deepEqual(times({ ...hit, continues: true }), []);
+  assert.deepEqual(times({ ...hit, fullScreen: undefined }), []);
+  const line = { fullScreen: true, lands: "during", startAtSec: 11 };
+  assert.deepEqual(times(line), []);
+  assert.deepEqual(
+    times({ ...line, callout: { box: [0.6, 0.2, 0.1, 0.02] } }),
+    [11.5],
+  );
+  // Lists made before close-ups have no boxes; a malformed box is dropped.
+  assert.deepEqual(times(hit, { peak: 16.4 }), []);
+  assert.equal(footageItem({ action_at: [2, 0, 1, 1] }).action_at, undefined);
+});
+
+import { markGameplay } from "./compose.mjs";
+
+test("the brand mark keeps off the headline and off the score a close-up brings under it", () => {
+  const brand = { logo: "brands/lumic/logo.png" };
+  const spot = (scene, item) => {
+    const s = { fullScreen: true, textAt: 0.49, ...scene };
+    markGameplay([s], brand, [item]);
+    return s.brandAt;
+  };
+  assert.equal(spot({}), 0.145);
+  assert.equal(spot({ textAt: "top" }), 0.3);
+  // The score is clear of the mark at rest, and under it once the camera is close.
+  const score = { text_at: [{ text: "157/5", box: [0.22, 0.11, 0.17, 0.03] }] };
+  assert.equal(spot({}, score), 0.145);
+  const closeUps = [{ atSec: 0, x: 0.5, y: 0, scale: 1.6 }];
+  assert.notEqual(spot({ closeUps }, score), 0.145);
+});
+
+test("on the hit, a number is outlined only when its line is about it", () => {
+  const line = (...texts) => ({
+    numbers_at: texts.map((text) => ({ text, box: [0.6, 0.2, 0.1, 0.02] })),
+  });
+  assert.equal(calloutFor("Six!", line("9", "6"), "on-peak"), undefined);
+  assert.ok(calloutFor("Nine off six!", line("9", "6"), "during"));
+  assert.ok(calloutFor("Three tasks done!", line("3"), "on-peak"));
+  assert.ok(calloutFor("169 for 5!", line("169/5"), "on-peak"));
+});

@@ -9,13 +9,16 @@ Peaks come from the sound (onset strength: bat hits, crowd, UI clicks), moment e
 Writes a footage list (same format as the studio's --footage lists) with peak, end and peak_strength.
 --captions: `shows` is one sentence from a local vision model (STUDIO_VISION_MODEL, Ollama); OCR text is kept
 as screen_text.
---merge: instead of a new list, copy peak, end, peak_strength, numbers_at and text_at onto the items of an existing
-(hand-written) list that use this recording; each item takes the first peak in its window.
+action_at (where most moves just before the peak) and result_at (the on-screen text the peak changed) are boxes the
+studio's close-ups frame.
+--merge: instead of a new list, copy what was found (MERGED) onto the items of an existing (hand-written) list that
+use this recording; each item takes the first peak in its window.
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import difflib
 import json
 import os
 import re
@@ -111,6 +114,52 @@ def read_text(video: Path, t: float, tmp: Path) -> tuple[str, list]:
     return " ".join(r[1] for r in (result or []) if r[2] >= 0.6), result or []
 
 
+ACTION_WIN = 0.625  # the action box's side as a share of the frame: what a 1.6x close-up shows
+
+
+def busiest_window(frames: np.ndarray) -> list[float] | None:
+    """The box [x, y, w, h] (fractions) with the most change between frames (n, height, width); None when still."""
+    moved = np.abs(np.diff(frames.astype(np.int16), axis=0))
+    heat = np.where(moved > 12, moved, 0).sum(axis=0)
+    if not heat.any():
+        return None
+    h, w = heat.shape
+    wh, ww = round(h * ACTION_WIN), round(w * ACTION_WIN)
+    c = np.pad(heat.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    total = c[wh:, ww:] - c[:-wh, ww:] - c[wh:, :-ww] + c[:-wh, :-ww]
+    # Several windows can hold (nearly) all of it: their middle has the action centred.
+    ys, xs = np.nonzero(total >= total.max() * 0.99)
+    return [round(float(xs.mean()) / w, 4), round(float(ys.mean()) / h, 4), ACTION_WIN, ACTION_WIN]
+
+
+def action_box(video: Path, peak: float) -> list[float] | None:
+    """Where most moves in the 0.7 s before the peak (the ball coming, the swing), before any shake or flash."""
+    w, h = 90, 160
+    start = max(0.0, peak - 0.7)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{start:.2f}", "-i", str(video), "-t",
+                          f"{max(0.1, peak - start):.2f}", "-vf", f"fps=15,scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+                         capture_output=True, check=True).stdout
+    frames = np.frombuffer(raw, np.uint8).reshape(-1, h, w)
+    return busiest_window(frames) if len(frames) > 1 else None
+
+
+def changed_box(before: list[dict], after: list[dict]) -> list[float] | None:
+    """The box around every line of text_boxes `after` that wasn't there `before` (a verdict, a new score)."""
+    def key(t: dict) -> str:
+        return re.sub(r"\W", "", t["text"]).upper()
+
+    def same(a: dict, b: dict) -> bool:  # OCR reads a letter or two differently; a changed number is a change
+        near = all(abs(p - q) < 0.03 for p, q in zip(a["box"][:2], b["box"][:2]))
+        digits, letters = (lambda t: re.sub(r"\D", "", key(t))), (lambda t: re.sub(r"\d", "", key(t)))
+        return near and digits(a) == digits(b) and difflib.SequenceMatcher(None, letters(a), letters(b)).ratio() >= 0.8
+
+    new = [t["box"] for t in after if len(key(t)) > 1 and not any(same(t, b) for b in before)]
+    if not new:
+        return None
+    x, y = min(b[0] for b in new), min(b[1] for b in new)
+    return [x, y, round(max(b[0] + b[2] for b in new) - x, 4), round(max(b[1] + b[3] for b in new) - y, 4)]
+
+
 OLLAMA = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 # Vision models misread scores and counts; OCR reads them, so the caption says the action only.
 CAPTION_PROMPT = ("One short sentence, at most 15 words: the action that just happened in this game or app moment. "
@@ -175,6 +224,9 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
             text, ocr = read_text(video, min(peak + 0.5, dur - 0.05), tmp)
             size = (info["width"], info["height"])
             boxes, lines = number_boxes(ocr, *size), text_boxes(ocr, *size)
+            # A second before: the loudest sound can be the crowd, just after the hit already changed the score.
+            before = text_boxes(read_text(video, max(0.0, peak - 1.0), tmp)[1], *size) if lines else []
+            action, result = action_box(video, peak), changed_box(before, lines)
             said = ""
             if vision:  # the build-up, the hit and just after it
                 shots = []
@@ -199,15 +251,17 @@ def moments(video: Path, session: str, top: int = 12, prefix: str = "M", rel: st
                 **({"numbers_at": boxes} if boxes else {}),
                 # Every line of the screen's own text: full-screen headlines keep off it (studio compose textSlot).
                 **({"text_at": lines} if lines else {}),
+                **({"action_at": action} if action else {}),
+                **({"result_at": result} if result else {}),
             })
     return out
 
 
-MERGED = ("peak", "end", "peak_strength", "numbers_at", "text_at")
+MERGED = ("peak", "end", "peak_strength", "numbers_at", "text_at", "action_at", "result_at")
 
 
 def merge_moments(items: list[dict], found: list[dict], file: str) -> tuple[list[dict], list[str]]:
-    """Copy peak/end/peak_strength/numbers_at/text_at from found moments onto the items of `file`, each item taking
+    """Copy the MERGED fields from found moments onto the items of `file`, each item taking
     the first peak in its window (its startAtSec up to the next item's start). Returns (items, ids missed)."""
     own = sorted((i for i in items if i.get("file") == file), key=lambda i: i.get("startAtSec") or 0)
     starts = [i.get("startAtSec") or 0 for i in own] + [float("inf")]
@@ -259,6 +313,23 @@ def check() -> None:
         number_boxes(ocr, 1000, 2000)
     assert number_boxes(None, 1000, 2000) == []
     assert [t["text"] for t in text_boxes(ocr, 1000, 2000)] == ["Lumic 169/5"]
+    # Close-ups: the window follows what moves (a dot falling at the lower right), and a still picture has none.
+    still = np.zeros((4, 160, 90), np.uint8)
+    dot = still.copy()
+    for k in range(4):
+        dot[k, 120 + 4 * k:124 + 4 * k, 70:74] = 255
+    x, y, w, h = busiest_window(dot)
+    assert x <= 70 / 90 and x + w >= 74 / 90 and y <= 120 / 160 and y + h >= 136 / 160, (x, y, w, h)
+    assert busiest_window(still) is None
+    # The result: only the lines the hit changed, not the ones OCR read slightly differently.
+    was = [{"text": t, "box": b} for t, b in (("Lumic 163/5", [0.2, 0.1, 0.2, 0.03]), ("TIMING", [0.4, 0.4, 0.1, 0.02]),
+                                              ("BATTERS A.LEE 65*(32)", [0.2, 0.3, 0.5, 0.02]))]
+    now = [was[0], {"text": "PERFECT", "box": [0.4, 0.4, 0.2, 0.02]},
+           {"text": "BATTERS A.LEE 65*\uff0832)", "box": [0.2, 0.301, 0.5, 0.02]}, {"text": "O", "box": [0, 0, 0.1, 0.1]}]
+    assert changed_box(was, now) == [0.4, 0.4, 0.2, 0.02], changed_box(was, now)
+    assert changed_box(was, was) is None
+    scored = [{"text": "Lumic 169/5", "box": [0.2, 0.1, 0.2, 0.03]}, *was[1:]]  # a score changes in a labelled line
+    assert changed_box(was, scored) == [0.2, 0.1, 0.2, 0.03], changed_box(was, scored)
     # Overs stay one number: '18.4' must not read as 18 and 4.
     assert [n["text"] for n in number_boxes([[[[0, 0], [9, 0], [9, 9], [0, 9]], "Overs 18.4", 0.9]], 10, 10)] == ["18.4"]
     # --merge: each hand-written item of this recording takes the first peak in its window (its startAtSec up

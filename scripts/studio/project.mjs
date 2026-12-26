@@ -323,6 +323,9 @@ export function footageItem(x) {
     numbers_at: textBoxes(x.numbers_at),
     // Every line of the screen's own text, same boxes: full-screen headlines keep off it.
     text_at: textBoxes(x.text_at),
+    // What the close-ups frame: where the action is before the peak, and the text the peak changed.
+    action_at: isBox(x.action_at) ? x.action_at : undefined,
+    result_at: isBox(x.result_at) ? x.result_at : undefined,
   };
   return {
     ...{

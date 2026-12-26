@@ -882,16 +882,21 @@ const bandOf = (at) => TEXT_BANDS[at] || [at - 0.1, at + 0.1];
  * there (OCR boxes: text_at, else numbers_at); then the band that hides least of it. No boxes: textAt as is.
  * The camera pushes in around focus (PhoneScreenScene's zoom), so each box counts where it is at rest and at full push.
  */
-export function textSlot({ textAt, text_at, numbers_at }, focus) {
+export function textSlot({ textAt, text_at, numbers_at }, ...focuses) {
   const boxes = text_at || numbers_at;
   if (!boxes?.length) return textAt;
-  const s = Math.min(1.6, Math.max(1, focus?.scale ?? 1.05));
-  const oy = focus?.y ?? 0.5;
+  const views = [
+    [1, 0.5],
+    ...(focuses.length ? focuses : [undefined]).map((f) => [
+      Math.min(1.6, Math.max(1, f?.scale ?? 1.05)),
+      f?.y ?? 0.5,
+    ]),
+  ];
   const hidden = (at) => {
     const [a, b] = bandOf(at);
     return boxes.reduce((sum, { box: [, y, w, h] }) => {
-      const top = Math.min(y, oy + (y - oy) * s);
-      const bottom = Math.max(y + h, oy + (y + h - oy) * s);
+      const top = Math.min(...views.map(([s, oy]) => oy + (y - oy) * s));
+      const bottom = Math.max(...views.map(([s, oy]) => oy + (y + h - oy) * s));
       return sum + w * Math.max(0, Math.min(b, bottom) - Math.max(a, top));
     }, 0);
   };
@@ -915,43 +920,116 @@ function clipAspect(file) {
 
 /**
  * A 9:16 full-screen recording covers the frame, centred, and its overflow is cropped (PhoneScreenScene
- * FullScreen): its text boxes, as fractions of the recording, become fractions of the frame.
+ * FullScreen): its boxes, as fractions of the recording, become fractions of the frame (cropped away: gone).
  */
 export function coverBoxes(item, aspect) {
   if (!aspect) return item;
   const k = 9 / 16 / aspect;
   const [kx, ky] = k > 1 ? [1, k] : [1 / k, 1];
   const cut = (v, scale) => Math.min(1, Math.max(0, 0.5 + (v - 0.5) * scale));
+  const crop = ([x, y, w, h]) => {
+    const [left, top] = [cut(x, kx), cut(y, ky)];
+    const box = [left, top, cut(x + w, kx) - left, cut(y + h, ky) - top];
+    return box[2] > 0 && box[3] > 0 ? box : undefined;
+  };
   const onFrame = (list) =>
     list
-      ?.map(({ text, box: [x, y, w, h] }) => {
-        const [left, top] = [cut(x, kx), cut(y, ky)];
-        const box = [left, top, cut(x + w, kx) - left, cut(y + h, ky) - top];
-        return { text, box };
-      })
-      .filter(({ box: [, , w, h] }) => w > 0 && h > 0);
+      ?.map(({ text, box }) => ({ text, box: crop(box) }))
+      .filter(({ box }) => box);
   return {
     ...item,
+    ...(item.action_at ? { action_at: crop(item.action_at) } : {}),
+    ...(item.result_at ? { result_at: crop(item.result_at) } : {}),
     text_at: onFrame(item.text_at),
     numbers_at: onFrame(item.numbers_at),
   };
 }
 
 /** A callout on the on-screen number the line says ("175" or a score's runs, "169" of "169/5"). */
-export function calloutFor(say, item) {
+export function calloutFor(say, item, lands) {
   // shortcut: "one" is skipped as a word (mostly a pronoun); a spoken "one run" won't match a 1.
   const words = numbersAsDigits(String(say || "").replace(/\bone\b/gi, ""));
   const said = new Set(words.match(/\d+(?:[./]\d+)?/g) || []);
-  const hit = (item?.numbers_at || []).find(
-    (n) => said.has(n.text) || said.has(n.text.split("/")[0]),
+  const numbers = item?.numbers_at || [];
+  const spoken = (n) => said.has(n.text) || said.has(n.text.split("/")[0]);
+  // Numbers read from one line share its box. On the hit the line is about what happened, so a line that also
+  // holds a number nobody says is about something else ("Six!" is not the 6 of "NEED 9 OFF 6").
+  const whole = (n) =>
+    numbers.every((o) => spoken(o) || String(o.box) !== String(n.box));
+  const hit = numbers.find(
+    (n) => spoken(n) && (lands !== "on-peak" || whole(n)),
   );
   return hit ? { box: hit.box } : undefined;
 }
 
-/** Full-screen gameplay shows whose game it is from the first frame. A brand with no logo file gets no mark. */
-export function markGameplay(scenes, brand) {
+/**
+ * Full-screen gameplay shows whose game it is from the first frame. A brand with no logo file gets no mark.
+ * brandAt: how far down the left edge it sits in 9:16, off the headline and off the footage's own text in every view.
+ */
+export function markGameplay(scenes, brand, items = []) {
   if (!brand?.logo) return;
-  for (const s of scenes) if (s.fullScreen) s.brandMark = true;
+  scenes.forEach((s, i) => {
+    if (!s.fullScreen) return;
+    s.brandMark = true;
+    const boxes = items[i]?.text_at || items[i]?.numbers_at || [];
+    const views = s.closeUps || [{ x: 0.5, y: 0.5, scale: 1 }];
+    const [a, b] = bandOf(s.textAt ?? "top");
+    const across = (lo, hi, from, to) =>
+      Math.max(0, Math.min(hi, to) - Math.max(lo, from));
+    const hidden = (top) =>
+      across(top, top + MARK.h, a, b) * 10 + // never on the headline
+      views.reduce(
+        (sum, { x: ox, y: oy, scale }) =>
+          boxes.reduce((n, { box: [x, y, w, h] }) => {
+            const [left, up] = [ox + (x - ox) * scale, oy + (y - oy) * scale];
+            return (
+              n +
+              across(MARK.x, MARK.x + MARK.w, left, left + w * scale) *
+                across(top, top + MARK.h, up, up + h * scale)
+            );
+          }, sum),
+        0,
+      );
+    s.brandAt = MARK.tops.reduce((best, top) =>
+      hidden(top) < hidden(best) ? top : best,
+    );
+  });
+}
+// The corner mark in 9:16 (PhoneScreenScene CornerBrand) as fractions of the frame, and the heights it may sit at:
+// below the top 14% and above the bottom 20% that Reels covers.
+const MARK = { x: 0.05, w: 0.14, h: 0.1, tops: [0.145, 0.3, 0.42, 0.58, 0.68] };
+
+/** The zoom (scale and origin, like scene.focus) that frames a box, centred as far as the frame's edges allow. */
+export function closeUp([x, y, w, h]) {
+  const scale = Math.min(1.6, Math.max(1, 0.9 / Math.max(w, h)));
+  const origin = (mid) =>
+    scale === 1
+      ? 0.5
+      : Math.min(1, Math.max(0, (mid * scale - 0.5) / (scale - 1)));
+  return { x: origin(x + w / 2), y: origin(y + h / 2), scale };
+}
+
+/** A box's centre as an empty box: closeUp goes in as far as it can. */
+const middle = ([x, y, w, h]) => [x + w / 2, y + h / 2, 0, 0];
+
+/**
+ * The camera's moves in full-screen gameplay, timed in seconds of the recording: a line on the hit opens close on
+ * the action and moves to what the hit changed on screen; any other line moves to the number it says.
+ * A follow-up plays wide: the screen's layout may have changed since its boxes were read.
+ */
+export function closeUpsFor(scene, item) {
+  if (!scene.fullScreen || !item || scene.continues) return [];
+  const { peak, action_at, result_at } = item;
+  if (scene.lands === "on-peak" && peak !== undefined)
+    return [
+      ...(action_at ? [{ atSec: 0, ...closeUp(middle(action_at)) }] : []),
+      // 0.5 s after the hit: when the boxes were read, so the new text is up.
+      ...(result_at ? [{ atSec: peak + 0.5, ...closeUp(result_at) }] : []),
+    ];
+  if (!scene.callout) return [];
+  return [
+    { atSec: (scene.startAtSec ?? 0) + 0.5, ...closeUp(scene.callout.box) },
+  ];
 }
 
 /** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
@@ -1006,6 +1084,7 @@ export function assemble(project, sb, brandName, examples) {
   // phone-screen shows the footage item the storyboard names (never a path the model wrote).
   const footage = loadFootage(project.slug);
   const story = projectFormat(project);
+  const onScreen = []; // each scene's footage item, its boxes as seen in the frame
   script.scenes.forEach((scene, j) => {
     if (scene.type === "object-3d") {
       delete scene.src; // the writer's copy of the example's model
@@ -1030,15 +1109,22 @@ export function assemble(project, sb, brandName, examples) {
     // Every aspect but 16:9 renders on the 9:16 canvas (getCanvasDimensions in src/theme.ts).
     const covers = item && scene.fullScreen && script.aspect !== "16:9";
     const seen = covers ? coverBoxes(item, clipAspect(item.abs)) : item;
-    const callout = seen && calloutFor(sbScene.say, seen);
+    onScreen[j] = seen;
+    const callout = seen && calloutFor(sbScene.say, seen, lands);
     if (callout) scene.callout = callout;
+    const closeUps = closeUpsFor(scene, seen);
+    if (closeUps.length) scene.closeUps = closeUps;
     // Full screen, the headline sits over the footage: keep it off the footage's own text.
+    // Close-ups show the board large in one shot and not in the next: a spot the list names holds through them.
     const at =
-      seen && scene.fullScreen ? textSlot(seen, scene.focus) : undefined;
+      seen && scene.fullScreen
+        ? ((closeUps.length ? seen.textAt : undefined) ??
+          textSlot(seen, ...(closeUps.length ? closeUps : [scene.focus])))
+        : undefined;
     if (at !== undefined) scene.textAt = at;
   });
   endOverEvidence(script.scenes, story);
-  markGameplay(script.scenes, script.brand);
+  markGameplay(script.scenes, script.brand, onScreen);
   script.scenes.forEach((scene, j) =>
     keepToBeat(
       scene,
