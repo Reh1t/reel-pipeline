@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Close-ups in full-screen footage**, aimed at the action before a peak, the text it changed or the number a line says (#204).
 - **Delegated approval:** a person runs `python -m studio_api.delegation grant --hours N` (24 at most); until it
   expires an agent may approve (`approve_under_delegation`), logged as `approve_delegated`. Without it, nothing changes.
 - **`npm run setup`:** checks and installs every tool and asks before each model download.
@@ -28,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Sound effects under the voice** are measured frame by frame: a hit just before a line no longer fails `sfx_under_voice` (#173).
 - QA verdicts (pass/warn/fail) are saved in `qa/report.md` and `qa/checks.json`, so `get_qa_report` shows them;
   QA stops when measuring fails instead of judging the last build's numbers.
 - One build at a time on a machine (builds share `public/build/` and the GPU), and QA refuses a project once another
