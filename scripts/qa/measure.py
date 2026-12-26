@@ -211,11 +211,18 @@ def stem_metrics(stems: Path, words: list[dict] | None = None) -> dict:
             i = j
         else:
             i += 1
-    vs = [e["vs_voice_db"] for e in events if e["vs_voice_db"] is not None]
     out["sfx_events"] = events
     out["sfx_peak_minus_voice_median_db"] = (round(max(e["peak_db"] for e in events) - out["voice_level_db"], 1)
                                              if events and out["voice_level_db"] is not None else None)
-    out["sfx_max_over_voice_during_speech_db"] = round(max(vs), 1) if vs else None
+    # SFX vs voice frame by frame, only where the voice is sounding (`speaking`, so quiet words count too),
+    # so a hit that dies away before the word doesn't count (#172). Median over 100 ms (5 frames) of those
+    # frames: one 20 ms frame, a consonant dip or a word's edge can't decide; a hit over a word can.
+    out["sfx_max_over_voice_during_speech_db"] = None
+    if events and speaking.any():
+        over = np.pad(np.where(speaking, sd - vd, -np.inf), 2, constant_values=-np.inf)
+        smooth = np.median(np.lib.stride_tricks.sliding_window_view(over, 5), axis=1)[speaking]
+        if np.isfinite(smooth).any():
+            out["sfx_max_over_voice_during_speech_db"] = round(float(smooth.max()), 1)
     # SFX that land on a word onset and aren't clearly under the voice mask the word
     # (the "loud swoosh" complaint). Exact here, unlike the mix-based spike count.
     if words:
@@ -307,6 +314,22 @@ def check() -> None:
     assert music_metrics(np.array([-20.0, -20.0, -60.0]), np.full(3, -120.0), talk) == {}, "silent bed: not measured"
     assert music_metrics(np.array([-20.0, -20.0, -60.0]), np.array([-36.0, -36.0, -30.0]), talk) == {
         "music_under_voice_db": 16.0, "music_gap_level_db": -30.0}
+    # #172: a hit 0.25 s before the word (gone before it) passes; the same hit under the word fails
+    import tempfile
+
+    import soundfile as sf
+    t = np.arange(int(4.0 * SR)) / SR
+    tone = lambda a, b, amp, hz: np.where((t >= a) & (t < b), amp * np.sin(2 * np.pi * hz * t), 0.0)  # noqa: E731
+    voice = tone(1.0, 2.2, 0.2, 180)
+    quiet = tone(0.5, 2.5, 0.2, 180) + tone(3.0, 3.5, 0.04, 180)  # last word 14 dB under the rest
+    cases = [(voice, tone(0.75, 0.87, 0.6, 900), True), (voice, tone(1.5, 1.62, 0.6, 900), False),
+             (quiet, tone(3.1, 3.4, 0.2, 900), False)]  # a quiet word still counts
+    for case, (vo, sx, ok) in enumerate(cases):
+        with tempfile.TemporaryDirectory() as td:
+            for name, y in (("voice", vo), ("sfx", sx), ("music", 0 * t)):
+                sf.write(f"{td}/stem-{name}.wav", y, SR)
+            over = stem_metrics(Path(td))["sfx_max_over_voice_during_speech_db"]
+        assert (over <= -6.0) == ok, (case, over)
     print("measure check ok")
 
 
