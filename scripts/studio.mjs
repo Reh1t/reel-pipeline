@@ -142,7 +142,18 @@ async function build(slug) {
   ) {
     // No video.json yet, or one from an older storyboard: make it from the approved one. No model runs, so an
     // API or MCP build needs no shell step between approve and build. A hand-edited video.json of this
-    // storyboard is kept.
+    // storyboard is kept; an older one is kept too, under a timestamped name (never delete user outputs).
+    const old = path.join(dir, "video.json");
+    if (fs.existsSync(old)) {
+      const kept = path.join(
+        dir,
+        `video.${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+      );
+      fs.copyFileSync(old, kept);
+      console.log(
+        `Older video.json kept as ${path.basename(kept)}; making a new one from the approved storyboard.`,
+      );
+    }
     try {
       await makeVideoScript(slug);
     } catch (err) {
@@ -172,7 +183,7 @@ async function build(slug) {
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
     if (!process.env.STUDIO_BUILD_RUN)
-      auditLog(["end", slug, runId, String(code)]);
+      auditLog(["end", slug, runId, String(code)], { bestEffort: true });
     process.exit(code);
   };
   const make = [
@@ -205,13 +216,20 @@ function latestVideo(dir, slug) {
 }
 
 /** studio_api.cli_build: the same approval check and build events as an API build (one set of rules, in Python). */
-function auditLog(argv) {
+/** Run studio_api.cli_build. `bestEffort` (the end event): warn on refusal and keep the build's own exit code. */
+function auditLog(argv, { bestEffort = false } = {}) {
   const r = spawnSync(
     "uv",
     ["run", "python", "-m", "studio_api.cli_build", ...argv],
     { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
   );
   if (r.status !== 0) {
+    if (bestEffort) {
+      console.warn(
+        "Warning: the audit log refused the build's end event (was the run cancelled?).",
+      );
+      return "";
+    }
     if (r.error)
       console.error(
         `The build is logged by the studio API, which needs uv (${r.error.code}). Run: node scripts/studio.mjs doctor`,

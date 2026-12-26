@@ -44,7 +44,7 @@ def main(argv: list[str]) -> int:
         if argv[:1] == ["begin"] and len(argv) == 2:
             print(begin(service, argv[1]))
             return 0
-        if argv[:1] == ["end"] and len(argv) == 4:
+        if argv[:1] == ["end"] and len(argv) == 4 and argv[3].lstrip("-").isdigit():
             end(service, argv[1], argv[2], int(argv[3]))
             return 0
     except (StudioError, IllegalTransition) as exc:
