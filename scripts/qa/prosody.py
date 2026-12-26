@@ -64,9 +64,9 @@ def _spelled(w: str) -> str:
 
 def _joined(ws: list[str]) -> str:
     """A chunk as one string, numbers spelled out; "a hundred and five" reads as "one hundred five"."""
-    if any(w in ("hundred", "thousand") for w in ws):
+    if "hundred" in ws:  # 0-999 only, like _spelled
         ws = [w for w in ws if w != "and"]
-        ws = ["one" if w == "a" and nxt in ("hundred", "thousand") else w for w, nxt in zip(ws, [*ws[1:], ""])]
+        ws = ["one" if w == "a" and nxt == "hundred" else w for w, nxt in zip(ws, [*ws[1:], ""])]
     return "".join(_spelled(w) for w in ws)
 
 
