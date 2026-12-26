@@ -2964,7 +2964,18 @@ test("an object prompt never asks the image model for words on the object", asyn
 
 test("setup picks the writer from VRAM, else from memory", async () => {
   const { writerFor } = await import("./models.mjs");
-  assert.equal(writerFor({ vramGB: 8 }).model, "qwen3.5:9b");
+  assert.equal(writerFor({ vramGB: 8, ramGB: 16 }).model, "qwen3.5:9b");
+  assert.equal(
+    writerFor({ vramGB: 8, ramGB: 8 }).model,
+    "qwen3.5:2b",
+    "8 GB of memory caps it",
+  );
+  assert.equal(
+    writerFor({ vramGB: 3, ramGB: 16 }).model,
+    "qwen3.5:4b",
+    "a small card counts as none",
+  );
+  assert.equal(writerFor({ ramGB: 8, mac: true }).model, "qwen3.5:2b");
   assert.equal(writerFor({ vramGB: 6, ramGB: 32 }).model, "qwen3.5:4b");
   assert.equal(writerFor({ ramGB: 16, mac: true }).model, "qwen3.5:9b");
   assert.equal(

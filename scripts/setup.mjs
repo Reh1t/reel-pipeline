@@ -1,14 +1,7 @@
 #!/usr/bin/env node
 /**
- * setup: get this computer ready in one command. Checks every tool, installs what's missing, and asks
- * before each big download (Ollama writer, ComfyUI + FLUX.2 image models, LTX-Video).
- *
- *   npm run setup                # asks before installing or downloading anything big
- *   npm run setup -- --yes       # yes to everything (LTX-Video too)
- *
- * Installs with the system's own package manager (winget, Homebrew, apt) and uv for Python, so nothing is
- * installed system-wide by hand. Say no to any download and do it yourself later: README.md,
- * Prerequisites, has every link. Ends with `doctor`.
+ * setup: checks every tool, installs what's missing (winget, Homebrew, apt; uv for Python) and asks before
+ * each big download. `npm run setup -- --yes` says yes to all. Manual steps: README.md, Prerequisites.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +12,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { doctor, findComfy, nodeSupported } from "./studio/doctor.mjs";
 import { FLUX_FILES, LTX_FILES, writerFor } from "./studio/models.mjs";
-import { EMBED_MODEL } from "./studio/config.mjs";
+import { EMBED_MODEL, MODEL } from "./studio/config.mjs";
 import { ROOT } from "./studio/project.mjs";
 
 const WIN = process.platform === "win32";
@@ -114,10 +107,11 @@ function torchArgs(py) {
       ...base,
       "torch==2.6.0+cu124",
       "torchaudio==2.6.0+cu124",
+      "torchvision==0.21.0+cu124", // pinned here, so ComfyUI's unpinned torchvision can't swap in a CPU torch
       "--index-url",
       "https://download.pytorch.org/whl/cu124",
     ];
-  return [...base, "torch==2.6.0", "torchaudio==2.6.0"];
+  return [...base, "torch==2.6.0", "torchaudio==2.6.0", "torchvision==0.21.0"];
 }
 
 /** ComfyUI's own Python, found like pipeline/assets.py does: its venv (either layout) or the portable build's. */
@@ -191,22 +185,33 @@ async function main() {
     run("uv", ["pip", "install", "--python", PY, "-r", "requirements.txt"]);
   }
 
-  const writer = writerFor({
-    vramGB: vramGB(),
-    ramGB: os.totalmem() / 2 ** 30,
-    mac: MAC,
-  });
+  // the person's STUDIO_MODEL wins; otherwise the writer that suits this computer
+  const chosen = process.env.STUDIO_MODEL;
+  const writer = chosen
+    ? { model: chosen, gb: "?" }
+    : writerFor({ vramGB: vramGB(), ramGB: os.totalmem() / 2 ** 30, mac: MAC });
+  const hint =
+    chosen || writer.model === MODEL
+      ? ""
+      : WIN
+        ? `$env:STUDIO_MODEL="${writer.model}"; ` // PowerShell
+        : `STUDIO_MODEL=${writer.model} `;
   if (
     await ask(
       `Download the writer model ${writer.model} (${writer.gb} GB) and ${EMBED_MODEL} (0.3 GB) with Ollama?`,
       true,
     )
   ) {
-    run("ollama", ["pull", writer.model]);
-    run("ollama", ["pull", EMBED_MODEL]);
-    if (writer.model !== "qwen3.5:9b")
+    const pulled = [writer.model, EMBED_MODEL].every((m) =>
+      run("ollama", ["pull", m]),
+    );
+    if (!pulled)
       console.log(
-        `This computer suits ${writer.model}: set STUDIO_MODEL=${writer.model} before you run the studio.`,
+        "Could not pull the models: start Ollama (ollama serve, or open the app), then run setup again.",
+      );
+    else if (hint)
+      console.log(
+        `This computer suits ${writer.model}: set ${hint.trim()} before you run the studio.`,
       );
   }
 
@@ -222,23 +227,38 @@ async function main() {
       console.log(
         "git is missing: install it (https://git-scm.com), then run setup again.",
       );
-    else {
-      run("git", [
+    else if (
+      !run("git", [
         "clone",
         "https://github.com/comfyanonymous/ComfyUI",
         comfy.dir,
-      ]);
+      ])
+    )
+      console.log(
+        `Could not download ComfyUI (network?). Remove ${comfy.dir} if it was made, then run setup again.`,
+      );
+    else {
       const cpy = venvPy(path.join(comfy.dir, ".venv"));
-      run("uv", ["venv", "--python", "3.11", path.join(comfy.dir, ".venv")]);
-      run("uv", torchArgs(cpy));
-      run("uv", [
-        "pip",
-        "install",
-        "--python",
-        cpy,
-        "-r",
-        path.join(comfy.dir, "requirements.txt"),
-      ]);
+      const ok =
+        run("uv", [
+          "venv",
+          "--python",
+          "3.11",
+          path.join(comfy.dir, ".venv"),
+        ]) &&
+        run("uv", torchArgs(cpy)) &&
+        run("uv", [
+          "pip",
+          "install",
+          "--python",
+          cpy,
+          "-r",
+          path.join(comfy.dir, "requirements.txt"),
+        ]);
+      if (!ok)
+        console.log(
+          "ComfyUI's packages did not install: run setup again, or see README.md, Prerequisites.",
+        );
       comfy = findComfy();
     }
   }
@@ -284,6 +304,10 @@ async function main() {
             m.url,
             path.join(comfy.dir, "models", m.dir, m.file),
             m.gb,
+          ).catch((err) =>
+            console.log(
+              `${err.message}: download it by hand (README.md, ComfyUI models) or run setup again.`,
+            ),
           );
     }
   }
@@ -295,12 +319,10 @@ async function main() {
   ]);
   console.log("\nFinal check:");
   // the writer setup chose, unless the person picked one
-  const { ready } = await doctor(
-    process.env.STUDIO_MODEL ? {} : { model: writer.model },
-  );
+  const { ready } = await doctor({ model: writer.model });
   if (ready)
     console.log(
-      '\nTry it: node scripts/studio.mjs start --product https://your-product.example --idea "A calm 8-second launch video" --seconds 8 --quick',
+      `\nTry it: ${hint}node scripts/studio.mjs start --product https://your-product.example --idea "A calm 8-second launch video" --seconds 8 --quick`,
     );
   process.exit(ready ? 0 : 1);
 }
