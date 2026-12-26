@@ -67,7 +67,15 @@ export function acquire(file = BUILD_LOCK) {
         throw new Error(
           `another build is running (process ${pid}); wait for it to finish, then try again`,
         );
-      fs.rmSync(file, { force: true }); // left by a crashed build
+      // left by a crashed build: rename first, so of two builds taking it over only one wins
+      const stale = `${file}.${process.pid}.stale`;
+      try {
+        fs.renameSync(file, stale);
+      } catch (e) {
+        if (e.code !== "ENOENT") throw e;
+        continue;
+      }
+      fs.rmSync(stale, { force: true });
     }
   }
   throw new Error(`could not take the build lock ${file}`);
