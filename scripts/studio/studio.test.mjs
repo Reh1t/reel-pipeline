@@ -2935,7 +2935,10 @@ test("only the text a problem is about is marked on the review page", async () =
 });
 
 test("setup picks the writer from VRAM, else from memory", async () => {
-  const { writerFor } = await import("./models.mjs");
+  const { writerFor, FLUX_FILES } = await import("./models.mjs");
+  const vae =
+    "Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors";
+  assert.equal(FLUX_FILES[2].url, `https://huggingface.co/${vae}`);
   assert.equal(writerFor({ vramGB: 8, ramGB: 16 }).model, "qwen3.5:9b");
   assert.equal(
     writerFor({ vramGB: 8, ramGB: 8 }).model,
@@ -2956,6 +2959,11 @@ test("setup picks the writer from VRAM, else from memory", async () => {
     "a PC with no NVIDIA card runs it on the processor",
   );
   assert.equal(writerFor({ ramGB: 8 }).model, "qwen3.5:2b");
+  assert.equal(
+    writerFor({ ramGB: 14.7 }).model,
+    "qwen3.5:4b",
+    "16 GB as Windows reports it",
+  );
   assert.equal(
     writerFor({ vramGB: 8, ramGB: 4 }),
     null,
