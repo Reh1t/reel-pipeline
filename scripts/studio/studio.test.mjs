@@ -2944,6 +2944,8 @@ test("an object prompt never asks the image model for words on the object", asyn
   );
   assert.equal(objectSubject("a box labeled FAST, glossy"), "a box");
   assert.equal(objectSubject('a sign saying "hello"'), "a sign");
+  assert.equal(objectSubject("a jar labeled Jam"), "a jar");
+  assert.equal(objectSubject("a padlock with a label"), "a padlock");
   assert.equal(
     objectSubject("a kid's laptop"),
     "a kid's laptop",
@@ -2954,6 +2956,7 @@ test("an object prompt never asks the image model for words on the object", asyn
     "an engraved key",
     "a labeled jar",
     "a rock 'n' roll guitar",
+    "a box with sign-up form",
   ])
     assert.equal(
       objectSubject(plain),
