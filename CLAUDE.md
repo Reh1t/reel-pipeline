@@ -9,8 +9,9 @@ QA is measured). This file holds how we change the code.
 3. Personal memory and tool defaults.
 
 ## Hard rules
-- **Never approve.** No code path, tool or script may write `approval.json` or call an approve endpoint on the user's behalf.
-  Agents can request approval; only a person grants it.
+- **A person approves first.** Never write `approval.json` or call the approve page on the user's behalf. Agents request
+  approval; an agent approves only while the person's delegation is active (`python -m studio_api.delegation grant`),
+  and only through `approve_delegated` (the MCP tool `approve_under_delegation`), which the log records as the agent's.
 - **Local and $0.** No cloud models or paid APIs in the runtime.
 - **Never delete user outputs** (renders, takes, projects). New results get a version or timestamp in the name.
 - **Commit, push, open issues or PRs only when the user asks.**

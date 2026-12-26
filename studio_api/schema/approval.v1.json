@@ -47,8 +47,11 @@
       "type": "array"
     },
     "approvedBy": {
-      "const": "human",
       "default": "human",
+      "enum": [
+        "human",
+        "agent"
+      ],
       "title": "Approvedby",
       "type": "string"
     }

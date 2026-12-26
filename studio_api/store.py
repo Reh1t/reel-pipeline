@@ -57,6 +57,9 @@ COMMANDS: dict[str, Rule] = {
     "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
     # Only a person approves. There is no agent or system path to APPROVED.
     "approve": _rule({S.IN_REVIEW}, S.APPROVED, {"human"}),
+    # An agent approves only under a person's time-limited delegation; the service checks the grant, and the
+    # log names it as delegated, never as a person's approve.
+    "approve_delegated": _rule({S.IN_REVIEW}, S.APPROVED, {"agent"}),
     "start_build": _rule({S.APPROVED, S.FAILED, S.BUILT}, S.BUILDING, ANYONE),
     "finish_build": _rule({S.BUILDING}, S.BUILT, {"system"}),
     "fail_build": _rule({S.BUILDING}, S.FAILED, {"system"}),

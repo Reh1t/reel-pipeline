@@ -16,6 +16,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo"
 P = "tally-demo"
 TOOLS = {
     "list_projects", "get_storyboard", "edit_scene", "check_renderable", "request_approval",
+    "approve_under_delegation",
     "start_build", "get_build_status", "cancel_build", "get_qa_report", "get_audit_log", "explain_policy",
     "get_run_trace",
 }  # fmt: skip
@@ -43,7 +44,8 @@ def test_the_agent_gets_every_tool_except_approve(service: Service) -> None:
 
     tools = run(service, names)
     assert tools == TOOLS
-    assert [t for t in tools if "approv" in t] == ["request_approval"]  # ADR-0002: no tool grants approval
+    # ADR-0002: no tool approves on its own; approve_under_delegation works only under a person's grant
+    assert sorted(t for t in tools if "approv" in t) == ["approve_under_delegation", "request_approval"]
 
 
 def test_an_unsourced_claim_is_a_tool_error_and_on_the_record(service: Service) -> None:

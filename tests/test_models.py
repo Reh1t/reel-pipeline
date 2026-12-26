@@ -96,7 +96,7 @@ def test_storyboard_without_version_is_v1_and_stays_without_it() -> None:
     assert "version" not in to_json(sb)
 
 
-def test_approval_is_human_only_and_warnings_is_a_count() -> None:
+def test_approval_is_by_a_human_or_a_delegated_agent_and_warnings_is_a_count() -> None:
     ok = {
         "approvedAt": "2026-12-06T08:38:22.723Z",
         "hash": TALLY_HASH,
@@ -105,8 +105,9 @@ def test_approval_is_human_only_and_warnings_is_a_count() -> None:
         "gaps": [],
     }
     assert Approval.model_validate(ok).approved_by == "human"
+    assert Approval.model_validate({**ok, "approvedBy": "agent"}).approved_by == "agent"  # under a delegation
     with pytest.raises(ValidationError):
-        Approval.model_validate({**ok, "approvedBy": "agent"})
+        Approval.model_validate({**ok, "approvedBy": "system"})
     with pytest.raises(ValidationError):
         Approval.model_validate({**ok, "warnings": []})
 

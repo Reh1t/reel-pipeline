@@ -18,7 +18,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import JsonValue
 
-from studio_api.models import BuildRun
+from studio_api.models import Approval, BuildRun
 from studio_api.service import (
     ApprovalRequest,
     AuditLog,
@@ -80,6 +80,13 @@ def create_server(service: Service) -> FastMCP:
     def request_approval(slug: str) -> ApprovalRequest:
         """Hand the storyboard to a person for approval. Give them the returned approve_url."""
         return call(service.request_approval, slug, "agent", "mcp")
+
+    @mcp.tool
+    def approve_under_delegation(slug: str, storyboard_hash: str) -> Approval:
+        """Approve the storyboard with this hash, only while a person's delegation is active (granted with
+        `python -m studio_api.delegation grant --hours N`). Refused (FORBIDDEN) without one: then ask the
+        person with request_approval. Logged as approve_delegated by the agent."""
+        return call(service.approve, slug, storyboard_hash, "delegated", "agent", "mcp", "approve_delegated")
 
     @mcp.tool
     def start_build(slug: str, idempotency_key: str) -> BuildRun:

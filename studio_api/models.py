@@ -125,7 +125,9 @@ class Approval(_File):
     notes: str
     warnings: int
     gaps: list[Gap]
-    approved_by: Literal["human"] = "human"
+    approved_by: Literal["human", "agent"] = (
+        "human"  # agent: under a person's delegation (studio_api.delegation)
+    )
 
 
 class BuildRun(_File):

@@ -41,6 +41,7 @@ LEGAL = {
     (S.FAILED, "edit_storyboard"): S.IN_REVIEW,
     (S.IN_REVIEW, "request_changes"): S.DRAFTING,
     (S.IN_REVIEW, "approve"): S.APPROVED,
+    (S.IN_REVIEW, "approve_delegated"): S.APPROVED,  # the store allows it; the service checks the grant
     (S.APPROVED, "start_build"): S.BUILDING,
     (S.BUILT, "start_build"): S.BUILDING,
     (S.FAILED, "start_build"): S.BUILDING,
