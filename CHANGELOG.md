@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **One command:** `start` opens the review page, waits for your Approve, then builds. `--no-build` stops at review.
+- **`--quick`:** a fast 270p check render (`<slug>-270p.mp4`) with the full voice, mix and QA; pair it with `--seconds 8`.
+- **Any shape:** `--aspect 16:9|9:16|1:1`, `--seconds N`, `--drafts 1-5` and a `game` look (#78).
+- **Story formats as data** (`formats/`, `--story-format`): code builds the skeleton, the local model fills the slots;
+  `launch`, `moment` and `trailer` are tested, six more are experimental (#109, #112, #117, #183).
+- **Real footage:** attach the product's recordings (`footage`), moments found from a recording (sound peaks, cuts,
+  OCR), lines that land on the moment's peak, footage that plays its own sound under the voice (#79, #113, #114, #177).
+- **Voice:** a pronunciation list (`pronounce`), a product-name-heard QA check, voice and mix profiles per format (#81, #115).
+- **Claims:** `avoid` phrases, written-out numbers need a source too, a line-to-clip fit check (#80, #211, #216).
+- **3D:** an object-3d scene, ray-traced shots and a modelling kit with local Blender (#183, #217, #218, #248).
+- **Image storyboards** approved on the approve page (#184); a project web page with a browser mini-studio (#191-#208).
+- **doctor** checks the render browser, free disk, port 4318, the embedding model and VRAM.
+
+### Fixed
+
+- QA verdicts (pass/warn/fail) are saved in `qa/report.md` and `qa/checks.json`, so `get_qa_report` shows them;
+  QA stops when measuring fails instead of judging the last build's numbers.
+- One build at a time on a machine (builds share `public/build/` and the GPU), and QA refuses a project once another
+  video was built, instead of measuring against that video's files.
+- `build` makes `video.json` from the approved storyboard itself, so an API or MCP build needs no shell step.
+- CLI builds are on the audit log like API builds, and a build needs the log's human approval of the current
+  storyboard: a hand-written `approval.json` no longer builds.
+- A video with no music bed no longer reports the music ~102 dB under the voice.
+
 ## [0.2.0] — Agents drive it, a person approves (2026-12-14)
 
 The studio gets a typed core. Agents can drive every step over MCP except the approval, every command is on a
@@ -136,7 +164,7 @@ renderer; this release turns it into a local launch-video studio with an approva
 - `build` needs ComfyUI and the FLUX.2 model files whenever the storyboard has generated images, which the
   `metaphor` and `cloud-os` looks do. Preview stills work without it.
 - `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
-- The studio makes 16:9 videos. 9:16 reels are hand-written `video.json` files.
+- The studio made only 16:9 videos in this release (9:16 and 1:1 came after it, with `--aspect`).
 
 [0.2.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.1.0
