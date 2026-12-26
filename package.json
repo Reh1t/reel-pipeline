@@ -51,9 +51,12 @@
   },
   "devDependencies": {
     "@remotion/eslint-config-flat": "4.0.549",
+    "@remotion/player": "4.0.549",
     "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
     "@types/web": "0.0.369",
+    "esbuild": "0.28.1",
     "eslint": "10.16.0",
     "prettier": "3.10.2",
     "typescript": "5.9.3"
@@ -62,20 +65,25 @@
     "dev": "remotion studio",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src scripts && tsc",
-    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\"",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\"",
+    "lint": "eslint src scripts site && tsc",
+    "format": "prettier --write \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"site/**/*.{ts,tsx,mjs}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx}\" \"scripts/**/*.mjs\" \"site/**/*.{ts,tsx,mjs}\"",
     "validate": "node scripts/validate-script.mjs",
     "new": "node scripts/new-video.mjs",
     "make": "node scripts/make.mjs",
-    "test": "node --test scripts/studio/studio.test.mjs scripts/motion/overlay-math.test.mjs scripts/motion/duck.test.mjs scripts/studio/formats.test.mjs scripts/studio/skeleton.test.mjs scripts/brand/contrast.test.mjs scripts/motion/headline-wrap.test.mjs",
+    "test": "node --test scripts/studio/studio.test.mjs scripts/studio/buildlock.test.mjs scripts/studio/onecommand.test.mjs scripts/motion/overlay-math.test.mjs scripts/motion/duck.test.mjs scripts/studio/formats.test.mjs scripts/studio/skeleton.test.mjs scripts/brand/contrast.test.mjs scripts/motion/headline-wrap.test.mjs scripts/motion/object3d-presets.test.mjs scripts/motion/blender.test.mjs site/story.test.mjs scripts/ci/claude-review.test.mjs",
     "studio": "node scripts/studio.mjs",
     "doctor": "node scripts/studio.mjs doctor",
+    "setup": "node scripts/setup.mjs",
     "device": "node scripts/device/android.mjs",
     "library": "node scripts/library.mjs",
-    "brand": "node scripts/brand/brand-kit.mjs"
+    "brand": "node scripts/brand/brand-kit.mjs",
+    "site": "node scripts/build-site.mjs"
   },
   "allowScripts": {
     "esbuild": false
+  },
+  "overrides": {
+    "semver@7.5.3": "7.8.6"
   }
 }

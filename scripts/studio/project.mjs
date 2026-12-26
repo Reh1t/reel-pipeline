@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { isStorePage } from "../brand/brand-kit.mjs";
+import { isStorePage } from "../brand/store-page.mjs";
 import { researchPage } from "../research/local-browser.mjs";
 import { storyboardHash } from "./storyboard.mjs";
 
@@ -82,7 +82,18 @@ export function createProject({
   );
   const dir = projectDir(slug);
   if (fs.existsSync(path.join(dir, "project.json")))
-    throw new Error(`Project "${slug}" already exists (${dir}).`);
+    throw new Error(
+      `Project "${slug}" already exists (${dir}). Continue with "research ${slug}" and "draft ${slug}", or start again with another --name.`,
+    );
+  // reference.py runs in ROOT, so a relative path starts there.
+  if (
+    reference &&
+    !/^https?:\/\//.test(reference) &&
+    !fs.existsSync(path.resolve(ROOT, reference))
+  )
+    throw new Error(
+      `No reference video at ${path.resolve(ROOT, reference)}. Check the path, or leave out --reference.`,
+    );
   const project = {
     slug,
     createdAt: new Date().toISOString(),
@@ -292,6 +303,13 @@ export const isBox = (b) =>
   b.length === 4 &&
   b.every((v) => typeof v === "number" && v >= 0 && v <= 1);
 
+const textBoxes = (list) =>
+  Array.isArray(list)
+    ? list
+        .filter((n) => n && n.text !== undefined && isBox(n.box))
+        .map((n) => ({ text: String(n.text), box: n.box }))
+    : undefined;
+
 /** One footage/evidence list item, cleaned: unknown or malformed fields are dropped. */
 export function footageItem(x) {
   const extra = {
@@ -302,11 +320,9 @@ export function footageItem(x) {
     peak_strength: num(x.peak_strength),
     numbers: Array.isArray(x.numbers) ? x.numbers.map(String) : undefined,
     // Where each number sits on screen: box [x, y, w, h] as fractions of the frame (OCR).
-    numbers_at: Array.isArray(x.numbers_at)
-      ? x.numbers_at
-          .filter((n) => n && n.text !== undefined && isBox(n.box))
-          .map((n) => ({ text: String(n.text), box: n.box }))
-      : undefined,
+    numbers_at: textBoxes(x.numbers_at),
+    // Every line of the screen's own text, same boxes: full-screen headlines keep off it.
+    text_at: textBoxes(x.text_at),
   };
   return {
     ...{

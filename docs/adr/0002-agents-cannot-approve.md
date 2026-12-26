@@ -9,7 +9,7 @@ person is saying "yes, render this". A rule in a prompt ("don't approve") is a r
 
 ## Decision
 
-- **No approve tool.** The MCP server exposes 12 tools and none of them approves. `request_approval` returns the
+- **No approve tool** (amended below: a 13th, delegated tool). The MCP server exposed 12 tools, none approving. `request_approval` returns the
   approve page's URL for a person. A test fails if the tool list changes or a tool name contains "approve" (other
   than `request_approval`).
 - **Approval needs a person's page.** `POST /api/projects/<slug>/approve` needs a token made fresh each time the API
@@ -21,6 +21,14 @@ person is saying "yes, render this". A rule in a prompt ("don't approve") is a r
   changed since, the approval is refused (`STALE`). Any later edit voids it. A build is refused two ways: a change
   made outside the API sends the project back to review first, so the build is an illegal transition
   (`ILLEGAL_TRANSITION`); otherwise the approval's hash must match the current storyboard (`NOT_APPROVED`).
+
+## Amendment (2026-12-26): delegation, a person first
+
+The owner asked to let an agent approve while they are away. A person runs `python -m studio_api.delegation grant
+--hours N` (24 at most). While that grant lasts, `approve_delegated` (CLI, or the MCP tool `approve_under_delegation`,
+the one tool besides `request_approval` with "approv" in its name) approves after every check above. The event
+is the agent's and carries the grant; `approved_by` is `agent`. Without a live grant the call is refused (`FORBIDDEN`)
+before any state change. Image sheets stay person-only. The limit below applies to the grant file too.
 
 ## Consequences
 

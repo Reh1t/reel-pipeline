@@ -31,7 +31,12 @@ import {
   ROOT,
   writeJSON,
 } from "./project.mjs";
-import { avoidHits, footageProblems, storyBlockers } from "./storyboard.mjs";
+import {
+  avoidHits,
+  footageProblems,
+  maxUsesOf,
+  storyBlockers,
+} from "./storyboard.mjs";
 import { landsOf, missingPeaks } from "./skeleton.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
@@ -176,6 +181,8 @@ export const NOT_ON_SCREEN = new Set([
   "headHues",
   "side",
   "stores",
+  "motion",
+  "parts",
 ]);
 
 const SHARED_RUN_WORDS = 4;
@@ -436,6 +443,73 @@ export function dropInventedCode(screen, researchText) {
   }
   return removed;
 }
+
+/** Problems new on-screen text can't fix: script-wide errors, and footage that is missing or the wrong one. */
+const NOT_TEXT =
+  /^(script: |footage \S+ (file )?is |"phone-screen" needs |set "footage" |"shows" mentions |'src' public\/.* does not exist)/;
+
+/** The factProblems message for a number the research doesn't have. */
+const INVENTED = /^"[^"]+" in ".*\) is not in the research$/;
+
+/**
+ * Invented numbers that survived the retries, inside a list: drop that text, or its whole item, when that
+ * leaves fewer problems. Never a single slot: its scene would show its own default ("Zero bytes") instead.
+ */
+export function dropInventedNumbers(scene, problemsOf) {
+  let removed = 0;
+  const gone = [];
+  for (const [p, text] of screenLeaves(scene.screen).reverse()) {
+    const parts = p.split(".");
+    const at = parts.findLastIndex((x) => /^\d+$/.test(x));
+    if (at < 1) continue;
+    if (gone.some((item) => p.startsWith(item))) continue; // its item was removed: the index is another item's now
+    const was = problemsOf();
+    if (
+      !was.some((x) => INVENTED.test(x) && x.includes(`in "${text.trim()}" (`))
+    )
+      continue; // this text is true
+    const count = (list) => list.filter((x) => INVENTED.test(x)).length;
+    const better = (now) =>
+      count(now) < count(was) &&
+      now.every((x) => INVENTED.test(x) || was.includes(x)); // no new problem, like a tile without its name
+    const before = structuredClone(scene.screen);
+    const listOf = () =>
+      parts.slice(0, at).reduce((o, k) => o[k], scene.screen);
+    const tries = [
+      () =>
+        at === parts.length - 2 &&
+        parts.at(-1) !== "name" && // a list item is nothing without its name
+        delete listOf()[parts[at]][parts.at(-1)],
+      () =>
+        (listOf().length > 1 || scene.scene === PLAIN.scene) && // its line works without tiles
+        listOf().splice(Number(parts[at]), 1),
+    ];
+    for (const attempt of tries) {
+      if (attempt() && better(problemsOf())) {
+        removed++;
+        if (attempt === tries[1])
+          gone.push(`${parts.slice(0, at + 1).join(".")}.`);
+        break;
+      }
+      scene.screen = structuredClone(before);
+    }
+  }
+  return removed;
+}
+
+/** A repair of scene i counts only if it has fewer problems and gives the other scenes none. */
+export const isBetter = (before, after, i) =>
+  after[i].length < before[i].length &&
+  after.every((list, k) => k === i || list.length <= before[k].length);
+
+/** The scene that needs no number: a typed line with the product's own nouns around it. */
+const PLAIN = {
+  scene: "tile-line",
+  fit: "template",
+  shows:
+    "A big centred line typed word by word, with small glass tiles naming the product's own things around it.",
+  proves: "The tiles name the real things the line is about.",
+};
 
 const STOP = new Set(
   "the and for with you your our this that from into over off now its it's are was were has have will".split(
@@ -778,6 +852,14 @@ export function endCardPause(scene, beat) {
   return Math.round(pause * 100) / 100;
 }
 
+/** A scene keeps to its beat's length (dur_sec): an end card gets a short tail, any scene a cap. */
+export function keepToBeat(scene, beat) {
+  if (scene.type === "end-card")
+    scene.pauseAfterSec = endCardPause(scene, beat);
+  // voice.py trims the tail to this once the real voice length is known (pipeline/timing.py cap_scenes).
+  if (beat?.dur_sec) scene.maxSec = beat.dur_sec[1];
+}
+
 export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(startAtSec !== undefined ? { startAtSec } : {}),
   // From the moments finder: voice.py times "on-peak" lines to these (pipeline/timing.py).
@@ -785,6 +867,75 @@ export const footageFields = ({ startAtSec, textAt, peak, end }) => ({
   ...(end !== undefined ? { momentEndSec: end } : {}),
   ...(textAt !== undefined ? { textAt } : {}),
 });
+
+// The full-screen headline's bands, as fractions of the frame's height (PhoneScreenScene FullScreen):
+// its shade, which for top and bottom runs solid out to the frame's edge; a number textAt is a band centred there.
+const TEXT_BANDS = {
+  top: [0, 0.22],
+  middle: [0.4, 0.6],
+  bottom: [0.78, 1],
+};
+const bandOf = (at) => TEXT_BANDS[at] || [at - 0.1, at + 0.1];
+
+/**
+ * Where a full-screen headline goes: the item's textAt (default top) unless the footage's own text sits
+ * there (OCR boxes: text_at, else numbers_at); then the band that hides least of it. No boxes: textAt as is.
+ * The camera pushes in around focus (PhoneScreenScene's zoom), so each box counts where it is at rest and at full push.
+ */
+export function textSlot({ textAt, text_at, numbers_at }, focus) {
+  const boxes = text_at || numbers_at;
+  if (!boxes?.length) return textAt;
+  const s = Math.min(1.6, Math.max(1, focus?.scale ?? 1.05));
+  const oy = focus?.y ?? 0.5;
+  const hidden = (at) => {
+    const [a, b] = bandOf(at);
+    return boxes.reduce((sum, { box: [, y, w, h] }) => {
+      const top = Math.min(y, oy + (y - oy) * s);
+      const bottom = Math.max(y + h, oy + (y + h - oy) * s);
+      return sum + w * Math.max(0, Math.min(b, bottom) - Math.max(a, top));
+    }, 0);
+  };
+  return [textAt ?? "top", "top", "middle", "bottom"].reduce((best, at) =>
+    hidden(at) < hidden(best) ? at : best,
+  );
+}
+
+/** The recording's width / height (ffprobe); undefined when it can't be read. */
+// shortcut: ignores a rotation flag; screen recorders don't write one, a filmed clip might.
+function clipAspect(file) {
+  const r = spawnSync(
+    "ffprobe",
+    // prettier-ignore
+    ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", file],
+    { encoding: "utf8" },
+  );
+  const [w, h] = (r.stdout || "").trim().split("x").map(Number);
+  return w > 0 && h > 0 ? w / h : undefined;
+}
+
+/**
+ * A 9:16 full-screen recording covers the frame, centred, and its overflow is cropped (PhoneScreenScene
+ * FullScreen): its text boxes, as fractions of the recording, become fractions of the frame.
+ */
+export function coverBoxes(item, aspect) {
+  if (!aspect) return item;
+  const k = 9 / 16 / aspect;
+  const [kx, ky] = k > 1 ? [1, k] : [1 / k, 1];
+  const cut = (v, scale) => Math.min(1, Math.max(0, 0.5 + (v - 0.5) * scale));
+  const onFrame = (list) =>
+    list
+      ?.map(({ text, box: [x, y, w, h] }) => {
+        const [left, top] = [cut(x, kx), cut(y, ky)];
+        const box = [left, top, cut(x + w, kx) - left, cut(y + h, ky) - top];
+        return { text, box };
+      })
+      .filter(({ box: [, , w, h] }) => w > 0 && h > 0);
+  return {
+    ...item,
+    text_at: onFrame(item.text_at),
+    numbers_at: onFrame(item.numbers_at),
+  };
+}
 
 /** A callout on the on-screen number the line says ("175" or a score's runs, "169" of "169/5"). */
 export function calloutFor(say, item) {
@@ -795,6 +946,12 @@ export function calloutFor(say, item) {
     (n) => said.has(n.text) || said.has(n.text.split("/")[0]),
   );
   return hit ? { box: hit.box } : undefined;
+}
+
+/** Full-screen gameplay shows whose game it is from the first frame. A brand with no logo file gets no mark. */
+export function markGameplay(scenes, brand) {
+  if (!brand?.logo) return;
+  for (const s of scenes) if (s.fullScreen) s.brandMark = true;
 }
 
 /** App projects (with footage or store badges): the closer shows the badges, and end cards use the brand's colours. */
@@ -812,6 +969,21 @@ export function applyAppProject(script, project, brand) {
     (script.scenes.at(-1)?.type === "end-card" ? script.scenes.at(-1) : null);
   if (closer && project.stores?.length) closer.stores = [...project.stores];
   return script;
+}
+
+/**
+ * An object-3d scene shows the project model the storyboard names (project.json "models":
+ * [{ id, file: "<path under public/>.glb", pivot?: [x, y, z], parts?: ["head"] }]), else the first one.
+ * Never a path the writer made up: no model leaves no src, and the validator blocks the scene.
+ */
+export function modelFields(models = [], id = "") {
+  const m = id ? models.find((x) => x.id === id) : models[0];
+  if (!m) return {};
+  return {
+    src: m.file,
+    ...(m.pivot ? { pivot: m.pivot } : {}),
+    ...(m.parts ? { parts: m.parts } : {}),
+  };
 }
 
 /** The whole script from the scenes whose screens are current. map[j] = index of that scene in the storyboard. */
@@ -835,6 +1007,13 @@ export function assemble(project, sb, brandName, examples) {
   const footage = loadFootage(project.slug);
   const story = projectFormat(project);
   script.scenes.forEach((scene, j) => {
+    if (scene.type === "object-3d") {
+      delete scene.src; // the writer's copy of the example's model
+      Object.assign(
+        scene,
+        modelFields(project.models, sb.scenes[map[j]].model),
+      );
+    }
     if (scene.type !== "phone-screen") return;
     const item = footage.find(
       (x) => x.id === String(sb.scenes[map[j]].footage || ""),
@@ -847,18 +1026,25 @@ export function assemble(project, sb, brandName, examples) {
     const lands = landsOf(sbScene, story);
     if (lands && item) scene.lands = lands;
     if (sbScene.part === "call") scene.slam = true;
-    const callout = item && calloutFor(sbScene.say, item);
-    if (callout) scene.callout = callout;
     Object.assign(scene, footageSound(project));
+    // Every aspect but 16:9 renders on the 9:16 canvas (getCanvasDimensions in src/theme.ts).
+    const covers = item && scene.fullScreen && script.aspect !== "16:9";
+    const seen = covers ? coverBoxes(item, clipAspect(item.abs)) : item;
+    const callout = seen && calloutFor(sbScene.say, seen);
+    if (callout) scene.callout = callout;
+    // Full screen, the headline sits over the footage: keep it off the footage's own text.
+    const at =
+      seen && scene.fullScreen ? textSlot(seen, scene.focus) : undefined;
+    if (at !== undefined) scene.textAt = at;
   });
   endOverEvidence(script.scenes, story);
-  script.scenes.forEach((scene, j) => {
-    if (scene.type !== "end-card") return;
-    const beat = story.beats.find((b) => b.id === sb.scenes[map[j]].beat);
-    scene.pauseAfterSec = endCardPause(scene, beat);
-    // voice.py trims the tail to this once the real voice length is known (pipeline/timing.py cap_scenes).
-    if (beat?.dur_sec) scene.maxSec = beat.dur_sec[1];
-  });
+  markGameplay(script.scenes, script.brand);
+  script.scenes.forEach((scene, j) =>
+    keepToBeat(
+      scene,
+      story.beats.find((b) => b.id === sb.scenes[map[j]].beat),
+    ),
+  );
   return { script, map };
 }
 
@@ -868,10 +1054,15 @@ export const OBJECT_STYLE =
 const MATERIAL_WORDS =
   /\b(made of|metal(lic)?|steel|chrome|silver|gold(en)?|iron|wood(en)?|plastic|rusty|dull|grey|gray|realistic|photo(realistic)?|leather|stone|concrete|icon)\b/gi;
 
-/** The object itself: the first clause of the writer's prompt, minus any material or style words. */
+/** Words on an object: image models misspell them ("No APPI keys"), and the scene's own text says it anyway. */
+const TEXT_ON_OBJECT =
+  /\b(with|showing|bearing|displaying)\s+(an?\s+|the\s+)?(text|words?|letters|labels?|captions?|signs?)(?![\w-]).*$|\s(saying|that says|which says)\s.*$|\b(labell?ed|reading|inscribed(\s+with)?|engraved(\s+with)?)\s+(["“'‘]|[A-Z]{2,}\b).*$|["“][^"”]*["”]/g;
+
+/** The object itself: the first clause of the writer's prompt, minus any material or style words and any text on it. */
 export function objectSubject(prompt) {
   const first = String(prompt || "").split(",")[0];
   const clean = first
+    .replace(TEXT_ON_OBJECT, " ")
     .replace(MATERIAL_WORDS, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -1076,9 +1267,16 @@ export function checkRenderable(
     examples,
   );
   if (script.scenes.length) {
-    const file = path.join(dir, "video.preview.json");
+    writeJSON(path.join(dir, "video.preview.json"), script); // to look at
+    // Its own file per process: a check while a stage composes must not read the other one's script.
+    const file = path.join(dir, `video.preview.${process.pid}.json`);
     writeJSON(file, script);
-    const v = validate(file);
+    let v;
+    try {
+      v = validate(file);
+    } finally {
+      fs.rmSync(file);
+    }
     const research = Object.values(sources).join("\n");
     script.scenes.forEach((scene, j) => {
       const i = map[j];
@@ -1247,7 +1445,8 @@ export function fixEnums(screen, example) {
 
 /**
  * Make (or remake) the on-screen content. Default: every scene that has none or a stale one.
- * `all: true` remakes everything; `only: [indexes]` remakes just those. Reads and writes storyboard.json
+ * `all: true` remakes everything; `only: [indexes]` remakes just those; `fixBroken: true` (a revision) also
+ * repairs kept scenes that would lock Approve. Reads and writes storyboard.json
  * (so any earlier approval no longer matches: the user approves again).
  */
 export async function composeScreens(
@@ -1256,6 +1455,7 @@ export async function composeScreens(
     model = MODEL,
     only = null,
     all = false,
+    fixBroken = false,
     log = (m) => process.stderr.write(`${m}\n`),
   } = {},
 ) {
@@ -1287,7 +1487,18 @@ export async function composeScreens(
           !sb.scenes[i].screen ||
           sb.scenes[i].screenKey !== screenKey(sb.scenes[i]),
     );
-  if (!todo.length) {
+  const kept = fixBroken
+    ? checkRenderable(slug, sb, { sources, examples }).perScene
+    : [];
+  const broken = sb.scenes
+    .map((s, i) => i)
+    .filter(
+      (i) =>
+        kept[i]?.some((p) => !NOT_TEXT.test(p)) &&
+        !todo.includes(i) &&
+        !gapReason(sb.scenes[i], examples),
+    );
+  if (!todo.length && !broken.length) {
     log("[compose] every scene already has current on-screen content");
     return {
       composed: [],
@@ -1308,6 +1519,10 @@ export async function composeScreens(
     );
     s.screenKey = screenKey(s);
   }
+  const work = [...todo, ...broken];
+  const old = new Map(
+    broken.map((i) => [i, screenLeaves(sb.scenes[i].screen)]),
+  );
   // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
   const problemsOf = () => {
     writeJSON(sbPath, sb);
@@ -1315,14 +1530,15 @@ export async function composeScreens(
   };
   let per = problemsOf();
   for (let pass = 1; pass <= 2; pass++) {
-    const bad = todo.filter((i) => per[i].length);
+    const bad = work.filter((i) => per[i].length);
     if (!bad.length) break;
     log(
       `[compose] ${bad.reduce((n, i) => n + per[i].length, 0)} problem(s) in ${bad.length} scene(s); fix pass ${pass}…`,
     );
     for (const i of bad) {
       const s = sb.scenes[i];
-      const before = { screen: s.screen, n: per[i].length };
+      const before = s.screen;
+      const was = checkRenderable(slug, sb, { sources, examples }).perScene;
       s.screen = await fillContent(
         model,
         s,
@@ -1333,24 +1549,98 @@ export async function composeScreens(
         slug,
       );
       // Count everything the approval lock counts (schema + facts), not only the facts.
-      const after = checkRenderable(slug, sb, { sources, examples }).perScene[i]
-        .length;
-      if (after >= before.n) s.screen = before.screen; // not better: keep the old one
+      const after = checkRenderable(slug, sb, { sources, examples }).perScene;
+      if (!isBetter(was, after, i)) s.screen = before; // not better: keep the old one
     }
     per = problemsOf();
   }
   // Invented commands that survived the retries: drop them. A shorter list of real commands is still true.
-  for (const i of todo) {
+  for (const i of work) {
     const n = dropInventedCode(sb.scenes[i].screen, research);
     if (n)
       log(
         `[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`,
       );
   }
+  const changes = []; // the review page lists them under "Last revision"
+  // Invented numbers that survived too: leave them out, or use the scene that needs none.
+  for (const i of work) {
+    const s = sb.scenes[i];
+    const all = () => checkRenderable(slug, sb, { sources, examples }).perScene;
+    const problems = () => all()[i];
+    const invented = () => problems().some((p) => INVENTED.test(p));
+    if (!invented()) continue;
+    const n = dropInventedNumbers(s, problems);
+    if (n)
+      log(
+        `[compose] scene ${i + 1}: removed ${n} number(s) that are not in your facts`,
+      );
+    const light =
+      CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor";
+    const plainUsed = sb.scenes.filter((x) => x.scene === PLAIN.scene).length;
+    if (
+      only || // Recompose: a person chose this scene
+      !invented() ||
+      !light ||
+      s.scene === "end-card" ||
+      s.scene === PLAIN.scene ||
+      (i === 0 && s.scene === "type-sky") || // the hook: a person decides
+      plainUsed >= maxUsesOf(PLAIN.scene)
+    )
+      continue;
+    let [best, was] = [s, all()];
+    // The same number of tries as any other scene: one, then two with its problems. The best one stays.
+    for (let left = null, n = 0; n < 3 && left?.length !== 0; n++) {
+      const next = (sb.scenes[i] = { ...s, ...PLAIN });
+      try {
+        next.screen = await fillContent(
+          model,
+          next,
+          examples[next.scene],
+          facts,
+          brandName,
+          left,
+          slug,
+        );
+      } catch (err) {
+        log(`[compose] scene ${i + 1}: no replacement made (${err.message})`);
+        break;
+      }
+      next.screenKey = screenKey(next);
+      dropInventedNumbers(next, problems);
+      const now = all();
+      left = now[i];
+      if (isBetter(was, now, i)) [best, was] = [next, now];
+    }
+    sb.scenes[i] = best;
+    if (best === s) continue;
+    const request = `Scene ${s.id ?? i + 1}: ${s.scene} needs a number your facts don't have`;
+    changes.push({ request, change: `Uses ${best.scene} instead` });
+    log(`[compose] ${request}; using ${best.scene} instead`);
+  }
   writeJSON(sbPath, sb);
+  // The person may have typed the text a repair replaced.
+  for (const i of broken) {
+    const now = new Set(screenLeaves(sb.scenes[i].screen).map(([, t]) => t));
+    const lost = old.get(i).filter(([p, t]) => !now.has(t) && !(p in ENUMS));
+    if (lost.length)
+      changes.push({
+        request: `Scene ${sb.scenes[i].id ?? i + 1} could not be approved`,
+        change: `Replaced or removed: ${lost.map(([, t]) => `"${t}"`).join(", ")}`,
+      });
+  }
+  if (changes.length) {
+    const fbPath = path.join(dir, "feedback.json");
+    const fb = readJSON(fbPath, {});
+    writeJSON(fbPath, {
+      notes: "",
+      ...fb,
+      changesMade: [...(fb.changesMade || []), ...changes],
+    });
+  }
   const result = checkRenderable(slug, sb, { sources, examples });
   log(
-    `[compose] done: ${todo.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
+    `[compose] done: ${work.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
   );
-  return { composed: todo, left: result.blockers };
+  return { composed: work, left: result.blockers };
 }

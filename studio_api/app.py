@@ -4,7 +4,8 @@
 
 Routes map 1:1 to studio_api.service. A person's writes (approve, and saves from the review page) need the
 per-run token that only these pages carry, from their own origin, as JSON.
-A request without it is treated as an agent, and the store refuses (and logs) an agent's approve.
+A request without it is treated as an agent, and the store refuses (and logs) an agent's approve (an agent
+approves only through approve_delegated, under a person's grant: studio_api.delegation).
 Threat model: this stops approval through the API's tools and from other websites. It does not sandbox a
 process with shell access to this machine, which could read the page like a browser does. Stated, not hidden.
 """
@@ -193,31 +194,48 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 
     @app.get("/approve/{slug}", response_class=HTMLResponse)
     def approve_page(slug: str) -> str:
-        sb = service.get_storyboard(slug)
-        c = service.check(slug)
-        must_fix = c.errors + c.blockers
-        n_scenes = len(Storyboard.model_validate(sb.storyboard).scenes)
+        if service.is_sheet(slug):  # an image storyboard: the person approves the sheet they see here
+            sh = service.get_sheet(slug)
+            state, h, must_fix, warnings = sh.state.value, sh.hash, [], []
+            blocked = True  # until the script below has seen the picture load
+            what = f"""<p>Image storyboard <code>{h}</code> · state <b>{state}</b>.
+{html.escape(str(sh.sheet.get("notes", "")))}</p>
+<p><img id="sheet" src="{sh.src}" alt="storyboard sheet" style="max-width:100%;border:1px solid #ccc"></p>
+<p>The automatic checks below don't run on an image storyboard: look at it yourself.</p>"""
+        else:
+            sb = service.get_storyboard(slug)
+            c = service.check(slug)
+            state, h, must_fix, warnings = sb.state.value, sb.hash, c.errors + c.blockers, c.warnings
+            blocked = bool(must_fix)
+            n_scenes = len(Storyboard.model_validate(sb.storyboard).scenes)
+            what = f"""<p>Storyboard <code>{h}</code> · state <b>{state}</b> · {n_scenes} scenes.
+Review it on the review page first; approving lets the build start.</p>"""
         return f"""<!doctype html><meta charset="utf-8"><title>Approve {html.escape(slug)}</title>
 <style>body{{font:15px/1.5 system-ui;max-width:720px;margin:40px auto;color:#111}}
 button{{font:inherit;padding:8px 18px}} code{{background:#eee;padding:1px 4px}} .muted{{color:#666}}</style>
 <h1>Approve {html.escape(slug)}</h1>
-<p>Storyboard <code>{sb.hash}</code> · state <b>{sb.state.value}</b> · {n_scenes} scenes.
-Review it on the review page first; approving lets the build start.</p>
+{what}
 <h2>Must fix ({len(must_fix)})</h2><ul>{_items(must_fix)}</ul>
-<h2>Warnings ({len(c.warnings)})</h2><ul>{_items(c.warnings)}</ul>
+<h2>Warnings ({len(warnings)})</h2><ul>{_items(warnings)}</ul>
 <p><textarea id="notes" rows="3" cols="70" placeholder="Notes (optional)"></textarea></p>
-<button onclick="approve()" {"disabled" if must_fix else ""}>Approve storyboard</button>
+<button id="ok" onclick="approve()" {"disabled" if blocked else ""}>Approve storyboard</button>
 <span id="msg"></span>
-<p class="muted">Only a person approves. Agents can request approval; they have no way to grant it.</p>
+<p class="muted">A person approves. Agents request approval; one approves only while you have granted a
+time-limited delegation (python -m studio_api.delegation).</p>
 <script>
+const sheet = document.getElementById("sheet");
+if (sheet) addEventListener("load", () => {{  // fires once the picture has loaded or failed
+  if (sheet.naturalWidth) document.getElementById("ok").disabled = false;
+  else document.getElementById("msg").textContent = "The image can't be shown, so it can't be approved.";
+}});
 async function approve() {{
   const base = {json.dumps(f"/api/projects/{slug}")};
   const headers = {{"Content-Type": "application/json", "X-Review-Token": {json.dumps(token)}}};
   // A draft must be handed in for review first; done here as the person, then approved.
-  if ({json.dumps(sb.state.value)} === "drafting")
+  if ({json.dumps(state)} === "drafting")
     await fetch(base + "/request-approval", {{method: "POST", headers}});
   const notes = document.getElementById("notes").value;
-  const body = JSON.stringify({{hash: {json.dumps(sb.hash)}, notes}});
+  const body = JSON.stringify({{hash: {json.dumps(h)}, notes}});
   const r = await fetch(base + "/approve", {{method: "POST", headers, body}});
   const j = await r.json();
   const text = r.ok ? "Approved " + j.hash : (j.message || "Not approved");

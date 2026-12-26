@@ -5,6 +5,7 @@ import {
   contrastRatio,
   needsDarkText,
   resolvePalette,
+  SHADE_ALPHA,
 } from "../../src/theme.ts";
 
 test("contrast ratio follows WCAG relative luminance", () => {
@@ -26,4 +27,32 @@ test("an accent-surface scene uses the same rule for its text", () => {
     assert.ok(contrastRatio(p.textPrimary, p.background) >= 3, accent);
     assert.ok(contrastRatio(p.accent, p.onAccent) >= 3, accent);
   }
+});
+
+test("the shade under a footage headline keeps white text at 4.5:1 even over white footage", () => {
+  const grey = Math.round(255 * (1 - SHADE_ALPHA))
+    .toString(16)
+    .padStart(2, "0");
+  assert.ok(contrastRatio("#FFFFFF", `#${grey.repeat(3)}`) >= 4.5);
+});
+
+test("a blank product name counts as no name, so it never draws an empty logo tile", async () => {
+  // Node can't load JSX, so brand.tsx is bundled in memory first.
+  const { build } = await import("esbuild");
+  const out = await build({
+    entryPoints: ["src/brand.tsx"],
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    write: false,
+    logLevel: "silent",
+    define: { "process.env.NODE_ENV": '"production"' },
+  });
+  const code = Buffer.from(out.outputFiles[0].contents).toString("base64");
+  const { strokeMarkOf, DEMO_STROKE_MARK } = await import(
+    `data:text/javascript;base64,${code}`
+  );
+  for (const name of [undefined, "", "  "])
+    assert.equal(strokeMarkOf({ name }), DEMO_STROKE_MARK);
+  assert.equal(strokeMarkOf({ name: "Acme Notes" }), null);
 });

@@ -563,6 +563,8 @@ export type ObjectLineSceneData = SceneTimingFields & {
   objectImage?: string;
   /** Generated object on a plain white background; use "cutout": true. */
   objectAiImage?: AiImageSpec;
+  /** Set by the storyboard preview: a missing object shows a note for the reviewer. */
+  previewNote?: boolean;
 };
 
 export type TileLineSceneData = SceneTimingFields & {
@@ -670,6 +672,8 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   volume?: number;
   /** The recording fills the frame (no phone): gameplay reels. 16:9 shows it over a blurred copy. */
   fullScreen?: boolean;
+  /** Full screen only: the product's logo and name in the top left corner for the whole scene. */
+  brandMark?: boolean;
   /** Full screen only: where the headline sits, clear of the recording's own HUD (default "top"); a number 0..1 is the band's centre as a share of the height ("middle" = 0.5). */
   textAt?: "top" | "middle" | "bottom" | number;
   /** Plays on from where the scene before it stopped in the same clip (a result's follow-up); voice.py sets startAtSec. */
@@ -681,11 +685,27 @@ export type PhoneScreenSceneData = SceneTimingFields & {
   momentEndSec?: number;
   /** Set by voice.py: the line starts this long into the scene. */
   voiceLeadSec?: number;
+  /** The beat's longest length (story formats); voice.py trims the clip's tail after the line to keep to it. */
+  maxSec?: number;
   /** A result call: the headline slams in with the voice (studio story formats). */
   slam?: boolean;
   /** A thin outline around the number the line says (a score, a target): box [x, y, w, h] as fractions of
-   * the recording; drawn from atSec (seconds into the scene, default voiceLeadSec) to the scene's end. */
+   * the recording's box on screen; drawn from atSec (seconds into the scene, default voiceLeadSec) to the scene's end. */
   callout?: { box: [number, number, number, number]; atSec?: number };
+};
+
+/** A 3D model (.glb) in motion with an optional headline (src/kit/motion/Object3D; renders need --gl=angle). */
+export type Object3DSceneData = SceneTimingFields & {
+  type: "object-3d";
+  /** A .glb under public/ (the studio takes it from the project's models). */
+  src: string;
+  headline?: string;
+  /** Default "spin". head-dip turns `parts` about `pivot` (src/kit/motion/presets3d.ts). */
+  motion?: "spin" | "rise" | "swing" | "head-dip";
+  /** head-dip: the point the parts turn about, in the model's units (Y up), e.g. a neck at [0, 1, 0]. */
+  pivot?: [number, number, number];
+  /** head-dip: the model's named parts (Sculta part names) that dip. */
+  parts?: string[];
 };
 
 export type InteractiveGridWidgets = {
@@ -763,7 +783,8 @@ export type ResolvedScene =
   | WordSwapSceneData
   | TileLineSceneData
   | ClipSceneData
-  | PhoneScreenSceneData;
+  | PhoneScreenSceneData
+  | Object3DSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;

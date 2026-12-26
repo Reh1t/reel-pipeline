@@ -209,6 +209,10 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
       { text: "163/5", box: [0.1, 0.05, 0.2, 0.04] },
       { text: "9", box: [0.1, 2, 0.2, 0.04] },
     ],
+    text_at: [
+      { text: "YOU WON!", box: [0.2, 0.45, 0.6, 0.08] },
+      { text: "bad", box: [0.2] },
+    ],
     kind: "moment",
   });
   assert.equal(it.peak, 17.4);
@@ -218,6 +222,9 @@ test("evidence fields from the moments finder survive loading; junk is dropped",
   // Boxes outside the frame (fractions 0..1) are dropped.
   assert.deepEqual(it.numbers_at, [
     { text: "163/5", box: [0.1, 0.05, 0.2, 0.04] },
+  ]);
+  assert.deepEqual(it.text_at, [
+    { text: "YOU WON!", box: [0.2, 0.45, 0.6, 0.08] },
   ]);
   const bad = footageItem({
     id: "M2",
@@ -385,4 +392,90 @@ test("an end card's line fits its beat's length (dur_sec), not only its word lim
   const out = slotProblems(sb, MOMENT);
   assert.equal(out.length, 1);
   assert.match(out[0], /the ask line is at most 5 words; it has 8/);
+});
+
+import { textSlot } from "./compose.mjs";
+
+test("a full-screen headline moves off the footage's own text, and keeps its place without text boxes", () => {
+  const banner = { text: "YOU WON!", box: [0.2, 0.45, 0.6, 0.08] };
+  const score = { text: "Acme 169/5", box: [0.2, 0.14, 0.4, 0.05] };
+  // No text-box data: today's placement is kept (the item's textAt, or none at all).
+  assert.equal(textSlot({ textAt: 0.49 }), 0.49);
+  assert.equal(textSlot({}), undefined);
+  // The wanted spot is free: it stays.
+  assert.equal(textSlot({ textAt: "middle", text_at: [score] }), "middle");
+  // A banner in the middle: the headline goes to the free band (top is taken by the score).
+  assert.equal(textSlot({ textAt: 0.49, text_at: [banner, score] }), "bottom");
+  // Only number boxes read: they count as text too.
+  assert.equal(textSlot({ numbers_at: [score] }), "middle");
+  // Nowhere is free: the band that hides least of it.
+  const full = [
+    { text: "a", box: [0, 0.1, 1, 0.1] },
+    { text: "b", box: [0, 0.45, 0.2, 0.1] },
+    { text: "c", box: [0, 0.8, 1, 0.1] },
+  ];
+  assert.equal(textSlot({ text_at: full }), "middle");
+  // The camera pushes in around focus: text just below the top band at rest lands in it at 1.6x.
+  const near = [{ text: "x", box: [0.1, 0.25, 0.8, 0.03] }];
+  assert.equal(textSlot({ text_at: near }), "top");
+  assert.equal(
+    textSlot({ text_at: near }, { x: 0.5, y: 0.6, scale: 1.6 }),
+    "middle",
+  );
+  // The band's shade runs to the frame's edge: text in the outer strip is under it too.
+  const edgeTop = [{ text: "Acme 169/5", box: [0.05, 0.01, 0.4, 0.04] }];
+  assert.equal(textSlot({ text_at: edgeTop }), "middle");
+  const edgeBottom = [{ text: "TAP TO CONTINUE", box: [0.2, 0.95, 0.6, 0.04] }];
+  assert.equal(textSlot({ textAt: "bottom", text_at: edgeBottom }), "top");
+});
+
+test("the trailer format: 3D hook and brand, payoff on its peak, features from footage", () => {
+  const TRAILER = loadFormat("trailer");
+  const clips = [
+    { id: "A1", kind: "moment", shows: "Need 6 off the last ball" },
+    { id: "A2", kind: "moment", peak_strength: 0.4, shows: "A four" },
+    {
+      id: "A3",
+      kind: "moment",
+      peak_strength: 0.9,
+      shows: "Back-to-back sixes",
+    },
+    { id: "A4", kind: "moment", shows: "Pick a stadium" },
+    { id: "A5", kind: "moment", shows: "Change the bat" },
+  ];
+  const sk = buildSkeleton(TRAILER, clips, {});
+  assert.deepEqual(sk.missing, []);
+  assert.deepEqual(
+    sk.scenes.map((s) => [s.beat, s.scene, s.footage]),
+    [
+      ["hook", "object-3d", ""],
+      ["stakes", "phone-screen", "A1"],
+      ["payoff", "phone-screen", "A3"],
+      ["brand", "object-3d", ""],
+      ["feature", "phone-screen", "A4"],
+      ["feature", "phone-screen", "A5"],
+      ["ask", "end-card", ""],
+    ],
+  );
+  assert.equal(sk.scenes[2].lands, "on-peak");
+});
+
+import { coverBoxes } from "./compose.mjs";
+
+test("boxes on a recording follow the crop when it covers a 9:16 frame", () => {
+  const at = (box, aspect) =>
+    coverBoxes({ text_at: [{ text: "6", box }] }, aspect).text_at[0].box;
+  const near = (a, b) =>
+    a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-3, `${a} vs ${b}`));
+  // 720x1418 is taller than 9:16: 1080 wide it is 2127 high, so 103.5 px go at the top and at the bottom.
+  near(at([0.2, 0.1, 0.3, 0.05], 720 / 1418), [0.2, 0.0569, 0.3, 0.0554]);
+  // 3:4 is wider: the sides go.
+  near(at([0.4, 0.1, 0.2, 0.05], 3 / 4), [0.3667, 0.1, 0.2667, 0.05]);
+  near(at([0.4, 0.1, 0.2, 0.05], 9 / 16), [0.4, 0.1, 0.2, 0.05]);
+  // Partly cropped: cut at the edge. Cropped away: gone, so nothing outlines or avoids it.
+  near(at([0.2, 0, 0.3, 0.1], 720 / 1418), [0.2, 0, 0.3, 0.0569]);
+  const gone = { numbers_at: [{ text: "6", box: [0.2, 0, 0.3, 0.04] }] };
+  assert.deepEqual(coverBoxes(gone, 720 / 1418).numbers_at, []);
+  // Size unknown (no ffprobe, an unreadable file): as they were.
+  assert.deepEqual(coverBoxes(gone, undefined), gone);
 });

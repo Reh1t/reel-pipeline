@@ -3,7 +3,8 @@
     uv run python -m studio_api.tui
 
 A second surface over the same service as the HTTP API and the MCP server. It does not approve: approval is a
-person's click on the API's approve page, so `a` opens that page in the browser (the API must be running).
+person's click on the API's approve page (or an agent's under their delegation), so `a` opens that page in the
+browser (the API must be running).
 """
 
 from __future__ import annotations
@@ -82,7 +83,7 @@ class Inbox(App[None]):
     def describe(self, slug: str) -> str:
         try:
             state = self.service.store.state(slug)
-            policy = self.service.explain_policy(slug)
+            policy = None if self.service.is_sheet(slug) else self.service.explain_policy(slug)
             log = self.service.get_events(slug)
         except (Refused, ValueError) as exc:  # e.g. a storyboard that no longer parses: say so, stay open
             return f"{slug}: {studio_error(exc)}"
@@ -91,8 +92,13 @@ class Inbox(App[None]):
         lines = [f"{slug}: {state.value}"]
         if state == ProjectState.IN_REVIEW:
             lines.append(f"waiting for your click: {approve_url(slug)}  (press a)")
-        lines += ["", f"policy v{policy.policy_version}"]
-        lines += [f"  {v.verdict:5} {v.rule_id}  {v.subject}  {v.detail}".rstrip() for v in policy.verdicts]
+        if policy:
+            lines += ["", f"policy v{policy.policy_version}"]
+            lines += [
+                f"  {v.verdict:5} {v.rule_id}  {v.subject}  {v.detail}".rstrip() for v in policy.verdicts
+            ]
+        else:
+            lines += ["", "image storyboard: no policy checks, look at it yourself"]
         lines += ["", f"recent events ({'chain ok' if log.chain_ok else 'CHAIN BROKEN'})"]
         if not log.events:
             lines.append("  none yet")

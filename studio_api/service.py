@@ -6,6 +6,7 @@ what the API needs on top: who did it, the state machine, the audit log, and one
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
@@ -17,6 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from studio_api.delegation import active_grant
 from studio_api.jobs import Command, Jobs
 from studio_api.models import (
     Approval,
@@ -24,8 +26,10 @@ from studio_api.models import (
     ErrorCode,
     Gap,
     ProjectState,
+    Sheet,
     Storyboard,
     load,
+    sheet_hash,
     storyboard_hash,
     to_json,
     write_text,
@@ -39,6 +43,7 @@ CHECK = ROOT / "scripts" / "studio" / "check.mjs"
 STUDIO = ROOT / "scripts" / "studio.mjs"
 REVIEW_PAGE = ROOT / "scripts" / "studio" / "review-page.mjs"
 Stage = Literal["compose", "previews", "revise", "revise-catalog"]
+SHEET_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 STAGE_TIMEOUT = 3600  # seconds; a stage marker older than this was left by a crash
 
 
@@ -99,6 +104,14 @@ def _approved_hash(approval: Path) -> str | None:
     return load(Approval, approval).hash if approval.exists() else None
 
 
+def _inside(folder: Path, rel: str) -> Path:
+    folder = folder.resolve()
+    f = (folder / rel).resolve()
+    if not f.is_relative_to(folder) or not f.is_file():
+        raise StudioError("NOT_FOUND", 404, f"no file {rel!r} in {folder.name!r}")
+    return f
+
+
 def projects_dir() -> Path:
     """Where projects live: STUDIO_PROJECTS_DIR, else out/projects (the same rule as scripts/studio)."""
     return Path(os.environ.get("STUDIO_PROJECTS_DIR") or ROOT / "out" / "projects")
@@ -117,6 +130,7 @@ def _write_json(path: Path, data: Any) -> None:
 
 class ProjectSummary(BaseModel):
     slug: str
+    kind: Literal["storyboard", "sheet"]  # a sheet is only reviewed: no get_storyboard, no build
     state: ProjectState
 
 
@@ -125,6 +139,14 @@ class StoryboardView(BaseModel):
     state: ProjectState
     hash: str
     storyboard: dict[str, JsonValue]  # the file as written: a model would add unset keys and change its hash
+
+
+class SheetView(BaseModel):
+    slug: str
+    state: ProjectState
+    hash: str
+    sheet: dict[str, JsonValue]
+    src: str  # the image as a data: URI, from the read that gave `hash`: what is shown is what is approved
 
 
 class AuditLog(BaseModel):
@@ -202,6 +224,34 @@ class Service:
             msg = "; ".join(f"{v.subject}: {v.detail} ({v.rule_id})" for v in blocks)
             raise StudioError(code, 422, msg, [v.model_dump() for v in blocks])
 
+    def _folder(self, slug: str) -> Path:
+        folder = self.store.events_path(slug).parent  # events_path validates the slug
+        if not ((folder / "storyboard.json").exists() or (folder / "sheet.json").exists()):
+            raise StudioError("NOT_FOUND", 404, f"no storyboard for project {slug!r}")
+        return folder
+
+    def is_sheet(self, slug: str) -> bool:
+        """An image storyboard (sheet.json, #184): approved like a storyboard; nothing to check or build."""
+        folder = self._folder(slug)
+        return not (folder / "storyboard.json").exists()
+
+    def _sheet(self, slug: str) -> tuple[Sheet, str, bytes]:
+        folder = self._folder(slug)
+        sheet = load(Sheet, folder / "sheet.json")
+        if Path(sheet.image).suffix.lower() not in SHEET_TYPES:
+            raise StudioError("INVALID", 400, f"the sheet image must be one of {', '.join(SHEET_TYPES)}")
+        image = _inside(folder, sheet.image).read_bytes()
+        return sheet, sheet_hash(sheet, image), image
+
+    def _current_hash(self, slug: str) -> str | None:
+        """None for a sheet that can't be read: no approval covers it."""
+        if self.is_sheet(slug):
+            try:
+                return self._sheet(slug)[1]
+            except (StudioError, OSError, ValueError):
+                return None
+        return storyboard_hash(load(Storyboard, self._storyboard_path(slug)))
+
     def _storyboard_path(self, slug: str) -> Path:
         path = self.store.events_path(slug).parent / "storyboard.json"  # events_path validates the slug
         if not path.exists():
@@ -228,17 +278,18 @@ class Service:
         approved storyboard, log it and send it back to review, so "approved" never covers unseen content."""
         if self.store.state(slug) != ProjectState.APPROVED:
             return
-        approval = self._storyboard_path(slug).parent / "approval.json"
+        approval = self._folder(slug) / "approval.json"
         approved = _approved_hash(approval)
-        current = storyboard_hash(load(Storyboard, self._storyboard_path(slug)))
-        if approved == current:
+        current = self._current_hash(slug)
+        if current is not None and approved == current:
             return
 
         def still_stale() -> None:  # re-read under the lock: a re-approval may have landed in between
-            if _approved_hash(approval) == storyboard_hash(load(Storyboard, self._storyboard_path(slug))):
+            now = self._current_hash(slug)
+            if now is not None and _approved_hash(approval) == now:
                 raise Refused("the approval is current again")
 
-        payload: dict[str, JsonValue] = {"source": "storyboard.json changed outside the API", "hash": current}
+        payload: dict[str, JsonValue] = {"source": "the storyboard changed outside the API", "hash": current}
         self.store.apply(slug, "edit_storyboard", "system", "cli", payload, effect=still_stale)
 
     # queries
@@ -247,9 +298,13 @@ class Service:
         if not self.root.exists():
             return []
         return [
-            ProjectSummary(slug=d.name, state=self.store.state(d.name))
+            ProjectSummary(
+                slug=d.name,
+                kind="storyboard" if (d / "storyboard.json").exists() else "sheet",
+                state=self.store.state(d.name),
+            )
             for d in sorted(self.root.iterdir())
-            if SLUG.fullmatch(d.name) and (d / "storyboard.json").exists()
+            if SLUG.fullmatch(d.name) and ((d / "storyboard.json").exists() or (d / "sheet.json").exists())
         ]
 
     def get_storyboard(self, slug: str) -> StoryboardView:
@@ -257,6 +312,16 @@ class Service:
         sb = load(Storyboard, self._storyboard_path(slug))
         state = self.store.state(slug)
         return StoryboardView(slug=slug, state=state, hash=storyboard_hash(sb), storyboard=to_json(sb))
+
+    def get_sheet(self, slug: str) -> SheetView:
+        if not self.is_sheet(slug):
+            raise StudioError("NOT_FOUND", 404, f"project {slug!r} is not an image storyboard")
+        self._sync(slug)
+        sheet, h, image = self._sheet(slug)
+        src = (
+            f"data:{SHEET_TYPES[Path(sheet.image).suffix.lower()]};base64,{base64.b64encode(image).decode()}"
+        )
+        return SheetView(slug=slug, state=self.store.state(slug), hash=h, sheet=to_json(sheet), src=src)
 
     def check(self, slug: str, renderable: bool = True) -> CheckResult:
         """Everything that blocks approval (errors, blockers) and what only warns. renderable=False skips the
@@ -422,11 +487,7 @@ class Service:
 
     def project_file(self, slug: str, rel: str) -> Path:
         """A file inside the project folder (stills, research shots); anything outside it is not found."""
-        folder = self._storyboard_path(slug).parent.resolve()
-        f = (folder / rel).resolve()
-        if not f.is_relative_to(folder) or not f.is_file():
-            raise StudioError("NOT_FOUND", 404, f"no file {rel!r} in {slug!r}")
-        return f
+        return _inside(self._storyboard_path(slug).parent, rel)
 
     def review_page(self, slug: str) -> str:
         """The review page's HTML, rendered by the Node studio (one renderer); the token is a placeholder."""
@@ -446,6 +507,12 @@ class Service:
 
     def request_approval(self, slug: str, actor: Actor, surface: Surface) -> ApprovalRequest:
         """Hand the storyboard to a person. Only they can approve, on the page at approve_url."""
+        if self.is_sheet(slug):  # a sheet has no narration for the policy to judge
+            self._sync(slug)
+            self._sheet(slug)
+            skipped: dict[str, JsonValue] = {"policy_skipped": "image storyboard"}
+            self.store.apply(slug, "submit_for_review", actor, surface, skipped)
+            return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
         path = self._storyboard_path(slug)
         self._sync(slug)
         payload: dict[str, JsonValue] = {}
@@ -453,17 +520,31 @@ class Service:
         self.store.apply(slug, "submit_for_review", actor, surface, payload, effect=effect)
         return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
 
-    def approve(self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface) -> Approval:
+    def approve(
+        self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface, command: str = "approve"
+    ) -> Approval:
         """Approve the storyboard the person saw (`seen_hash`); refused if it changed since.
 
-        The store refuses anyone but a human before this runs; then approval.json is written.
+        The store refuses anyone but a human (for approve_delegated, an agent) before this runs; a delegated
+        approve also needs an active grant. Then approval.json is written.
         """
+        if self.is_sheet(slug):
+            if command == "approve_delegated":
+                raise StudioError("FORBIDDEN", 403, "an image sheet is approved by a person only")
+            return self._approve_sheet(slug, seen_hash, notes, actor, surface)
         path = self._storyboard_path(slug)
         self._sync(slug)
         written: list[Approval] = []
         payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
 
         def effect() -> object:
+            if command == "approve_delegated":
+                grant = active_grant(self.root)
+                if grant is None:
+                    raise StudioError(
+                        "FORBIDDEN", 403, "no active delegation: a person approves on the approve page"
+                    )
+                payload["delegation"] = grant
             sb = load(Storyboard, path)
             if storyboard_hash(sb) != seen_hash:
                 raise StudioError("STALE", 409, "the storyboard changed since the page was opened; reload it")
@@ -477,11 +558,32 @@ class Service:
                 notes=notes,
                 warnings=len(c.warnings),
                 gaps=c.gaps,
-                approved_by="human",
+                approved_by="agent" if command == "approve_delegated" else "human",
             )
             written.append(approval)
             return lambda: _write_json(path.parent / "approval.json", to_json(approval))
 
+        self.store.apply(slug, command, actor, surface, payload, effect=effect)
+        return written[0]
+
+    def _approve_sheet(
+        self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface
+    ) -> Approval:
+        self._sync(slug)
+        written: list[Approval] = []
+
+        def effect() -> object:
+            h = self._sheet(slug)[1]
+            if h != seen_hash:
+                raise StudioError("STALE", 409, "the sheet changed since the page was opened; reload it")
+            now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            approval = Approval(
+                approved_at=now, hash=h, notes=notes, warnings=0, gaps=[], approved_by="human"
+            )
+            written.append(approval)
+            return lambda: _write_json(self._folder(slug) / "approval.json", to_json(approval))
+
+        payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
         self.store.apply(slug, "approve", actor, surface, payload, effect=effect)
         return written[0]
 
@@ -489,21 +591,30 @@ class Service:
 
     def start_build(self, slug: str, key: str, actor: Actor, surface: Surface) -> BuildRun:
         """Build the approved storyboard. The same `key` again returns its run instead of a second build."""
-        path = self._storyboard_path(slug)
+        if self.is_sheet(slug):
+            raise StudioError("INVALID", 400, "an image storyboard has nothing to build")
         self._sync(slug)
+        return self.jobs.start(slug, key, actor, surface, lambda payload: self.check_buildable(slug, payload))
 
-        def approved(payload: dict[str, JsonValue]) -> None:  # under the project lock: no edit slips in
-            approval = path.parent / "approval.json"
-            sb = load(Storyboard, path)
-            if not approval.exists() or load(Approval, approval).hash != storyboard_hash(sb):
-                raise StudioError(
-                    "NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug)
-                )
-            if _stage_running(path.parent):
-                raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
-            self._enforce(slug, sb, payload)  # the policy may have changed since the approval
-
-        return self.jobs.start(slug, key, actor, surface, approved)
+    def check_buildable(self, slug: str, payload: dict[str, JsonValue]) -> None:
+        """Refuse a build of anything but the storyboard a person approved. Runs under the project lock
+        (as start_build's effect), so no edit slips in. approval.json alone is not proof: any process can
+        write it, so the hash must also be the one in the log's last accepted approve: a person's, or an
+        agent's under a delegation (approve_delegated)."""
+        path = self._storyboard_path(slug)
+        approval = path.parent / "approval.json"
+        sb = load(Storyboard, path)
+        current = storyboard_hash(sb)
+        # _read: this runs under the store lock already (events() would wait on it)
+        approves = [
+            e for e in self.store._read(slug) if e.command in ("approve", "approve_delegated") and e.accepted
+        ]
+        logged = approves[-1].payload.get("hash") if approves else None
+        if not approval.exists() or load(Approval, approval).hash != current or logged != current:
+            raise StudioError("NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug))
+        if _stage_running(path.parent):
+            raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
+        self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 
     def get_build_status(self, slug: str, run_id: str | None = None) -> BuildStatus:
         """The project's state and one run (the latest if no run_id): stages so far, result, last output."""

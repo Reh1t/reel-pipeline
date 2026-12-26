@@ -11,11 +11,11 @@ import {
   useVideoConfig,
 } from "remotion";
 import { Sfx, useDuckedVolume } from "../kit/audio/mix";
-import { useBrand } from "../brand";
+import { BrandMark, useBrand } from "../brand";
 import { headlineWords } from "../kit/utils/fitTextBlock";
 import { DISPLAY_FONT, INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
-import { needsDarkText, type ResolvedPalette } from "../theme";
+import { needsDarkText, SHADE_ALPHA, type ResolvedPalette } from "../theme";
 import type { PhoneScreenSceneData } from "../types";
 import { toneFor } from "./ObjectLineScene";
 
@@ -39,7 +39,9 @@ export const Screen: React.FC<{
   readonly startAtSec?: number;
   readonly playbackRate?: number;
   readonly volume?: number;
-}> = ({ src, startAtSec, playbackRate = 1, volume = 0 }) => {
+  /** Fill the box and crop the overflow; default: the whole recording fits inside it. */
+  readonly cover?: boolean;
+}> = ({ src, startAtSec, playbackRate = 1, volume = 0, cover = false }) => {
   const { fps } = useVideoConfig();
   const ducked = useDuckedVolume(volume);
   const url = /^https?:\/\//i.test(src)
@@ -48,10 +50,10 @@ export const Screen: React.FC<{
   const style: React.CSSProperties = {
     width: "100%",
     height: "100%",
-    objectFit: "cover",
     display: "block",
   };
-  if (IMAGE_RE.test(src)) return <Img src={url} style={style} />;
+  if (IMAGE_RE.test(src))
+    return <Img src={url} style={{ ...style, objectFit: "cover" }} />;
   return (
     <Video
       src={url}
@@ -62,6 +64,8 @@ export const Screen: React.FC<{
       trimBefore={
         startAtSec && startAtSec > 0 ? Math.round(startAtSec * fps) : undefined
       }
+      // The prop, not the style: @remotion/media ignores objectFit in `style`.
+      objectFit={cover ? "cover" : "contain"}
       style={style}
     />
   );
@@ -71,7 +75,8 @@ export const Screen: React.FC<{
  * A thin white outline around the number the line says (scene.callout), from the line's start to the scene's
  * end; it fades in over 6 frames (no flash, no blur). Sits in the recording's own box, so it zooms with it.
  */
-// shortcut: assumes the recording fills its box uncropped (objectFit cover); off if its aspect differs much.
+// 9:16 full screen: the box already follows the crop (coverBoxes in scripts/studio/compose.mjs).
+// shortcut: elsewhere it assumes the recording has its box's shape; off if its aspect differs much.
 const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
   scene,
 }) => {
@@ -95,6 +100,58 @@ const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
         opacity: interpolate(frame, [at, at + 6], [0, 1], clamp),
       }}
     />
+  );
+};
+
+/**
+ * The product's logo and name, top left, still while the footage zooms. 9:16: below the top 14% that Reels
+ * covers with its own interface; lower when the headline has the top band.
+ */
+// shortcut: a fixed spot, so it can sit on a recording's own top-left text; place it like textSlot if one does.
+const CornerBrand: React.FC<{
+  readonly vertical: boolean;
+  readonly headline: PhoneScreenSceneData["textAt"];
+}> = ({ vertical, headline = "top" }) => {
+  const brand = useBrand();
+  const headlineOnTop =
+    headline === "top" || (typeof headline === "number" && headline < 0.35);
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 65, // the Reels side margin (6%)
+        top: vertical ? (headlineOnTop ? "30%" : "14.5%") : 60,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: 6,
+        filter: "drop-shadow(0 2px 8px rgba(0,0,0,0.5))",
+      }}
+    >
+      {/* A picture logo is often a square with its own background: round it like an app icon. */}
+      <div
+        style={
+          brand.logoStyle === "color"
+            ? { display: "flex", borderRadius: 26, overflow: "hidden" }
+            : undefined
+        }
+      >
+        <BrandMark size={120} />
+      </div>
+      {brand.logoKind === "wordmark" ? null : (
+        <div
+          style={{
+            fontFamily: DISPLAY_FONT,
+            fontWeight: 800,
+            fontSize: 36,
+            lineHeight: 1,
+            color: "#FFFFFF",
+          }}
+        >
+          {brand.name}
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -126,7 +183,9 @@ const FullScreen: React.FC<{
   const slamAt = Math.round((scene.voiceLeadSec ?? 0) * fps);
   // Where the headline sits: clear of the recording's own HUD (scoreboard, buttons).
   const at = scene.textAt ?? "top";
-  const pad = vertical ? "150px 70px 120px" : "60px 80px 90px";
+  const fade = vertical ? 120 : 90; // the shade fades out over the padding only, never behind the words
+  const pad = vertical ? `150px 70px ${fade}px` : `60px 80px ${fade}px`;
+  const shade = `rgba(0,0,0,${SHADE_ALPHA})`;
   const centre = at === "middle" ? 0.5 : typeof at === "number" ? at : null;
   const place: React.CSSProperties =
     centre !== null
@@ -134,18 +193,18 @@ const FullScreen: React.FC<{
           top: `${centre * 100}%`,
           transform: "translateY(-50%)",
           padding: vertical ? "40px 70px" : "24px 80px",
-          background: "rgba(0,0,0,0.42)",
+          background: shade,
         }
       : at === "bottom"
         ? {
             bottom: 0,
             padding: pad.split(" ").reverse().join(" "),
-            background: "linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.62))",
+            background: `linear-gradient(rgba(0,0,0,0), ${shade} ${fade}px)`,
           }
         : {
             top: 0,
             padding: pad,
-            background: "linear-gradient(rgba(0,0,0,0.62), rgba(0,0,0,0))",
+            background: `linear-gradient(${shade} calc(100% - ${fade}px), rgba(0,0,0,0))`,
           };
   const screen = (
     <Screen
@@ -153,6 +212,7 @@ const FullScreen: React.FC<{
       startAtSec={scene.startAtSec}
       playbackRate={scene.playbackRate}
       volume={scene.volume}
+      cover={vertical}
     />
   );
   return (
@@ -241,6 +301,9 @@ const FullScreen: React.FC<{
             );
           })}
         </div>
+      ) : null}
+      {scene.brandMark ? (
+        <CornerBrand vertical={vertical} headline={scene.textAt} />
       ) : null}
     </div>
   );

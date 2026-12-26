@@ -46,13 +46,17 @@ import { MODEL } from "./studio/config.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 import { loadFormat } from "./studio/formats.mjs";
+import { acquire } from "./studio/buildlock.mjs";
+import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
 
   node scripts/studio.mjs doctor                         is this machine ready?
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
                                 [--reference <video file | url>] [--name slug] [--look metaphor] [--story-format launch|moment|tutorial|…] (formats/README.md) [--voice kokoro|chatterbox]
-                                                         research + storyboard + stills + review page
+                                                         research + storyboard + stills + review page; opens it,
+                                                         waits for your Approve, then builds  [--no-build] stop at review
+                                [--quick]   build a fast 270p check render (<slug>-270p.mp4); add --seconds 8 for a short one
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
                                 [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and length (narration within 60-115 % of N)
                                 [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
@@ -69,7 +73,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
-  node scripts/studio.mjs build    <slug> [--no-qa]      voice, images, music, render, QA
+  node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
   node scripts/studio.mjs qa       <slug>                re-run the QA report
 
 Projects live in out/projects/<slug>/. Details: README.md.`;
@@ -113,7 +117,7 @@ function printStatus(slug) {
   folder: ${projectDir(slug)}`);
 }
 
-function build(slug) {
+async function build(slug) {
   loadProject(slug);
   const dir = projectDir(slug);
   const sb = readJSON(path.join(dir, "storyboard.json"));
@@ -131,18 +135,36 @@ function build(slug) {
     );
     process.exit(3);
   }
-  const meta = readJSON(path.join(dir, "video.meta.json"));
-  if (!readJSON(path.join(dir, "video.json")) || !meta) {
-    console.error(
-      `Storyboard approved ✓. The video script hasn't been made from it yet. Run: node scripts/studio.mjs script ${slug}`,
-    );
-    process.exit(4);
-  }
-  if (meta.storyboardHash !== hash) {
-    console.error(
-      `video.json was made from another storyboard (${meta.storyboardHash}), not the approved one (${hash}).`,
-    );
-    process.exit(3);
+  // The log's check first, every time (STUDIO_BUILD_RUN only skips the begin/end events the API logs itself),
+  // so a forged approval.json builds nothing; then the lock, before any file changes.
+  auditLog(["check", slug]);
+  lockOrExit(); // held through make and QA: both read public/build/, which the next build overwrites
+  let meta = readJSON(path.join(dir, "video.meta.json"));
+  if (
+    !readJSON(path.join(dir, "video.json")) ||
+    meta?.storyboardHash !== hash
+  ) {
+    // No video.json yet, or one from an older storyboard: make it from the approved one. No model runs, so an
+    // API or MCP build needs no shell step between approve and build. A hand-edited video.json of this
+    // storyboard is kept; an older one is kept too, under a timestamped name (never delete user outputs).
+    const old = path.join(dir, "video.json");
+    if (fs.existsSync(old)) {
+      const kept = path.join(
+        dir,
+        `video.${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+      );
+      fs.copyFileSync(old, kept);
+      console.log(
+        `Older video.json kept as ${path.basename(kept)}; making a new one from the approved storyboard.`,
+      );
+    }
+    try {
+      await makeVideoScript(slug);
+    } catch (err) {
+      console.error(err.message);
+      process.exit(err.code || 4);
+    }
+    meta = readJSON(path.join(dir, "video.meta.json"));
   }
   const video = readJSON(path.join(dir, "video.json"));
   const changed = sb.scenes.filter((s, i) => video.scenes?.[i]?.say !== s.say);
@@ -159,47 +181,134 @@ function build(slug) {
     );
     process.exit(4);
   }
-  const out = path.join(dir, `${slug}.mp4`);
+  const out = videoPath(dir, slug, Boolean(args.quick));
   const script = path.relative(ROOT, path.join(dir, "video.json"));
-  const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], {
-    cwd: ROOT,
-    stdio: "inherit",
-  });
-  if (r.status !== 0) process.exit(r.status ?? 1);
-  if (!args["no-qa"]) process.exit(qa(slug));
+  const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
+  const finish = (code) => {
+    if (!process.env.STUDIO_BUILD_RUN)
+      auditLog(["end", slug, runId, String(code)], { bestEffort: true });
+    process.exit(code);
+  };
+  const make = [
+    "scripts/make.mjs",
+    script,
+    out,
+    ...(args.quick ? ["--quick"] : []),
+  ];
+  // A build killed before finish (Ctrl-C, a closed terminal) leaves BUILDING; the next begin ends that run.
+  try {
+    const r = spawnSync(process.execPath, make, {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+    if (r.status !== 0) finish(r.status ?? 1);
+    fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
+    fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
+    finish(args["no-qa"] ? 0 : qa(slug, out));
+  } catch (err) {
+    console.error(`build: ${err.message}`);
+    finish(1);
+  }
+}
+
+/** <slug>.mp4, or <slug>-270p.mp4 for a --quick check, so a quick render never replaces a full one. */
+const videoPath = (dir, slug, quick) =>
+  path.join(dir, `${slug}${quick ? "-270p" : ""}.mp4`);
+
+/** The video QA measures when none is named: the newest of the full and quick renders. */
+function latestVideo(dir, slug) {
+  const found = [false, true]
+    .map((q) => videoPath(dir, slug, q))
+    .filter((f) => fs.existsSync(f));
+  found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  return found[0] || videoPath(dir, slug, false);
+}
+
+/** Run studio_api.cli_build (the same approval check and build events as an API build). `bestEffort` (the end event): warn on refusal and keep the build's own exit code. */
+function auditLog(argv, { bestEffort = false } = {}) {
+  const r = spawnSync(
+    "uv",
+    ["run", "python", "-m", "studio_api.cli_build", ...argv],
+    { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+  );
+  if (r.status !== 0) {
+    if (bestEffort) {
+      console.warn(
+        "Warning: the audit log refused the build's end event (was the run cancelled?).",
+      );
+      return "";
+    }
+    if (r.error)
+      console.error(
+        `The build is logged by the studio API, which needs uv (${r.error.code}). Run: node scripts/studio.mjs doctor`,
+      );
+    process.exit(r.status || 3);
+  }
+  return r.stdout.trim().split("\n").pop();
+}
+
+function lockOrExit() {
+  try {
+    acquire();
+  } catch (err) {
+    console.error(err.message);
+    process.exit(5);
+  }
 }
 
 /** Full QA of the built video: voice/SFX/music stems, then measure + the pass/warn/fail checks (qa/targets.json). */
-function qa(slug) {
+function qa(slug, video = latestVideo(projectDir(slug), slug)) {
   const dir = projectDir(slug);
   const py =
     process.platform === "win32"
       ? path.join(ROOT, ".venv", "Scripts", "python.exe")
       : path.join(ROOT, ".venv", "bin", "python");
   const qaDir = path.join(dir, "qa");
+  lockOrExit();
+  const stale = staleBuild(dir);
+  if (stale) {
+    console.error(
+      `QA: ${stale}. Rebuild it: node scripts/studio.mjs build ${slug}`,
+    );
+    return 3;
+  }
+  const resolved = builtCopy(dir);
   const run = (argv) =>
     spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
       .status;
   console.log("==> QA: stems, measurements, checks");
   if (
-    run([path.join("scripts", "qa", "stems.py"), path.join(qaDir, "stems")]) !==
-    0
+    run([
+      path.join("scripts", "qa", "stems.py"),
+      path.join(qaDir, "stems"),
+      "--resolved",
+      resolved,
+    ]) !== 0
   )
     console.warn("QA: stems failed; SFX checks will be skipped");
-  run([
+  const measured = run([
     path.join("scripts", "qa", "measure.py"),
-    path.join(dir, `${slug}.mp4`),
+    video,
     qaDir,
     "--script",
     path.join(dir, "video.json"),
     "--stems",
     path.join(qaDir, "stems"),
     "--resolved",
-    path.join("public", "build", "video.resolved.json"),
+    resolved,
   ]);
+  if (measured !== 0) {
+    // check.py would judge the previous build's metrics.json: no verdict is better than a wrong one
+    console.error("QA: measuring failed; no checks were run");
+    return measured ?? 1;
+  }
   const status = run([
     path.join("scripts", "qa", "check.py"),
     path.join(qaDir, "metrics.json"),
+    "--json",
+    path.join(qaDir, "checks.json"),
+    "--report",
+    path.join(qaDir, "report.md"),
   ]);
   console.log(`QA report: ${path.join(qaDir, "report.md")}`);
   return status ?? 1;
@@ -320,7 +429,10 @@ async function main() {
         );
       }
       printStatus(p.slug);
-      await openReview(p.slug);
+      if (args["no-build"]) return await openReview(p.slug);
+      // One command: the review page opens, and the build starts as soon as you press Approve there.
+      await openReview(p.slug, { untilApproved: true });
+      await build(p.slug);
       return;
     }
     case "footage": {
@@ -459,7 +571,7 @@ async function main() {
       return;
     }
     case "build":
-      build(need(slugArg, "<slug>"));
+      await build(need(slugArg, "<slug>"));
       return;
     case "doctor": {
       const { ready } = await doctor({ model: args.model || MODEL });

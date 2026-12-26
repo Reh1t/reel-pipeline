@@ -96,7 +96,7 @@ export const systemPrompt = (fmt) =>
     : SYSTEM;
 
 /** Looks built from a fixed set of scenes instead of one catalog family. */
-const LOOK_SCENES = { game: ["phone-screen", "end-card"] };
+const LOOK_SCENES = { game: ["phone-screen", "end-card", "object-3d"] };
 export const lookScenes = (look) => LOOK_SCENES[look] || null;
 
 const inLook = (look) => (s) =>
@@ -529,7 +529,7 @@ export async function draft(
   if (compose) {
     // The on-screen content is part of what the user approves, so it is made now, not after approval.
     try {
-      await composeScreens(slug, { model, log });
+      await composeScreens(slug, { model, log, fixBroken: revise });
     } catch (err) {
       log(
         `[draft] WARN: could not make the on-screen content yet (${err.message}). Press Compose on the review page.`,

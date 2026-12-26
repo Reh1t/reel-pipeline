@@ -1,0 +1,41 @@
+name: Web page
+
+# Builds site/ and publishes it to https://reh1t.github.io/reel-pipeline/
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read # the code and the example videos (a release)
+  pages: write
+  id-token: write # how deploy-pages proves which workflow is deploying
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the example videos
+        run: gh release download site-media-v1 --dir media
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/build-site.mjs media
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/site
+      - id: deploy
+        uses: actions/deploy-pages@v5

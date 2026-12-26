@@ -162,6 +162,23 @@ def rms_db(y, hop: int = HOP) -> np.ndarray:
     return 20 * np.log10(r + 1e-6)
 
 
+def music_metrics(vd: np.ndarray, md: np.ndarray, speaking: np.ndarray) -> dict:
+    """How far the music sits under the voice while speaking, and its level in gaps.
+    A silent music stem (no bed, e.g. footage with its own sound) is not measured: voice minus the -120 dB floor
+    would read as ~100 dB and fail the target for a reason that isn't there."""
+    out: dict = {}
+    if md.size == 0 or float(np.max(md)) <= MUSIC_SILENT_DB:
+        return out
+    if speaking.any():
+        out["music_under_voice_db"] = round(float(np.median(vd[speaking] - md[speaking])), 1)
+    if (~speaking).any():
+        out["music_gap_level_db"] = round(float(np.median(md[~speaking])), 1)
+    return out
+
+
+MUSIC_SILENT_DB = -90.0  # rms_db's floor is -120; nothing audible sits below -90 dBFS
+
+
 def stem_metrics(stems: Path, words: list[dict] | None = None) -> dict:
     """Uses stem-voice/sfx/music.wav from scripts/qa/stems.py. `words` = transcript words (for onset checks)."""
     import librosa
@@ -215,11 +232,7 @@ def stem_metrics(stems: Path, words: list[dict] | None = None) -> dict:
             if min(abs(onsets - e["t"]).min(), abs(onsets - e["peak_t"]).min()) <= 0.15
             and e["vs_voice_db"] is not None and e["vs_voice_db"] > -6.0]
 
-    # music: how far under the voice while speaking, and level in gaps
-    if speaking.any():
-        out["music_under_voice_db"] = round(float(np.median(vd[speaking] - md[speaking])), 1)
-    if (~speaking).any():
-        out["music_gap_level_db"] = round(float(np.median(md[~speaking])), 1)
+    out.update(music_metrics(vd, md, speaking))
 
     # voice pitch range (monotone check): semitone spread p10..p90 of voiced frames
     try:
@@ -250,17 +263,20 @@ def script_say(script: Path | None) -> str | None:
     return " ".join(s.get("say", "") for s in d.get("scenes", []))
 
 
+def peak_times(resolved: dict | None) -> list[float]:
+    """Video times (s) of the peaks "on-peak" scenes are timed to (story formats, pipeline/timing.py)."""
+    t, out = 0.0, []
+    for sc in (resolved or {}).get("scenes", []):
+        if sc.get("lands") == "on-peak" and sc.get("peakAtSec") is not None:
+            out.append(t + float(sc["peakAtSec"]) - float(sc.get("startAtSec") or 0))
+        t += float(sc.get("seconds") or 0)
+    return out
+
+
 def peak_sync(resolved: dict | None, words: list[dict]) -> float | None:
     """Worst distance (s) from an "on-peak" scene's peak, in video time, to the nearest spoken word onset.
-    None when no scene is timed to a peak (story formats, pipeline/timing.py)."""
-    if not resolved or not words:
-        return None
-    t, gaps = 0.0, []
-    for sc in resolved.get("scenes", []):
-        if sc.get("lands") == "on-peak" and sc.get("peakAtSec") is not None:
-            at = t + float(sc["peakAtSec"]) - float(sc.get("startAtSec") or 0)
-            gaps.append(min(abs(float(w["start"]) - at) for w in words))
-        t += float(sc.get("seconds") or 0)
+    None when no scene is timed to a peak."""
+    gaps = [min(abs(float(w["start"]) - at) for w in words) for at in peak_times(resolved)] if words else []
     return round(max(gaps), 2) if gaps else None
 
 
@@ -270,6 +286,7 @@ def story_metrics(resolved: dict | None) -> dict:
     total = sum(float(sc.get("seconds") or 0) for sc in scenes)
     if not total:
         return {}
+    peaks = peak_times(resolved)
     cards = [float(sc.get("seconds") or 0) for sc in scenes if sc.get("type") == "end-card"]
     ev = sum(float(sc.get("seconds") or 0) for sc in scenes if sc.get("type") == "phone-screen")
     return {
@@ -278,6 +295,7 @@ def story_metrics(resolved: dict | None) -> dict:
         "end_cards": len(cards),
         "end_card_sec": round(max(cards, default=0.0), 2),
         "first_scene_type": scenes[0].get("type"),
+        "first_payoff_sec": round(peaks[0], 2) if peaks else None,
     }
 
 
@@ -290,7 +308,12 @@ def check() -> None:
         {"type": "end-card", "seconds": 2}, {"type": "phone-screen", "seconds": 3},
         {"type": "phone-screen", "seconds": 2}, {"type": "end-card", "seconds": 6}]})
     assert sm == {"format": "moment", "evidence_share": 0.385, "end_cards": 2, "end_card_sec": 6.0,
-                  "first_scene_type": "end-card"}, sm
+                  "first_scene_type": "end-card", "first_payoff_sec": None}, sm
+    assert story_metrics(res)["first_payoff_sec"] == 4.0, "the first on-peak hit, in video time"
+    talk = np.array([True, True, False])
+    assert music_metrics(np.array([-20.0, -20.0, -60.0]), np.full(3, -120.0), talk) == {}, "silent bed: not measured"
+    assert music_metrics(np.array([-20.0, -20.0, -60.0]), np.array([-36.0, -36.0, -30.0]), talk) == {
+        "music_under_voice_db": 16.0, "music_gap_level_db": -30.0}
     # #172: a hit 0.25 s before the word (gone before it) passes; the same hit under the word fails
     import tempfile
 

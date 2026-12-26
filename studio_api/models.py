@@ -86,6 +86,7 @@ class Scene(_File):
     new_scene_need: str
     role: str = ""
     footage: str = ""
+    model: str = ""  # object-3d: id of a project model (project.json "models"); empty = the first one
     screen: dict[str, JsonValue] | None = None  # on-screen content; its shape depends on the scene type
     screen_key: str = ""
     beat: str = ""  # story-format beat this scene fills (stakes, action, result, ask); launch has none
@@ -102,20 +103,31 @@ class Storyboard(_File):
     open_questions: list[str]
 
 
+class Sheet(_File):
+    """sheet.json: an image storyboard (a sheet of rendered frames) instead of storyboard.json (#184)."""
+
+    version: Literal[1] = 1
+    project: str
+    image: str  # path of the sheet image, inside the project folder
+    notes: str = ""
+
+
 class Gap(_File):
     scene: int
     need: str
 
 
 class Approval(_File):
-    """Written only when a person presses Approve. No agent-facing code path may create one."""
+    """Written when a person presses Approve, or for an agent under their delegation (approve_delegated)."""
 
     approved_at: str  # ISO 8601 from the browser's clock, kept as written so the file round-trips
     hash: str  # storyboard_hash() of the approved storyboard
     notes: str
     warnings: int
     gaps: list[Gap]
-    approved_by: Literal["human"] = "human"
+    approved_by: Literal["human", "agent"] = (
+        "human"  # agent: under a person's delegation (studio_api.delegation)
+    )
 
 
 class BuildRun(_File):
@@ -137,6 +149,17 @@ class Product(_File):
     info: str
 
 
+class Model3D(_File):
+    """A project's 3D model for object-3d scenes: a .glb under public/."""
+
+    id: str
+    file: str
+    pivot: list[int | float] | None = (
+        None  # head-dip: the point the parts turn about, [x, y, z] in model units
+    )
+    parts: list[str] | None = None  # head-dip: the named parts that dip
+
+
 class Project(_File):
     slug: str
     created_at: str
@@ -155,6 +178,7 @@ class Project(_File):
     seconds: int | float = 0  # target length; JSON numbers keep their int or float form
     footage_volume: int | float = 0  # footage's own sound under the voice, 0..1
     story_format: str = ""  # story-format id, e.g. a game format's beats
+    models: list[Model3D] = []  # 3D models object-3d scenes may show
 
 
 class ProjectState(StrEnum):
@@ -173,6 +197,7 @@ M = TypeVar("M", bound=_File)
 SCHEMAS: dict[str, type[_File]] = {
     "project": Project,
     "storyboard": Storyboard,
+    "sheet": Sheet,
     "approval": Approval,
     "build_run": BuildRun,
 }
@@ -247,6 +272,12 @@ def storyboard_hash(storyboard: Storyboard | dict[str, Any]) -> str:
     """Content fingerprint, equal to storyboardHash() in Node: what approval.json's `hash` refers to."""
     data = to_json(storyboard) if isinstance(storyboard, Storyboard) else storyboard
     return hashlib.sha256(_stable(data).encode("utf8")).hexdigest()[:16]
+
+
+def sheet_hash(sheet: Sheet, image: bytes) -> str:
+    """An image storyboard's approval hash: sheet.json plus the image bytes, so editing either voids it."""
+    image_digest = hashlib.sha256(image).hexdigest()
+    return hashlib.sha256((_stable(to_json(sheet)) + image_digest).encode("utf8")).hexdigest()[:16]
 
 
 def json_schemas() -> dict[str, dict[str, Any]]:

@@ -1,0 +1,31 @@
+{
+  "additionalProperties": false,
+  "description": "sheet.json: an image storyboard (a sheet of rendered frames) instead of storyboard.json (#184).",
+  "properties": {
+    "version": {
+      "const": 1,
+      "default": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "image": {
+      "title": "Image",
+      "type": "string"
+    },
+    "notes": {
+      "default": "",
+      "title": "Notes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "project",
+    "image"
+  ],
+  "title": "Sheet",
+  "type": "object"
+}

@@ -77,6 +77,17 @@ def test_unknown_keys_are_rejected() -> None:
         Storyboard.model_validate(data)
 
 
+def test_object_3d_fields_load_and_round_trip() -> None:
+    sb = raw("storyboard.json")
+    sb["scenes"][0]["model"] = "mascot"
+    assert to_json(Storyboard.model_validate(sb)) == sb
+    project = raw("project.json")
+    project["models"] = [
+        {"id": "mascot", "file": "motion/lumic/mascot.glb", "pivot": [0, 1, 0], "parts": ["head"]}
+    ]
+    assert to_json(Project.model_validate(project)) == project
+
+
 def test_storyboard_without_version_is_v1_and_stays_without_it() -> None:
     data = raw("storyboard.json")
     del data["version"]
@@ -85,7 +96,7 @@ def test_storyboard_without_version_is_v1_and_stays_without_it() -> None:
     assert "version" not in to_json(sb)
 
 
-def test_approval_is_human_only_and_warnings_is_a_count() -> None:
+def test_approval_is_by_a_human_or_a_delegated_agent_and_warnings_is_a_count() -> None:
     ok = {
         "approvedAt": "2026-12-06T08:38:22.723Z",
         "hash": TALLY_HASH,
@@ -94,8 +105,9 @@ def test_approval_is_human_only_and_warnings_is_a_count() -> None:
         "gaps": [],
     }
     assert Approval.model_validate(ok).approved_by == "human"
+    assert Approval.model_validate({**ok, "approvedBy": "agent"}).approved_by == "agent"  # under a delegation
     with pytest.raises(ValidationError):
-        Approval.model_validate({**ok, "approvedBy": "agent"})
+        Approval.model_validate({**ok, "approvedBy": "system"})
     with pytest.raises(ValidationError):
         Approval.model_validate({**ok, "warnings": []})
 

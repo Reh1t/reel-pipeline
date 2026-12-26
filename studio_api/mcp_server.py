@@ -2,9 +2,10 @@
 
     uv run python -m studio_api.mcp_server      # .mcp.json starts it for Claude Code
 
-Every tool acts as actor="agent" on surface "mcp". There is no approve tool, on purpose: the agent asks for
-approval (request_approval) and a person approves on the page it links to, served by `python -m
-studio_api.app`. Errors come back as ToolError "<CODE>: message", with the same codes as the HTTP API.
+Every tool acts as actor="agent" on surface "mcp". The agent asks for approval (request_approval) and a
+person approves on the page it links to, served by `python -m studio_api.app`. approve_under_delegation
+approves only while that person's time-limited delegation is active (ADR-0002, amended).
+Errors come back as ToolError "<CODE>: message", with the same codes as the HTTP API.
 shortcut: a build started here runs in this server's process (studio_api/jobs.py); if the MCP session ends
 mid-build, the project stays "building" until cancel_build. Fine for one person and one agent.
 """
@@ -18,7 +19,7 @@ from fastmcp import FastMCP
 from fastmcp.exceptions import ToolError
 from pydantic import JsonValue
 
-from studio_api.models import BuildRun
+from studio_api.models import Approval, BuildRun
 from studio_api.service import (
     ApprovalRequest,
     AuditLog,
@@ -40,8 +41,9 @@ T = TypeVar("T")
 A = ParamSpec("A")
 INSTRUCTIONS = """NollaFrame studio: launch videos from research, a storyboard and a build.
 Flow: get_storyboard -> edit_scene -> check_renderable -> request_approval -> (a person approves on the
-approve page) -> start_build -> get_build_status -> get_qa_report. You cannot approve: hand the approve_url
-to the person. Spoken numbers must come from the project's research, or edit_scene refuses them."""
+approve page) -> start_build -> get_build_status -> get_qa_report. Hand the approve_url to the person; only
+while they have granted a delegation may you use approve_under_delegation. Spoken numbers must come from
+the project's research, or edit_scene refuses them."""
 
 
 def create_server(service: Service) -> FastMCP:
@@ -56,7 +58,8 @@ def create_server(service: Service) -> FastMCP:
 
     @mcp.tool
     def list_projects() -> list[ProjectSummary]:
-        """Every project with a storyboard, and its state (drafting, in_review, approved, building, ...)."""
+        """Every project, its state (drafting, in_review, approved, building, ...) and its kind. A "sheet" (an
+        image storyboard) only supports request_approval: it has no scenes to get and nothing to build."""
         return call(service.list_projects)
 
     @mcp.tool
@@ -79,6 +82,13 @@ def create_server(service: Service) -> FastMCP:
     def request_approval(slug: str) -> ApprovalRequest:
         """Hand the storyboard to a person for approval. Give them the returned approve_url."""
         return call(service.request_approval, slug, "agent", "mcp")
+
+    @mcp.tool
+    def approve_under_delegation(slug: str, storyboard_hash: str) -> Approval:
+        """Approve the storyboard with this hash, only while a person's delegation is active (granted with
+        `python -m studio_api.delegation grant --hours N`). Refused (FORBIDDEN) without one: then ask the
+        person with request_approval. Logged as approve_delegated by the agent."""
+        return call(service.approve, slug, storyboard_hash, "delegated", "agent", "mcp", "approve_delegated")
 
     @mcp.tool
     def start_build(slug: str, idempotency_key: str) -> BuildRun:

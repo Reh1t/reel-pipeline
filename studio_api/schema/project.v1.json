@@ -1,5 +1,62 @@
 {
   "$defs": {
+    "Model3D": {
+      "additionalProperties": false,
+      "description": "A project's 3D model for object-3d scenes: a .glb under public/.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "pivot": {
+          "anyOf": [
+            {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pivot"
+        },
+        "parts": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parts"
+        }
+      },
+      "required": [
+        "id",
+        "file"
+      ],
+      "title": "Model3D",
+      "type": "object"
+    },
     "Product": {
       "additionalProperties": false,
       "properties": {
@@ -120,6 +177,14 @@
       "default": "",
       "title": "Storyformat",
       "type": "string"
+    },
+    "models": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Model3D"
+      },
+      "title": "Models",
+      "type": "array"
     }
   },
   "required": [
