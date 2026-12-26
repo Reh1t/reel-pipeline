@@ -6,8 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] — One command, setup and delegated approval (2026-12-26)
+
 ### Added
 
+- **Close-ups in full-screen footage**, aimed at the action before a peak, the text it changed or the number a line says (#204).
 - **Delegated approval:** a person runs `python -m studio_api.delegation grant --hours N` (24 at most); until it
   expires an agent may approve (`approve_under_delegation`), logged as `approve_delegated`. Without it, nothing changes.
 - **`npm run setup`:** checks and installs every tool and asks before each model download.
@@ -26,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Sound effects under the voice** are measured frame by frame: a hit just before a line no longer fails `sfx_under_voice` (#173).
 - QA verdicts (pass/warn/fail) are saved in `qa/report.md` and `qa/checks.json`, so `get_qa_report` shows them;
   QA stops when measuring fails instead of judging the last build's numbers.
 - One build at a time on a machine (builds share `public/build/` and the GPU), and QA refuses a project once another
@@ -169,5 +173,6 @@ renderer; this release turns it into a local launch-video studio with an approva
 - `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
 - The studio made only 16:9 videos in this release (9:16 and 1:1 came after it, with `--aspect`).
 
+[0.3.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.1.0

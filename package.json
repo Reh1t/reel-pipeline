@@ -1,6 +1,6 @@
 {
   "name": "reel-pipeline",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local, $0 launch-video studio: product + reference video + idea → researched storyboard you approve → motion-design video with voice, generated 3D objects, SFX, music and a QA report. Ollama, Kokoro, ComfyUI/FLUX and Remotion, all on your own GPU.",
   "homepage": "https://github.com/Reh1t/reel-pipeline#readme",
   "bugs": {
