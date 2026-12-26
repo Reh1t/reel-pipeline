@@ -1056,7 +1056,7 @@ const MATERIAL_WORDS =
 
 /** Words on an object: image models misspell them ("No APPI keys"), and the scene's own text says it anyway. */
 const TEXT_ON_OBJECT =
-  /\b(with|showing|bearing|displaying)\s+(the\s+)?(text|words?|letters|label|caption|sign)\b.*$|\b(labell?ed|reading|saying|that says|which says|inscribed|engraved)\b.*$|(^|\s)["'‘“][^"'’”]*["'’”](?=\s|$)/gi;
+  /\b(with|showing|bearing|displaying)\s+(the\s+)?(text|words?|letters|label|caption|sign)\b.*$|\b(labell?ed|reading|saying|that says|which says|inscribed(\s+with)?|engraved(\s+with)?)\s+(["“'‘]|[A-Z]{2,}\b).*$|["“][^"”]*["”]/g;
 
 /** The object itself: the first clause of the writer's prompt, minus any material or style words and any text on it. */
 export function objectSubject(prompt) {
