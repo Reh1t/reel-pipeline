@@ -136,11 +136,11 @@ between. Edit the storyboard and the approval is void.
 ```bash
 git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
-npm install
-node scripts/studio.mjs doctor          # checks every local tool and tells you how to fix what's missing
+npm run setup        # checks every tool, installs what's missing, asks before each model download, ends with doctor
 ```
 
-Install what `doctor` asks for (see [Prerequisites](#prerequisites)), then make a video with **one command**:
+`npm run setup -- --yes` accepts every download. Rather install by hand? [Prerequisites](#prerequisites) has every
+step and link; `node scripts/studio.mjs doctor` checks the result. Then make a video with **one command**:
 
 ```bash
 node scripts/studio.mjs start \

@@ -38,9 +38,16 @@ export const LTX_FILES = [
   },
 ];
 
-/** The Ollama writer for this much VRAM (GB), from the hardware table in README-DETAILED.md. */
-export function writerFor(vramGB) {
-  if (vramGB >= 7.5) return { model: "qwen3.5:9b", gb: 6.6 };
-  if (vramGB >= 4) return { model: "qwen3.5:4b", gb: 3.3 };
-  return { model: "qwen3.5:2b", gb: 2.7 };
+const W9 = { model: "qwen3.5:9b", gb: 6.6 };
+const W4 = { model: "qwen3.5:4b", gb: 3.3 };
+const W2 = { model: "qwen3.5:2b", gb: 2.7 };
+
+/**
+ * The Ollama writer for this computer, from the hardware table in README.md: by VRAM when an NVIDIA card answers,
+ * else by memory (an M-chip Mac shares it with the GPU; 16 GB on a PC without one suits the 4b on the processor).
+ */
+export function writerFor({ vramGB = 0, ramGB = 0, mac = false } = {}) {
+  if (vramGB) return vramGB >= 7.5 ? W9 : vramGB >= 4 ? W4 : W2;
+  if (mac) return ramGB >= 15 ? W9 : ramGB >= 8 ? W4 : W2;
+  return ramGB >= 15 ? W4 : W2;
 }
