@@ -184,18 +184,24 @@ async function build(slug) {
       auditLog(["end", slug, runId, String(code)], { bestEffort: true });
     process.exit(code);
   };
-  const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], {
-    cwd: ROOT,
-    stdio: "inherit",
-  });
-  if (r.status !== 0) finish(r.status ?? 1);
-  fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
-  fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
-  finish(args["no-qa"] ? 0 : qa(slug));
+  // Ctrl-C or a kill still logs the end, or the project would stay BUILDING and refuse every later build.
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => finish(130));
+  try {
+    const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+    if (r.status !== 0) finish(r.status ?? 1);
+    fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
+    fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
+    finish(args["no-qa"] ? 0 : qa(slug));
+  } catch (err) {
+    console.error(`build: ${err.message}`);
+    finish(1);
+  }
 }
 
-/** studio_api.cli_build: the same approval check and build events as an API build (one set of rules, in Python). */
-/** Run studio_api.cli_build. `bestEffort` (the end event): warn on refusal and keep the build's own exit code. */
+/** Run studio_api.cli_build (the same approval check and build events as an API build). `bestEffort` (the end event): warn on refusal and keep the build's own exit code. */
 function auditLog(argv, { bestEffort = false } = {}) {
   const r = spawnSync(
     "uv",
