@@ -43,6 +43,12 @@ jobs:
       - name: Verify Remotion bundle
         run: npm run build
 
+      - name: Render smoke test (2 s at 270p, no GPU)
+        if: matrix.node == '24'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          node scripts/ci/render-smoke.mjs
+
   python-syntax:
     name: Python Syntax Check
     runs-on: ubuntu-latest
