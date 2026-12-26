@@ -9,7 +9,7 @@ person is saying "yes, render this". A rule in a prompt ("don't approve") is a r
 
 ## Decision
 
-- **No approve tool** (amended below: one delegated tool). The MCP server exposes 12 tools and none of them approves. `request_approval` returns the
+- **No approve tool** (amended below: a 13th, delegated tool). The MCP server exposed 12 tools, none approving. `request_approval` returns the
   approve page's URL for a person. A test fails if the tool list changes or a tool name contains "approve" (other
   than `request_approval`).
 - **Approval needs a person's page.** `POST /api/projects/<slug>/approve` needs a token made fresh each time the API

@@ -21,7 +21,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Written only when a person presses Approve. No agent-facing code path may create one.",
+  "description": "Written when a person presses Approve, or for an agent under their delegation (approve_delegated).",
   "properties": {
     "approvedAt": {
       "title": "Approvedat",

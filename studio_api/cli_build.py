@@ -4,10 +4,11 @@
     python -m studio_api.cli_build begin <slug>                 # prints the run id, or refuses (exit 3)
     python -m studio_api.cli_build end <slug> <run_id> <exit_code>
 
-A CLI build passes the same checks as an API build (Service.check_buildable: the person's approval in the log
-names this storyboard) and leaves the same start_build / finish_build or fail_build events, so the project's
-state follows it. Builds started by the API set STUDIO_BUILD_RUN and are logged by studio_api.jobs instead.
-The actor is self-declared: STUDIO_ACTOR=agent (AGENTS.md) logs an agent, otherwise a person.
+A CLI build passes the same checks as an API build (Service.check_buildable: the approval in the log, a
+person's or a delegated agent's, names this storyboard) and leaves the same start_build / finish_build or
+fail_build events, so the project's state follows it. Builds started by the API set STUDIO_BUILD_RUN and are
+logged by studio_api.jobs instead. The actor is self-declared: STUDIO_ACTOR=agent (AGENTS.md) logs an agent,
+otherwise a person.
 """
 
 from __future__ import annotations

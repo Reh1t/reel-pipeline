@@ -8,6 +8,7 @@
 Human first: without a grant the agent's approve is refused, exactly as before. Under a grant the approval
 runs every check a person's does (current storyboard, no failing checks) and is logged as `approve_delegated`
 by the agent, with the grant in the event, so the log always shows who approved. A grant expires on its own.
+`revoke` stops new approvals; one already given stays (as a person's would), until the storyboard changes.
 Threat model (as in app.py): a process with shell access can also write this file; the grant makes delegation
 explicit, time-limited and audited, it is not a sandbox.
 """
@@ -79,11 +80,17 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     root = projects_dir()
     if args.cmd == "grant":
-        try:
-            print(f"Agents may approve until {grant(root, args.hours, args.note)['expires_at']}.")
-        except ValueError as exc:
-            print(exc, file=sys.stderr)
+        if not 0 < args.hours <= MAX_HOURS:
+            print(f"--hours must be more than 0 and at most {MAX_HOURS}", file=sys.stderr)
             return 2
+        # A person grants it, typing in their own terminal: an agent's shell has no terminal to type in.
+        if (
+            not sys.stdin.isatty()
+            or input(f"Let agents approve for {args.hours} h? Type yes: ").strip() != "yes"
+        ):
+            print("Not granted: a person runs this in their own terminal and types yes.", file=sys.stderr)
+            return 3
+        print(f"Agents may approve until {grant(root, args.hours, args.note)['expires_at']}.")
     elif args.cmd == "revoke":
         revoke(root)
         print("Delegation revoked: only a person approves.")

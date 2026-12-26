@@ -6,8 +6,9 @@ Each event carries the hash of the one before it, so editing, deleting or reorde
 keeps two processes (the HTTP API, an MCP agent, a CLI) from interleaving writes.
 
 Limits, stated plainly: the chain detects an edited, removed or reordered event, but not a cut-off tail,
-and not someone with write access who rewrites every hash. `replay` re-runs the rules, so even a rehashed
-log cannot show an agent approving. It is an audit trail for a local tool, not a ledger.
+and not someone with write access who rewrites every hash. `replay` re-runs the
+rules, so even a rehashed log cannot show an agent approving except through approve_delegated. It is an
+audit trail for a local tool, not a ledger.
 """
 
 from __future__ import annotations
