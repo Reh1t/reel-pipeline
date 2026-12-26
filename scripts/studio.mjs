@@ -54,7 +54,9 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs doctor                         is this machine ready?
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
                                 [--reference <video file | url>] [--name slug] [--look metaphor] [--story-format launch|moment|tutorial|…] (formats/README.md) [--voice kokoro|chatterbox]
-                                                         research + storyboard + stills + review page
+                                                         research + storyboard + stills + review page; opens it,
+                                                         waits for your Approve, then builds  [--no-build] stop at review
+                                [--quick]   build a fast 270p check render (<slug>-270p.mp4); add --seconds 8 for a short one
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
                                 [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and length (narration within 60-115 % of N)
                                 [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
@@ -71,7 +73,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
-  node scripts/studio.mjs build    <slug> [--no-qa]      voice, images, music, render, QA
+  node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
   node scripts/studio.mjs qa       <slug>                re-run the QA report
 
 Projects live in out/projects/<slug>/. Details: README.md.`;
@@ -164,7 +166,7 @@ async function build(slug) {
     );
     process.exit(4);
   }
-  const out = path.join(dir, `${slug}.mp4`);
+  const out = videoPath(dir, slug, Boolean(args.quick));
   const script = path.relative(ROOT, path.join(dir, "video.json"));
   lockOrExit(); // held through make and QA: both read public/build/, which the next build overwrites
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
@@ -173,14 +175,33 @@ async function build(slug) {
       auditLog(["end", slug, runId, String(code)]);
     process.exit(code);
   };
-  const r = spawnSync(process.execPath, ["scripts/make.mjs", script, out], {
+  const make = [
+    "scripts/make.mjs",
+    script,
+    out,
+    ...(args.quick ? ["--quick"] : []),
+  ];
+  const r = spawnSync(process.execPath, make, {
     cwd: ROOT,
     stdio: "inherit",
   });
   if (r.status !== 0) finish(r.status ?? 1);
   fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
   fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
-  finish(args["no-qa"] ? 0 : qa(slug));
+  finish(args["no-qa"] ? 0 : qa(slug, out));
+}
+
+/** <slug>.mp4, or <slug>-270p.mp4 for a --quick check, so a quick render never replaces a full one. */
+const videoPath = (dir, slug, quick) =>
+  path.join(dir, `${slug}${quick ? "-270p" : ""}.mp4`);
+
+/** The video QA measures when none is named: the newest of the full and quick renders. */
+function latestVideo(dir, slug) {
+  const found = [false, true]
+    .map((q) => videoPath(dir, slug, q))
+    .filter((f) => fs.existsSync(f));
+  found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  return found[0] || videoPath(dir, slug, false);
 }
 
 /** studio_api.cli_build: the same approval check and build events as an API build (one set of rules, in Python). */
@@ -210,7 +231,7 @@ function lockOrExit() {
 }
 
 /** Full QA of the built video: voice/SFX/music stems, then measure + the pass/warn/fail checks (qa/targets.json). */
-function qa(slug) {
+function qa(slug, video = latestVideo(projectDir(slug), slug)) {
   const dir = projectDir(slug);
   const py =
     process.platform === "win32"
@@ -241,7 +262,7 @@ function qa(slug) {
     console.warn("QA: stems failed; SFX checks will be skipped");
   const measured = run([
     path.join("scripts", "qa", "measure.py"),
-    path.join(dir, `${slug}.mp4`),
+    video,
     qaDir,
     "--script",
     path.join(dir, "video.json"),
@@ -382,7 +403,10 @@ async function main() {
         );
       }
       printStatus(p.slug);
-      await openReview(p.slug);
+      if (args["no-build"]) return await openReview(p.slug);
+      // One command: the review page opens, and the build starts as soon as you press Approve there.
+      await openReview(p.slug, { untilApproved: true });
+      await build(p.slug);
       return;
     }
     case "footage": {
