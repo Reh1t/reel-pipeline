@@ -87,6 +87,7 @@ def test_grant_from_a_shell_without_a_terminal_is_refused(
     from studio_api import delegation
 
     monkeypatch.setattr("studio_api.service.projects_dir", lambda: tmp_path)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)  # an agent's shell, even under pytest -s
     assert (
         delegation.main(["grant", "--hours", "2"]) == 3
     )  # pytest's stdin is not a terminal, as an agent's isn't
