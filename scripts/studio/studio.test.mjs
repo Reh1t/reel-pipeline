@@ -2944,6 +2944,8 @@ test("an object prompt never asks the image model for words on the object", asyn
   );
   assert.equal(objectSubject("a box labeled FAST, glossy"), "a box");
   assert.equal(objectSubject('a sign saying "hello"'), "a sign");
+  assert.equal(objectSubject("a jar labeled Jam"), "a jar");
+  assert.equal(objectSubject("a padlock with a label"), "a padlock");
   assert.equal(
     objectSubject("a kid's laptop"),
     "a kid's laptop",
@@ -2954,6 +2956,7 @@ test("an object prompt never asks the image model for words on the object", asyn
     "an engraved key",
     "a labeled jar",
     "a rock 'n' roll guitar",
+    "a box with sign-up form",
   ])
     assert.equal(
       objectSubject(plain),
@@ -2964,7 +2967,18 @@ test("an object prompt never asks the image model for words on the object", asyn
 
 test("setup picks the writer from VRAM, else from memory", async () => {
   const { writerFor } = await import("./models.mjs");
-  assert.equal(writerFor({ vramGB: 8 }).model, "qwen3.5:9b");
+  assert.equal(writerFor({ vramGB: 8, ramGB: 16 }).model, "qwen3.5:9b");
+  assert.equal(
+    writerFor({ vramGB: 8, ramGB: 8 }).model,
+    "qwen3.5:2b",
+    "8 GB of memory caps it",
+  );
+  assert.equal(
+    writerFor({ vramGB: 3, ramGB: 16 }).model,
+    "qwen3.5:4b",
+    "a small card counts as none",
+  );
+  assert.equal(writerFor({ ramGB: 8, mac: true }).model, "qwen3.5:2b");
   assert.equal(writerFor({ vramGB: 6, ramGB: 32 }).model, "qwen3.5:4b");
   assert.equal(writerFor({ ramGB: 16, mac: true }).model, "qwen3.5:9b");
   assert.equal(
