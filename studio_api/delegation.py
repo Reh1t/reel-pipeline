@@ -52,13 +52,13 @@ def active_grant(root: Path) -> dict[str, JsonValue] | None:
     try:
         data = json.loads((root / GRANT).read_text("utf8"))
         expires = datetime.fromisoformat(str(data["expires_at"]))
-    except (OSError, ValueError, KeyError, TypeError):
+        return data if isinstance(data, dict) and expires > _now() else None
+    except (OSError, ValueError, KeyError, TypeError):  # TypeError: a time without a zone (hand-written)
         return None
-    return data if isinstance(data, dict) and expires > _now() else None
 
 
 def main(argv: list[str]) -> int:
-    from studio_api.models import Storyboard, load, storyboard_hash
+    from studio_api.models import ProjectState, Storyboard, load, storyboard_hash
     from studio_api.service import Service, StudioError, projects_dir
     from studio_api.store import IllegalTransition
 
@@ -74,7 +74,11 @@ def main(argv: list[str]) -> int:
     args = ap.parse_args(argv)
     root = projects_dir()
     if args.cmd == "grant":
-        print(f"Agents may approve until {grant(root, args.hours, args.note)['expires_at']}.")
+        try:
+            print(f"Agents may approve until {grant(root, args.hours, args.note)['expires_at']}.")
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
     elif args.cmd == "revoke":
         revoke(root)
         print("Delegation revoked: only a person approves.")
@@ -82,10 +86,16 @@ def main(argv: list[str]) -> int:
         g_ = active_grant(root)
         print(f"Delegated until {g_['expires_at']}." if g_ else "No delegation: only a person approves.")
     else:
+        if active_grant(root) is None:  # checked before any state change
+            print(
+                "Not approved: no active delegation; a person approves on the approve page.", file=sys.stderr
+            )
+            return 3
         service = Service(root)
-        sb = load(Storyboard, service._storyboard_path(args.slug))
         try:
-            service.request_approval(args.slug, "agent", "cli")
+            if service.store.state(args.slug) == ProjectState.DRAFTING:
+                service.request_approval(args.slug, "agent", "cli")
+            sb = load(Storyboard, service._storyboard_path(args.slug))
             service.approve(args.slug, storyboard_hash(sb), "delegated", "agent", "cli", "approve_delegated")
         except (StudioError, IllegalTransition) as exc:
             print(f"Not approved: {exc}", file=sys.stderr)

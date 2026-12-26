@@ -56,3 +56,18 @@ def test_a_grant_expires_and_can_be_revoked(tmp_path: Path) -> None:
     assert active_grant(tmp_path) is None
     with pytest.raises(ValueError):
         grant(tmp_path, 48)
+
+
+def test_the_cli_approves_a_project_already_in_review_and_refuses_without_a_grant(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from studio_api import delegation
+
+    s, _ = in_review(tmp_path)
+    monkeypatch.setattr("studio_api.service.projects_dir", lambda: tmp_path)
+    assert delegation.main(["approve", P]) == 3  # no grant: refused, still in review
+    assert s.store.state(P) == ProjectState.IN_REVIEW
+    grant(tmp_path, 1)
+    assert delegation.main(["approve", P]) == 0
+    assert Service(tmp_path).store.state(P) == ProjectState.APPROVED
+    assert delegation.main(["grant", "--hours", "48"]) == 2

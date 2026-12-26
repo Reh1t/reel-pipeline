@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Delegated approval:** a person runs `python -m studio_api.delegation grant --hours N` (24 at most); until it
+  expires an agent may approve (`approve_under_delegation`), logged as `approve_delegated`. Without it, nothing changes.
+- **`npm run setup`:** checks and installs every tool and asks before each model download.
 - **One command:** `start` opens the review page, waits for your Approve, then builds. `--no-build` stops at review.
 - **`--quick`:** a fast 270p check render (`<slug>-270p.mp4`) with the full voice, mix and QA; pair it with `--seconds 8`.
 - **Any shape:** `--aspect 16:9|9:16|1:1`, `--seconds N`, `--drafts 1-5` and a `game` look (#78).

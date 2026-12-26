@@ -2,9 +2,10 @@
 
     uv run python -m studio_api.mcp_server      # .mcp.json starts it for Claude Code
 
-Every tool acts as actor="agent" on surface "mcp". There is no approve tool, on purpose: the agent asks for
-approval (request_approval) and a person approves on the page it links to, served by `python -m
-studio_api.app`. Errors come back as ToolError "<CODE>: message", with the same codes as the HTTP API.
+Every tool acts as actor="agent" on surface "mcp". The agent asks for approval (request_approval) and a
+person approves on the page it links to, served by `python -m studio_api.app`. approve_under_delegation
+approves only while that person's time-limited delegation is active (ADR-0002, amended).
+Errors come back as ToolError "<CODE>: message", with the same codes as the HTTP API.
 shortcut: a build started here runs in this server's process (studio_api/jobs.py); if the MCP session ends
 mid-build, the project stays "building" until cancel_build. Fine for one person and one agent.
 """
@@ -40,8 +41,9 @@ T = TypeVar("T")
 A = ParamSpec("A")
 INSTRUCTIONS = """NollaFrame studio: launch videos from research, a storyboard and a build.
 Flow: get_storyboard -> edit_scene -> check_renderable -> request_approval -> (a person approves on the
-approve page) -> start_build -> get_build_status -> get_qa_report. You cannot approve: hand the approve_url
-to the person. Spoken numbers must come from the project's research, or edit_scene refuses them."""
+approve page) -> start_build -> get_build_status -> get_qa_report. Hand the approve_url to the person; only
+while they have granted a delegation may you use approve_under_delegation. Spoken numbers must come from
+the project's research, or edit_scene refuses them."""
 
 
 def create_server(service: Service) -> FastMCP:

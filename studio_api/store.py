@@ -55,7 +55,7 @@ COMMANDS: dict[str, Rule] = {
     # starts the next version.
     "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED, S.BUILT, S.FAILED}, S.IN_REVIEW, ANYONE),
     "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
-    # Only a person approves. There is no agent or system path to APPROVED.
+    # A person approves; an agent only through approve_delegated below, allowed by the service under a grant.
     "approve": _rule({S.IN_REVIEW}, S.APPROVED, {"human"}),
     # An agent approves only under a person's time-limited delegation; the service checks the grant, and the
     # log names it as delegated, never as a person's approve.

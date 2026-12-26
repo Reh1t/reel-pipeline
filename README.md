@@ -57,7 +57,7 @@ is measured before anyone calls it good.
 
 | Principle | What it means in the code |
 | --- | --- |
-| Only a person approves | No code path, tool or agent may write `approval.json`; the MCP server has no approve tool. |
+| A person approves first | Only the approve page approves, unless the person grants a time-limited delegation; then an agent's approval runs the same checks and is logged as the agent's (`approve_delegated`). |
 | Facts come from the research | A spoken or on-screen number that isn't in the project's research blocks the edit. |
 | Every scene proves its line | The writer picks scenes from a catalog that says what each one can show and prove. |
 | Quality is measured, not claimed | Every build ends with QA: voice/SFX/music stems and 24 measured checks, pass/warn/fail, saved in `qa/report.md`. |
@@ -318,11 +318,15 @@ uv run python -m studio_api.tui          # approvals inbox in the terminal
   refused, is an event in `out/projects/<slug>/events.jsonl`. Events are hash-chained, so an edited
   history is detected (`get_audit_log` reports `chain_ok`).
 - **MCP tools:** `list_projects`, `get_storyboard`, `edit_scene`, `check_renderable`, `request_approval`,
-  `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`, `explain_policy`,
-  `get_audit_log`. There is **no approve tool**: `request_approval` returns the approve page's URL for a person.
+  `approve_under_delegation`, `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`,
+  `explain_policy`, `get_audit_log`. `request_approval` returns the approve page's URL for a person.
+- **Delegation (away from the desk):** `uv run python -m studio_api.delegation grant --hours 8` lets agents approve
+  for up to 24 hours (`approve_under_delegation`, or `python -m studio_api.delegation approve <slug>`). Every check
+  still runs, the log names the approval `approve_delegated` with the grant, and `revoke` ends it early.
 - **Inbox:** the terminal lists every project (waiting for approval first), its policy verdicts and recent
   events. `a` opens the approve page; the inbox itself cannot approve.
-- **Approval:** only on the approve page, which carries a per-run token and must post from its own origin.
+- **Approval:** on the approve page, which carries a per-run token and must post from its own origin (or under a
+  delegation, above).
   An approval is tied to the storyboard's hash, so any later edit voids it.
 - **Builds:** idempotent (the same key returns the same run), cancellable (the whole process tree) and
   stopped after a timeout. Each run is `runs/<run_id>.json`.

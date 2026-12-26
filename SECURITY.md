@@ -17,7 +17,9 @@ volunteer-run project, so there's no fixed response time, but reports are taken 
 - **Reference videos and links** downloaded with yt-dlp and processed with ffmpeg.
 - **LLM output** (storyboards, on-screen text) that becomes `video.json` and file names.
 - **The studio API** (`studio_api/`), an HTTP server bound to `127.0.0.1:4318` whose review and approve
-  pages edit and approve a storyboard, and an MCP server for agents.
+  pages edit and approve a storyboard, and an MCP server for agents. `out/projects/delegation.json` (written
+  by `python -m studio_api.delegation grant`) lets agents approve until it expires; report any way to approve
+  without a person's click or a live grant.
 - **Build scripts** (`scripts/make.mjs`, Python helpers) that spawn ffmpeg, ComfyUI and Remotion.
 
 Examples of what to report: command or path injection through any of the above, the studio API

@@ -525,9 +525,12 @@ class Service:
     ) -> Approval:
         """Approve the storyboard the person saw (`seen_hash`); refused if it changed since.
 
-        The store refuses anyone but a human before this runs; then approval.json is written.
+        The store refuses anyone but a human (for approve_delegated, an agent) before this runs; a delegated
+        approve also needs an active grant. Then approval.json is written.
         """
         if self.is_sheet(slug):
+            if command == "approve_delegated":
+                raise StudioError("FORBIDDEN", 403, "an image sheet is approved by a person only")
             return self._approve_sheet(slug, seen_hash, notes, actor, surface)
         path = self._storyboard_path(slug)
         self._sync(slug)
@@ -596,8 +599,8 @@ class Service:
     def check_buildable(self, slug: str, payload: dict[str, JsonValue]) -> None:
         """Refuse a build of anything but the storyboard a person approved. Runs under the project lock
         (as start_build's effect), so no edit slips in. approval.json alone is not proof: any process can
-        write it, so the hash must also be the one in the log's last accepted approve, which only a human
-        makes."""
+        write it, so the hash must also be the one in the log's last accepted approve: a person's, or an
+        agent's under a delegation (approve_delegated)."""
         path = self._storyboard_path(slug)
         approval = path.parent / "approval.json"
         sb = load(Storyboard, path)

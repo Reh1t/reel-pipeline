@@ -22,6 +22,14 @@ person is saying "yes, render this". A rule in a prompt ("don't approve") is a r
   made outside the API sends the project back to review first, so the build is an illegal transition
   (`ILLEGAL_TRANSITION`); otherwise the approval's hash must match the current storyboard (`NOT_APPROVED`).
 
+## Amendment (2026-12-26): delegation, a person first
+
+The owner asked to let an agent approve while they are away. A person runs `python -m studio_api.delegation grant
+--hours N` (24 at most). While that grant lasts, `approve_delegated` (CLI, or the MCP tool `approve_under_delegation`,
+the one tool besides `request_approval` with "approv" in its name) approves after every check above. The event
+is the agent's and carries the grant; `approved_by` is `agent`. Without a live grant the call is refused (`FORBIDDEN`)
+before any state change. Image sheets stay person-only. The limit below applies to the grant file too.
+
 ## Consequences
 
 - An agent can do everything up to the approval, and nothing past it without a person's click.
