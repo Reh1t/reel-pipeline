@@ -1,0 +1,274 @@
+#!/usr/bin/env node
+/**
+ * setup: get this computer ready in one command. Checks every tool, installs what's missing, and asks
+ * before each big download (Ollama writer, ComfyUI + FLUX.2 image models, LTX-Video).
+ *
+ *   npm run setup                # asks before installing or downloading anything big
+ *   npm run setup -- --yes       # yes to everything (LTX-Video too)
+ *
+ * Installs with the system's own package manager (winget, Homebrew, apt) and uv for Python, so nothing is
+ * installed system-wide by hand. Say no to any download and do it yourself later: README-DETAILED.md,
+ * Prerequisites, has every link. Ends with `doctor`.
+ */
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline/promises";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { doctor, findComfy, nodeSupported } from "./studio/doctor.mjs";
+import { FLUX_FILES, LTX_FILES, writerFor } from "./studio/models.mjs";
+import { EMBED_MODEL } from "./studio/config.mjs";
+import { ROOT } from "./studio/project.mjs";
+
+const WIN = process.platform === "win32";
+const MAC = process.platform === "darwin";
+const YES = process.argv.includes("--yes");
+const venvPy = (dir) =>
+  path.join(dir, WIN ? "Scripts" : "bin", WIN ? "python.exe" : "python");
+const PY = venvPy(path.join(ROOT, ".venv"));
+
+const has = (cmd, args = ["--version"]) =>
+  spawnSync(cmd, args, { stdio: "ignore", shell: false }).status === 0;
+const run = (cmd, args, opts = {}) =>
+  spawnSync(cmd, args, { stdio: "inherit", cwd: ROOT, ...opts }).status === 0;
+
+async function ask(question, def = false) {
+  if (YES) return true;
+  if (!process.stdin.isTTY) {
+    // nobody to ask: download nothing (use --yes to accept everything)
+    console.log(
+      `· skipped (no terminal to ask; run npm run setup -- --yes to accept): ${question}`,
+    );
+    return false;
+  }
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  const a = (await rl.question(`${question} ${def ? "[Y/n]" : "[y/N]"} `))
+    .trim()
+    .toLowerCase();
+  rl.close();
+  return a ? a.startsWith("y") : def;
+}
+
+/** Install `name` with the platform's package manager; true when it's on PATH afterwards. */
+async function install(name, { winget, brew, apt, script }) {
+  const how = WIN
+    ? ["winget", ["install", "-e", "--id", winget]]
+    : MAC
+      ? ["brew", ["install", brew]]
+      : apt
+        ? ["sudo", ["apt-get", "install", "-y", apt]]
+        : ["sh", ["-c", script]];
+  if (
+    !(await ask(
+      `${name} is missing. Install it with: ${how[0]} ${how[1].join(" ")}?`,
+      true,
+    ))
+  )
+    return false;
+  run(...how);
+  return true;
+}
+
+let restart = false; // a tool installed now is on PATH only in a new terminal
+async function need(name, cmd, pkgs, args = ["--version"]) {
+  if (has(cmd, args)) return console.log(`✓ ${name}`);
+  if ((await install(name, pkgs)) && !has(cmd, args)) restart = true;
+}
+
+async function download(url, dest, gb) {
+  if (fs.existsSync(dest)) return console.log(`✓ ${path.basename(dest)}`);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  console.log(`↓ ${path.basename(dest)} (${gb} GB)`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`download failed (${res.status}): ${url}`);
+  await pipeline(
+    Readable.fromWeb(res.body),
+    fs.createWriteStream(`${dest}.part`),
+  );
+  fs.renameSync(`${dest}.part`, dest); // a cut-off download stays .part and is fetched again next time
+}
+
+function torchArgs(py) {
+  const base = ["pip", "install", "--python", py];
+  if (has("nvidia-smi", ["-L"]))
+    return [
+      ...base,
+      "torch==2.6.0+cu124",
+      "torchaudio==2.6.0+cu124",
+      "--index-url",
+      "https://download.pytorch.org/whl/cu124",
+    ];
+  return [...base, "torch==2.6.0", "torchaudio==2.6.0"];
+}
+
+function vramGB() {
+  const r = spawnSync(
+    "nvidia-smi",
+    ["--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+    { encoding: "utf8" },
+  );
+  return r.status === 0 ? Number(r.stdout.split("\n")[0]) / 1024 : 0;
+}
+
+async function main() {
+  console.log("reel-pipeline setup: checking this computer…\n");
+  if (!nodeSupported(process.versions.node)) {
+    console.error(
+      `Node.js ${process.versions.node} is too old: install Node.js 24 from https://nodejs.org, then run npm run setup again.`,
+    );
+    process.exit(1);
+  }
+  console.log(`✓ Node.js ${process.versions.node}`);
+  if (!fs.existsSync(path.join(ROOT, "node_modules", "@remotion", "renderer")))
+    run(WIN ? "npm.cmd" : "npm", ["ci"], { shell: WIN });
+  await need(
+    "ffmpeg",
+    "ffmpeg",
+    {
+      winget: "Gyan.FFmpeg",
+      brew: "ffmpeg",
+      apt: "ffmpeg",
+    },
+    ["-version"],
+  );
+  await need("uv (Python manager)", "uv", {
+    winget: "astral-sh.uv",
+    brew: "uv",
+    script: "curl -LsSf https://astral.sh/uv/install.sh | sh",
+  });
+  await need("Ollama (the local writer)", "ollama", {
+    winget: "Ollama.Ollama",
+    brew: "ollama",
+    script: "curl -fsSL https://ollama.com/install.sh | sh",
+  });
+  if (restart) {
+    console.log(
+      "\nSome tools were just installed. Open a new terminal (so it sees them) and run npm run setup again.",
+    );
+    return;
+  }
+
+  // Python 3.11 venv for voice, audio and QA; uv brings its own Python, so none needs to be installed first.
+  if (!fs.existsSync(PY)) run("uv", ["venv", "--python", "3.11", ".venv"]);
+  const voiceOk = has(PY, ["-c", "import kokoro, librosa, torch"]);
+  if (voiceOk) console.log("✓ voice and audio packages");
+  else if (
+    await ask(
+      "Install the voice and audio packages (PyTorch, Kokoro; about 3 GB)?",
+      true,
+    )
+  ) {
+    run("uv", torchArgs(PY));
+    run("uv", ["pip", "install", "--python", PY, "-r", "requirements.txt"]);
+  }
+
+  const writer = writerFor(vramGB());
+  if (
+    await ask(
+      `Download the writer model ${writer.model} (${writer.gb} GB) and ${EMBED_MODEL} (0.3 GB) with Ollama?`,
+      true,
+    )
+  ) {
+    run("ollama", ["pull", writer.model]);
+    run("ollama", ["pull", EMBED_MODEL]);
+    if (writer.model !== "qwen3.5:9b")
+      console.log(
+        `Your GPU suits ${writer.model}: set STUDIO_MODEL=${writer.model} before you run the studio.`,
+      );
+  }
+
+  // Images: ComfyUI with the GGUF node and FLUX.2 klein (the metaphor and cloud-os looks need them).
+  let comfy = findComfy();
+  if (
+    !comfy.found &&
+    (await ask(
+      `Install ComfyUI (the image engine) into ${comfy.dir}? Videos without generated images work without it.`,
+    ))
+  ) {
+    if (!has("git"))
+      console.log(
+        "git is missing: install it (https://git-scm.com), then run setup again.",
+      );
+    else {
+      run("git", [
+        "clone",
+        "https://github.com/comfyanonymous/ComfyUI",
+        comfy.dir,
+      ]);
+      const cpy = venvPy(path.join(comfy.dir, ".venv"));
+      run("uv", ["venv", "--python", "3.11", path.join(comfy.dir, ".venv")]);
+      run("uv", torchArgs(cpy));
+      run("uv", [
+        "pip",
+        "install",
+        "--python",
+        cpy,
+        "-r",
+        path.join(comfy.dir, "requirements.txt"),
+      ]);
+      comfy = findComfy();
+    }
+  }
+  if (comfy.found) {
+    const gguf = path.join(comfy.dir, "custom_nodes", "ComfyUI-GGUF");
+    if (!fs.existsSync(gguf)) {
+      run("git", ["clone", "https://github.com/city96/ComfyUI-GGUF", gguf]);
+      run("uv", [
+        "pip",
+        "install",
+        "--python",
+        venvPy(path.join(comfy.dir, ".venv")),
+        "-r",
+        path.join(gguf, "requirements.txt"),
+      ]);
+    }
+    const sets = [
+      [FLUX_FILES, "FLUX.2 image models", true],
+      [LTX_FILES, "LTX-Video motion-loop models (optional)", false],
+    ];
+    for (const [files, what, def] of sets) {
+      const missing = files.filter(
+        (m) => !fs.existsSync(path.join(comfy.dir, "models", m.dir, m.file)),
+      );
+      if (!missing.length) {
+        console.log(`✓ ${what}`);
+        continue;
+      }
+      const gb = missing.reduce((n, m) => n + m.gb, 0).toFixed(1);
+      if (
+        await ask(
+          `Download the ${what} (${gb} GB) into ${path.join(comfy.dir, "models")}?`,
+          def,
+        )
+      )
+        for (const m of missing)
+          await download(
+            m.url,
+            path.join(comfy.dir, "models", m.dir, m.file),
+            m.gb,
+          );
+    }
+  }
+
+  run(process.execPath, [
+    path.join(ROOT, "node_modules/@remotion/cli/remotion-cli.js"),
+    "browser",
+    "ensure",
+  ]);
+  console.log("\nFinal check:");
+  const { ready } = await doctor();
+  if (ready)
+    console.log(
+      '\nTry it: node scripts/studio.mjs start --product https://your-product.example --idea "A calm 8-second launch video" --seconds 8 --quick',
+    );
+  process.exit(ready ? 0 : 1);
+}
+
+main().catch((err) => {
+  console.error(`setup: ${err.message}`);
+  process.exit(1);
+});
