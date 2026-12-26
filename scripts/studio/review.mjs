@@ -418,30 +418,90 @@ async function apiUp() {
  * The review page lives in the studio API (it checks, saves and logs every edit). Start the API if it isn't
  * running, then say where to open the page.
  */
-export async function openReview(slug, { log = console.log } = {}) {
+/** Open `url` in the person's default browser (best effort: the URL is printed too). */
+export function openBrowser(url) {
+  if (process.env.CI || process.env.STUDIO_NO_BROWSER) return;
+  const [cmd, argv] =
+    process.platform === "win32"
+      ? ["cmd", ["/c", "start", "", url]]
+      : process.platform === "darwin"
+        ? ["open", [url]]
+        : ["xdg-open", [url]];
+  spawn(cmd, argv, { stdio: "ignore", detached: true })
+    .on("error", () => {})
+    .unref();
+}
+
+/** Stop the studio API we started, and its Python child (uv doesn't pass a kill on to it on Windows). */
+function stopApi(api) {
+  if (api.exitCode !== null) return;
+  if (process.platform === "win32")
+    spawn("taskkill", ["/PID", String(api.pid), "/T", "/F"], {
+      stdio: "ignore",
+    });
+  else api.kill("SIGINT");
+}
+
+/** True once a person approved the storyboard as it is now (the build re-checks the audit log). */
+export function approvedNow(dir) {
+  const sb = readJSON(path.join(dir, "storyboard.json"));
+  const approval = readJSON(path.join(dir, "approval.json"));
+  return Boolean(sb && approval && approval.hash === storyboardHash(sb));
+}
+
+/**
+ * Serve the review page and open it. With `untilApproved`, return once the person approves (polling
+ * approval.json, which only the API's approve page writes), stopping the API if we started it.
+ */
+export async function openReview(
+  slug,
+  { log = console.log, untilApproved = false, pollMs = 2000 } = {},
+) {
   loadProject(slug); // a missing project fails here, not in the browser
   const url = reviewUrl(slug);
-  if (await apiUp()) return log(`[review] Open ${url}`);
-  log(
-    `[review] Starting the studio API (uv run python -m studio_api.app). Open ${url}  (Ctrl+C to stop)`,
-  );
-  const api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
-    cwd: ROOT,
-    stdio: "inherit",
-  });
-  await new Promise((resolve, reject) => {
-    api.on("error", () =>
-      reject(
-        new Error(
-          "could not start the studio API: install uv (https://docs.astral.sh/uv/), then run: uv run python -m studio_api.app",
-        ),
-      ),
+  const dir = projectDir(slug);
+  let api = null;
+  if (!(await apiUp())) {
+    log(
+      `[review] Starting the studio API (uv run python -m studio_api.app)  (Ctrl+C to stop)`,
     );
-    // Ctrl+C stops both; any other non-zero exit is a failed start (e.g. port 4318 taken).
-    api.on("exit", (code, signal) =>
-      code && signal !== "SIGINT"
-        ? reject(new Error(`the studio API exited with code ${code}`))
-        : resolve(),
+    api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+  }
+  const exited = api
+    ? new Promise((resolve, reject) => {
+        api.on("error", () =>
+          reject(
+            new Error(
+              "could not start the studio API: install uv (https://docs.astral.sh/uv/), then run: uv run python -m studio_api.app",
+            ),
+          ),
+        );
+        // Ctrl+C stops both; any other non-zero exit is a failed start (e.g. port 4318 taken).
+        api.on("exit", (code, signal) =>
+          code && signal !== "SIGINT"
+            ? reject(new Error(`the studio API exited with code ${code}`))
+            : resolve("exited"),
+        );
+      })
+    : null;
+  for (let i = 0; i < 60 && !(await apiUp()); i++)
+    await new Promise((r) => setTimeout(r, 500));
+  log(`[review] Open ${url}`);
+  openBrowser(url);
+  if (!untilApproved) return exited ?? undefined;
+  log("[review] Waiting for you to press Approve on that page…");
+  const approved = (async () => {
+    while (!approvedNow(dir)) await new Promise((r) => setTimeout(r, pollMs));
+    return "approved";
+  })();
+  const how = await Promise.race(exited ? [approved, exited] : [approved]);
+  if (how !== "approved")
+    throw new Error(
+      "the studio API stopped before the storyboard was approved",
     );
-  });
+  if (api) stopApi(api);
+  log("[review] Approved ✓ Building now.");
 }

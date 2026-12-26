@@ -4,7 +4,7 @@
  *   voice -> AI assets -> arranged music -> preflight -> render -> master.
  *
  *   npm run make -- my.json out/my.mp4
- *   npm run make -- --script my.json --out out/my.mp4 [--scene N] [--force] [--draft] [--no-align] [--no-voice]
+ *   npm run make -- --script my.json --out out/my.mp4 [--scene N] [--force] [--draft] [--quick] [--no-align] [--no-voice]
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -21,6 +21,7 @@ const opts = {
   scene: "",
   force: false,
   draft: false,
+  quick: false,
   noAlign: false,
   noVoice: false,
 };
@@ -32,6 +33,7 @@ for (let i = 0; i < argv.length; i++) {
     opts[a.slice(2)] = argv[++i] ?? "";
   else if (a === "--force") opts.force = true;
   else if (a === "--draft") opts.draft = true;
+  else if (a === "--quick") opts.quick = true;
   else if (a === "--no-align") opts.noAlign = true;
   else if (a === "--no-voice") opts.noVoice = true;
   else if (a.startsWith("-")) fail(`Unknown flag: ${a}`);
@@ -121,7 +123,8 @@ run(
     "render",
     "Reel",
     out,
-    ...(opts.draft ? ["--scale=0.5"] : []),
+    // --quick: a quarter size (270p: 480x270 or 270x480, even sides for H.264) to check a video fast
+    ...(opts.quick ? ["--scale=0.25"] : opts.draft ? ["--scale=0.5"] : []),
     ...(gl ? [`--gl=${gl}`] : []),
   ],
   "remotion render failed",
