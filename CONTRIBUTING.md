@@ -28,7 +28,7 @@ node scripts/studio.mjs doctor
 You can work on scenes, the storyboard logic and the validator with only Node installed:
 `npm run lint`, `npm test`, `npm run validate`, `npm run dev` (Remotion Studio) and `npm run build` need no
 Python, GPU or models. For voice, assets and full builds, follow the
-[Prerequisites](./README.md#prerequisites) in the README.
+[Prerequisites](./README-DETAILED.md#prerequisites) in the detailed README.
 
 ## Checks before a pull request
 
