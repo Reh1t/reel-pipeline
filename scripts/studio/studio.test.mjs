@@ -2933,3 +2933,20 @@ test("only the text a problem is about is marked on the review page", async () =
   assert.ok(problemIsAbout(line, "line", "A long line"));
   assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
 });
+
+test("an object prompt never asks the image model for words on the object", async () => {
+  const { objectSubject } = await import("./compose.mjs");
+  assert.equal(
+    objectSubject(
+      "a floating padlock with the text 'No API keys' appearing on its surface",
+    ),
+    "a floating padlock",
+  );
+  assert.equal(objectSubject("a box labeled FAST, glossy"), "a box");
+  assert.equal(objectSubject('a sign saying "hello"'), "a sign");
+  assert.equal(
+    objectSubject("a kid's laptop"),
+    "a kid's laptop",
+    "an apostrophe is not a quote",
+  );
+});

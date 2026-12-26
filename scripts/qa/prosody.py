@@ -44,13 +44,37 @@ def name_heard(name: str, script_text: str, heard_text: str) -> tuple[int, int]:
     return min(heard, said), said
 
 
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen \
+seventeen eighteen nineteen".split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def _spelled(w: str) -> str:
+    """Whisper writes "twenty four" as "24": compare numbers spelled out (0-999)."""
+    if not w.isdigit() or len(w) > 3:
+        return w
+    n = int(w)
+    out = (_ONES[n // 100] + "hundred") if n >= 100 else ""
+    n %= 100
+    if n or not out:
+        out += _ONES[n] if n < 20 else _TENS[n // 10] + (_ONES[n % 10] if n % 10 else "")
+    return out
+
+
+def _same(ref: list[str], hyp: list[str]) -> bool:
+    """One chunk said as another spelling: split or joined ("nolla frame"), by ear ("NOLA Frame" for "NollaFrame"),
+    digits ("24"), or a plural s ("costs"). A different word ("acne" for "acme") still differs."""
+    a, b = (_sound("".join(_spelled(w) for w in ws)) for ws in (ref, hyp))
+    return a == b or a + "s" == b or a == b + "s"
+
+
 def script_match(script_text: str, heard_text: str) -> tuple[float, list[str]]:
     """Share of script words heard, plus the missing chunks. 'acme cloud' counts for 'acmecloud'."""
     ref, hyp = norm_words(script_text), norm_words(heard_text)
     sm = difflib.SequenceMatcher(a=ref, b=hyp, autojunk=False)
     matched, missing = 0, []
     for op, i1, i2, j1, j2 in sm.get_opcodes():
-        if op == "equal" or (op == "replace" and "".join(ref[i1:i2]) == "".join(hyp[j1:j2])):
+        if op == "equal" or (op == "replace" and _same(ref[i1:i2], hyp[j1:j2])):
             matched += i2 - i1
         elif op in ("delete", "replace"):
             missing.append(" ".join(ref[i1:i2]))
@@ -131,6 +155,10 @@ def _check() -> None:
     assert script_match("Acme Cloud is here.", "acmecloud is here")[0] == 1.0, "joined words still count"
     m, missing = script_match("Acme Cloud is here.", "Acne Cloud is here")
     assert m == 0.75 and missing == ["acme"], (m, missing)
+    heard = "What if making a video costs nothing? NOLA Frame runs on your own GPU. Every video gets 24 checks."
+    said = "What if making a video cost nothing? NollaFrame runs on your own GPU. Every video gets twenty-four checks."
+    assert script_match(said, heard) == (1.0, []), script_match(said, heard)
+    assert _spelled("24") == "twentyfour" and _spelled("100") == "onehundred" and _spelled("7") == "seven"
     takes = [
         {"match": 0.92, "stress": 0.95, "clarity": 0.99},  # wrong word, great stress
         {"match": 1.0, "stress": 0.30, "clarity": 0.80},  # every word right

@@ -1054,10 +1054,15 @@ export const OBJECT_STYLE =
 const MATERIAL_WORDS =
   /\b(made of|metal(lic)?|steel|chrome|silver|gold(en)?|iron|wood(en)?|plastic|rusty|dull|grey|gray|realistic|photo(realistic)?|leather|stone|concrete|icon)\b/gi;
 
-/** The object itself: the first clause of the writer's prompt, minus any material or style words. */
+/** Words on an object: image models misspell them ("No APPI keys"), and the scene's own text says it anyway. */
+const TEXT_ON_OBJECT =
+  /\b(with|showing|bearing|displaying)\s+(the\s+)?(text|words?|letters|label|caption|sign)\b.*$|\b(labell?ed|reading|saying|that says|which says|inscribed|engraved)\b.*$|(^|\s)["'‘“][^"'’”]*["'’”](?=\s|$)/gi;
+
+/** The object itself: the first clause of the writer's prompt, minus any material or style words and any text on it. */
 export function objectSubject(prompt) {
   const first = String(prompt || "").split(",")[0];
   const clean = first
+    .replace(TEXT_ON_OBJECT, " ")
     .replace(MATERIAL_WORDS, " ")
     .replace(/\s+/g, " ")
     .trim()
