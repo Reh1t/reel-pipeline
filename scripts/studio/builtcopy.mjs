@@ -19,7 +19,8 @@ export const builtCopy = (dir) => path.join(dir, "qa", "video.resolved.json");
 /** Why QA can't measure this project now, or "" when it can. */
 export function staleBuild(dir, shared = SHARED_RESOLVED) {
   const own = builtCopy(dir);
-  if (!fs.existsSync(own)) return "this project has no build to measure yet";
+  if (!fs.existsSync(own))
+    return "this project has no build to measure yet (a build made before v0.3 needs one rebuild)";
   if (
     !fs.existsSync(shared) ||
     fs.readFileSync(own, "utf8") !== fs.readFileSync(shared, "utf8")
