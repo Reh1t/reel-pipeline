@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] — One command, setup and delegated approval (2026-12-26)
+
 ### Added
 
 - **Delegated approval:** a person runs `python -m studio_api.delegation grant --hours N` (24 at most); until it
@@ -169,5 +171,6 @@ renderer; this release turns it into a local launch-video studio with an approva
 - `--look metaphor` is the only tuned look for the writer; without `--look` it picks from the whole catalog.
 - The studio made only 16:9 videos in this release (9:16 and 1:1 came after it, with `--aspect`).
 
+[0.3.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Reh1t/reel-pipeline/releases/tag/v0.1.0
