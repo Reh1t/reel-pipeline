@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { acquire } from "./studio/buildlock.mjs";
 import { glFor } from "./studio/gl.mjs";
 import { span, stageSpan } from "./studio/trace.mjs";
 
@@ -50,6 +51,11 @@ const out = resolve(ROOT, opts.out);
 const resolved = join(ROOT, "public/build/video.resolved.json");
 if (!existsSync(py)) fail(`Python virtual environment not found at ${py}`);
 if (!existsSync(script)) fail(`Script file not found at ${script}`);
+try {
+  acquire(); // released on exit; a no-op under `studio build`, which already holds it
+} catch (err) {
+  fail(err.message);
+}
 
 function fail(msg) {
   console.error(`ERROR: ${msg}`);
