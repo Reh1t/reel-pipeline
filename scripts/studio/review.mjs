@@ -441,8 +441,8 @@ function stopApi(api) {
     });
   else api.kill("SIGINT");
 }
+
 /** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
-/** True once the storyboard as it is now is approved (by a person, or an agent under their delegation; (the build re-checks the audit log). */
 export function approvedNow(dir) {
   const sb = readJSON(path.join(dir, "storyboard.json"));
   const approval = readJSON(path.join(dir, "approval.json"));
