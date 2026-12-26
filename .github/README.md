@@ -35,11 +35,11 @@ Other computers: see the [hardware table](../README.md#hardware-and-platforms).
 ```bash
 git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
-npm install
-node scripts/studio.mjs doctor
+npm run setup
 ```
 
-`doctor` checks your computer and says what to install; the [setup steps](../README.md#prerequisites) have every link.
+`setup` checks your computer, installs what's missing and asks before it downloads the AI models. Rather do it by
+hand? The [setup steps](../README.md#prerequisites) have every link.
 
 Then make your first video, a quick 8-second test:
 

@@ -2933,3 +2933,40 @@ test("only the text a problem is about is marked on the review page", async () =
   assert.ok(problemIsAbout(line, "line", "A long line"));
   assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
 });
+
+test("setup picks the writer from VRAM, else from memory", async () => {
+  const { writerFor, FLUX_FILES } = await import("./models.mjs");
+  const vae =
+    "Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors";
+  assert.equal(FLUX_FILES[2].url, `https://huggingface.co/${vae}`);
+  assert.equal(writerFor({ vramGB: 8, ramGB: 16 }).model, "qwen3.5:9b");
+  assert.equal(
+    writerFor({ vramGB: 8, ramGB: 8 }).model,
+    "qwen3.5:2b",
+    "8 GB of memory caps it",
+  );
+  assert.equal(
+    writerFor({ vramGB: 3, ramGB: 16 }).model,
+    "qwen3.5:4b",
+    "a small card counts as none",
+  );
+  assert.equal(writerFor({ ramGB: 8, mac: true }).model, "qwen3.5:2b");
+  assert.equal(writerFor({ vramGB: 6, ramGB: 32 }).model, "qwen3.5:4b");
+  assert.equal(writerFor({ ramGB: 16, mac: true }).model, "qwen3.5:9b");
+  assert.equal(
+    writerFor({ ramGB: 16 }).model,
+    "qwen3.5:4b",
+    "a PC with no NVIDIA card runs it on the processor",
+  );
+  assert.equal(writerFor({ ramGB: 8 }).model, "qwen3.5:2b");
+  assert.equal(
+    writerFor({ ramGB: 14.7 }).model,
+    "qwen3.5:4b",
+    "16 GB as Windows reports it",
+  );
+  assert.equal(
+    writerFor({ vramGB: 8, ramGB: 4 }),
+    null,
+    "4 GB: the mini-studio",
+  );
+});
