@@ -192,14 +192,21 @@ async function build(slug) {
     out,
     ...(args.quick ? ["--quick"] : []),
   ];
-  const r = spawnSync(process.execPath, make, {
-    cwd: ROOT,
-    stdio: "inherit",
-  });
-  if (r.status !== 0) finish(r.status ?? 1);
-  fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
-  fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
-  finish(args["no-qa"] ? 0 : qa(slug, out));
+  // Ctrl-C or a kill still logs the end, or the project would stay BUILDING and refuse every later build.
+  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => finish(130));
+  try {
+    const r = spawnSync(process.execPath, make, {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+    if (r.status !== 0) finish(r.status ?? 1);
+    fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
+    fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
+    finish(args["no-qa"] ? 0 : qa(slug, out));
+  } catch (err) {
+    console.error(`build: ${err.message}`);
+    finish(1);
+  }
 }
 
 /** <slug>.mp4, or <slug>-270p.mp4 for a --quick check, so a quick render never replaces a full one. */
@@ -215,8 +222,7 @@ function latestVideo(dir, slug) {
   return found[0] || videoPath(dir, slug, false);
 }
 
-/** studio_api.cli_build: the same approval check and build events as an API build (one set of rules, in Python). */
-/** Run studio_api.cli_build. `bestEffort` (the end event): warn on refusal and keep the build's own exit code. */
+/** Run studio_api.cli_build (the same approval check and build events as an API build). `bestEffort` (the end event): warn on refusal and keep the build's own exit code. */
 function auditLog(argv, { bestEffort = false } = {}) {
   const r = spawnSync(
     "uv",
