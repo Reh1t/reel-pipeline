@@ -79,3 +79,15 @@ def test_a_hand_edited_grant_past_the_cap_is_not_a_grant(tmp_path: Path) -> None
     data["expires_at"] = "2099-01-01T00:00:00+00:00"
     (tmp_path / GRANT).write_text(json.dumps(data), "utf8")
     assert active_grant(tmp_path) is None
+
+
+def test_grant_from_a_shell_without_a_terminal_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from studio_api import delegation
+
+    monkeypatch.setattr("studio_api.service.projects_dir", lambda: tmp_path)
+    assert (
+        delegation.main(["grant", "--hours", "2"]) == 3
+    )  # pytest's stdin is not a terminal, as an agent's isn't
+    assert active_grant(tmp_path) is None

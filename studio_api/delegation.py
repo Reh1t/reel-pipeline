@@ -84,10 +84,11 @@ def main(argv: list[str]) -> int:
             print(f"--hours must be more than 0 and at most {MAX_HOURS}", file=sys.stderr)
             return 2
         # A person grants it, typing in their own terminal: an agent's shell has no terminal to type in.
-        if (
-            not sys.stdin.isatty()
-            or input(f"Let agents approve for {args.hours} h? Type yes: ").strip() != "yes"
-        ):
+        try:
+            typed = input(f"Let agents approve for {args.hours} h? Type yes: ") if sys.stdin.isatty() else ""
+        except (EOFError, KeyboardInterrupt):
+            typed = ""
+        if typed.strip().lower() not in ("y", "yes"):
             print("Not granted: a person runs this in their own terminal and types yes.", file=sys.stderr)
             return 3
         print(f"Agents may approve until {grant(root, args.hours, args.note)['expires_at']}.")
