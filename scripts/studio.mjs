@@ -133,8 +133,10 @@ async function build(slug) {
     );
     process.exit(3);
   }
-  // The log's check first, so a forged approval.json changes no file (an API build was checked already).
-  if (!process.env.STUDIO_BUILD_RUN) auditLog(["check", slug]);
+  // The log's check first, every time (STUDIO_BUILD_RUN only skips the begin/end events the API logs itself),
+  // so a forged approval.json builds nothing; then the lock, before any file changes.
+  auditLog(["check", slug]);
+  lockOrExit(); // held through make and QA: both read public/build/, which the next build overwrites
   let meta = readJSON(path.join(dir, "video.meta.json"));
   if (
     !readJSON(path.join(dir, "video.json")) ||
@@ -179,7 +181,6 @@ async function build(slug) {
   }
   const out = path.join(dir, `${slug}.mp4`);
   const script = path.relative(ROOT, path.join(dir, "video.json"));
-  lockOrExit(); // held through make and QA: both read public/build/, which the next build overwrites
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
     if (!process.env.STUDIO_BUILD_RUN)
