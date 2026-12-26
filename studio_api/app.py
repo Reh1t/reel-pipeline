@@ -4,7 +4,8 @@
 
 Routes map 1:1 to studio_api.service. A person's writes (approve, and saves from the review page) need the
 per-run token that only these pages carry, from their own origin, as JSON.
-A request without it is treated as an agent, and the store refuses (and logs) an agent's approve.
+A request without it is treated as an agent, and the store refuses (and logs) an agent's approve (an agent
+approves only through approve_delegated, under a person's grant: studio_api.delegation).
 Threat model: this stops approval through the API's tools and from other websites. It does not sandbox a
 process with shell access to this machine, which could read the page like a browser does. Stated, not hidden.
 """
@@ -219,7 +220,8 @@ button{{font:inherit;padding:8px 18px}} code{{background:#eee;padding:1px 4px}} 
 <p><textarea id="notes" rows="3" cols="70" placeholder="Notes (optional)"></textarea></p>
 <button id="ok" onclick="approve()" {"disabled" if blocked else ""}>Approve storyboard</button>
 <span id="msg"></span>
-<p class="muted">Only a person approves. Agents can request approval; they have no way to grant it.</p>
+<p class="muted">A person approves. Agents request approval; one approves only while you have granted a
+time-limited delegation (python -m studio_api.delegation).</p>
 <script>
 const sheet = document.getElementById("sheet");
 if (sheet) addEventListener("load", () => {{  // fires once the picture has loaded or failed

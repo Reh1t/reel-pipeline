@@ -118,14 +118,16 @@ class Gap(_File):
 
 
 class Approval(_File):
-    """Written only when a person presses Approve. No agent-facing code path may create one."""
+    """Written when a person presses Approve, or for an agent under their delegation (approve_delegated)."""
 
     approved_at: str  # ISO 8601 from the browser's clock, kept as written so the file round-trips
     hash: str  # storyboard_hash() of the approved storyboard
     notes: str
     warnings: int
     gaps: list[Gap]
-    approved_by: Literal["human"] = "human"
+    approved_by: Literal["human", "agent"] = (
+        "human"  # agent: under a person's delegation (studio_api.delegation)
+    )
 
 
 class BuildRun(_File):

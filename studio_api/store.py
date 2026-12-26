@@ -6,8 +6,9 @@ Each event carries the hash of the one before it, so editing, deleting or reorde
 keeps two processes (the HTTP API, an MCP agent, a CLI) from interleaving writes.
 
 Limits, stated plainly: the chain detects an edited, removed or reordered event, but not a cut-off tail,
-and not someone with write access who rewrites every hash. `replay` re-runs the rules, so even a rehashed
-log cannot show an agent approving. It is an audit trail for a local tool, not a ledger.
+and not someone with write access who rewrites every hash. `replay` re-runs the
+rules, so even a rehashed log cannot show an agent approving except through approve_delegated. It is an
+audit trail for a local tool, not a ledger.
 """
 
 from __future__ import annotations
@@ -55,8 +56,11 @@ COMMANDS: dict[str, Rule] = {
     # starts the next version.
     "edit_storyboard": _rule({S.IN_REVIEW, S.APPROVED, S.BUILT, S.FAILED}, S.IN_REVIEW, ANYONE),
     "request_changes": _rule({S.IN_REVIEW}, S.DRAFTING, {"human"}),
-    # Only a person approves. There is no agent or system path to APPROVED.
+    # A person approves; an agent only through approve_delegated below, allowed by the service under a grant.
     "approve": _rule({S.IN_REVIEW}, S.APPROVED, {"human"}),
+    # An agent approves only under a person's time-limited delegation; the service checks the grant, and the
+    # log names it as delegated, never as a person's approve.
+    "approve_delegated": _rule({S.IN_REVIEW}, S.APPROVED, {"agent"}),
     "start_build": _rule({S.APPROVED, S.FAILED, S.BUILT}, S.BUILDING, ANYONE),
     "finish_build": _rule({S.BUILDING}, S.BUILT, {"system"}),
     "fail_build": _rule({S.BUILDING}, S.FAILED, {"system"}),

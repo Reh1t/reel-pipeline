@@ -18,6 +18,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from studio_api.delegation import active_grant
 from studio_api.jobs import Command, Jobs
 from studio_api.models import (
     Approval,
@@ -519,12 +520,17 @@ class Service:
         self.store.apply(slug, "submit_for_review", actor, surface, payload, effect=effect)
         return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
 
-    def approve(self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface) -> Approval:
+    def approve(
+        self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface, command: str = "approve"
+    ) -> Approval:
         """Approve the storyboard the person saw (`seen_hash`); refused if it changed since.
 
-        The store refuses anyone but a human before this runs; then approval.json is written.
+        The store refuses anyone but a human (for approve_delegated, an agent) before this runs; a delegated
+        approve also needs an active grant. Then approval.json is written.
         """
         if self.is_sheet(slug):
+            if command == "approve_delegated":
+                raise StudioError("FORBIDDEN", 403, "an image sheet is approved by a person only")
             return self._approve_sheet(slug, seen_hash, notes, actor, surface)
         path = self._storyboard_path(slug)
         self._sync(slug)
@@ -532,6 +538,13 @@ class Service:
         payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
 
         def effect() -> object:
+            if command == "approve_delegated":
+                grant = active_grant(self.root)
+                if grant is None:
+                    raise StudioError(
+                        "FORBIDDEN", 403, "no active delegation: a person approves on the approve page"
+                    )
+                payload["delegation"] = grant
             sb = load(Storyboard, path)
             if storyboard_hash(sb) != seen_hash:
                 raise StudioError("STALE", 409, "the storyboard changed since the page was opened; reload it")
@@ -545,12 +558,12 @@ class Service:
                 notes=notes,
                 warnings=len(c.warnings),
                 gaps=c.gaps,
-                approved_by="human",
+                approved_by="agent" if command == "approve_delegated" else "human",
             )
             written.append(approval)
             return lambda: _write_json(path.parent / "approval.json", to_json(approval))
 
-        self.store.apply(slug, "approve", actor, surface, payload, effect=effect)
+        self.store.apply(slug, command, actor, surface, payload, effect=effect)
         return written[0]
 
     def _approve_sheet(
@@ -586,14 +599,16 @@ class Service:
     def check_buildable(self, slug: str, payload: dict[str, JsonValue]) -> None:
         """Refuse a build of anything but the storyboard a person approved. Runs under the project lock
         (as start_build's effect), so no edit slips in. approval.json alone is not proof: any process can
-        write it, so the hash must also be the one in the log's last accepted approve, which only a human
-        makes."""
+        write it, so the hash must also be the one in the log's last accepted approve: a person's, or an
+        agent's under a delegation (approve_delegated)."""
         path = self._storyboard_path(slug)
         approval = path.parent / "approval.json"
         sb = load(Storyboard, path)
         current = storyboard_hash(sb)
         # _read: this runs under the store lock already (events() would wait on it)
-        approves = [e for e in self.store._read(slug) if e.command == "approve" and e.accepted]
+        approves = [
+            e for e in self.store._read(slug) if e.command in ("approve", "approve_delegated") and e.accepted
+        ]
         logged = approves[-1].payload.get("hash") if approves else None
         if not approval.exists() or load(Approval, approval).hash != current or logged != current:
             raise StudioError("NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug))

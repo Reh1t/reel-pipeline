@@ -3,7 +3,8 @@
     uv run python -m studio_api.tui
 
 A second surface over the same service as the HTTP API and the MCP server. It does not approve: approval is a
-person's click on the API's approve page, so `a` opens that page in the browser (the API must be running).
+person's click on the API's approve page (or an agent's under their delegation), so `a` opens that page in the
+browser (the API must be running).
 """
 
 from __future__ import annotations

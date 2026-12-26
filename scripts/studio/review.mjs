@@ -442,7 +442,7 @@ function stopApi(api) {
   else api.kill("SIGINT");
 }
 
-/** True once a person approved the storyboard as it is now (the build re-checks the audit log). */
+/** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
 export function approvedNow(dir) {
   const sb = readJSON(path.join(dir, "storyboard.json"));
   const approval = readJSON(path.join(dir, "approval.json"));
@@ -451,7 +451,7 @@ export function approvedNow(dir) {
 
 /**
  * Serve the review page and open it. With `untilApproved`, return once the person approves (polling
- * approval.json, which only the API's approve page writes), stopping the API if we started it.
+ * approval.json, which only the studio API writes), stopping the API if we started it.
  */
 export async function openReview(
   slug,
