@@ -1,5 +1,6 @@
 """The audit log for a build started from the terminal (`node scripts/studio.mjs build <slug>`).
 
+    python -m studio_api.cli_build check <slug>                 # refuses (exit 3) what may not be built
     python -m studio_api.cli_build begin <slug>                 # prints the run id, or refuses (exit 3)
     python -m studio_api.cli_build end <slug> <run_id> <exit_code>
 
@@ -16,12 +17,21 @@ import uuid
 
 from pydantic import JsonValue
 
+from studio_api.models import ProjectState
 from studio_api.service import Service, StudioError, projects_dir
 from studio_api.store import Actor, IllegalTransition
 
 
 def begin(service: Service, slug: str) -> str:
     service._sync(slug)
+    if service.store.state(slug) == ProjectState.BUILDING:
+        # The caller holds the build lock (scripts/studio/buildlock.mjs), so that run's process is gone (a
+        # closed terminal, a kill, a reboot): end it, or the project would refuse every later build.
+        # shortcut: an API build between start_build and its worker locking looks the same; fine for one user.
+        stale = _last_run(service, slug)
+        service.store.apply(
+            slug, "fail_build", "system", "worker", {"run_id": stale, "exit_code": -1, "error": "WORKER_EXIT"}
+        )
     run_id = uuid.uuid4().hex[:12]
     payload: dict[str, JsonValue] = {"run_id": run_id, "key": f"cli-{run_id}"}
     # A coding agent sets STUDIO_ACTOR=agent (AGENTS.md), so the log tells a person's build from an agent's.
@@ -30,6 +40,11 @@ def begin(service: Service, slug: str) -> str:
         slug, "start_build", actor, "cli", payload, effect=lambda: service.check_buildable(slug, payload)
     )
     return run_id
+
+
+def _last_run(service: Service, slug: str) -> JsonValue:
+    starts = [e for e in service.store.events(slug) if e.accepted and e.command == "start_build"]
+    return starts[-1].payload.get("run_id") if starts else None
 
 
 def end(service: Service, slug: str, run_id: str, code: int) -> None:
@@ -44,6 +59,9 @@ def end(service: Service, slug: str, run_id: str, code: int) -> None:
 def main(argv: list[str]) -> int:
     service = Service(projects_dir())
     try:
+        if argv[:1] == ["check"] and len(argv) == 2:
+            service.check_buildable(argv[1], {})
+            return 0
         if argv[:1] == ["begin"] and len(argv) == 2:
             print(begin(service, argv[1]))
             return 0

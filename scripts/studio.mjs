@@ -135,6 +135,8 @@ async function build(slug) {
     );
     process.exit(3);
   }
+  // The log's check first, so a forged approval.json changes no file (an API build was checked already).
+  if (!process.env.STUDIO_BUILD_RUN) auditLog(["check", slug]);
   let meta = readJSON(path.join(dir, "video.meta.json"));
   if (
     !readJSON(path.join(dir, "video.json")) ||
@@ -192,8 +194,7 @@ async function build(slug) {
     out,
     ...(args.quick ? ["--quick"] : []),
   ];
-  // Ctrl-C or a kill still logs the end, or the project would stay BUILDING and refuse every later build.
-  for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => finish(130));
+  // A build killed before finish (Ctrl-C, a closed terminal) leaves BUILDING; the next begin ends that run.
   try {
     const r = spawnSync(process.execPath, make, {
       cwd: ROOT,
