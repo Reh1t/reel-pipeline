@@ -75,9 +75,9 @@ are in), then directed films made from data instead of code, then studio-made 9:
 
 | Format | Size | Made by |
 | --- | --- | --- |
-| 16:9 launch video | 1920×1080, 30 fps | the studio: `start` → you approve → `build` |
+| Launch video | 16:9, 9:16 or 1:1 (`--aspect`), 30 fps | the studio: one `start` command, you approve, it builds |
 | Directed film | set per film (16:9 or 9:16) | a coding agent with the motion-director skill |
-| 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` |
+| 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` (the developer-reel scenes) |
 
 Every format renders to an MP4 with mastered audio and gets the same measured QA report.
 
@@ -89,7 +89,9 @@ Three looks ship today:
 | `cloud-os` | desktop-OS product demo: sky, windows, mascot | `sky-opener`, `spatial-desktop`, `finder-info`, `notes-highlight`, `customizer-split`, `sky-rail`, `interactive-grid`, `mascot-orb`, `dot-orbit`, `logo-draw` |
 | reel (9:16) | fast vertical developer reels, 1080x1920 | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` |
 
-The studio makes 16:9 videos. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
+The studio makes 16:9 videos by default and 9:16 or 1:1 with `--aspect`. A story format (`--story-format`, see
+[formats/](./formats/README.md)) fixes the story's shape: `launch` (free-form, the default), `moment` and `trailer`
+are tested; the other formats there are experimental. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
 and follows that look's rules. Without `--look`, it picks from the whole scene catalog, `cloud-os` scenes
 included. Reels are written by hand as a `video.json` (see
 [Lower level](#lower-level-hand-written-videojson)); the studio can only borrow a few reel scenes.
@@ -138,7 +140,7 @@ npm install
 node scripts/studio.mjs doctor          # checks every local tool and tells you how to fix what's missing
 ```
 
-Install what `doctor` asks for (see [Prerequisites](#prerequisites)), then make a video:
+Install what `doctor` asks for (see [Prerequisites](#prerequisites)), then make a video with **one command**:
 
 ```bash
 node scripts/studio.mjs start \
@@ -148,13 +150,16 @@ node scripts/studio.mjs start \
   --look metaphor
 ```
 
-`start` creates the project, researches, drafts the storyboard, renders the stills and starts the studio API,
-which serves the review page at `http://127.0.0.1:4318/review/<slug>/` (open it in your browser). Approve there, press Ctrl+C in the terminal, then:
+`start` researches, drafts the storyboard, renders one still per scene and **opens the review page in your
+browser** (`http://127.0.0.1:4318/review/<slug>/`). Edit or ask for changes there; when you press **Approve**,
+the build starts on its own: voice, images, render, mastering and QA, to `out/projects/<slug>/<slug>.mp4` with
+`qa/report.md` (every check, pass/warn/fail).
 
-```bash
-node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic, no model)
-node scripts/studio.mjs build  <slug>   # voice, images, render, master, QA → out/projects/<slug>/<slug>.mp4
-```
+**Try it fast first.** Add `--seconds 8 --quick`: an 8-second video rendered at 270p (`<slug>-270p.mp4`), with
+the same voice, mix and QA, so you see what it makes in minutes instead of a full-size render. Build the full
+size later with `node scripts/studio.mjs build <slug>`.
+
+`--no-build` stops at the review page; then `node scripts/studio.mjs build <slug>` builds the approved storyboard.
 
 No website? Pass the facts instead: `--info "What it is, what it does, numbers you can prove…"`.
 Projects live in `out/projects/<slug>/` (not in git).
@@ -263,7 +268,13 @@ your card.
 
 ```text
 node scripts/studio.mjs doctor
-node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
+node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug]
+                                 [--look metaphor|game] [--story-format launch|moment|trailer|…] [--aspect 16:9|9:16|1:1]
+                                 [--seconds N] [--drafts 1-5] [--voice kokoro|chatterbox] [--quick] [--no-build]
+                                 [--footage list.json] [--stores google-play,app-store] [--footage-volume 0..1]
+node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   the product's own recordings and screenshots
+node scripts/studio.mjs avoid    <slug> "phrase" …                  phrases the product must never say
+node scripts/studio.mjs pronounce <slug> "Word=how it sounds" …     names the voice gets wrong
 node scripts/studio.mjs new      --product <url> [--info] [--brand] [--idea] [--reference] [--name]     (create only)
 node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
 node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink,#bg"] [--font "Heading,Body"] [--images …]
@@ -273,8 +284,8 @@ node scripts/studio.mjs preview  <slug> [--scene N]
 node scripts/studio.mjs review   <slug>
 node scripts/studio.mjs status   <slug>
 node scripts/studio.mjs script   <slug> [--check]
-node scripts/studio.mjs build    <slug> [--no-qa]
-node scripts/studio.mjs qa       <slug>
+node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   (makes video.json from the approved storyboard if needed)
+node scripts/studio.mjs qa       <slug>                       (re-run QA; one build at a time on a machine)
 ```
 
 `npm run doctor` and `npm run studio -- <command> …` are shortcuts for the same CLI.
@@ -551,7 +562,8 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [ ] Linux and macOS verified end to end (`scripts/make.mjs`, ComfyUI paths)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
 - [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
-- [ ] Studio-made 9:16 videos (restyle the reel scenes to the studio's quality bar)
+- [x] Studio-made 9:16 and 1:1 videos (`--aspect`), story formats (`--story-format`), real app footage
+- [x] One command from brief to video, and fast 270p check renders (`--quick`)
 
 Ideas and votes welcome in [issues](https://github.com/Reh1t/reel-pipeline/issues).
 
