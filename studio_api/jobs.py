@@ -115,6 +115,7 @@ class Jobs:
             **os.environ,
             "STUDIO_PROJECTS_DIR": str(self.store.root),
             "STUDIO_TRACE": str(self.trace_path(slug, run.run_id)),
+            "STUDIO_BUILD_RUN": run.run_id,  # this run is logged here; the CLI build doesn't log it again
         }
         try:
             proc = subprocess.Popen(

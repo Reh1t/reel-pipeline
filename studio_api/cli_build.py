@@ -1,0 +1,58 @@
+"""The audit log for a build started from the terminal (`node scripts/studio.mjs build <slug>`).
+
+    python -m studio_api.cli_build begin <slug>                 # prints the run id, or refuses (exit 3)
+    python -m studio_api.cli_build end <slug> <run_id> <exit_code>
+
+A CLI build passes the same checks as an API build (Service.check_buildable: the person's approval in the log
+names this storyboard) and leaves the same start_build / finish_build or fail_build events, so the project's
+state follows it. Builds started by the API set STUDIO_BUILD_RUN and are logged by studio_api.jobs instead.
+"""
+
+from __future__ import annotations
+
+import sys
+import uuid
+
+from pydantic import JsonValue
+
+from studio_api.service import Service, StudioError, projects_dir
+from studio_api.store import IllegalTransition
+
+
+def begin(service: Service, slug: str) -> str:
+    service._sync(slug)
+    run_id = uuid.uuid4().hex[:12]
+    payload: dict[str, JsonValue] = {"run_id": run_id, "key": f"cli-{run_id}"}
+    service.store.apply(
+        slug, "start_build", "human", "cli", payload, effect=lambda: service.check_buildable(slug, payload)
+    )
+    return run_id
+
+
+def end(service: Service, slug: str, run_id: str, code: int) -> None:
+    payload: dict[str, JsonValue] = {
+        "run_id": run_id,
+        "exit_code": code,
+        "error": None if code == 0 else "WORKER_EXIT",
+    }
+    service.store.apply(slug, "finish_build" if code == 0 else "fail_build", "system", "worker", payload)
+
+
+def main(argv: list[str]) -> int:
+    service = Service(projects_dir())
+    try:
+        if argv[:1] == ["begin"] and len(argv) == 2:
+            print(begin(service, argv[1]))
+            return 0
+        if argv[:1] == ["end"] and len(argv) == 4:
+            end(service, argv[1], argv[2], int(argv[3]))
+            return 0
+    except (StudioError, IllegalTransition) as exc:
+        print(f"Build refused: {exc}", file=sys.stderr)
+        return 3
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

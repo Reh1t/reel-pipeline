@@ -580,21 +580,26 @@ class Service:
         """Build the approved storyboard. The same `key` again returns its run instead of a second build."""
         if self.is_sheet(slug):
             raise StudioError("INVALID", 400, "an image storyboard has nothing to build")
-        path = self._storyboard_path(slug)
         self._sync(slug)
+        return self.jobs.start(slug, key, actor, surface, lambda payload: self.check_buildable(slug, payload))
 
-        def approved(payload: dict[str, JsonValue]) -> None:  # under the project lock: no edit slips in
-            approval = path.parent / "approval.json"
-            sb = load(Storyboard, path)
-            if not approval.exists() or load(Approval, approval).hash != storyboard_hash(sb):
-                raise StudioError(
-                    "NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug)
-                )
-            if _stage_running(path.parent):
-                raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
-            self._enforce(slug, sb, payload)  # the policy may have changed since the approval
-
-        return self.jobs.start(slug, key, actor, surface, approved)
+    def check_buildable(self, slug: str, payload: dict[str, JsonValue]) -> None:
+        """Refuse a build of anything but the storyboard a person approved. Runs under the project lock
+        (as start_build's effect), so no edit slips in. approval.json alone is not proof: any process can
+        write it, so the hash must also be the one in the log's last accepted approve, which only a human
+        makes."""
+        path = self._storyboard_path(slug)
+        approval = path.parent / "approval.json"
+        sb = load(Storyboard, path)
+        current = storyboard_hash(sb)
+        # _read: this runs under the store lock already (events() would wait on it)
+        approves = [e for e in self.store._read(slug) if e.command == "approve" and e.accepted]
+        logged = approves[-1].payload.get("hash") if approves else None
+        if not approval.exists() or load(Approval, approval).hash != current or logged != current:
+            raise StudioError("NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug))
+        if _stage_running(path.parent):
+            raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
+        self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 
     def get_build_status(self, slug: str, run_id: str | None = None) -> BuildStatus:
         """The project's state and one run (the latest if no run_id): stages so far, result, last output."""

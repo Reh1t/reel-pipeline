@@ -71,7 +71,7 @@
     "validate": "node scripts/validate-script.mjs",
     "new": "node scripts/new-video.mjs",
     "make": "node scripts/make.mjs",
-    "test": "node --test scripts/studio/studio.test.mjs scripts/motion/overlay-math.test.mjs scripts/motion/duck.test.mjs scripts/studio/formats.test.mjs scripts/studio/skeleton.test.mjs scripts/brand/contrast.test.mjs scripts/motion/headline-wrap.test.mjs scripts/motion/object3d-presets.test.mjs scripts/motion/blender.test.mjs site/story.test.mjs scripts/ci/claude-review.test.mjs",
+    "test": "node --test scripts/studio/studio.test.mjs scripts/studio/buildlock.test.mjs scripts/motion/overlay-math.test.mjs scripts/motion/duck.test.mjs scripts/studio/formats.test.mjs scripts/studio/skeleton.test.mjs scripts/brand/contrast.test.mjs scripts/motion/headline-wrap.test.mjs scripts/motion/object3d-presets.test.mjs scripts/motion/blender.test.mjs site/story.test.mjs scripts/ci/claude-review.test.mjs",
     "studio": "node scripts/studio.mjs",
     "doctor": "node scripts/studio.mjs doctor",
     "device": "node scripts/device/android.mjs",
