@@ -10,21 +10,24 @@ state follows it. Builds started by the API set STUDIO_BUILD_RUN and are logged 
 
 from __future__ import annotations
 
+import os
 import sys
 import uuid
 
 from pydantic import JsonValue
 
 from studio_api.service import Service, StudioError, projects_dir
-from studio_api.store import IllegalTransition
+from studio_api.store import Actor, IllegalTransition
 
 
 def begin(service: Service, slug: str) -> str:
     service._sync(slug)
     run_id = uuid.uuid4().hex[:12]
     payload: dict[str, JsonValue] = {"run_id": run_id, "key": f"cli-{run_id}"}
+    # A coding agent sets STUDIO_ACTOR=agent (AGENTS.md), so the log tells a person's build from an agent's.
+    actor: Actor = "agent" if os.environ.get("STUDIO_ACTOR") == "agent" else "human"
     service.store.apply(
-        slug, "start_build", "human", "cli", payload, effect=lambda: service.check_buildable(slug, payload)
+        slug, "start_build", actor, "cli", payload, effect=lambda: service.check_buildable(slug, payload)
     )
     return run_id
 
