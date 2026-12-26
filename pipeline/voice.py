@@ -46,7 +46,7 @@ PREPARED_VOICES_DIR = VOICES_DIR / ".prepared"
 CACHE_JSON = AUDIO_DIR / ".cache.json"
 # Multi-take qwen3 lines: every take + its scores, for listening to the runners-up.
 # Kept out of public/ so takes are not copied into every Remotion bundle.
-TAKE_PICK_VERSION = "pick-v1"  # bump when scripts/qa/prosody.py scoring changes
+TAKE_PICK_VERSION = "pick-v2"  # bump when scripts/qa/prosody.py scoring changes
 
 AUDIO_EXTS = (".wav", ".m4a", ".ogg", ".opus", ".mp3", ".flac", ".aac")
 FALLBACK_VOICE_ORDER = ("crisp", "story", "hyped", "suspense", "urgent")

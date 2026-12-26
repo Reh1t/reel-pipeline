@@ -44,13 +44,52 @@ def name_heard(name: str, script_text: str, heard_text: str) -> tuple[int, int]:
     return min(heard, said), said
 
 
+_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen \
+seventeen eighteen nineteen".split()
+_TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
+
+
+def _spelled(w: str) -> str:
+    """Whisper writes "twenty four" as "24": compare numbers spelled out. Plain 0-999 only (scripts spell out
+    larger numbers, years and ordinals in words); anything else is left as written."""
+    if not w.isdigit() or len(w) > 3:
+        return w
+    n = int(w)
+    out = (_ONES[n // 100] + "hundred") if n >= 100 else ""
+    n %= 100
+    if n or not out:
+        out += _ONES[n] if n < 20 else _TENS[n // 10] + (_ONES[n % 10] if n % 10 else "")
+    return out
+
+
+def _joined(ws: list[str]) -> str:
+    """A chunk as one string, numbers spelled out; "a hundred and five" reads as "one hundred five"."""
+    if "hundred" in ws:  # 0-999 only, like _spelled
+        ws = [w for w in ws if w != "and"]
+        ws = ["one" if w == "a" and nxt == "hundred" else w for w, nxt in zip(ws, [*ws[1:], ""])]
+    return "".join(_spelled(w) for w in ws)
+
+
+def _same(ref: list[str], hyp: list[str]) -> bool:
+    """One chunk said as another spelling: split or joined ("nolla frame"), digits ("24"), or a plain plural s
+    ("costs"; not "es"). Sounds are compared only for a split or joined word ("NOLA Frame" for "NollaFrame"):
+    one real word heard as another ("met" for "meet", "prize" for "price") still differs."""
+    a, b = _joined(ref), _joined(hyp)
+    short = min(a, b, key=len)  # a plural s only on a longer word: "it"/"its", "let"/"lets" still differ
+    return (
+        a == b
+        or (len(short) >= 4 and (a + "s" == b or a == b + "s"))
+        or (len(ref) != len(hyp) and _sound(a) == _sound(b))
+    )
+
+
 def script_match(script_text: str, heard_text: str) -> tuple[float, list[str]]:
     """Share of script words heard, plus the missing chunks. 'acme cloud' counts for 'acmecloud'."""
     ref, hyp = norm_words(script_text), norm_words(heard_text)
     sm = difflib.SequenceMatcher(a=ref, b=hyp, autojunk=False)
     matched, missing = 0, []
     for op, i1, i2, j1, j2 in sm.get_opcodes():
-        if op == "equal" or (op == "replace" and "".join(ref[i1:i2]) == "".join(hyp[j1:j2])):
+        if op == "equal" or (op == "replace" and _same(ref[i1:i2], hyp[j1:j2])):
             matched += i2 - i1
         elif op in ("delete", "replace"):
             missing.append(" ".join(ref[i1:i2]))
@@ -131,6 +170,14 @@ def _check() -> None:
     assert script_match("Acme Cloud is here.", "acmecloud is here")[0] == 1.0, "joined words still count"
     m, missing = script_match("Acme Cloud is here.", "Acne Cloud is here")
     assert m == 0.75 and missing == ["acme"], (m, missing)
+    heard = "What if making a video costs nothing? NOLA Frame runs on your own GPU. Every video gets 24 checks."
+    said = "What if making a video cost nothing? NollaFrame runs on your own GPU. Every video gets twenty-four checks."
+    assert script_match(said, heard) == (1.0, []), script_match(said, heard)
+    for said, misheard in (("meet the team", "met the team"), ("a price", "a prize"), ("look at it", "lock at it")):
+        assert script_match(said, misheard)[0] < 1, misheard
+    assert script_match("one hundred and five", "105")[0] == 1 and script_match("a hundred", "100")[0] == 1
+    assert script_match("I am here.", "is am here")[0] < 1 and script_match("it works", "its works")[0] < 1
+    assert _spelled("24") == "twentyfour" and _spelled("100") == "onehundred" and _spelled("7") == "seven"
     takes = [
         {"match": 0.92, "stress": 0.95, "clarity": 0.99},  # wrong word, great stress
         {"match": 1.0, "stress": 0.30, "clarity": 0.80},  # every word right

@@ -2934,6 +2934,39 @@ test("only the text a problem is about is marked on the review page", async () =
   assert.ok(!problemIsAbout(line, "file.size", "45 MB"));
 });
 
+test("an object prompt never asks the image model for words on the object", async () => {
+  const { objectSubject } = await import("./compose.mjs");
+  assert.equal(
+    objectSubject(
+      "a floating padlock with the text 'No API keys' appearing on its surface",
+    ),
+    "a floating padlock",
+  );
+  assert.equal(objectSubject("a box labeled FAST, glossy"), "a box");
+  assert.equal(objectSubject('a sign saying "hello"'), "a sign");
+  assert.equal(objectSubject("a robot with labels"), "a robot");
+  assert.equal(objectSubject("a note saying it works"), "a note");
+  assert.equal(objectSubject("a padlock with a label"), "a padlock");
+  assert.equal(
+    objectSubject("a kid's laptop"),
+    "a kid's laptop",
+    "an apostrophe is not a quote",
+  );
+  for (const plain of [
+    "a reading lamp",
+    "an engraved key",
+    "a labeled jar",
+    "a rock 'n' roll guitar",
+    "a box with sign-up form",
+    "an engraved Victorian key",
+  ])
+    assert.equal(
+      objectSubject(plain),
+      plain,
+      "a describing word is not text on the object",
+    );
+});
+
 test("setup picks the writer from VRAM, else from memory", async () => {
   const { writerFor, FLUX_FILES } = await import("./models.mjs");
   const vae =
