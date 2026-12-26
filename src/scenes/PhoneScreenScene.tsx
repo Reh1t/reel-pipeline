@@ -110,14 +110,19 @@ const Callout: React.FC<{ readonly scene: PhoneScreenSceneData }> = ({
 const CornerBrand: React.FC<{
   readonly vertical: boolean;
   readonly at?: number;
-}> = ({ vertical, at = 0.145 }) => {
+  readonly headline: PhoneScreenSceneData["textAt"];
+}> = ({ vertical, at, headline = "top" }) => {
   const brand = useBrand();
+  // without the studio's brandAt (an older script), the old spot: lower when the headline has the top band
+  const headlineOnTop =
+    headline === "top" || (typeof headline === "number" && headline < 0.35);
+  const top = at ?? (headlineOnTop ? 0.3 : 0.145);
   return (
     <div
       style={{
         position: "absolute",
         left: 65, // the Reels side margin (6%)
-        top: vertical ? `${at * 100}%` : 60,
+        top: vertical ? `${top * 100}%` : 60,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -325,7 +330,11 @@ const FullScreen: React.FC<{
         </div>
       ) : null}
       {scene.brandMark ? (
-        <CornerBrand vertical={vertical} at={scene.brandAt} />
+        <CornerBrand
+          vertical={vertical}
+          at={scene.brandAt}
+          headline={scene.textAt}
+        />
       ) : null}
     </div>
   );
