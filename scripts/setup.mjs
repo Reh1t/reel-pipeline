@@ -100,6 +100,10 @@ async function download(url, dest, gb) {
   fs.renameSync(`${dest}.part`, dest); // a cut-off download stays .part and is fetched again next time
 }
 
+/** Install a requirements file into the Python at `py` with uv; true on success. */
+const pipReq = (py, req) =>
+  run("uv", ["pip", "install", "--python", py, "-r", req]);
+
 function torchArgs(py) {
   const base = ["pip", "install", "--python", py];
   if (has("nvidia-smi", ["-L"]))
@@ -139,6 +143,12 @@ async function main() {
     process.exit(1);
   }
   console.log(`✓ Node.js ${process.versions.node}`);
+  if (MAC && process.arch === "x64") {
+    console.log(
+      "An Intel Mac can't run the voice and images (PyTorch 2.6 has no build for it): use the mini-studio (README.md, Hardware).",
+    );
+    process.exit(1);
+  }
   if (!fs.existsSync(path.join(ROOT, "node_modules", "@remotion", "renderer")))
     run(WIN ? "npm.cmd" : "npm", ["ci"], { shell: WIN });
   await need(
@@ -182,23 +192,29 @@ async function main() {
     )
   ) {
     run("uv", torchArgs(PY));
-    run("uv", ["pip", "install", "--python", PY, "-r", "requirements.txt"]);
+    pipReq(PY, "requirements.txt");
   }
 
   // the person's STUDIO_MODEL wins; otherwise the writer that suits this computer
   const chosen = process.env.STUDIO_MODEL;
   const writer = chosen
-    ? { model: chosen, gb: "?" }
+    ? { model: chosen, gb: 0 }
     : writerFor({ vramGB: vramGB(), ramGB: os.totalmem() / 2 ** 30, mac: MAC });
+  if (!writer) {
+    console.log(
+      "Under 6 GB of memory the full studio won't run: use the mini-studio (README.md, Hardware).",
+    );
+    process.exit(1);
+  }
   const hint =
     chosen || writer.model === MODEL
       ? ""
       : WIN
-        ? `$env:STUDIO_MODEL="${writer.model}"; ` // PowerShell
+        ? `$env:STUDIO_MODEL="${writer.model}"; ` // PowerShell, before the command
         : `STUDIO_MODEL=${writer.model} `;
   if (
     await ask(
-      `Download the writer model ${writer.model} (${writer.gb} GB) and ${EMBED_MODEL} (0.3 GB) with Ollama?`,
+      `Download the writer model ${writer.model}${writer.gb ? ` (${writer.gb} GB)` : ""} and ${EMBED_MODEL} (0.3 GB) with Ollama?`,
       true,
     )
   ) {
@@ -211,7 +227,7 @@ async function main() {
       );
     else if (hint)
       console.log(
-        `This computer suits ${writer.model}: set ${hint.trim()} before you run the studio.`,
+        `This computer suits ${writer.model}: set ${hint.replace(/;?\s*$/, "")} before you run the studio.`,
       );
   }
 
@@ -237,46 +253,27 @@ async function main() {
       console.log(
         `Could not download ComfyUI (network?). Remove ${comfy.dir} if it was made, then run setup again.`,
       );
-    else {
-      const cpy = venvPy(path.join(comfy.dir, ".venv"));
-      const ok =
-        run("uv", [
-          "venv",
-          "--python",
-          "3.11",
-          path.join(comfy.dir, ".venv"),
-        ]) &&
-        run("uv", torchArgs(cpy)) &&
-        run("uv", [
-          "pip",
-          "install",
-          "--python",
-          cpy,
-          "-r",
-          path.join(comfy.dir, "requirements.txt"),
-        ]);
-      if (!ok)
-        console.log(
-          "ComfyUI's packages did not install: run setup again, or see README.md, Prerequisites.",
-        );
-      comfy = findComfy();
-    }
+    else comfy = findComfy();
+  }
+  // ComfyUI's packages, retried on every run until its Python has torch (a cut-off install is finished here)
+  if (comfy.found && !has(comfyPython(comfy.dir), ["-c", "import torch"])) {
+    const venv = path.join(comfy.dir, ".venv");
+    const ok =
+      (fs.existsSync(venvPy(venv)) ||
+        run("uv", ["venv", "--python", "3.11", venv])) &&
+      run("uv", torchArgs(venvPy(venv))) &&
+      pipReq(venvPy(venv), path.join(comfy.dir, "requirements.txt"));
+    if (!ok)
+      console.log(
+        "ComfyUI's packages did not install: run setup again, or see README.md, Prerequisites.",
+      );
   }
   if (comfy.found) {
     const gguf = path.join(comfy.dir, "custom_nodes", "ComfyUI-GGUF");
     if (!fs.existsSync(gguf))
       run("git", ["clone", "https://github.com/city96/ComfyUI-GGUF", gguf]);
     // every run, so a failed install is retried (uv skips what is already there)
-    if (
-      !run("uv", [
-        "pip",
-        "install",
-        "--python",
-        comfyPython(comfy.dir),
-        "-r",
-        path.join(gguf, "requirements.txt"),
-      ])
-    )
+    if (!pipReq(comfyPython(comfy.dir), path.join(gguf, "requirements.txt")))
       console.log(
         `ComfyUI-GGUF's packages did not install into ${comfyPython(comfy.dir)}: see README.md, ComfyUI models.`,
       );

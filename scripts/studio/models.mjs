@@ -47,6 +47,7 @@ const W2 = { model: "qwen3.5:2b", gb: 2.7 };
  * else by memory (an M-chip Mac shares it with the GPU; 16 GB on a PC without one suits the 4b on the processor).
  */
 export function writerFor({ vramGB = 0, ramGB = 0, mac = false } = {}) {
+  if (ramGB && ramGB < 6) return null; // too little for the full tool: the mini-studio
   if (ramGB && ramGB <= 8.5) return W2; // 8 GB of memory or less: the memory row, whatever the card
   if (vramGB >= 7.5) return W9;
   if (vramGB >= 4) return W4;
