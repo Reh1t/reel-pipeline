@@ -71,3 +71,11 @@ def test_the_cli_approves_a_project_already_in_review_and_refuses_without_a_gran
     assert delegation.main(["approve", P]) == 0
     assert Service(tmp_path).store.state(P) == ProjectState.APPROVED
     assert delegation.main(["grant", "--hours", "48"]) == 2
+
+
+def test_a_hand_edited_grant_past_the_cap_is_not_a_grant(tmp_path: Path) -> None:
+    grant(tmp_path, 1)
+    data = json.loads((tmp_path / GRANT).read_text("utf8"))
+    data["expires_at"] = "2099-01-01T00:00:00+00:00"
+    (tmp_path / GRANT).write_text(json.dumps(data), "utf8")
+    assert active_grant(tmp_path) is None

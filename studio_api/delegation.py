@@ -52,7 +52,12 @@ def active_grant(root: Path) -> dict[str, JsonValue] | None:
     try:
         data = json.loads((root / GRANT).read_text("utf8"))
         expires = datetime.fromisoformat(str(data["expires_at"]))
-        return data if isinstance(data, dict) and expires > _now() else None
+        # the 24-hour cap holds for a hand-edited file too
+        return (
+            data
+            if isinstance(data, dict) and _now() < expires <= _now() + timedelta(hours=MAX_HOURS)
+            else None
+        )
     except (OSError, ValueError, KeyError, TypeError):  # TypeError: a time without a zone (hand-written)
         return None
 
@@ -97,7 +102,7 @@ def main(argv: list[str]) -> int:
                 service.request_approval(args.slug, "agent", "cli")
             sb = load(Storyboard, service._storyboard_path(args.slug))
             service.approve(args.slug, storyboard_hash(sb), "delegated", "agent", "cli", "approve_delegated")
-        except (StudioError, IllegalTransition) as exc:
+        except (StudioError, IllegalTransition, ValueError) as exc:  # ValueError: a bad slug
             print(f"Not approved: {exc}", file=sys.stderr)
             return 3
         print(f"Approved {args.slug} under the delegation (logged as approve_delegated).")

@@ -4,7 +4,8 @@
 
 Routes map 1:1 to studio_api.service. A person's writes (approve, and saves from the review page) need the
 per-run token that only these pages carry, from their own origin, as JSON.
-A request without it is treated as an agent, and the store refuses (and logs) an agent's approve.
+A request without it is treated as an agent, and the store refuses (and logs) an agent's approve (an agent
+approves only through approve_delegated, under a person's grant: studio_api.delegation).
 Threat model: this stops approval through the API's tools and from other websites. It does not sandbox a
 process with shell access to this machine, which could read the page like a browser does. Stated, not hidden.
 """
