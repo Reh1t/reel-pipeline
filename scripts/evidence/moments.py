@@ -148,9 +148,10 @@ def changed_box(before: list[dict], after: list[dict]) -> list[float] | None:
     def key(t: dict) -> str:
         return re.sub(r"\W", "", t["text"]).upper()
 
-    def same(a: dict, b: dict) -> bool:  # OCR reads a letter or two differently from frame to frame
+    def same(a: dict, b: dict) -> bool:  # OCR reads a letter or two differently; a changed number is a change
         near = all(abs(p - q) < 0.03 for p, q in zip(a["box"][:2], b["box"][:2]))
-        return near and difflib.SequenceMatcher(None, key(a), key(b)).ratio() >= 0.8
+        digits, letters = (lambda t: re.sub(r"\D", "", key(t))), (lambda t: re.sub(r"\d", "", key(t)))
+        return near and digits(a) == digits(b) and difflib.SequenceMatcher(None, letters(a), letters(b)).ratio() >= 0.8
 
     new = [t["box"] for t in after if len(key(t)) > 1 and not any(same(t, b) for b in before)]
     if not new:
@@ -327,6 +328,8 @@ def check() -> None:
            {"text": "BATTERS A.LEE 65*\uff0832)", "box": [0.2, 0.301, 0.5, 0.02]}, {"text": "O", "box": [0, 0, 0.1, 0.1]}]
     assert changed_box(was, now) == [0.4, 0.4, 0.2, 0.02], changed_box(was, now)
     assert changed_box(was, was) is None
+    scored = [{"text": "Lumic 169/5", "box": [0.2, 0.1, 0.2, 0.03]}, *was[1:]]  # a score changes in a labelled line
+    assert changed_box(was, scored) == [0.2, 0.1, 0.2, 0.03], changed_box(was, scored)
     # Overs stay one number: '18.4' must not read as 18 and 4.
     assert [n["text"] for n in number_boxes([[[[0, 0], [9, 0], [9, 9], [0, 9]], "Overs 18.4", 0.9]], 10, 10)] == ["18.4"]
     # --merge: each hand-written item of this recording takes the first peak in its window (its startAtSec up
