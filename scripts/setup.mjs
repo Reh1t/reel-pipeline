@@ -82,7 +82,8 @@ async function install(name, { winget, brew, apt, script, manual }) {
 }
 
 let restart = false; // a tool installed now is on PATH only in a new terminal
-async function need(name, cmd, pkgs, args = ["--version"]) {
+async function need(name, cmd, pkgs) {
+  const args = pkgs.args || ["--version"];
   if (has(cmd, args)) return console.log(`✓ ${name}`);
   if ((await install(name, pkgs)) && !has(cmd, args)) restart = true;
 }
@@ -134,34 +135,34 @@ function vramGB() {
   return r.status === 0 ? Number(r.stdout.split("\n")[0]) / 1024 : 0;
 }
 
+/** Stop setup with a reason (where the full tool can't run, or a step needs the person first). */
+function stop(why) {
+  console.log(why);
+  process.exit(1);
+}
+
 async function main() {
   console.log("reel-pipeline setup: checking this computer…\n");
   if (!nodeSupported(process.versions.node)) {
-    console.error(
-      `Node.js ${process.versions.node} is too old: install Node.js 24 from https://nodejs.org, then run npm run setup again.`,
+    stop(
+      `Node.js ${process.versions.node} is too old: install Node.js 22.18 or newer (24 recommended) from https://nodejs.org, then run npm run setup again.`,
     );
-    process.exit(1);
   }
   console.log(`✓ Node.js ${process.versions.node}`);
   if (MAC && process.arch === "x64") {
-    console.log(
+    stop(
       "An Intel Mac can't run the voice and images (PyTorch 2.6 has no build for it): use the mini-studio (README.md, Hardware).",
     );
-    process.exit(1);
   }
   if (!fs.existsSync(path.join(ROOT, "node_modules", "@remotion", "renderer")))
     run(WIN ? "npm.cmd" : "npm", ["ci"], { shell: WIN });
-  await need(
-    "ffmpeg",
-    "ffmpeg",
-    {
-      winget: "Gyan.FFmpeg",
-      brew: "ffmpeg",
-      apt: "ffmpeg",
-      manual: "https://ffmpeg.org/download.html",
-    },
-    ["-version"],
-  );
+  await need("ffmpeg", "ffmpeg", {
+    winget: "Gyan.FFmpeg",
+    brew: "ffmpeg",
+    apt: "ffmpeg",
+    manual: "https://ffmpeg.org/download.html",
+    args: ["-version"],
+  });
   await need("uv (Python manager)", "uv", {
     winget: "astral-sh.uv",
     brew: "uv",
@@ -191,20 +192,20 @@ async function main() {
       true,
     )
   ) {
-    run("uv", torchArgs(PY));
-    pipReq(PY, "requirements.txt");
+    if (!(run("uv", torchArgs(PY)) && pipReq(PY, "requirements.txt")))
+      console.log(
+        "The voice packages did not install (is uv working?): run setup again.",
+      );
   }
 
-  // the person's STUDIO_MODEL wins; otherwise the writer that suits this computer
   const chosen = process.env.STUDIO_MODEL;
   const writer = chosen
     ? { model: chosen, gb: 0 }
     : writerFor({ vramGB: vramGB(), ramGB: os.totalmem() / 2 ** 30, mac: MAC });
   if (!writer) {
-    console.log(
+    stop(
       "Under 6 GB of memory the full studio won't run: use the mini-studio (README.md, Hardware).",
     );
-    process.exit(1);
   }
   const hint =
     chosen || writer.model === MODEL
@@ -256,7 +257,14 @@ async function main() {
     else comfy = findComfy();
   }
   // ComfyUI's packages, retried on every run until its Python has torch (a cut-off install is finished here)
-  if (comfy.found && !has(comfyPython(comfy.dir), ["-c", "import torch"])) {
+  if (
+    comfy.found &&
+    !has(comfyPython(comfy.dir), ["-c", "import torch"]) &&
+    (await ask(
+      `ComfyUI has no PyTorch yet. Install its packages (about 3 GB) into ${comfy.dir}/.venv?`,
+      true,
+    ))
+  ) {
     const venv = path.join(comfy.dir, ".venv");
     const ok =
       (fs.existsSync(venvPy(venv)) ||
@@ -325,6 +333,5 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`setup: ${err.message}`);
-  process.exit(1);
+  stop(`setup: ${err.message}`);
 });
