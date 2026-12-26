@@ -1,7 +1,9 @@
 """Compare measured metrics against a targets file and print pass / warn / fail.
 
 Usage:
-  python scripts/qa/check.py <metrics.json> [--targets qa/targets.json] [--json out.json]
+  python scripts/qa/check.py <metrics.json> [--targets qa/targets.json] [--json out.json] [--report report.md]
+
+--report appends the verdicts to measure.py's report.md (a "## Checks" table), replacing an earlier table.
 
 Exit code 1 if any "must" check fails.
 Targets format: {"checks": [{"id", "path", "op", "value", "severity": "must"|"should", "why"}]}
@@ -64,6 +66,23 @@ def format_checks(metrics: dict, checks: list[dict]) -> list[dict]:
     return out
 
 
+CHECKS_HEADING = "## Checks"
+
+
+def verdict_table(rows: list[dict], n: dict) -> str:
+    """The pass/warn/fail rows as a markdown section for report.md."""
+    lines = [CHECKS_HEADING, "", f"{n['PASS']} pass · {n['WARN']} warn · {n['FAIL']} fail · {n['SKIP']} skipped", "",
+             "| status | check | value | target | why |", "|---|---|---|---|---|"]
+    lines += [f"| {r['status']} | {r['id']} | {r['value']} | {r['op']} {r['target']} | {r['why']} |" for r in rows]
+    return "\n".join(lines) + "\n"
+
+
+def with_verdicts(report: str, table: str) -> str:
+    """report.md with `table` as its last section; an earlier Checks section (a re-run) is replaced."""
+    head = report.split("\n" + CHECKS_HEADING + "\n")[0].rstrip("\n")
+    return f"{head}\n\n{table}"
+
+
 def self_check() -> None:
     base = [{"id": "peak_sync", "path": "speech.peak_sync_max", "op": "<=", "value": 0.3}]
     got = format_checks({"story": {"format": "moment"}}, base)
@@ -71,6 +90,12 @@ def self_check() -> None:
     assert ids == ["peak_sync", "evidence_share", "end_card_short", "opens_on_evidence"], ids
     assert format_checks({"story": {"format": "launch"}}, base) == base, "launch adds nothing"
     assert format_checks({}, base) == base
+    rows = [{"id": "loudness", "status": "PASS", "value": -14.1, "op": "between", "target": [-15, -13], "why": "R128"}]
+    t = verdict_table(rows, {"PASS": 1, "WARN": 0, "FAIL": 0, "SKIP": 0})
+    assert "| PASS | loudness | -14.1 | between [-15, -13] | R128 |" in t, t
+    once = with_verdicts("# QA\n\n## Visual\n- x\n", t)
+    assert once.endswith(t) and once.count(CHECKS_HEADING) == 1, once
+    assert with_verdicts(once, t) == once, "a re-run replaces the table, not adds one"
     print("check.py self-check ok")
 
 
@@ -80,6 +105,7 @@ def main() -> None:
     ap.add_argument("metrics", type=Path)
     ap.add_argument("--targets", type=Path, default=ROOT / "qa" / "targets.json")
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--report", type=Path, help="report.md from measure.py: the verdicts are added to it")
     ap.add_argument("--profile", default="standard", help="run checks tagged with this profile (and untagged ones)")
     a = ap.parse_args()
     m = json.loads(a.metrics.read_text(encoding="utf-8"))
@@ -106,6 +132,9 @@ def main() -> None:
     print(f"  -> {n['PASS']} pass · {n['WARN']} warn · {n['FAIL']} fail · {n['SKIP']} skipped")
     if a.json:
         a.json.write_text(json.dumps({"rows": rows, **n}, indent=1), encoding="utf-8")
+    if a.report:
+        prev = a.report.read_text(encoding="utf-8") if a.report.exists() else ""
+        a.report.write_text(with_verdicts(prev, verdict_table(rows, n)), encoding="utf-8")
     sys.exit(1 if must_fail else 0)
 
 

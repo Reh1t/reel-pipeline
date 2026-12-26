@@ -9,11 +9,12 @@
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { findBlender } from "../motion/blender.mjs";
 import { findBrowser } from "../research/local-browser.mjs";
 import { ROOT } from "./project.mjs";
-import { MODEL } from "./config.mjs";
+import { API_PORT, EMBED_MODEL, MODEL } from "./config.mjs";
 import { OLLAMA } from "./ollama.mjs";
 
 const WIN = process.platform === "win32";
@@ -62,6 +63,26 @@ function firstExisting(paths) {
 export function nodeSupported(version) {
   const [major, minor] = version.split(".").map(Number);
   return major >= 24 || (major === 22 && minor >= 18);
+}
+
+/** Free GB on the disk that holds `dir` (renders, voice takes and model caches all land under the repo). */
+export function freeGB(dir) {
+  const st = fs.statfsSync(dir);
+  return (st.bavail * st.bsize) / 1024 ** 3;
+}
+
+/** Is the studio API's port free, or already served by the studio API itself? Anything else blocks the review page. */
+async function portState(port) {
+  const free = await new Promise((resolve) => {
+    const srv = net
+      .createServer()
+      .once("error", () => resolve(false))
+      .once("listening", () => srv.close(() => resolve(true)))
+      .listen(port, "127.0.0.1");
+  });
+  if (free) return "free";
+  const api = await reachable(`http://127.0.0.1:${port}/openapi.json`);
+  return api?.info?.title?.includes("studio API") ? "studio API" : "taken";
 }
 
 export async function doctor({ model = MODEL, log = console.log } = {}) {
@@ -114,6 +135,45 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     "npm install",
   );
 
+  const shell = path.join(
+    ROOT,
+    "node_modules",
+    ".remotion",
+    "chrome-headless-shell",
+  );
+  const browser = fs.existsSync(shell) && fs.readdirSync(shell).length > 0;
+  add(
+    "required",
+    "Remotion render browser",
+    browser,
+    browser
+      ? "downloaded"
+      : "not downloaded (the first render needs the internet)",
+    "npx remotion browser ensure",
+  );
+
+  const gb = freeGB(ROOT);
+  add(
+    "required",
+    "Free disk space (10 GB or more)",
+    gb >= 10,
+    `${gb.toFixed(0)} GB free`,
+    "Free some space: models, voice takes and renders need about 10 GB, 25 GB with images (README, Hardware)",
+  );
+
+  const port = await portState(API_PORT);
+  add(
+    "required",
+    `Port ${API_PORT} (review page)`,
+    port !== "taken",
+    port === "free"
+      ? "free"
+      : port === "studio API"
+        ? "the studio API is running"
+        : "used by another program",
+    `Stop the program on port ${API_PORT} (the studio API serves the review and approve pages there)`,
+  );
+
   const venv = fs.existsSync(PY);
   add(
     "required",
@@ -158,6 +218,16 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
       have,
       have ? "pulled" : "not pulled",
       `ollama pull ${model}`,
+    );
+    const embed = (tags.models || []).some(
+      (m) => m.name === EMBED_MODEL || m.name === `${EMBED_MODEL}:latest`,
+    );
+    add(
+      "optional",
+      `Embedding model ${EMBED_MODEL} (footage matching)`,
+      embed,
+      embed ? "pulled" : "not pulled: draft skips the line-to-footage check",
+      `ollama pull ${EMBED_MODEL}`,
     );
   }
 
@@ -235,6 +305,21 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
       "Download them from the links in README (Prerequisites, ComfyUI models) into ComfyUI/models",
     );
   }
+
+  const gpu = run("nvidia-smi", [
+    "--query-gpu=name,memory.total",
+    "--format=csv,noheader,nounits",
+  ]);
+  const vram = gpu.ok ? Number(gpu.out.split("\n")[0].split(",")[1]) / 1024 : 0;
+  add(
+    "optional",
+    "NVIDIA GPU, 8 GB VRAM (the tested setup)",
+    vram >= 7.5,
+    gpu.ok
+      ? `${gpu.out.split("\n")[0].split(",")[0].trim()}, ${vram.toFixed(1)} GB`
+      : "no NVIDIA GPU found",
+    "Less VRAM works slower or without images: see README, Hardware and platforms",
+  );
 
   const chrome = findBrowser();
   add(

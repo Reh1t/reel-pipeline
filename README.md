@@ -60,7 +60,7 @@ is measured before anyone calls it good.
 | Only a person approves | No code path, tool or agent may write `approval.json`; the MCP server has no approve tool. |
 | Facts come from the research | A spoken or on-screen number that isn't in the project's research blocks the edit. |
 | Every scene proves its line | The writer picks scenes from a catalog that says what each one can show and prove. |
-| Quality is measured, not claimed | Every build ends with QA: voice/SFX/music stems and 21 measured checks, pass/warn/fail. |
+| Quality is measured, not claimed | Every build ends with QA: voice/SFX/music stems and 24 measured checks, pass/warn/fail, saved in `qa/report.md`. |
 | Nothing is deleted | New renders and takes get a version or timestamp; earlier ones stay. |
 | Local and $0 | Code review rules flag any cloud model, paid API or remote inference call. |
 
@@ -121,7 +121,7 @@ pass/warn/fail report.
  3c stills     one preview frame per scene (no voice, no AI images yet: cheap)
  4 approve     you review, edit or request changes in the browser; Approve stays locked until it can render
  5 build       voice (Kokoro) → AI objects/backgrounds (FLUX via ComfyUI) → Remotion render → mastering
- 6 QA          voice/SFX/music stems + 21 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
+ 6 QA          voice/SFX/music stems + 24 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
 ```
 
 Nothing changes after step 4: the video script is copied from the approved storyboard with no model in
