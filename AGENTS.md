@@ -16,7 +16,7 @@ node scripts/studio.mjs doctor                      # is the machine ready?
 node scripts/studio.mjs start --product <url> --reference <video> --idea "…" --look metaphor
 # → the user reviews and approves at http://127.0.0.1:4318/review/<slug>/ (the studio API)
 node scripts/studio.mjs script <slug>               # approved storyboard → video.json (no model)
-node scripts/studio.mjs build  <slug>               # voice, images, render, master, then QA
+STUDIO_ACTOR=agent node scripts/studio.mjs build <slug>  # voice, images, render, master, QA (logged as yours)
 ```
 
 Rules that keep it honest:

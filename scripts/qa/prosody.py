@@ -50,7 +50,8 @@ _TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 
 
 def _spelled(w: str) -> str:
-    """Whisper writes "twenty four" as "24": compare numbers spelled out (0-999)."""
+    """Whisper writes "twenty four" as "24": compare numbers spelled out. Plain 0-999 only (scripts spell out
+    larger numbers, years and ordinals in words); anything else is left as written."""
     if not w.isdigit() or len(w) > 3:
         return w
     n = int(w)
@@ -65,7 +66,8 @@ def _same(ref: list[str], hyp: list[str]) -> bool:
     """One chunk said as another spelling: split or joined ("nolla frame"), by ear ("NOLA Frame" for "NollaFrame"),
     digits ("24"), or a plural s ("costs"). A different word ("acne" for "acme") still differs."""
     a, b = (_sound("".join(_spelled(w) for w in ws)) for ws in (ref, hyp))
-    return a == b or a + "s" == b or a == b + "s"
+    short = min(a, b, key=len)  # a plural s only on a real word: "it"/"its", "a"/"as" still differ
+    return a == b or (len(short) >= 3 and (a + "s" == b or a == b + "s"))
 
 
 def script_match(script_text: str, heard_text: str) -> tuple[float, list[str]]:
@@ -158,6 +160,7 @@ def _check() -> None:
     heard = "What if making a video costs nothing? NOLA Frame runs on your own GPU. Every video gets 24 checks."
     said = "What if making a video cost nothing? NollaFrame runs on your own GPU. Every video gets twenty-four checks."
     assert script_match(said, heard) == (1.0, []), script_match(said, heard)
+    assert script_match("I am here.", "is am here")[0] < 1 and script_match("it works", "its works")[0] < 1
     assert _spelled("24") == "twentyfour" and _spelled("100") == "onehundred" and _spelled("7") == "seven"
     takes = [
         {"match": 0.92, "stress": 0.95, "clarity": 0.99},  # wrong word, great stress

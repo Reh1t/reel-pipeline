@@ -7,11 +7,12 @@
  *   npm run setup -- --yes       # yes to everything (LTX-Video too)
  *
  * Installs with the system's own package manager (winget, Homebrew, apt) and uv for Python, so nothing is
- * installed system-wide by hand. Say no to any download and do it yourself later: README-DETAILED.md,
+ * installed system-wide by hand. Say no to any download and do it yourself later: README.md,
  * Prerequisites, has every link. Ends with `doctor`.
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { Readable } from "node:stream";
@@ -53,15 +54,26 @@ async function ask(question, def = false) {
   return a ? a.startsWith("y") : def;
 }
 
-/** Install `name` with the platform's package manager; true when it's on PATH afterwards. */
-async function install(name, { winget, brew, apt, script }) {
+/** Install `name` with the platform's package manager: true if the installer succeeded, false if declined or failed. */
+async function install(name, { winget, brew, apt, script, manual }) {
   const how = WIN
     ? ["winget", ["install", "-e", "--id", winget]]
     : MAC
       ? ["brew", ["install", brew]]
-      : apt
-        ? ["sudo", ["apt-get", "install", "-y", apt]]
-        : ["sh", ["-c", script]];
+      : apt && has("apt-get", ["--version"])
+        ? [
+            "sh",
+            ["-c", `sudo apt-get update && sudo apt-get install -y ${apt}`],
+          ]
+        : script
+          ? ["sh", ["-c", script]]
+          : null;
+  if (!how) {
+    console.log(
+      `${name} is missing: install it from ${manual}, then run npm run setup again.`,
+    );
+    return false;
+  }
   if (
     !(await ask(
       `${name} is missing. Install it with: ${how[0]} ${how[1].join(" ")}?`,
@@ -69,8 +81,11 @@ async function install(name, { winget, brew, apt, script }) {
     ))
   )
     return false;
-  run(...how);
-  return true;
+  if (run(...how)) return true;
+  console.log(
+    `Could not install ${name} with ${how[0]}: install it from ${manual}, then run npm run setup again.`,
+  );
+  return false;
 }
 
 let restart = false; // a tool installed now is on PATH only in a new terminal
@@ -105,6 +120,13 @@ function torchArgs(py) {
   return [...base, "torch==2.6.0", "torchaudio==2.6.0"];
 }
 
+/** ComfyUI's own Python, found like pipeline/assets.py does: its venv (either layout) or the portable build's. */
+function comfyPython(dir) {
+  const cands = [".venv", "venv"].map((v) => venvPy(path.join(dir, v)));
+  cands.push(path.join(dir, "..", "python_embeded", "python.exe"));
+  return cands.find((c) => fs.existsSync(c)) || cands[0];
+}
+
 function vramGB() {
   const r = spawnSync(
     "nvidia-smi",
@@ -132,6 +154,7 @@ async function main() {
       winget: "Gyan.FFmpeg",
       brew: "ffmpeg",
       apt: "ffmpeg",
+      manual: "https://ffmpeg.org/download.html",
     },
     ["-version"],
   );
@@ -139,11 +162,13 @@ async function main() {
     winget: "astral-sh.uv",
     brew: "uv",
     script: "curl -LsSf https://astral.sh/uv/install.sh | sh",
+    manual: "https://docs.astral.sh/uv/",
   });
   await need("Ollama (the local writer)", "ollama", {
     winget: "Ollama.Ollama",
     brew: "ollama",
     script: "curl -fsSL https://ollama.com/install.sh | sh",
+    manual: "https://ollama.com/download",
   });
   if (restart) {
     console.log(
@@ -166,7 +191,11 @@ async function main() {
     run("uv", ["pip", "install", "--python", PY, "-r", "requirements.txt"]);
   }
 
-  const writer = writerFor(vramGB());
+  const writer = writerFor({
+    vramGB: vramGB(),
+    ramGB: os.totalmem() / 2 ** 30,
+    mac: MAC,
+  });
   if (
     await ask(
       `Download the writer model ${writer.model} (${writer.gb} GB) and ${EMBED_MODEL} (0.3 GB) with Ollama?`,
@@ -177,7 +206,7 @@ async function main() {
     run("ollama", ["pull", EMBED_MODEL]);
     if (writer.model !== "qwen3.5:9b")
       console.log(
-        `Your GPU suits ${writer.model}: set STUDIO_MODEL=${writer.model} before you run the studio.`,
+        `This computer suits ${writer.model}: set STUDIO_MODEL=${writer.model} before you run the studio.`,
       );
   }
 
@@ -215,17 +244,22 @@ async function main() {
   }
   if (comfy.found) {
     const gguf = path.join(comfy.dir, "custom_nodes", "ComfyUI-GGUF");
-    if (!fs.existsSync(gguf)) {
+    if (!fs.existsSync(gguf))
       run("git", ["clone", "https://github.com/city96/ComfyUI-GGUF", gguf]);
-      run("uv", [
+    // every run, so a failed install is retried (uv skips what is already there)
+    if (
+      !run("uv", [
         "pip",
         "install",
         "--python",
-        venvPy(path.join(comfy.dir, ".venv")),
+        comfyPython(comfy.dir),
         "-r",
         path.join(gguf, "requirements.txt"),
-      ]);
-    }
+      ])
+    )
+      console.log(
+        `ComfyUI-GGUF's packages did not install into ${comfyPython(comfy.dir)}: see README.md, ComfyUI models.`,
+      );
     const sets = [
       [FLUX_FILES, "FLUX.2 image models", true],
       [LTX_FILES, "LTX-Video motion-loop models (optional)", false],
@@ -260,7 +294,10 @@ async function main() {
     "ensure",
   ]);
   console.log("\nFinal check:");
-  const { ready } = await doctor();
+  // the writer setup chose, unless the person picked one
+  const { ready } = await doctor(
+    process.env.STUDIO_MODEL ? {} : { model: writer.model },
+  );
   if (ready)
     console.log(
       '\nTry it: node scripts/studio.mjs start --product https://your-product.example --idea "A calm 8-second launch video" --seconds 8 --quick',

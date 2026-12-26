@@ -184,7 +184,7 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     "Free disk space (10 GB or more)",
     gb >= 10,
     `${gb.toFixed(0)} GB free`,
-    "Free some space: models, voice takes and renders need about 10 GB, 25 GB with images (README-DETAILED.md, Hardware)",
+    "Free some space: models, voice takes and renders need about 10 GB, 25 GB with images (README.md, Hardware)",
   );
 
   const port = await portState(API_PORT);
@@ -207,8 +207,8 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     venv,
     venv ? PY : "missing",
     WIN
-      ? "py -3.11 -m venv .venv, install PyTorch first, then .venv/Scripts/python -m pip install -r requirements.txt (README-DETAILED.md, Prerequisites)"
-      : "python3.11 -m venv .venv, install PyTorch first, then .venv/bin/python -m pip install -r requirements.txt (README-DETAILED.md, Prerequisites)",
+      ? "py -3.11 -m venv .venv, install PyTorch first, then .venv/Scripts/python -m pip install -r requirements.txt (README.md, Prerequisites)"
+      : "python3.11 -m venv .venv, install PyTorch first, then .venv/bin/python -m pip install -r requirements.txt (README.md, Prerequisites)",
   );
   if (venv) {
     const mods = run(PY, [
@@ -301,7 +301,7 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
       "FLUX.2 model files",
       missing.length === 0,
       missing.length ? `missing ${missing.join(", ")}` : "found",
-      "npm run setup (asks before downloading), or the links in README-DETAILED.md (Prerequisites, ComfyUI models)",
+      "npm run setup (asks before downloading), or the links in README.md (Prerequisites, ComfyUI models)",
     );
   }
 
@@ -317,7 +317,7 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     gpu.ok
       ? `${gpu.out.split("\n")[0].split(",")[0].trim()}, ${vram.toFixed(1)} GB`
       : "no NVIDIA GPU found",
-    "Less VRAM works slower or without images: see README-DETAILED.md, Hardware and platforms",
+    "Less VRAM works slower or without images: see README.md, Hardware and platforms",
   );
 
   const chrome = findBrowser();

@@ -2949,4 +2949,28 @@ test("an object prompt never asks the image model for words on the object", asyn
     "a kid's laptop",
     "an apostrophe is not a quote",
   );
+  for (const plain of [
+    "a reading lamp",
+    "an engraved key",
+    "a labeled jar",
+    "a rock 'n' roll guitar",
+  ])
+    assert.equal(
+      objectSubject(plain),
+      plain,
+      "a describing word is not text on the object",
+    );
+});
+
+test("setup picks the writer from VRAM, else from memory", async () => {
+  const { writerFor } = await import("./models.mjs");
+  assert.equal(writerFor({ vramGB: 8 }).model, "qwen3.5:9b");
+  assert.equal(writerFor({ vramGB: 6, ramGB: 32 }).model, "qwen3.5:4b");
+  assert.equal(writerFor({ ramGB: 16, mac: true }).model, "qwen3.5:9b");
+  assert.equal(
+    writerFor({ ramGB: 16 }).model,
+    "qwen3.5:4b",
+    "a PC with no NVIDIA card runs it on the processor",
+  );
+  assert.equal(writerFor({ ramGB: 8 }).model, "qwen3.5:2b");
 });
