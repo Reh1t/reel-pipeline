@@ -186,7 +186,7 @@ function qa(slug) {
     0
   )
     console.warn("QA: stems failed; SFX checks will be skipped");
-  run([
+  const measured = run([
     path.join("scripts", "qa", "measure.py"),
     path.join(dir, `${slug}.mp4`),
     qaDir,
@@ -197,9 +197,18 @@ function qa(slug) {
     "--resolved",
     path.join("public", "build", "video.resolved.json"),
   ]);
+  if (measured !== 0) {
+    // check.py would judge the previous build's metrics.json: no verdict is better than a wrong one
+    console.error("QA: measuring failed; no checks were run");
+    return measured ?? 1;
+  }
   const status = run([
     path.join("scripts", "qa", "check.py"),
     path.join(qaDir, "metrics.json"),
+    "--json",
+    path.join(qaDir, "checks.json"),
+    "--report",
+    path.join(qaDir, "report.md"),
   ]);
   console.log(`QA report: ${path.join(qaDir, "report.md")}`);
   return status ?? 1;

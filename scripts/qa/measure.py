@@ -162,6 +162,23 @@ def rms_db(y, hop: int = HOP) -> np.ndarray:
     return 20 * np.log10(r + 1e-6)
 
 
+def music_metrics(vd: np.ndarray, md: np.ndarray, speaking: np.ndarray) -> dict:
+    """How far the music sits under the voice while speaking, and its level in gaps.
+    A silent music stem (no bed, e.g. footage with its own sound) is not measured: voice minus the -120 dB floor
+    would read as ~100 dB and fail the target for a reason that isn't there."""
+    out: dict = {}
+    if md.size == 0 or float(np.max(md)) <= MUSIC_SILENT_DB:
+        return out
+    if speaking.any():
+        out["music_under_voice_db"] = round(float(np.median(vd[speaking] - md[speaking])), 1)
+    if (~speaking).any():
+        out["music_gap_level_db"] = round(float(np.median(md[~speaking])), 1)
+    return out
+
+
+MUSIC_SILENT_DB = -90.0  # rms_db's floor is -120; nothing audible sits below -90 dBFS
+
+
 def stem_metrics(stems: Path, words: list[dict] | None = None) -> dict:
     """Uses stem-voice/sfx/music.wav from scripts/qa/stems.py. `words` = transcript words (for onset checks)."""
     import librosa
@@ -208,11 +225,7 @@ def stem_metrics(stems: Path, words: list[dict] | None = None) -> dict:
             if min(abs(onsets - e["t"]).min(), abs(onsets - e["peak_t"]).min()) <= 0.15
             and e["vs_voice_db"] is not None and e["vs_voice_db"] > -6.0]
 
-    # music: how far under the voice while speaking, and level in gaps
-    if speaking.any():
-        out["music_under_voice_db"] = round(float(np.median(vd[speaking] - md[speaking])), 1)
-    if (~speaking).any():
-        out["music_gap_level_db"] = round(float(np.median(md[~speaking])), 1)
+    out.update(music_metrics(vd, md, speaking))
 
     # voice pitch range (monotone check): semitone spread p10..p90 of voiced frames
     try:
@@ -290,6 +303,10 @@ def check() -> None:
     assert sm == {"format": "moment", "evidence_share": 0.385, "end_cards": 2, "end_card_sec": 6.0,
                   "first_scene_type": "end-card", "first_payoff_sec": None}, sm
     assert story_metrics(res)["first_payoff_sec"] == 4.0, "the first on-peak hit, in video time"
+    talk = np.array([True, True, False])
+    assert music_metrics(np.array([-20.0, -20.0, -60.0]), np.full(3, -120.0), talk) == {}, "silent bed: not measured"
+    assert music_metrics(np.array([-20.0, -20.0, -60.0]), np.array([-36.0, -36.0, -30.0]), talk) == {
+        "music_under_voice_db": 16.0, "music_gap_level_db": -30.0}
     print("measure check ok")
 
 
