@@ -2956,4 +2956,9 @@ test("setup picks the writer from VRAM, else from memory", async () => {
     "a PC with no NVIDIA card runs it on the processor",
   );
   assert.equal(writerFor({ ramGB: 8 }).model, "qwen3.5:2b");
+  assert.equal(
+    writerFor({ vramGB: 8, ramGB: 4 }),
+    null,
+    "4 GB: the mini-studio",
+  );
 });
