@@ -5,8 +5,8 @@
 #   pip install -r requirements.txt
 # (CPU-only torch works too; voices just take longer.)
 # Held back on purpose (2026-12-09): torch 2.6 and numpy 1.26 are what Chatterbox 0.1.7 and Kokoro 0.9.4 run on.
-# Newer torch (2.15) / numpy 2 / transformers 5 are out; upgrade them together, in a test venv, only when a
-# Chatterbox release supports them, and re-run a voice A/B before switching.
+# Newer torch (2.15) and numpy 2 are out; upgrade them together, in a test venv, only when a Chatterbox release
+# supports them, and compare seeded voice takes before switching. transformers 5.25 is fine (see requirements-voice.txt).
 
 # Default narration voice (Kokoro 82M, Apache-2.0)
 kokoro==0.9.4

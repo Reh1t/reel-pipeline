@@ -43,7 +43,7 @@ check can still be overwritten ([ADR 0004](./adr/0004-workers-stay-as-they-are.m
 | `studio_api/jobs.py` | Builds: idempotency keys, a watcher thread per run, cancel, timeout. Cancel stops the whole process tree only in the process that started the build; from another process (HTTP cancelling an MCP build) it records the run as cancelled, and the worker runs until it exits or its own process's timeout stops it. |
 | `studio_api/trace.py` | One span per build stage and per local LLM call: time, tokens, cost ($0.00), error code. |
 | `studio_api/app.py` | FastAPI on `127.0.0.1:4318`: the JSON API, the review page and the approve page. |
-| `studio_api/mcp_server.py` | FastMCP over stdio: 12 tools, none of them approves. |
+| `studio_api/mcp_server.py` | FastMCP over stdio: 13 tools; only `approve_under_delegation` approves, and only under a person's grant. |
 | `studio_api/tui.py` | Textual inbox: projects, policy verdicts, recent events. Opens the approve page; can't approve. |
 | `studio_api/evals.py` | Scores the draft stage against fictional briefs (by hand, needs Ollama). |
 | `scripts/studio/` | The Node stages: research, draft, copy edit, compose, revise, build, and `check.mjs`, the storyboard checks Python calls. |
@@ -56,7 +56,7 @@ check can still be overwritten ([ADR 0004](./adr/0004-workers-stay-as-they-are.m
 project.json        product, reference, idea, look
 research/           the sources every spoken number must come from
 storyboard.json     the scenes; written by the stages and by edits through the API
-approval.json       written only after a person approves; holds the storyboard hash it covers
+approval.json       written when a person approves (or an agent, under their delegation); holds the hash
 events.jsonl        the audit log: each command that reached the store, who sent it, from where, accepted or refused, why
 runs/<run_id>.json  one build: stages, state, error;  runs/<run_id>.trace.jsonl: its spans
 ```

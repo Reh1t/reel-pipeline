@@ -16,13 +16,16 @@ node scripts/studio.mjs doctor                      # is the machine ready?
 node scripts/studio.mjs start --product <url> --reference <video> --idea "…" --look metaphor
 # → the user reviews and approves at http://127.0.0.1:4318/review/<slug>/ (the studio API)
 node scripts/studio.mjs script <slug>               # approved storyboard → video.json (no model)
-node scripts/studio.mjs build  <slug>               # voice, images, render, master, then QA
+STUDIO_ACTOR=agent node scripts/studio.mjs build <slug>  # voice, images, render, master, QA (logged as yours)
 ```
 
 Rules that keep it honest:
 
-- **Only the user approves.** Never write `approval.json` yourself or press Approve unless the user
-  explicitly said so in this conversation. Editing the storyboard voids the approval.
+- **The user approves first.** Never write `approval.json` yourself or press Approve. While the user's delegation is
+  active (they ran `python -m studio_api.delegation grant --hours N`), you may approve with
+  `python -m studio_api.delegation approve <slug>` or the MCP tool `approve_under_delegation`: it runs every check
+  and is logged as yours. Never run `delegation grant` yourself: only the user grants it. Editing the
+  storyboard voids the approval.
 - **Facts come from the research.** On-screen numbers, commands and names must exist in
   `out/projects/<slug>/research`; `checkRenderable()` blocks Approve otherwise.
 - **Every scene proves its line.** A visual that only decorates proves nothing.

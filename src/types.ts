@@ -563,6 +563,8 @@ export type ObjectLineSceneData = SceneTimingFields & {
   objectImage?: string;
   /** Generated object on a plain white background; use "cutout": true. */
   objectAiImage?: AiImageSpec;
+  /** Set by the storyboard preview: a missing object shows a note for the reviewer. */
+  previewNote?: boolean;
 };
 
 export type TileLineSceneData = SceneTimingFields & {

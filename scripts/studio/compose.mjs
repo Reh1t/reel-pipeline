@@ -31,7 +31,12 @@ import {
   ROOT,
   writeJSON,
 } from "./project.mjs";
-import { avoidHits, footageProblems, storyBlockers } from "./storyboard.mjs";
+import {
+  avoidHits,
+  footageProblems,
+  maxUsesOf,
+  storyBlockers,
+} from "./storyboard.mjs";
 import { landsOf, missingPeaks } from "./skeleton.mjs";
 
 export const TIMING_KEYS = ["emotion", "pauseAfterSec", "transition", "camera"];
@@ -438,6 +443,73 @@ export function dropInventedCode(screen, researchText) {
   }
   return removed;
 }
+
+/** Problems new on-screen text can't fix: script-wide errors, and footage that is missing or the wrong one. */
+const NOT_TEXT =
+  /^(script: |footage \S+ (file )?is |"phone-screen" needs |set "footage" |"shows" mentions |'src' public\/.* does not exist)/;
+
+/** The factProblems message for a number the research doesn't have. */
+const INVENTED = /^"[^"]+" in ".*\) is not in the research$/;
+
+/**
+ * Invented numbers that survived the retries, inside a list: drop that text, or its whole item, when that
+ * leaves fewer problems. Never a single slot: its scene would show its own default ("Zero bytes") instead.
+ */
+export function dropInventedNumbers(scene, problemsOf) {
+  let removed = 0;
+  const gone = [];
+  for (const [p, text] of screenLeaves(scene.screen).reverse()) {
+    const parts = p.split(".");
+    const at = parts.findLastIndex((x) => /^\d+$/.test(x));
+    if (at < 1) continue;
+    if (gone.some((item) => p.startsWith(item))) continue; // its item was removed: the index is another item's now
+    const was = problemsOf();
+    if (
+      !was.some((x) => INVENTED.test(x) && x.includes(`in "${text.trim()}" (`))
+    )
+      continue; // this text is true
+    const count = (list) => list.filter((x) => INVENTED.test(x)).length;
+    const better = (now) =>
+      count(now) < count(was) &&
+      now.every((x) => INVENTED.test(x) || was.includes(x)); // no new problem, like a tile without its name
+    const before = structuredClone(scene.screen);
+    const listOf = () =>
+      parts.slice(0, at).reduce((o, k) => o[k], scene.screen);
+    const tries = [
+      () =>
+        at === parts.length - 2 &&
+        parts.at(-1) !== "name" && // a list item is nothing without its name
+        delete listOf()[parts[at]][parts.at(-1)],
+      () =>
+        (listOf().length > 1 || scene.scene === PLAIN.scene) && // its line works without tiles
+        listOf().splice(Number(parts[at]), 1),
+    ];
+    for (const attempt of tries) {
+      if (attempt() && better(problemsOf())) {
+        removed++;
+        if (attempt === tries[1])
+          gone.push(`${parts.slice(0, at + 1).join(".")}.`);
+        break;
+      }
+      scene.screen = structuredClone(before);
+    }
+  }
+  return removed;
+}
+
+/** A repair of scene i counts only if it has fewer problems and gives the other scenes none. */
+export const isBetter = (before, after, i) =>
+  after[i].length < before[i].length &&
+  after.every((list, k) => k === i || list.length <= before[k].length);
+
+/** The scene that needs no number: a typed line with the product's own nouns around it. */
+const PLAIN = {
+  scene: "tile-line",
+  fit: "template",
+  shows:
+    "A big centred line typed word by word, with small glass tiles naming the product's own things around it.",
+  proves: "The tiles name the real things the line is about.",
+};
 
 const STOP = new Set(
   "the and for with you your our this that from into over off now its it's are was were has have will".split(
@@ -1068,10 +1140,15 @@ export const OBJECT_STYLE =
 const MATERIAL_WORDS =
   /\b(made of|metal(lic)?|steel|chrome|silver|gold(en)?|iron|wood(en)?|plastic|rusty|dull|grey|gray|realistic|photo(realistic)?|leather|stone|concrete|icon)\b/gi;
 
-/** The object itself: the first clause of the writer's prompt, minus any material or style words. */
+/** Words on an object: image models misspell them ("No APPI keys"), and the scene's own text says it anyway. */
+const TEXT_ON_OBJECT =
+  /\b(with|showing|bearing|displaying)\s+(an?\s+|the\s+)?(text|words?|letters|labels?|captions?|signs?)(?![\w-]).*$|\s(saying|that says|which says)\s.*$|\b(labell?ed|reading|inscribed(\s+with)?|engraved(\s+with)?)\s+(["“'‘]|[A-Z]{2,}\b).*$|["“][^"”]*["”]/g;
+
+/** The object itself: the first clause of the writer's prompt, minus any material or style words and any text on it. */
 export function objectSubject(prompt) {
   const first = String(prompt || "").split(",")[0];
   const clean = first
+    .replace(TEXT_ON_OBJECT, " ")
     .replace(MATERIAL_WORDS, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -1276,9 +1353,16 @@ export function checkRenderable(
     examples,
   );
   if (script.scenes.length) {
-    const file = path.join(dir, "video.preview.json");
+    writeJSON(path.join(dir, "video.preview.json"), script); // to look at
+    // Its own file per process: a check while a stage composes must not read the other one's script.
+    const file = path.join(dir, `video.preview.${process.pid}.json`);
     writeJSON(file, script);
-    const v = validate(file);
+    let v;
+    try {
+      v = validate(file);
+    } finally {
+      fs.rmSync(file);
+    }
     const research = Object.values(sources).join("\n");
     script.scenes.forEach((scene, j) => {
       const i = map[j];
@@ -1447,7 +1531,8 @@ export function fixEnums(screen, example) {
 
 /**
  * Make (or remake) the on-screen content. Default: every scene that has none or a stale one.
- * `all: true` remakes everything; `only: [indexes]` remakes just those. Reads and writes storyboard.json
+ * `all: true` remakes everything; `only: [indexes]` remakes just those; `fixBroken: true` (a revision) also
+ * repairs kept scenes that would lock Approve. Reads and writes storyboard.json
  * (so any earlier approval no longer matches: the user approves again).
  */
 export async function composeScreens(
@@ -1456,6 +1541,7 @@ export async function composeScreens(
     model = MODEL,
     only = null,
     all = false,
+    fixBroken = false,
     log = (m) => process.stderr.write(`${m}\n`),
   } = {},
 ) {
@@ -1487,7 +1573,18 @@ export async function composeScreens(
           !sb.scenes[i].screen ||
           sb.scenes[i].screenKey !== screenKey(sb.scenes[i]),
     );
-  if (!todo.length) {
+  const kept = fixBroken
+    ? checkRenderable(slug, sb, { sources, examples }).perScene
+    : [];
+  const broken = sb.scenes
+    .map((s, i) => i)
+    .filter(
+      (i) =>
+        kept[i]?.some((p) => !NOT_TEXT.test(p)) &&
+        !todo.includes(i) &&
+        !gapReason(sb.scenes[i], examples),
+    );
+  if (!todo.length && !broken.length) {
     log("[compose] every scene already has current on-screen content");
     return {
       composed: [],
@@ -1508,6 +1605,10 @@ export async function composeScreens(
     );
     s.screenKey = screenKey(s);
   }
+  const work = [...todo, ...broken];
+  const old = new Map(
+    broken.map((i) => [i, screenLeaves(sb.scenes[i].screen)]),
+  );
   // Check, then give each scene with problems up to two more tries; keep whichever has fewer problems.
   const problemsOf = () => {
     writeJSON(sbPath, sb);
@@ -1515,14 +1616,15 @@ export async function composeScreens(
   };
   let per = problemsOf();
   for (let pass = 1; pass <= 2; pass++) {
-    const bad = todo.filter((i) => per[i].length);
+    const bad = work.filter((i) => per[i].length);
     if (!bad.length) break;
     log(
       `[compose] ${bad.reduce((n, i) => n + per[i].length, 0)} problem(s) in ${bad.length} scene(s); fix pass ${pass}…`,
     );
     for (const i of bad) {
       const s = sb.scenes[i];
-      const before = { screen: s.screen, n: per[i].length };
+      const before = s.screen;
+      const was = checkRenderable(slug, sb, { sources, examples }).perScene;
       s.screen = await fillContent(
         model,
         s,
@@ -1533,24 +1635,98 @@ export async function composeScreens(
         slug,
       );
       // Count everything the approval lock counts (schema + facts), not only the facts.
-      const after = checkRenderable(slug, sb, { sources, examples }).perScene[i]
-        .length;
-      if (after >= before.n) s.screen = before.screen; // not better: keep the old one
+      const after = checkRenderable(slug, sb, { sources, examples }).perScene;
+      if (!isBetter(was, after, i)) s.screen = before; // not better: keep the old one
     }
     per = problemsOf();
   }
   // Invented commands that survived the retries: drop them. A shorter list of real commands is still true.
-  for (const i of todo) {
+  for (const i of work) {
     const n = dropInventedCode(sb.scenes[i].screen, research);
     if (n)
       log(
         `[compose] scene ${i + 1}: removed ${n} command line(s) that are not in the docs`,
       );
   }
+  const changes = []; // the review page lists them under "Last revision"
+  // Invented numbers that survived too: leave them out, or use the scene that needs none.
+  for (const i of work) {
+    const s = sb.scenes[i];
+    const all = () => checkRenderable(slug, sb, { sources, examples }).perScene;
+    const problems = () => all()[i];
+    const invented = () => problems().some((p) => INVENTED.test(p));
+    if (!invented()) continue;
+    const n = dropInventedNumbers(s, problems);
+    if (n)
+      log(
+        `[compose] scene ${i + 1}: removed ${n} number(s) that are not in your facts`,
+      );
+    const light =
+      CATALOG.scenes.find((c) => c.id === s.scene)?.family === "metaphor";
+    const plainUsed = sb.scenes.filter((x) => x.scene === PLAIN.scene).length;
+    if (
+      only || // Recompose: a person chose this scene
+      !invented() ||
+      !light ||
+      s.scene === "end-card" ||
+      s.scene === PLAIN.scene ||
+      (i === 0 && s.scene === "type-sky") || // the hook: a person decides
+      plainUsed >= maxUsesOf(PLAIN.scene)
+    )
+      continue;
+    let [best, was] = [s, all()];
+    // The same number of tries as any other scene: one, then two with its problems. The best one stays.
+    for (let left = null, n = 0; n < 3 && left?.length !== 0; n++) {
+      const next = (sb.scenes[i] = { ...s, ...PLAIN });
+      try {
+        next.screen = await fillContent(
+          model,
+          next,
+          examples[next.scene],
+          facts,
+          brandName,
+          left,
+          slug,
+        );
+      } catch (err) {
+        log(`[compose] scene ${i + 1}: no replacement made (${err.message})`);
+        break;
+      }
+      next.screenKey = screenKey(next);
+      dropInventedNumbers(next, problems);
+      const now = all();
+      left = now[i];
+      if (isBetter(was, now, i)) [best, was] = [next, now];
+    }
+    sb.scenes[i] = best;
+    if (best === s) continue;
+    const request = `Scene ${s.id ?? i + 1}: ${s.scene} needs a number your facts don't have`;
+    changes.push({ request, change: `Uses ${best.scene} instead` });
+    log(`[compose] ${request}; using ${best.scene} instead`);
+  }
   writeJSON(sbPath, sb);
+  // The person may have typed the text a repair replaced.
+  for (const i of broken) {
+    const now = new Set(screenLeaves(sb.scenes[i].screen).map(([, t]) => t));
+    const lost = old.get(i).filter(([p, t]) => !now.has(t) && !(p in ENUMS));
+    if (lost.length)
+      changes.push({
+        request: `Scene ${sb.scenes[i].id ?? i + 1} could not be approved`,
+        change: `Replaced or removed: ${lost.map(([, t]) => `"${t}"`).join(", ")}`,
+      });
+  }
+  if (changes.length) {
+    const fbPath = path.join(dir, "feedback.json");
+    const fb = readJSON(fbPath, {});
+    writeJSON(fbPath, {
+      notes: "",
+      ...fb,
+      changesMade: [...(fb.changesMade || []), ...changes],
+    });
+  }
   const result = checkRenderable(slug, sb, { sources, examples });
   log(
-    `[compose] done: ${todo.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
+    `[compose] done: ${work.length} scene(s) made · ${result.blockers.length} problem(s) left${result.blockers.length ? " (fix them on the review page)" : ""}`,
   );
-  return { composed: todo, left: result.blockers };
+  return { composed: work, left: result.blockers };
 }

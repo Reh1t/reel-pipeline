@@ -15,7 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { isStorePage } from "../brand/brand-kit.mjs";
+import { isStorePage } from "../brand/store-page.mjs";
 import { researchPage } from "../research/local-browser.mjs";
 import { storyboardHash } from "./storyboard.mjs";
 
@@ -82,7 +82,18 @@ export function createProject({
   );
   const dir = projectDir(slug);
   if (fs.existsSync(path.join(dir, "project.json")))
-    throw new Error(`Project "${slug}" already exists (${dir}).`);
+    throw new Error(
+      `Project "${slug}" already exists (${dir}). Continue with "research ${slug}" and "draft ${slug}", or start again with another --name.`,
+    );
+  // reference.py runs in ROOT, so a relative path starts there.
+  if (
+    reference &&
+    !/^https?:\/\//.test(reference) &&
+    !fs.existsSync(path.resolve(ROOT, reference))
+  )
+    throw new Error(
+      `No reference video at ${path.resolve(ROOT, reference)}. Check the path, or leave out --reference.`,
+    );
   const project = {
     slug,
     createdAt: new Date().toISOString(),

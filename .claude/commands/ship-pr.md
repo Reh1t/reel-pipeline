@@ -23,11 +23,14 @@ Ship issue #$ARGUMENTS as one small PR.
     `@coderabbitai review` again once the wait it states has passed.
 11. When CI, the Claude review and CodeRabbit have finished for the PR's current head commit, read every comment
     (`gh api --paginate repos/{owner}/{repo}/pulls/<n>/comments`, `.../issues/<n>/comments` and `.../pulls/<n>/reviews`;
-    without `--paginate` only the first 30 come back). For each finding:
+    without `--paginate` only the first 30 come back).
+    A red `claude-review` means it found a bug or did not read every file (its comment says which): fix the bug, or
+    re-run the check. If its bug is wrong, reply with the reason; the check may then stay red.
+    For each finding:
     - real: fix it in a new commit, push it, then reply on the finding with the pushed commit;
     - wrong or out of scope: reply with the reason in one or two sentences (no silent dismissals).
     After pushing fixes (the Claude review reruns on every push by itself), comment `@coderabbitai review` again and go back to the start of this step. If CodeRabbit
     reports its review limit, handle it as in step 10: the CLI review on the new commits, posted as a PR comment,
     or a new request once the stated wait has passed.
-12. Merge only when the user has said to, CI is green on the current head, both reviews cover the current head,
+12. Merge only when the user has said to, CI is green on the current head (`claude-review` may stay red only as in step 11), both reviews cover the current head,
     and no finding is left unanswered.

@@ -10,6 +10,9 @@ test("the demo product can be approved as it is", () => {
 test("a number that isn't in the facts blocks approval; adding the fact clears it", () => {
   const edited = { ...DEMO, line1: "Read in 7 seconds." };
   assert.deepEqual(problems(edited), ['"7" is not in your facts.']);
+  assert.deepEqual(problems({ ...DEMO, line1: "Save ten hours." }), [
+    '"ten" is not in your facts.',
+  ]);
   const facts = `${DEMO.facts} It takes 7 seconds.`;
   assert.deepEqual(problems({ ...edited, facts }), []);
 });

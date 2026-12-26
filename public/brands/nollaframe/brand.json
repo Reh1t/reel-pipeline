@@ -1,0 +1,44 @@
+{
+  "name": "NollaFrame",
+  "key": "nollaframe",
+  "logo": "brands/nollaframe/logo.svg",
+  "logoAspect": 1,
+  "colors": {
+    "accent": {
+      "hex": "#000000",
+      "from": "logo"
+    },
+    "ink": {
+      "hex": "#000000",
+      "from": "logo"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "from": "default"
+    },
+    "palette": [
+      "#000000"
+    ],
+    "mono": true
+  },
+  "fonts": {
+    "heading": {
+      "name": "(none found)",
+      "use": "Inter"
+    },
+    "body": {
+      "name": "(none found)",
+      "use": "Inter"
+    },
+    "found": []
+  },
+  "sources": {
+    "url": null,
+    "logo": "your file logo-mark.svg",
+    "logoKeyed": false,
+    "images": []
+  },
+  "notes": [],
+  "madeAt": "2026-12-26T08:12:15.722Z",
+  "note": "Made by scripts/brand/brand-kit.mjs. Check review.png; edit this file to correct anything."
+}

@@ -365,7 +365,28 @@ section {
   color: var(--soft);
   font-size: 0.875rem;
 }
-.films + .fine {
+.lead-film {
+  grid-column: 1 / -1;
+}
+.hero .play + .fine {
+  margin-top: 0.9rem;
+}
+.films .made {
+  color: var(--ink);
+  font-weight: 500;
+}
+.more {
+  margin-top: 2.25rem;
+}
+.more summary {
+  list-style: none;
+}
+.more summary::-webkit-details-marker,
+.more[open] summary span:first-child,
+.more:not([open]) summary span:last-child {
+  display: none;
+}
+.more + .fine {
   max-width: 44rem;
   margin-top: 2rem;
 }
@@ -426,6 +447,10 @@ footer img {
   width: 8.4rem;
   margin-left: -0.4rem;
 }
+footer a {
+  display: inline-block;
+  padding-block: 0.35rem;
+}
 footer a + a {
   margin-left: 1.25rem;
 }
@@ -438,7 +463,13 @@ footer .fine {
     grid-template-columns: 1fr auto;
   }
   nav {
-    display: none;
+    position: fixed;
+    bottom: 1.25rem;
+    left: 0.75rem;
+    z-index: 5;
+  }
+  nav a {
+    padding-inline: 0.5rem;
   }
   .bar .btn {
     padding-inline: 1rem;
@@ -461,6 +492,16 @@ footer .fine {
 @media (max-width: 22rem) {
   .logo img {
     width: 1.6rem;
+  }
+  nav {
+    left: 0.5rem;
+    font-size: 0.8125rem;
+  }
+  nav a {
+    padding-inline: 0.4rem;
+  }
+  .motion {
+    right: 0.5rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

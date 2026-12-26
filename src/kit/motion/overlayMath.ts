@@ -88,3 +88,16 @@ export const sceneTransition = <T extends string>(
     ? "none"
     : t;
 };
+
+/** The numbered PNG a <Shot3D> shows at `frame`: follows time at the shot's own fps, then holds the last one. */
+export const shotFrame = (o: {
+  frame: number;
+  fps: number;
+  first: number;
+  last: number;
+  shotFps: number;
+}): number =>
+  Math.min(
+    o.last,
+    o.first + Math.floor((Math.max(0, o.frame) * o.shotFps) / o.fps + 1e-6),
+  );

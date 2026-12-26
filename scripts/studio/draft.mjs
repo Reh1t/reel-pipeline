@@ -529,7 +529,7 @@ export async function draft(
   if (compose) {
     // The on-screen content is part of what the user approves, so it is made now, not after approval.
     try {
-      await composeScreens(slug, { model, log });
+      await composeScreens(slug, { model, log, fixBroken: revise });
     } catch (err) {
       log(
         `[draft] WARN: could not make the on-screen content yet (${err.message}). Press Compose on the review page.`,

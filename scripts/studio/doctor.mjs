@@ -2,17 +2,20 @@
  * doctor — is this machine ready to make a video? Checks every local tool the studio uses and says
  * how to fix what is missing. Nothing here calls a paid or cloud service.
  *
- *   required: Node 20+, ffmpeg/ffprobe, uv (studio API), the Python venv with the voice stack, Remotion's packages
+ *   required: Node 22.18+ or 24+, ffmpeg/ffprobe, uv (studio API), the Python venv with the voice stack, Remotion's packages
  *   writer:   Ollama running with the storyboard model pulled
  *   images:   ComfyUI + ComfyUI-GGUF + FLUX.2 model files (every generated object/background; build fails without them)
- *   optional: Chrome/Edge (research), yt-dlp (reference links), faster-whisper (reference transcripts)
+ *   optional: Chrome/Edge (research), Blender (ray-traced 3D shots), yt-dlp (reference links), faster-whisper (reference transcripts)
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
+import { findBlender } from "../motion/blender.mjs";
 import { findBrowser } from "../research/local-browser.mjs";
 import { ROOT } from "./project.mjs";
-import { MODEL } from "./config.mjs";
+import { API_PORT, EMBED_MODEL, MODEL } from "./config.mjs";
+import { FLUX_FILES } from "./models.mjs";
 import { OLLAMA } from "./ollama.mjs";
 
 const WIN = process.platform === "win32";
@@ -57,18 +60,68 @@ function firstExisting(paths) {
   return paths.find((p) => p && fs.existsSync(p)) || "";
 }
 
+/** The range in package.json "engines": 22.18 or newer in the 22 line, or 24 and up. */
+export function nodeSupported(version) {
+  const [major, minor] = version.split(".").map(Number);
+  return major >= 24 || (major === 22 && minor >= 18);
+}
+
+/** Free GB on the disk that holds `dir` (renders, voice takes and model caches all land under the repo). */
+export function freeGB(dir) {
+  const st = fs.statfsSync(dir);
+  return (st.bavail * st.bsize) / 1024 ** 3;
+}
+
+/** Is the studio API's port free, or already served by the studio API itself? Anything else blocks the review page. */
+async function portState(port) {
+  const free = await new Promise((resolve) => {
+    const srv = net
+      .createServer()
+      .once("error", () => resolve(false))
+      .once("listening", () => srv.close(() => resolve(true)))
+      .listen(port, "127.0.0.1");
+  });
+  if (free) return "free";
+  const api = await reachable(`http://127.0.0.1:${port}/openapi.json`);
+  return api?.info?.title?.includes("studio API") ? "studio API" : "taken";
+}
+
+/** Same discovery as assets.py: COMFYUI_DIR, else the usual install places. `dir` is the first candidate if none has main.py. */
+export function findComfy() {
+  const home = process.env.USERPROFILE || process.env.HOME || "";
+  const candidates = process.env.COMFYUI_DIR
+    ? [process.env.COMFYUI_DIR]
+    : [
+        path.join(home, "ComfyUI"),
+        path.join(home, "AI-Models", "ComfyUI"),
+        path.join(home, "ComfyUI_windows_portable", "ComfyUI"),
+        ...(WIN
+          ? "CDEFGH"
+              .split("")
+              .flatMap((d) => [
+                `${d}:/ComfyUI`,
+                `${d}:/AI-Models/ComfyUI`,
+                `${d}:/ComfyUI_windows_portable/ComfyUI`,
+              ])
+          : []),
+      ];
+  const dir =
+    candidates.find((d) => fs.existsSync(path.join(d, "main.py"))) ||
+    candidates[0];
+  return { dir, candidates, found: fs.existsSync(path.join(dir, "main.py")) };
+}
+
 export async function doctor({ model = MODEL, log = console.log } = {}) {
   const rows = [];
   const add = (level, name, ok, detail, fix = "") =>
     rows.push({ level, name, ok, detail, fix });
 
-  const major = Number(process.versions.node.split(".")[0]);
   add(
     "required",
-    "Node.js 20+",
-    major >= 20,
+    "Node.js 22.18+ or 24+",
+    nodeSupported(process.versions.node),
     `v${process.versions.node}`,
-    "Install Node.js 20 or newer from nodejs.org",
+    "Install Node.js 24 from nodejs.org",
   );
 
   const ff = run("ffmpeg", ["-version"]);
@@ -108,6 +161,45 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     "npm install",
   );
 
+  const shell = path.join(
+    ROOT,
+    "node_modules",
+    ".remotion",
+    "chrome-headless-shell",
+  );
+  const browser = fs.existsSync(shell) && fs.readdirSync(shell).length > 0;
+  add(
+    "required",
+    "Remotion render browser",
+    browser,
+    browser
+      ? "downloaded"
+      : "not downloaded (the first render needs the internet)",
+    "npx remotion browser ensure",
+  );
+
+  const gb = freeGB(ROOT);
+  add(
+    "required",
+    "Free disk space (10 GB or more)",
+    gb >= 10,
+    `${gb.toFixed(0)} GB free`,
+    "Free some space: models, voice takes and renders need about 10 GB, 25 GB with images (README.md, Hardware)",
+  );
+
+  const port = await portState(API_PORT);
+  add(
+    "required",
+    `Port ${API_PORT} (review page)`,
+    port !== "taken",
+    port === "free"
+      ? "free"
+      : port === "studio API"
+        ? "the studio API is running"
+        : "used by another program",
+    `Stop the program on port ${API_PORT} (the studio API serves the review and approve pages there)`,
+  );
+
   const venv = fs.existsSync(PY);
   add(
     "required",
@@ -115,8 +207,8 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     venv,
     venv ? PY : "missing",
     WIN
-      ? "py -3.11 -m venv .venv, install PyTorch first, then .venv/Scripts/python -m pip install -r requirements.txt (README, Prerequisites)"
-      : "python3.11 -m venv .venv, install PyTorch first, then .venv/bin/python -m pip install -r requirements.txt (README, Prerequisites)",
+      ? "py -3.11 -m venv .venv, install PyTorch first, then .venv/Scripts/python -m pip install -r requirements.txt (README.md, Prerequisites)"
+      : "python3.11 -m venv .venv, install PyTorch first, then .venv/bin/python -m pip install -r requirements.txt (README.md, Prerequisites)",
   );
   if (venv) {
     const mods = run(PY, [
@@ -153,29 +245,19 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
       have ? "pulled" : "not pulled",
       `ollama pull ${model}`,
     );
+    const embed = (tags.models || []).some(
+      (m) => m.name === EMBED_MODEL || m.name === `${EMBED_MODEL}:latest`,
+    );
+    add(
+      "optional",
+      `Embedding model ${EMBED_MODEL} (footage matching)`,
+      embed,
+      embed ? "pulled" : "not pulled: draft skips the line-to-footage check",
+      `ollama pull ${EMBED_MODEL}`,
+    );
   }
 
-  // Same discovery as assets.py: COMFYUI_DIR, else the usual install places.
-  const home = process.env.USERPROFILE || process.env.HOME || "";
-  const comfyCands = process.env.COMFYUI_DIR
-    ? [process.env.COMFYUI_DIR]
-    : [
-        path.join(home, "ComfyUI"),
-        path.join(home, "AI-Models", "ComfyUI"),
-        path.join(home, "ComfyUI_windows_portable", "ComfyUI"),
-        ...(WIN
-          ? "CDEFGH"
-              .split("")
-              .flatMap((d) => [
-                `${d}:/ComfyUI`,
-                `${d}:/AI-Models/ComfyUI`,
-                `${d}:/ComfyUI_windows_portable/ComfyUI`,
-              ])
-          : []),
-      ];
-  const comfyDir =
-    comfyCands.find((d) => fs.existsSync(path.join(d, "main.py"))) ||
-    comfyCands[0];
+  const { dir: comfyDir, candidates: comfyCands } = findComfy();
   const comfy = fs.existsSync(path.join(comfyDir, "main.py"));
   add(
     "images",
@@ -211,24 +293,32 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
       gguf ? "installed" : "missing",
       "git clone https://github.com/city96/ComfyUI-GGUF into ComfyUI/custom_nodes",
     );
-    const models = [
-      ["diffusion_models", "flux-2-klein-4b-Q4_K_M.gguf"],
-      ["text_encoders", "Qwen3-4B-Q4_K_M.gguf"],
-      ["vae", "flux2-vae.safetensors"],
-    ];
-    const missing = models
-      .filter(
-        ([dir, f]) => !fs.existsSync(path.join(comfyDir, "models", dir, f)),
-      )
-      .map(([dir, f]) => `models/${dir}/${f}`);
+    const missing = FLUX_FILES.filter(
+      (m) => !fs.existsSync(path.join(comfyDir, "models", m.dir, m.file)),
+    ).map((m) => `models/${m.dir}/${m.file}`);
     add(
       "images",
       "FLUX.2 model files",
       missing.length === 0,
       missing.length ? `missing ${missing.join(", ")}` : "found",
-      "Download the files listed in README (Prerequisites) into ComfyUI/models",
+      "npm run setup (asks before downloading), or the links in README.md (Prerequisites, ComfyUI models)",
     );
   }
+
+  const gpu = run("nvidia-smi", [
+    "--query-gpu=name,memory.total",
+    "--format=csv,noheader,nounits",
+  ]);
+  const vram = gpu.ok ? Number(gpu.out.split("\n")[0].split(",")[1]) / 1024 : 0;
+  add(
+    "optional",
+    "NVIDIA GPU, 8 GB VRAM (the tested setup)",
+    vram >= 7.5,
+    gpu.ok
+      ? `${gpu.out.split("\n")[0].split(",")[0].trim()}, ${vram.toFixed(1)} GB`
+      : "no NVIDIA GPU found",
+    "Less VRAM works slower or without images: see README.md, Hardware and platforms",
+  );
 
   const chrome = findBrowser();
   add(
@@ -237,6 +327,15 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     Boolean(chrome),
     chrome || "not found",
     "Install Chrome or Edge (or set CHROME_PATH); or pass --info with the product facts",
+  );
+
+  const blender = findBlender();
+  add(
+    "optional",
+    "Blender (ray-traced 3D shots)",
+    Boolean(blender),
+    blender || "not found",
+    "Install Blender (free, blender.org), or set BLENDER_PATH to its program file",
   );
 
   if (venv) {

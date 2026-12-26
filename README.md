@@ -10,26 +10,27 @@
 
 <!--
   Demo media (made with this repo):
-    .github/media/demo.gif  (inline preview, keep it under ~10 MB)
-    .github/media/demo.mp4  (full-quality clip; .gitignore allows *.mp4 in .github/media/ only)
+    .github/media/launch-2.webp  (inline preview, keep it under ~10 MB)
+    .github/media/launch-2.mp4  (the launch film; .gitignore allows *.mp4 in .github/media/ only)
+    .github/media/demo.mp4  (our first launch film)
   Never use footage or frames from a reference video, and never show a brand without its owner's permission.
-  The web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
+  This film and the web page (site/) may also show unofficial examples, each labelled as not affiliated with the brand.
 -->
 <p align="center">
-  <a href=".github/media/demo.mp4"><img src=".github/media/demo.gif" alt="NollaFrame launch film, made with reel-pipeline" width="720"></a>
+  <a href=".github/media/launch-2.mp4"><img src=".github/media/launch-2.webp" alt="NollaFrame launch film: watch parts close into a watch, a coin spins on a desk, and the NollaFrame logo ends it" width="720"></a>
 </p>
 
-<p align="center"><b>NollaFrame's own launch film</b>, made with this repo on one laptop GPU at $0:
-script, voice, animation, mix and QA. <a href=".github/media/demo.mp4">Watch it with sound (MP4, 33 s)</a>.<br>
-The clips inside it are other films this repo made, shown with their owners' permission.</p>
+<p align="center"><b>NollaFrame's launch film.</b> It shows where the tool is going. A coding agent built it, rendered in Blender
+on one laptop with a local AI voice; the watch is made up. <a href=".github/media/launch-2.mp4">Watch it with sound (MP4, 48 s)</a>.<br>
+Our first film is <a href=".github/media/demo.mp4">here (MP4, 33 s)</a>. The HeyClicky clip in it is an unofficial example, not affiliated with HeyClicky.</p>
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-333333.svg)](./LICENSE)
 [![Remotion](https://img.shields.io/badge/Remotion-4.0-555555.svg)](https://www.remotion.dev/)
 [![Cost: $0 Local](https://img.shields.io/badge/Cost-%240_Local-111111.svg)](#faq)
-[![Status: v0.1 MVP](https://img.shields.io/badge/Status-v0.1_MVP-777777.svg)](./CHANGELOG.md)
+[![Status: v0.2 MVP](https://img.shields.io/badge/Status-v0.2_MVP-777777.svg)](./CHANGELOG.md)
 
 **Who it's for:** founders, indie hackers and developers who need a launch or feature video, have a
-reasonably recent NVIDIA GPU, and would rather approve a storyboard than learn After Effects or pay per
+reasonably recent NVIDIA GPU ([other computers](#hardware-and-platforms)), and would rather approve a storyboard than learn After Effects or pay per
 render.
 
 **Contents:** [Mission](#mission-and-vision) · [Looks and formats](#looks-and-formats) · [How it works](#how-it-works) ·
@@ -56,10 +57,10 @@ is measured before anyone calls it good.
 
 | Principle | What it means in the code |
 | --- | --- |
-| Only a person approves | No code path, tool or agent may write `approval.json`; the MCP server has no approve tool. |
+| A person approves first | Only the approve page approves, unless the person grants a time-limited delegation; then an agent's approval runs the same checks and is logged as the agent's (`approve_delegated`). |
 | Facts come from the research | A spoken or on-screen number that isn't in the project's research blocks the edit. |
 | Every scene proves its line | The writer picks scenes from a catalog that says what each one can show and prove. |
-| Quality is measured, not claimed | Every build ends with QA: voice/SFX/music stems and 21 measured checks, pass/warn/fail. |
+| Quality is measured, not claimed | Every build ends with QA: voice/SFX/music stems and 24 measured checks, pass/warn/fail, saved in `qa/report.md`. |
 | Nothing is deleted | New renders and takes get a version or timestamp; earlier ones stay. |
 | Local and $0 | Code review rules flag any cloud model, paid API or remote inference call. |
 
@@ -74,9 +75,9 @@ are in), then directed films made from data instead of code, then studio-made 9:
 
 | Format | Size | Made by |
 | --- | --- | --- |
-| 16:9 launch video | 1920×1080, 30 fps | the studio: `start` → you approve → `build` |
+| Launch video | 16:9, 9:16 or 1:1 (`--aspect`), 30 fps | the studio: one `start` command, you approve, it builds |
 | Directed film | set per film (16:9 or 9:16) | a coding agent with the motion-director skill |
-| 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` |
+| 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` (the developer-reel scenes) |
 
 Every format renders to an MP4 with mastered audio and gets the same measured QA report.
 
@@ -88,7 +89,9 @@ Three looks ship today:
 | `cloud-os` | desktop-OS product demo: sky, windows, mascot | `sky-opener`, `spatial-desktop`, `finder-info`, `notes-highlight`, `customizer-split`, `sky-rail`, `interactive-grid`, `mascot-orb`, `dot-orbit`, `logo-draw` |
 | reel (9:16) | fast vertical developer reels, 1080x1920 | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` |
 
-The studio makes 16:9 videos. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
+The studio makes 16:9 videos by default and 9:16 or 1:1 with `--aspect`. A story format (`--story-format`, see
+[formats/](./formats/README.md)) fixes the story's shape: `launch` (free-form, the default), `moment` and `trailer`
+are tested; the other formats there are experimental. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
 and follows that look's rules. Without `--look`, it picks from the whole scene catalog, `cloud-os` scenes
 included. Reels are written by hand as a `video.json` (see
 [Lower level](#lower-level-hand-written-videojson)); the studio can only borrow a few reel scenes.
@@ -120,7 +123,7 @@ pass/warn/fail report.
  3c stills     one preview frame per scene (no voice, no AI images yet: cheap)
  4 approve     you review, edit or request changes in the browser; Approve stays locked until it can render
  5 build       voice (Kokoro) → AI objects/backgrounds (FLUX via ComfyUI) → Remotion render → mastering
- 6 QA          voice/SFX/music stems + 21 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
+ 6 QA          voice/SFX/music stems + 24 measured checks (hook motion, still holds, dead air, loudness, SFX under voice…)
 ```
 
 Nothing changes after step 4: the video script is copied from the approved storyboard with no model in
@@ -133,27 +136,30 @@ between. Edit the storyboard and the approval is void.
 ```bash
 git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
-npm install
-node scripts/studio.mjs doctor          # checks every local tool and tells you how to fix what's missing
+npm run setup        # checks every tool, installs what's missing, asks before each model download, ends with doctor
 ```
 
-Install what `doctor` asks for (see [Prerequisites](#prerequisites)), then make a video:
+`npm run setup -- --yes` accepts every download. Rather install by hand? [Prerequisites](#prerequisites) has every
+step and link; `node scripts/studio.mjs doctor` checks the result. Then make a video with **one command**:
 
 ```bash
 node scripts/studio.mjs start \
-  --product https://your-product.com \
+  --product https://your-product.example \
   --reference path/to/a-launch-video-you-like.mp4 \
   --idea "Open with the product name, then the pain, one clear visual per feature. Calm, light, 30 seconds." \
   --look metaphor
 ```
 
-`start` creates the project, researches, drafts the storyboard, renders the stills and starts the studio API,
-which serves the review page at `http://127.0.0.1:4318/review/<slug>/` (open it in your browser). Approve there, then:
+`start` researches, drafts the storyboard, renders one still per scene and **opens the review page in your
+browser** (`http://127.0.0.1:4318/review/<slug>/`). Edit or ask for changes there; when you press **Approve**,
+the build starts on its own: voice, images, render, mastering and QA, to `out/projects/<slug>/<slug>.mp4` with
+`qa/report.md` (every check, pass/warn/fail).
 
-```bash
-node scripts/studio.mjs script <slug>   # approved storyboard → video.json (deterministic, no model)
-node scripts/studio.mjs build  <slug>   # voice, images, render, master, QA → out/projects/<slug>/<slug>.mp4
-```
+**Try it fast first.** Add `--seconds 8 --quick`: an 8-second video rendered at 270p (`<slug>-270p.mp4`), with
+the same voice, mix and QA, so you see what it makes in minutes instead of a full-size render. Build the full
+size later with `node scripts/studio.mjs build <slug>`.
+
+`--no-build` stops at the review page; then `node scripts/studio.mjs build <slug>` builds the approved storyboard.
 
 No website? Pass the facts instead: `--info "What it is, what it does, numbers you can prove…"`.
 Projects live in `out/projects/<slug>/` (not in git).
@@ -171,6 +177,7 @@ Projects live in `out/projects/<slug>/` (not in git).
 | [Ollama](https://ollama.com) + `ollama pull qwen3.5:9b` | storyboard and on-screen writer | yes |
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) + FLUX.2 klein (set `COMFYUI_DIR`) | generated 3D objects and backgrounds | for `build` of any storyboard with generated images (the `metaphor` and `cloud-os` looks use them); preview stills work without it |
 | Chrome or Edge | product research | optional (use `--info`) |
+| [Blender](https://www.blender.org) 4.2 or newer (set `BLENDER_PATH` if it isn't found) | ray-traced 3D shots in films (`scripts/motion/blender.mjs`) | optional |
 | `.venv-whisper` with `requirements-whisper.txt` | reference transcripts, QA word timing | optional |
 | `requirements-voice.txt` in `.venv` | Chatterbox (cloned or expressive voice) and Qwen3-TTS | optional |
 
@@ -192,13 +199,13 @@ python3.11 -m venv .venv
 need to keep it running. It expects ComfyUI's own venv at `$COMFYUI_DIR/.venv`, the
 [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF) custom node, and these files:
 
-| File | Folder under `$COMFYUI_DIR/models/` | Used for |
-| --- | --- | --- |
-| `flux-2-klein-4b-Q4_K_M.gguf` | `diffusion_models/` | still images and 3D objects |
-| `Qwen3-4B-Q4_K_M.gguf` | `text_encoders/` | FLUX.2 text encoder |
-| `flux2-vae.safetensors` | `vae/` | FLUX.2 VAE |
-| `ltxv-2b-0.9.8-distilled-fp8.safetensors` | `checkpoints/` | motion loops (LTX-Video), only scenes that ask for one |
-| `t5-v1_1-xxl-encoder-Q4_K_M.gguf` | `text_encoders/` | LTX-Video text encoder |
+| File (click to download) | Size | Folder under `$COMFYUI_DIR/models/` | Used for |
+| --- | --- | --- | --- |
+| [`flux-2-klein-4b-Q4_K_M.gguf`](https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/main/flux-2-klein-4b-Q4_K_M.gguf) | 2.6 GB | `diffusion_models/` | still images and 3D objects |
+| [`Qwen3-4B-Q4_K_M.gguf`](https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf) | 2.5 GB | `text_encoders/` | FLUX.2 text encoder |
+| [`flux2-vae.safetensors`](https://huggingface.co/Comfy-Org/flux2-klein-4B/resolve/main/split_files/vae/flux2-vae.safetensors) | 0.3 GB | `vae/` | FLUX.2 VAE |
+| [`ltxv-2b-0.9.8-distilled-fp8.safetensors`](https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltxv-2b-0.9.8-distilled-fp8.safetensors) | 4.5 GB | `checkpoints/` | motion loops (LTX-Video), only scenes that ask for one |
+| [`t5-v1_1-xxl-encoder-Q4_K_M.gguf`](https://huggingface.co/city96/t5-v1_1-xxl-encoder-gguf/resolve/main/t5-v1_1-xxl-encoder-Q4_K_M.gguf) | 2.9 GB | `text_encoders/` | LTX-Video text encoder |
 
 Generated images are cached in `public/build/images/` (keyed by their prompt and settings), so rebuilding a
 video doesn't regenerate them. Objects the [library](#reusable-library) already has are never generated.
@@ -215,17 +222,45 @@ scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–1
 
 ## Hardware and platforms
 
-- **Tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM). GPU jobs run one at a time (writer,
-  voice, image generation), so 8 GB is enough.
-- **Untested:** Linux and macOS. The scripts have POSIX paths and one cross-platform `scripts/make.mjs`, but nobody
-  has run the full studio there yet, and there are known gaps (see
-  [CHANGELOG](./CHANGELOG.md#known-limitations)). If you try
-  it, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and
-  what didn't: that's the most useful contribution right now.
-- **No NVIDIA GPU?** Kokoro and Ollama can run on CPU (slowly); FLUX image generation on CPU is not
-  practical. You can still develop scenes, run the studio up to the preview stills, and render
-  hand-written videos.
-- **Disk:** plan for well over 10 GB of models (Ollama writer, FLUX.2, optional LTX-Video, PyTorch).
+**Only one setup is tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM), 16 GB RAM. The rest of this
+section is our estimate, from the model sizes and from what Ollama and ComfyUI say they support. If you try another
+computer, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and what
+didn't: that's the most useful contribution right now.
+
+Three parts need power, one at a time: the **writer** (Ollama), the **voice** (Kokoro) and the **images**
+(ComfyUI with FLUX.2). The images need a graphics card most. With 8 GB of RAM or less, go by the RAM row, whatever
+your card.
+
+| Your computer | What to expect | Writer to download | Images (ComfyUI) |
+| --- | --- | --- | --- |
+| NVIDIA, 8 GB VRAM, 16 GB RAM | everything (tested) | `qwen3.5:9b` (6.6 GB) | yes |
+| NVIDIA, 10 GB VRAM or more | everything, with more room | `qwen3.5:9b`; with 24 GB you can try `qwen3.5:27b` (17.5 GB) | yes |
+| NVIDIA, 4 to 6 GB VRAM, 16 GB RAM | probably everything, slower | `qwen3.5:4b` (3.3 GB) | try it; low-memory mode is already on |
+| Less than 4 GB VRAM or no graphics card, 16 GB RAM | storyboard, preview stills, voice and rendering, all slow | `qwen3.5:4b` | skip |
+| 8 GB RAM | tight: close other apps and expect it to be slow | `qwen3.5:2b` (2.7 GB) | skip, unless you have 4 GB VRAM or more |
+| 4 GB RAM | not enough for the full tool | none | use the [mini-studio](https://reh1t.github.io/reel-pipeline/#try) in your browser |
+| AMD or Intel Arc card | the writer and images may use your card; the voice runs on the processor | by VRAM, as above | yes, with ComfyUI's [AMD or Intel setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md) |
+| Mac with an M chip, 16 GB or more | probably everything, slower | `qwen3.5:9b`, or `qwen3.5:4b` if it feels tight | try it, with ComfyUI's [Mac setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md#apple-mac-silicon) |
+| Mac with an M chip, 8 GB | storyboard, preview stills, voice and rendering | `qwen3.5:2b` | skip |
+| Mac with an Intel chip | the setup below won't work: PyTorch 2.6 has no version for it | none | use the mini-studio |
+
+- **Using a smaller writer.** Download it, then set `STUDIO_MODEL` in the same terminal before `doctor` and `start`.
+  Smaller writers make weaker storyboards, so check every line.
+  ```bash
+  ollama pull qwen3.5:4b
+  export STUDIO_MODEL=qwen3.5:4b          # Linux and macOS
+  $env:STUDIO_MODEL = "qwen3.5:4b"        # Windows PowerShell
+  ```
+- **Skipping images.** Leave out `--look metaphor` and add `--catalog-only` to `start`. If the storyboard still asks for
+  a new object, `build` stops because it needs ComfyUI: swap that scene, or use an object from the
+  [library](#reusable-library). `doctor` keeps listing ComfyUI as missing; you can ignore that.
+- **Macs share one memory** between the processor and the graphics, so "16 GB" covers both, plus macOS itself.
+  Ollama uses the M chip's graphics; Kokoro runs on the processor.
+- **Linux:** go by your graphics card in the table and use the Linux commands above. Ollama and ComfyUI both support it.
+- **No NVIDIA card on Windows:** install PyTorch with `pip install torch==2.6.0 torchaudio==2.6.0` instead of the
+  `+cu124` line. Kokoro works without a graphics card. The Chatterbox and Qwen3-TTS voices need NVIDIA.
+- **Disk:** plan for about 25 GB with images, or about 10 GB without. LTX-Video adds 7.4 GB.
+- **Known gaps** are in the [CHANGELOG](./CHANGELOG.md#known-limitations).
 
 ---
 
@@ -233,7 +268,13 @@ scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–1
 
 ```text
 node scripts/studio.mjs doctor
-node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug] [--look metaphor] [--voice kokoro|chatterbox]
+node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug]
+                                 [--look metaphor|game] [--story-format launch|moment|trailer|…] [--aspect 16:9|9:16|1:1]
+                                 [--seconds N] [--drafts 1-5] [--voice kokoro|chatterbox] [--quick] [--no-build]
+                                 [--footage list.json] [--stores google-play,app-store] [--footage-volume 0..1]
+node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   the product's own recordings and screenshots
+node scripts/studio.mjs avoid    <slug> "phrase" …                  phrases the product must never say
+node scripts/studio.mjs pronounce <slug> "Word=how it sounds" …     names the voice gets wrong
 node scripts/studio.mjs new      --product <url> [--info] [--brand] [--idea] [--reference] [--name]     (create only)
 node scripts/studio.mjs research <slug> [--pages 4] [--no-reference]
 node scripts/studio.mjs brand    <slug> [--logo file] [--colors "#accent,#ink,#bg"] [--font "Heading,Body"] [--images …]
@@ -243,8 +284,8 @@ node scripts/studio.mjs preview  <slug> [--scene N]
 node scripts/studio.mjs review   <slug>
 node scripts/studio.mjs status   <slug>
 node scripts/studio.mjs script   <slug> [--check]
-node scripts/studio.mjs build    <slug> [--no-qa]
-node scripts/studio.mjs qa       <slug>
+node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   (makes video.json from the approved storyboard if needed)
+node scripts/studio.mjs qa       <slug>                       (re-run QA; one build at a time on a machine)
 ```
 
 `npm run doctor` and `npm run studio -- <command> …` are shortcuts for the same CLI.
@@ -277,11 +318,15 @@ uv run python -m studio_api.tui          # approvals inbox in the terminal
   refused, is an event in `out/projects/<slug>/events.jsonl`. Events are hash-chained, so an edited
   history is detected (`get_audit_log` reports `chain_ok`).
 - **MCP tools:** `list_projects`, `get_storyboard`, `edit_scene`, `check_renderable`, `request_approval`,
-  `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`, `explain_policy`,
-  `get_audit_log`. There is **no approve tool**: `request_approval` returns the approve page's URL for a person.
+  `approve_under_delegation`, `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`,
+  `explain_policy`, `get_audit_log`. `request_approval` returns the approve page's URL for a person.
+- **Delegation (away from the desk):** `uv run python -m studio_api.delegation grant --hours 8` lets agents approve
+  for up to 24 hours (`approve_under_delegation`, or `python -m studio_api.delegation approve <slug>`). Every check
+  still runs, the log names the approval `approve_delegated` with the grant, and `revoke` ends it early.
 - **Inbox:** the terminal lists every project (waiting for approval first), its policy verdicts and recent
   events. `a` opens the approve page; the inbox itself cannot approve.
-- **Approval:** only on the approve page, which carries a per-run token and must post from its own origin.
+- **Approval:** on the approve page, which carries a per-run token and must post from its own origin (or under a
+  delegation, above).
   An approval is tied to the storyboard's hash, so any later edit voids it.
 - **Builds:** idempotent (the same key returns the same run), cancellable (the whole process tree) and
   stopped after a timeout. Each run is `runs/<run_id>.json`.
@@ -394,7 +439,7 @@ scripts/brand/                     brand-kit.mjs + pixels.py: the product's logo
 scripts/library.mjs                list / add / check the reusable library
 scripts/device/                    android.mjs: film an app in the Android Emulator
 skills/                            instructions for coding agents (brand-kit, motion-director)
-scripts/motion/                    vo.mjs: voice a film's lines and get word timings
+scripts/motion/                    vo.mjs: voice a film's lines and get word timings; blender.mjs: render a ray-traced 3D shot
 scripts/make.mjs                   voice -> assets -> music -> preflight -> render -> master, for one video.json
 src/                               Remotion entry, composition, types and theme
 src/kit/                           every reusable building block: components/, motion/ (the motion-director kit:
@@ -521,7 +566,8 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [ ] Linux and macOS verified end to end (`scripts/make.mjs`, ComfyUI paths)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
 - [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
-- [ ] Studio-made 9:16 videos (restyle the reel scenes to the studio's quality bar)
+- [x] Studio-made 9:16 and 1:1 videos (`--aspect`), story formats (`--story-format`), real app footage
+- [x] One command from brief to video, and fast 270p check renders (`--quick`)
 
 Ideas and votes welcome in [issues](https://github.com/Reh1t/reel-pipeline/issues).
 

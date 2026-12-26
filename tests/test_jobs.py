@@ -123,6 +123,27 @@ def test_a_wrong_approval_does_not_build(tmp_path: Path) -> None:
     assert service.store.state(P) != ProjectState.BUILDING
 
 
+def test_a_forged_approval_file_does_not_build(tmp_path: Path) -> None:
+    """A process rewrites the storyboard and approval.json to match.
+
+    The log's human approve still names the old hash, so the build is refused."""
+    import json
+
+    service = approved(make(tmp_path, "ok"))
+    sb_path = tmp_path / P / "storyboard.json"
+    sb = json.loads(sb_path.read_text("utf8"))
+    sb["scenes"][0]["say"] = "A line nobody approved."
+    sb_path.write_text(json.dumps(sb), "utf8")
+    approval = tmp_path / P / "approval.json"
+    forged = json.loads(approval.read_text("utf8"))
+    forged["hash"] = storyboard_hash(load(Storyboard, sb_path))
+    approval.write_text(json.dumps(forged), "utf8")
+    with pytest.raises(StudioError) as exc:
+        service.start_build(P, "k1", "agent", "mcp")
+    assert exc.value.code == "NOT_APPROVED"
+    assert service.store.state(P) != ProjectState.BUILDING
+
+
 def test_builds_over_http(tmp_path: Path) -> None:
     from fastapi.testclient import TestClient
 
