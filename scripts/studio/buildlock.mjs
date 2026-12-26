@@ -41,15 +41,23 @@ export function acquire(file = BUILD_LOCK) {
         if (released) return;
         released = true;
         delete process.env[HELD];
-        if (fs.readFileSync(file, "utf8") === String(process.pid))
-          fs.rmSync(file, { force: true });
+        let owner = "";
+        try {
+          owner = fs.readFileSync(file, "utf8");
+        } catch {
+          return; // already gone
+        }
+        if (owner === String(process.pid)) fs.rmSync(file, { force: true });
       };
       process.on("exit", release);
       return release;
     } catch (err) {
       if (err.code !== "EEXIST") throw err;
-      const pid = Number(fs.readFileSync(file, "utf8"));
-      if (pid && alive(pid))
+      const text = fs.readFileSync(file, "utf8");
+      const pid = Number(text);
+      // An empty lock may be one another process has just made and not yet written: held, unless it is old.
+      const fresh = !text && Date.now() - fs.statSync(file).mtimeMs < 5000;
+      if (fresh || (pid && alive(pid)))
         throw new Error(
           `another build is running (process ${pid}); wait for it to finish, then try again`,
         );
