@@ -1,24 +1,33 @@
 """Voice-first timing: spoken shots take the length of their measured voice line.
 
 python -m studio_api.plan_timing <plan.json> [voice.py args, e.g. --tts kokoro]
-    writes a voice script from the shots that speak, runs pipeline/voice.py on it, and writes plan.timed.json
-    beside plan.json (plan.json is never changed)
+    runs pipeline/voice.py on the shots that speak (with the media .venv python, as make.mjs) and writes
+    plan.timed.json beside plan.json, or plan.timed.<time>.json when that exists: nothing is overwritten.
+    Each run keeps its voice lines in public/build/plan-voice/<time>/, so later voice runs can't change them.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from studio_api.models import Plan, to_json, write_text
-from studio_api.plan import load_plan
+from studio_api.plan import _publish, load_plan, plan_problems
 
 PAUSE_SEC = 0.35  # breath after a spoken line
 TAIL_SEC = 0.8  # the film's last shot holds a little longer
 ROOT = Path(__file__).resolve().parent.parent
+PUBLIC = ROOT / "public"
+BUILD_LOCK = ROOT / "out" / ".build.lock"  # scripts/studio/buildlock.mjs: one build at a time
 
 
 def voice_script(plan: Plan) -> dict[str, Any]:
@@ -49,26 +58,71 @@ def apply_voice(plan: Plan, resolved: dict[str, Any]) -> Plan:
     return load_plan(data)
 
 
+@contextmanager
+def _build_lock() -> Iterator[None]:
+    """Hold the lock make.mjs and `studio build` hold: voice.py rewrites the shared public/build/voice/."""
+    if os.environ.get("REEL_BUILD_LOCK"):  # a build that already holds it started us
+        yield
+        return
+    BUILD_LOCK.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with BUILD_LOCK.open("x", encoding="utf8") as f:
+            f.write(str(os.getpid()))
+    except FileExistsError:
+        # shortcut: a crashed build's stale lock is not taken over here; the next make/studio build clears it.
+        raise OSError(f"another build holds {BUILD_LOCK}: wait for it to finish, then try again") from None
+    try:
+        yield
+    finally:
+        if BUILD_LOCK.read_text("utf8") == str(os.getpid()):
+            BUILD_LOCK.unlink()
+
+
+def _run_voice(plan: Plan, voice_args: list[str], stamp: str) -> dict[str, Any]:
+    """voice.py's resolved output for the plan, its lines copied to build/plan-voice/<stamp>/."""
+    keep = PUBLIC / "build" / "plan-voice" / stamp
+    with _build_lock(), tempfile.TemporaryDirectory() as tmp:
+        script, out = Path(tmp) / "voice.json", Path(tmp) / "voice.resolved.json"
+        write_text(script, json.dumps(voice_script(plan), indent=2) + "\n")
+        cmd = [
+            sys.executable,
+            str(ROOT / "pipeline/voice.py"),
+            "--script",
+            str(script),
+            "--resolved-out",
+            str(out),
+        ]
+        subprocess.run([*cmd, *voice_args], check=True)
+        resolved: dict[str, Any] = json.loads(out.read_text("utf8"))
+        keep.mkdir(parents=True)
+        for i, scene in enumerate(resolved.get("scenes", []), 1):
+            audio = f"build/plan-voice/{stamp}/line-{i:02d}.wav"
+            shutil.copyfile(PUBLIC / scene["audio"], PUBLIC / audio)
+            scene["audio"] = audio
+    return resolved
+
+
 def main(argv: list[str]) -> int:
     if not argv:
         print(__doc__)
         return 2
     src = Path(argv[0]).resolve()
-    plan = load_plan(json.loads(src.read_text("utf8")))
-    script, resolved = src.with_name("plan.voice.json"), src.with_name("plan.voice.resolved.json")
-    write_text(script, json.dumps(voice_script(plan), indent=2) + "\n")
-    cmd = [
-        sys.executable,  # run this with the media venv (.venv, as scripts/make.mjs): voice.py needs torch
-        str(ROOT / "pipeline/voice.py"),
-        "--script",
-        str(script),
-        "--resolved-out",
-        str(resolved),
-    ]
-    subprocess.run([*cmd, *argv[1:]], check=True)
-    timed = apply_voice(plan, json.loads(resolved.read_text("utf8")))
-    out = src.with_name("plan.timed.json")
-    write_text(out, json.dumps(to_json(timed), ensure_ascii=False, indent=2) + "\n")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    try:
+        plan = load_plan(json.loads(src.read_text("utf8")))
+        if not any(s.say.strip() for s in plan.shots):
+            print(f"{src}: no shot has a say line, so there is no voice to time")
+            return 2
+        timed = apply_voice(plan, _run_voice(plan, argv[1:], stamp))
+        out = src.with_name("plan.timed.json")
+        if out.exists():
+            out = src.with_name(f"plan.timed.{stamp}.json")
+        _publish(out, json.dumps(to_json(timed), ensure_ascii=False, indent=2) + "\n")
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:
+        print(f"cannot time {src}: {type(e).__name__}: {e}")
+        return 2
+    for n in plan_problems(timed):  # e.g. the voice made the film longer than story.targetSec
+        print(f"note: {n}")
     total = sum(float(s.dur_sec or 0) for s in timed.shots)
     print(f"{out} ({total:.2f} s in durSec shots)")
     return 0

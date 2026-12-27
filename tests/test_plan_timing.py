@@ -71,25 +71,60 @@ def test_a_plan_without_words_still_loads() -> None:
     assert load_plan(plan()).shots[0].words == []
 
 
-def test_cli_runs_the_voice_stage_and_writes_plan_timed_json(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    src = tmp_path / "plan.json"
-    src.write_text(json.dumps(spoken()), "utf8")
-    before = src.read_text("utf8")
+@pytest.fixture
+def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """A faked voice run: writes the resolved file and WAVs, as voice.py does. Returns the commands run."""
+    monkeypatch.setattr(timing, "PUBLIC", tmp_path / "public")
+    monkeypatch.setattr(timing, "BUILD_LOCK", tmp_path / "out" / ".build.lock")
+    monkeypatch.delenv("REEL_BUILD_LOCK", raising=False)
     calls: list[list[str]] = []
 
     def fake_run(cmd: list[str], check: bool) -> subprocess.CompletedProcess[str]:
+        assert (tmp_path / "out" / ".build.lock").exists()  # voice.py runs under the build lock
         calls.append(cmd)
-        out = Path(cmd[cmd.index("--resolved-out") + 1])
-        out.write_text(json.dumps(resolved(1.0, 1.0)), "utf8")
+        out = resolved(1.0, 1.0)
+        for scene in out["scenes"]:
+            wav = tmp_path / "public" / scene["audio"]
+            wav.parent.mkdir(parents=True, exist_ok=True)
+            wav.write_bytes(b"RIFF")
+        Path(cmd[cmd.index("--resolved-out") + 1]).write_text(json.dumps(out), "utf8")
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr(timing.subprocess, "run", fake_run)
+    (tmp_path / "plan.json").write_text(json.dumps(spoken()), "utf8")
+    return calls
+
+
+def test_cli_runs_the_voice_stage_and_writes_plan_timed_json(tmp_path: Path, cli: list[list[str]]) -> None:
+    src = tmp_path / "plan.json"
+    before = src.read_text("utf8")
     assert timing.main([str(src), "--tts", "kokoro"]) == 0
     assert src.read_text("utf8") == before  # plan.json is never overwritten
-    assert calls[0][-2:] == ["--tts", "kokoro"]
-    script = json.loads(Path(calls[0][calls[0].index("--script") + 1]).read_text("utf8"))
-    assert len(script["scenes"]) == 2
+    assert cli[0][-2:] == ["--tts", "kokoro"]
+    assert not (tmp_path / "out" / ".build.lock").exists()
     timed = json.loads((tmp_path / "plan.timed.json").read_text("utf8"))
     assert timed["shots"][0]["durSec"] == pytest.approx(1.0 + PAUSE_SEC)
+    audio = timed["shots"][2]["audio"]  # its own copy: a later voice run can't change it
+    assert audio.startswith("build/plan-voice/") and audio.endswith("/line-02.wav")
+    assert (tmp_path / "public" / audio).read_bytes() == b"RIFF"
+
+
+def test_cli_never_overwrites_an_earlier_timed_plan(tmp_path: Path, cli: list[list[str]]) -> None:
+    (tmp_path / "plan.timed.json").write_text("{}", "utf8")
+    assert timing.main([str(tmp_path / "plan.json")]) == 0
+    assert (tmp_path / "plan.timed.json").read_text("utf8") == "{}"
+    assert len(list(tmp_path.glob("plan.timed.*.json"))) == 1
+
+
+def test_cli_refuses_while_another_build_holds_the_lock(tmp_path: Path, cli: list[list[str]]) -> None:
+    lock = tmp_path / "out" / ".build.lock"
+    lock.parent.mkdir()
+    lock.write_text("123", "utf8")
+    assert timing.main([str(tmp_path / "plan.json")]) == 2
+    assert cli == [] and lock.read_text("utf8") == "123"
+
+
+def test_cli_says_so_when_no_shot_speaks(tmp_path: Path, cli: list[list[str]]) -> None:
+    (tmp_path / "plan.json").write_text(json.dumps(plan()), "utf8")
+    assert timing.main([str(tmp_path / "plan.json")]) == 2
+    assert cli == []
