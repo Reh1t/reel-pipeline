@@ -9,6 +9,7 @@ python -m studio_api.plan_timing <plan.json> [voice.py args, e.g. --tts kokoro]
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -25,6 +26,9 @@ from studio_api.plan import _publish, load_plan, plan_problems
 
 PAUSE_SEC = 0.35  # breath after a spoken line
 TAIL_SEC = 0.8  # the plan's last shot, when it speaks, holds a little longer (a silent end card holds itself)
+VOICE_ROOM_SEC = 0.15  # a beat-snapped spoken shot keeps at least this after its voice
+STEP_BEATS = 0.5  # cuts land on the half-beat
+EPS = 1e-6
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 BUILD_LOCK = ROOT / "out" / ".build.lock"  # scripts/studio/buildlock.mjs: one build at a time
@@ -57,6 +61,30 @@ def apply_voice(plan: Plan, resolved: dict[str, Any]) -> Plan:
             {"text": w["word"], "startSec": w["start"], "endSec": w["end"]}
             for w in scene.get("wordTimings") or []
         ]
+    return load_plan(data)
+
+
+def snap_to_beats(plan: Plan, voice_sec: dict[str, float]) -> Plan:
+    """With music.bpm, the plan with every shot boundary on the nearest half-beat.
+
+    voice_sec: shot id -> its voice length; such a shot keeps at least voice + VOICE_ROOM_SEC.
+    durBeats shots keep their beats, so the boundaries after them stay on the grid.
+    """
+    bpm = plan.music.bpm if plan.music else None
+    if not bpm:
+        return plan
+    beat = 60 / float(bpm)
+    grid = STEP_BEATS * beat
+    data = to_json(plan)
+    t = 0.0  # where the shot starts
+    for shot in data["shots"]:
+        if "durBeats" in shot:
+            t += float(shot["durBeats"]) * beat
+            continue
+        lo = t + voice_sec[shot["id"]] + VOICE_ROOM_SEC if shot["id"] in voice_sec else t + EPS
+        end = max(round((t + float(shot["durSec"])) / grid), math.ceil(lo / grid - EPS)) * grid
+        shot["durSec"] = round(end - t, 3)
+        t = end
     return load_plan(data)
 
 
@@ -120,7 +148,12 @@ def main(argv: list[str]) -> int:
         if not any(s.say.strip() for s in plan.shots):
             print(f"{src}: no shot has a say line, so there is no voice to time")
             return 2
-        timed = apply_voice(plan, _run_voice(plan, argv[1:], stamp))
+        resolved = _run_voice(plan, argv[1:], stamp)
+        spoken = [s.id for s in plan.shots if s.say.strip()]
+        voice = {
+            i: float(x["audioDuration"]) for i, x in zip(spoken, resolved.get("scenes", []), strict=False)
+        }
+        timed = snap_to_beats(apply_voice(plan, resolved), voice)
         out = src.with_name("plan.timed.json")
         if out.exists():
             out = src.with_name(f"plan.timed.{stamp}.json")

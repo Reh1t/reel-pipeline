@@ -9,7 +9,7 @@ from test_plan import plan, shot  # pytest puts tests/ on sys.path
 import studio_api.plan_timing as timing
 from studio_api.models import to_json
 from studio_api.plan import load_plan
-from studio_api.plan_timing import PAUSE_SEC, TAIL_SEC, apply_voice, voice_script
+from studio_api.plan_timing import PAUSE_SEC, TAIL_SEC, apply_voice, snap_to_beats, voice_script
 
 
 def spoken() -> dict[str, Any]:
@@ -107,7 +107,7 @@ def test_cli_runs_the_voice_stage_and_writes_plan_timed_json(tmp_path: Path, cli
     assert cli[0][-2:] == ["--tts", "kokoro"]
     assert not (tmp_path / "out" / ".build.lock").exists()
     timed = json.loads((tmp_path / "plan.timed.json").read_text("utf8"))
-    assert timed["shots"][0]["durSec"] == pytest.approx(1.0 + PAUSE_SEC)
+    assert timed["shots"][0]["durSec"] == 1.25  # 1.0 + 0.35, snapped to the half-beat at 120 bpm
     audio = timed["shots"][2]["audio"]  # its own copy: a later voice run can't change it
     assert audio.startswith("build/plan-voice/") and audio.endswith("/line-02.wav")
     assert (tmp_path / "public" / audio).read_bytes() == b"RIFF"
@@ -132,3 +132,36 @@ def test_cli_says_so_when_no_shot_speaks(tmp_path: Path, cli: list[list[str]]) -
     (tmp_path / "plan.json").write_text(json.dumps(plan()), "utf8")
     assert timing.main([str(tmp_path / "plan.json")]) == 2
     assert cli == []
+
+
+def snapped(shots: list[dict[str, Any]], bpm: float | None, voice: dict[str, float]) -> list[dict[str, Any]]:
+    p = plan(shots=shots, music={"bpm": bpm} if bpm else {})
+    out: list[dict[str, Any]] = to_json(snap_to_beats(load_plan(p), voice))["shots"]
+    return out
+
+
+def test_shot_boundaries_snap_to_the_nearest_half_beat() -> None:
+    shots = [shot("s1", sec=1.415), shot("s2", sec=1.5), shot("s3", sec=3.134)]
+    out = snapped(shots, 120, {"s1": 1.065, "s3": 2.334})  # half-beat = 0.25 s
+    assert [s["durSec"] for s in out] == [1.5, 1.5, 3.25]
+
+
+def test_a_spoken_shot_is_never_cut_below_its_voice() -> None:
+    out = snapped([shot("s1", sec=1.2), shot("s2", sec=2.0)], 60, {"s1": 1.0})  # half-beat = 0.5 s
+    assert out[0]["durSec"] == 1.5  # nearest is 1.0, shorter than 1.0 + 0.15
+    assert out[1]["durSec"] == 2.0
+
+
+def test_beat_shots_stay_on_the_grid_and_keep_their_beats() -> None:
+    out = snapped([shot("s1", sec=None, beats=3), shot("s2", sec=1.1)], 120, {})
+    assert out[0] == shot("s1", sec=None, beats=3)
+    assert out[1]["durSec"] == 1.0  # 1.5 + 1.1 = 2.6 -> 2.5
+
+
+def test_a_silent_shot_never_snaps_to_nothing() -> None:
+    assert snapped([shot("s1", sec=0.1)], 120, {})[0]["durSec"] == 0.25
+
+
+def test_without_bpm_the_plan_is_unchanged() -> None:
+    shots = [shot("s1", sec=1.415)]
+    assert snapped(shots, None, {"s1": 1.0}) == shots
