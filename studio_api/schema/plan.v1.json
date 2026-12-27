@@ -267,6 +267,19 @@
           "default": "",
           "title": "Proves",
           "type": "string"
+        },
+        "audio": {
+          "default": "",
+          "title": "Audio",
+          "type": "string"
+        },
+        "words": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Word"
+          },
+          "title": "Words",
+          "type": "array"
         }
       },
       "required": [
@@ -333,6 +346,31 @@
         "styleNotes"
       ],
       "title": "Story",
+      "type": "object"
+    },
+    "Word": {
+      "additionalProperties": false,
+      "description": "One spoken word, in seconds from the start of its shot (karaoke captions).",
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "startSec": {
+          "title": "Startsec",
+          "type": "number"
+        },
+        "endSec": {
+          "title": "Endsec",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "startSec",
+        "endSec"
+      ],
+      "title": "Word",
       "type": "object"
     }
   },

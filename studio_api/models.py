@@ -124,6 +124,14 @@ class Layer(_File):
     asset: str = ""  # an asset id when the block shows one (footage, photo, model)
 
 
+class Word(_File):
+    """One spoken word, in seconds from the start of its shot (karaoke captions)."""
+
+    text: str
+    start_sec: float
+    end_sec: float
+
+
 class Shot(_File):
     id: str
     layers: list[Layer]
@@ -135,6 +143,8 @@ class Shot(_File):
     transition_in: str = "cut"
     camera: str = ""  # the camera move inside the shot, e.g. "push" (CameraMotion in src/types.ts)
     proves: str = ""
+    audio: str = ""  # the measured voice line, under public/ (set by studio_api.plan_timing)
+    words: list[Word] = []  # its word timings (set by studio_api.plan_timing)
 
 
 class Plan(_File):
