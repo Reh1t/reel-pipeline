@@ -24,10 +24,12 @@ from studio_api.models import Plan, to_json, write_text
 from studio_api.plan import _publish, load_plan, plan_problems
 
 PAUSE_SEC = 0.35  # breath after a spoken line
-TAIL_SEC = 0.8  # the film's last shot holds a little longer
+TAIL_SEC = 0.8  # the plan's last shot, when it speaks, holds a little longer (a silent end card holds itself)
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 BUILD_LOCK = ROOT / "out" / ".build.lock"  # scripts/studio/buildlock.mjs: one build at a time
+# The media venv, as scripts/make.mjs picks it: voice.py needs torch, which the studio_api env may not have.
+PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".venv/bin/python")
 
 
 def voice_script(plan: Plan) -> dict[str, Any]:
@@ -69,8 +71,11 @@ def _build_lock() -> Iterator[None]:
         with BUILD_LOCK.open("x", encoding="utf8") as f:
             f.write(str(os.getpid()))
     except FileExistsError:
-        # shortcut: a crashed build's stale lock is not taken over here; the next make/studio build clears it.
-        raise OSError(f"another build holds {BUILD_LOCK}: wait for it to finish, then try again") from None
+        # shortcut: a crashed build's stale lock is not taken over (buildlock.mjs does); the message says how.
+        raise OSError(
+            f"another build holds {BUILD_LOCK} (process {BUILD_LOCK.read_text('utf8')}): wait for it;"
+            " if that process is not running, delete the lock file"
+        ) from None
     try:
         yield
     finally:
@@ -81,11 +86,13 @@ def _build_lock() -> Iterator[None]:
 def _run_voice(plan: Plan, voice_args: list[str], stamp: str) -> dict[str, Any]:
     """voice.py's resolved output for the plan, its lines copied to build/plan-voice/<stamp>/."""
     keep = PUBLIC / "build" / "plan-voice" / stamp
+    if not PYTHON.exists():
+        raise OSError(f"no media Python at {PYTHON}: set up the .venv as the README says")
     with _build_lock(), tempfile.TemporaryDirectory() as tmp:
         script, out = Path(tmp) / "voice.json", Path(tmp) / "voice.resolved.json"
         write_text(script, json.dumps(voice_script(plan), indent=2) + "\n")
         cmd = [
-            sys.executable,
+            str(PYTHON),
             str(ROOT / "pipeline/voice.py"),
             "--script",
             str(script),

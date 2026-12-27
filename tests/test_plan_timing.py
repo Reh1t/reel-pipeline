@@ -77,6 +77,9 @@ def cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     monkeypatch.setattr(timing, "PUBLIC", tmp_path / "public")
     monkeypatch.setattr(timing, "BUILD_LOCK", tmp_path / "out" / ".build.lock")
     monkeypatch.delenv("REEL_BUILD_LOCK", raising=False)
+    python = tmp_path / "media-python"
+    python.write_bytes(b"")
+    monkeypatch.setattr(timing, "PYTHON", python)
     calls: list[list[str]] = []
 
     def fake_run(cmd: list[str], check: bool) -> subprocess.CompletedProcess[str]:
@@ -100,6 +103,7 @@ def test_cli_runs_the_voice_stage_and_writes_plan_timed_json(tmp_path: Path, cli
     before = src.read_text("utf8")
     assert timing.main([str(src), "--tts", "kokoro"]) == 0
     assert src.read_text("utf8") == before  # plan.json is never overwritten
+    assert cli[0][0] == str(tmp_path / "media-python")  # the media venv, not the studio_api one
     assert cli[0][-2:] == ["--tts", "kokoro"]
     assert not (tmp_path / "out" / ".build.lock").exists()
     timed = json.loads((tmp_path / "plan.timed.json").read_text("utf8"))
