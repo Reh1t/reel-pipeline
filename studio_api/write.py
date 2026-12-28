@@ -254,6 +254,11 @@ def next_step(folder: Path) -> dict[str, Any]:
     except (OSError, ValueError, TypeError) as e:  # pydantic's ValidationError is a ValueError
         return {"error": f"cannot start from {folder}: {e}"}
     seconds = run.brief.seconds
+    roles = {r for s in SEQUENCES.values() if run.brief.style in s.styles for r in s.fits}
+    if lack := sorted({"hook", "close"} - roles):  # before any model call: no plan can end without them
+        return {
+            "error": f'no "{run.brief.style}" sequence fits the {", ".join(lack)} beat: add one to sequences/'
+        }
 
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
@@ -474,7 +479,7 @@ def _assemble(
         top = s["layers"][-1]["params"]  # the slot layer, over the sequence's fixed layers
         screen = str(top.get("shows", "")).replace("\u201c", '"').replace("\u201d", '"')
         quoted = " ".join(re.findall(r'"([^"]*)"', screen)) if "text" not in top else str(top["text"])
-        screen = screen or quoted  # the words on screen, or the described scene
+        screen = screen or f'"{quoted}"'  # the described scene, or the words on screen as a quote
         text = f"{s.get('say', '')} {quoted}"  # the words heard or read
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known

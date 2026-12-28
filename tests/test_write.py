@@ -236,10 +236,10 @@ def test_the_brief_style_picks_only_sequences_of_that_style(tmp_path: Path, monk
 
     d = brief(tmp_path)
     (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "flat"}), "utf8")
+    err = next_step(d)["error"]  # no "flat" sequence yet: no silent fallback, and no model call first
+    assert "flat" in err and "hook" in err
     (d / "outline.json").write_text(json.dumps(OUTLINE), "utf8")
     (d / "script.json").write_text(json.dumps(SCRIPT), "utf8")
-    err = next_step(d)["error"]  # no "flat" sequence yet: no silent fallback
-    assert "flat" in err and "hook" in err
     doodle = {
         k: seqs.Sequence.model_validate({**s.model_dump(by_alias=True), "id": f"{k}-d", "styles": ["flat"]})
         for k, s in seqs.SEQUENCES.items()
