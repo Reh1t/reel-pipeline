@@ -255,6 +255,7 @@ export type CharParams = {
   talking: boolean;
   outfit: "plain" | "robe";
   headwear: "none" | "scarf" | "cap";
+  look: "plain" | "bold";
 };
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown, d: T): T =>
@@ -290,8 +291,112 @@ export function charParams(p: Record<string, unknown>): CharParams {
     talking: p.talking === true,
     outfit: p.outfit === "robe" ? "robe" : "plain",
     headwear: oneOf(["none", "scarf", "cap"] as const, p.headwear, "none"),
+    look: p.look === "bold" ? "bold" : "plain",
   };
 }
+
+/** How tall a figure stands (feet to the top of the head) for a head size and body proportions. */
+export const standHeight = (headR: number, body: Body): number =>
+  -skeleton(BASE.stand, headR, 0, body).head.y + headR;
+
+export type CharStyle = "stickman" | "doodle" | "silhouette" | "bold";
+
+/**
+ * One rig, four looks: head size, line weight, torso stroke, wobble, proportions, and `arm`, how far the arms start
+ * out from the spine (the doodle's bean, the silhouette's shoulders).
+ */
+export const LOOK: Record<
+  CharStyle,
+  {
+    headR: number;
+    line: number;
+    torso: number;
+    wobble: number;
+    body: Body;
+    arm: number;
+  }
+> = {
+  stickman: {
+    headR: 25,
+    line: 9,
+    torso: 9,
+    wobble: 0,
+    body: NEUTRAL_BODY,
+    arm: 0,
+  },
+  // the doodle: a big round head (about a third of the figure), a filled bean body, short legs
+  doodle: { ...DOODLE, line: 6, torso: 6, wobble: 1, arm: 13 },
+  silhouette: {
+    headR: 16,
+    line: 14,
+    torso: 0,
+    wobble: 0,
+    body: NEUTRAL_BODY,
+    arm: 11,
+  },
+  // the bold stickman (char.stickman look "bold"): thick limbs in the fill colour, outlined in the ink, a bigger head
+  bold: {
+    headR: 31,
+    line: 14,
+    torso: 14,
+    wobble: 0,
+    body: NEUTRAL_BODY,
+    arm: 0,
+  },
+};
+
+/** How much to scale each look so it stands as tall as the stickman (a crowd mixes no sizes by accident). */
+export const LOOK_SCALE = Object.fromEntries(
+  Object.entries(LOOK).map(([k, L]) => [
+    k,
+    standHeight(LOOK.stickman.headR, LOOK.stickman.body) /
+      standHeight(L.headR, L.body),
+  ]),
+) as Record<CharStyle, number>;
+
+/**
+ * char.crowd's inks for its background (`on`): on light, mid-gray figures and a near-black highlight; on dark,
+ * dim gray figures and a white hero. A colour the plan sets wins.
+ */
+const CROWD_INK = {
+  light: { color: "#9A9AA0", highlight: "#1C1C1E", fill: "#FFFFFF" },
+  dark: { color: "#5E5E66", highlight: "#F2F2F7", fill: "#1C1C1E" },
+};
+export const crowdInk = (
+  on: string,
+  color: string,
+  highlight: string,
+): { color: string; highlight: string; fill: string } => {
+  const ink =
+    on.trim().toLowerCase() === "dark" ? CROWD_INK.dark : CROWD_INK.light;
+  return {
+    color: color || ink.color,
+    highlight: highlight || ink.highlight,
+    fill: ink.fill, // heads and bodies match the ground, so a white face on white never happens
+  };
+};
+
+/**
+ * True for a dark colour (a bold figure's face then turns white): #rgb, #rrggbb, rgb(r, g, b) or black/white;
+ * anything else counts as light.
+ */
+export const isDark = (colour: string): boolean => {
+  const c = colour.trim().toLowerCase();
+  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(c);
+  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(c);
+  const fn = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(c);
+  const rgb =
+    c === "black"
+      ? [0, 0, 0]
+      : short
+        ? short.slice(1).map((h) => parseInt(h + h, 16))
+        : long
+          ? long.slice(1).map((h) => parseInt(h, 16))
+          : fn
+            ? fn.slice(1).map(Number)
+            : null;
+  return !!rgb && rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 < 110;
+};
 
 /** A stable 0..1 number for an integer seed (the doodle wobble, crowd variation). */
 export const hash01 = (n: number): number => {

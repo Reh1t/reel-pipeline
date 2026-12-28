@@ -239,22 +239,77 @@ test("crowd: each back row stands high enough that its heads clear the row in fr
   assert.equal(crowdSlots(5, 1)[0].rise, 0);
 });
 
-test("crowd defaults follow the brand: grays only, the highlight stands out by value", () => {
+test("crowd ink follows the background: grays only, the highlight stands out by value on light and dark", async () => {
+  const { crowdInk, isDark } = await import("../../src/plan/char2d/rig.ts");
   const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
   const p = blocks.find((b) => b.id === "char.crowd").params;
+  assert.equal(p.on, "light");
+  assert.equal(p.color, "", "empty: the colour for the background");
+  assert.equal(p.highlightColor, "");
   const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  for (const k of ["color", "highlightColor"]) {
-    const [r, g, b] = rgb(p[k]);
+  const lum = (h) => rgb(h).reduce((a, b) => a + b, 0) / 3;
+  for (const on of ["light", "dark"]) {
+    const ink = crowdInk(on, "", "");
+    for (const h of [ink.color, ink.highlight]) {
+      const [r, g, b] = rgb(h);
+      assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 12, `${on} ${h} gray`);
+    }
+    const gap = lum(ink.highlight) - lum(ink.color);
     assert.ok(
-      Math.max(r, g, b) - Math.min(r, g, b) <= 12,
-      `${k} ${p[k]} is a gray`,
+      on === "light" ? gap <= -80 : gap >= 80,
+      `${on}: highlight stands out`,
     );
   }
-  const lum = (h) => rgb(h).reduce((a, b) => a + b, 0) / 3;
   assert.ok(
-    lum(p.color) - lum(p.highlightColor) >= 80,
-    "highlight is much darker",
+    lum(crowdInk("dark", "", "").highlight) > 200,
+    "white hero on dark",
   );
+  // a set colour wins; an unknown `on` is light
+  assert.deepEqual(crowdInk("dark", "#112233", "#445566"), {
+    color: "#112233",
+    highlight: "#445566",
+    fill: "#1C1C1E",
+  });
+  // the fill under the faces contrasts with the highlight: never a white face on a white head
+  for (const on of ["light", "dark"]) {
+    const ink = crowdInk(on, "", "");
+    assert.notEqual(isDark(ink.fill), isDark(ink.highlight), on);
+  }
+  assert.deepEqual(crowdInk("??", "", ""), crowdInk("light", "", ""));
+  assert.deepEqual(
+    crowdInk(" Dark ", "", ""),
+    crowdInk("dark", "", ""),
+    "case and spaces",
+  );
+  for (const c of ["#000", "#111111", "black", "rgb(0, 0, 0)", " #1C1C1E "])
+    assert.ok(isDark(c), c);
+  for (const c of [
+    "#FFF",
+    "#F2F2F7",
+    "white",
+    "rgb(250,250,250)",
+    "orange",
+    "",
+  ])
+    assert.ok(!isDark(c), c);
+});
+
+test("crowd: every look stands as tall as the stickman, so the doodle crowd is not smaller", async () => {
+  const { standHeight, NEUTRAL_BODY } =
+    await import("../../src/plan/char2d/rig.ts");
+  const stick = standHeight(25, NEUTRAL_BODY);
+  const doodle = standHeight(DOODLE.headR, DOODLE.body);
+  assert.ok(stick > 190 && stick < 215, `stick ${stick}`);
+  assert.ok(
+    doodle / stick < 0.92,
+    "the doodle body is shorter: the crowd must scale it up",
+  );
+});
+
+test("stickman look: plain by default, bold on request", () => {
+  assert.equal(charParams({}).look, "plain");
+  assert.equal(charParams({ look: "BOLD" }).look, "plain", "exact values only");
+  assert.equal(charParams({ look: "bold" }).look, "bold");
 });
 
 test("robe hem: on the ground, between the feet, swaying with the stride but never a tent", () => {
@@ -361,13 +416,9 @@ test("bg.sky glow: preset by default, none on a day sky, off words turn it off",
 });
 
 test("think per look: the front hand lands on the chin, elbow low, the folded arm comes in to the body", async () => {
-  const { thinkPose, armOffset, chinOf } =
+  const { thinkPose, armOffset, chinOf, LOOK } =
     await import("../../src/plan/char2d/rig.ts");
-  for (const [r, body, off] of [
-    [25, undefined, 0],
-    [DOODLE.headR, DOODLE.body, 13],
-    [16, undefined, 11],
-  ]) {
+  for (const { headR: r, body, arm: off } of Object.values(LOOK)) {
     const a = thinkPose(r, body);
     const s = skeleton(a, r, 0, body);
     const chin = chinOf(s.head, r);
