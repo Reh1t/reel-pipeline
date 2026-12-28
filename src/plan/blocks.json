@@ -135,7 +135,11 @@
         "highlight": "#FFFFFF",
         "box": true,
         "position": "bottom",
-        "wordsPerLine": 4
+        "wordsPerLine": 4,
+        "lines": 2,
+        "style": "",
+        "emphasis": [],
+        "emphasisColor": ""
       }
     },
     {

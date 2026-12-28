@@ -24,6 +24,7 @@ import shared from "./blocks.json";
 import { type DiagramProps, Flow, Process } from "./diagrams";
 import { Callout, Chart, Compare, Gauge } from "./diagramsData";
 import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
+import { captionParams } from "./karaoke";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
 import type { PlanAspect, ShotWord } from "./types";
 
@@ -211,7 +212,11 @@ const ParamsBlock =
 const Karaoke: React.FC<BlockProps> = (props) => (
   <KaraokeCaption
     {...props}
-    p={paramsOf<KaraokeParams>("caption.karaoke", props.params)}
+    p={captionParams(
+      (shared.blocks.find((b) => b.id === "caption.karaoke")?.params ??
+        {}) as KaraokeParams,
+      props.params,
+    )}
   />
 );
 

@@ -1,4 +1,5 @@
 /** caption.karaoke's pure parts (timing, chunking, script and font coverage), free of Remotion so `node --test` runs them. */
+import { withDefaults } from "./registry.ts";
 import type { ShotWord } from "./types";
 
 export type TimedWord = { text: string; start: number; end: number }; // frames from the shot's start
@@ -142,4 +143,115 @@ export function uncoveredChars(
   return [...new Set(text.replace(/\s/g, ""))].filter(
     (c) => !ranges.some((r) => inRange(c.codePointAt(0) ?? 0, r)),
   );
+}
+
+/**
+ * Shorts caption looks. Each sets params (a param the plan sets still wins) and how words are drawn: `stroke` (outline
+ * width in em), `upper`, `reveal` (a word appears, popping in, as it is spoken), `weight`, `shadow`.
+ * Sizes are px at a 1080 px short side: in 9:16, 84 is a word about 4.5% of the frame's height.
+ */
+export const CAPTION_STYLES = {
+  outline: {
+    size: 84,
+    color: "#FFFFFF",
+    highlight: "#FFFFFF",
+    box: false,
+    wordsPerLine: 3,
+    lines: 1,
+    look: {
+      stroke: 0.2,
+      upper: false,
+      reveal: true,
+      weight: "800",
+      shadow: true,
+    },
+  },
+  clean: {
+    size: 58,
+    color: "#FFFFFF",
+    highlight: "#FFFFFF",
+    box: false,
+    wordsPerLine: 4,
+    lines: 1,
+    look: {
+      stroke: 0.12,
+      upper: false,
+      reveal: false,
+      weight: "800",
+      shadow: true,
+    }, // the edge reads on white too
+  },
+  box: {
+    size: 72,
+    color: "#C7C7CC",
+    highlight: "#FFFFFF",
+    box: true,
+    wordsPerLine: 3,
+    lines: 2,
+    look: {
+      stroke: 0,
+      upper: false,
+      reveal: false,
+      weight: "800",
+      shadow: false,
+    },
+  },
+  punch: {
+    size: 120,
+    color: "#FFFFFF",
+    highlight: "#FFFFFF",
+    box: false,
+    wordsPerLine: 2,
+    lines: 1,
+    look: {
+      stroke: 0.16,
+      upper: true,
+      reveal: true,
+      weight: "800",
+      shadow: true,
+    },
+  },
+} as const;
+
+export type CaptionLook =
+  (typeof CAPTION_STYLES)[keyof typeof CAPTION_STYLES]["look"];
+
+/** The style's preset, or null for "" and unknown names (today's caption). */
+export const captionStyle = (style: unknown) =>
+  typeof style === "string" && Object.hasOwn(CAPTION_STYLES, style)
+    ? CAPTION_STYLES[style as keyof typeof CAPTION_STYLES]
+    : null;
+
+/** A caption layer's params: the block's defaults, then its style's preset, then what the plan set. */
+export function captionParams<T extends Record<string, unknown>>(
+  defaults: T,
+  raw: Record<string, unknown>,
+): T {
+  const preset: Record<string, unknown> = captionStyle(raw.style) ?? {};
+  // the block's own keys only: the preset's `look` is not a param
+  const base = Object.fromEntries(
+    Object.entries(defaults).map(([k, d]) => [k, preset[k] ?? d]),
+  );
+  return withDefaults(base as T, raw);
+}
+
+// A word without its surrounding punctuation, any case; curly apostrophes read as straight ones.
+const bare = (w: string) =>
+  w
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
+/** A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; non-strings are skipped. */
+export function emphasized(
+  list: readonly unknown[],
+): (word: string) => boolean {
+  const marked = new Set(
+    list
+      .filter((e): e is string => typeof e === "string")
+      .flatMap((e) => e.split(/\s+/))
+      .map(bare)
+      .filter(Boolean),
+  );
+  return (word) => marked.has(bare(word));
 }

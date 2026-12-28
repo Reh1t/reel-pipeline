@@ -7,7 +7,9 @@ import { EASE, prog } from "../kit/motion";
 import { isLightHex } from "../theme";
 import {
   activeWord,
+  captionStyle,
   chunkPages,
+  emphasized,
   isRtl,
   pageAt,
   scriptFont,
@@ -24,12 +26,23 @@ export type KaraokeParams = {
   box: boolean;
   position: string; // bottom | middle | top
   wordsPerLine: number;
+  lines: number; // 1 or 2
+  style: string; // "" (the look above) | outline | clean | box | punch: see CAPTION_STYLES
+  emphasis: unknown[]; // words to mark
+  emphasisColor: string; // "" = underline them (the brand default), else this colour
 };
 
 // Centre of the caption as a share of frame height: "bottom" sits at 70%, above the Reels/Shorts caption and button area.
 const CENTER: Record<string, number> = { bottom: 0.7, middle: 0.5, top: 0.27 };
 const SIDE = 0.1; // of frame width, each side: clear of the right-hand action buttons
-const WEIGHT = "800";
+// "" style: today's caption
+const PLAIN = {
+  stroke: 0,
+  upper: false,
+  reveal: false,
+  weight: "800",
+  shadow: true,
+};
 
 /** The shot's voice line as captions, two lines at most, the spoken word lit; Urdu and Arabic read right to left. */
 export const KaraokeCaption: React.FC<{
@@ -62,10 +75,15 @@ export const KaraokeCaption: React.FC<{
       `caption.karaoke: no vendored font (${families.join(", ")}) has ${fatal.join(" ")}; add one under public/fonts (scripts/fonts/vendor-fonts.mjs)`,
     );
   const fontFamily = families.map((f) => `"${f}"`).join(", ");
+  const look = captionStyle(p.style)?.look ?? PLAIN;
+  const hit = emphasized(p.emphasis);
+  const timed = timedWords(say, words, fps, durationInFrames);
   const pages = chunkPages(
-    timedWords(say, words, fps, durationInFrames),
+    look.upper
+      ? timed.map((w) => ({ ...w, text: w.text.toUpperCase() }))
+      : timed,
     Math.max(1, Math.round(p.wordsPerLine)),
-    2,
+    Math.min(2, Math.max(1, Math.round(p.lines))),
     durationInFrames,
   );
   const maxWidth = width * (1 - 2 * SIDE) - (p.box ? width * 0.06 : 0);
@@ -80,8 +98,10 @@ export const KaraokeCaption: React.FC<{
             text: l.map((w) => w.text).join(" "),
             fontFamily,
             fontSize: wanted,
-            fontWeight: WEIGHT,
-          }).width * 1.12, // the word gaps and the lit word's pop
+            fontWeight: look.weight,
+          }).width *
+            1.12 + // the word gaps and the lit word's pop
+          l.length * look.stroke * wanted, // the outline around each word
       ),
     ),
   );
@@ -90,7 +110,9 @@ export const KaraokeCaption: React.FC<{
   const page = pageAt(pages, frame);
   if (!page) return null;
   const lit = activeWord(page.lines.flat(), frame);
-  const enter = prog(frame, page.from, 5, EASE.out);
+  // words that pop in as spoken need no page entrance
+  const enter = look.reveal ? 1 : prog(frame, page.from, 5, EASE.out);
+  const light = isLightHex(p.color);
   const nastaliq = families.includes("Noto Nastaliq Urdu");
   return (
     <AbsoluteFill>
@@ -118,29 +140,53 @@ export const KaraokeCaption: React.FC<{
             borderRadius: fontSize * 0.35,
             backgroundColor: p.box ? "rgba(28, 28, 30, 0.82)" : "transparent",
             fontFamily,
-            fontWeight: WEIGHT,
+            fontWeight: look.weight,
             fontSize,
             lineHeight: nastaliq ? 1.9 : 1.15, // Nastaliq stacks letters diagonally and needs the room
             // light words over a photo need the shadow; dark words on paper would only blur
             textShadow:
-              p.box || !isLightHex(p.color)
+              p.box || !light || !look.shadow
                 ? undefined
-                : "0 3px 14px rgba(0, 0, 0, 0.65)",
+                : look.stroke > 0.1
+                  ? "0 0.07em 0 rgba(0, 0, 0, 0.9)" // a hard drop under the outline, as Shorts captions
+                  : "0 3px 14px rgba(0, 0, 0, 0.65)",
+            // the outline sits outside the letters (paint-order), dark under light words and light under dark ones
+            WebkitTextStroke: look.stroke
+              ? `${look.stroke * fontSize}px ${light ? "#0B0B0C" : "#FFFFFF"}`
+              : undefined,
+            paintOrder: "stroke fill",
           }}
         >
           {page.lines.map((line, i) => (
             <div key={i} style={{ display: "flex", gap: fontSize * 0.28 }}>
               {line.map((w, j) => {
                 const on = w === lit;
+                const marked = hit(w.text);
+                const pop = prog(frame, w.start, 4, EASE.out);
                 return (
                   <span
                     key={j}
                     style={{
-                      color: on ? p.highlight : p.color,
-                      display: "inline-block",
-                      scale: on
-                        ? `${1 + 0.06 * (1 - prog(frame, w.start, 6, EASE.out))}`
-                        : "1",
+                      color:
+                        marked && p.emphasisColor
+                          ? p.emphasisColor
+                          : on
+                            ? p.highlight
+                            : p.color,
+                      // revealed words join the line as spoken, so what shows stays centred
+                      display:
+                        look.reveal && frame < w.start
+                          ? "none"
+                          : "inline-block",
+                      scale: look.reveal
+                        ? `${0.85 + 0.15 * pop}`
+                        : on
+                          ? `${1 + 0.06 * (1 - prog(frame, w.start, 6, EASE.out))}`
+                          : "1",
+                      textDecorationLine:
+                        marked && !p.emphasisColor ? "underline" : undefined,
+                      textDecorationThickness: "0.09em",
+                      textUnderlineOffset: "0.16em",
                     }}
                   >
                     {w.text}
