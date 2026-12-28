@@ -127,16 +127,20 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
 
 def _outline_schema(roles: set[Role], kinds: list[str] | None = None) -> Any:
     """The outline's schema: beats of {role, idea}, roles limited to those the style has sequences for,
-    3-6 of them; with a format, one {kind, idea} per beat of its grammar: the model names the beat each idea
-    is for (roles are then code's), so an idea can't drift to the beat before."""
+    3-6 of them; with a format, one idea per beat of its grammar, keyed by its kind ({"problem": "...",
+    ...}): an idea can't drift to the beat before, nor one beat ("steps") split into several. Roles are
+    then code's."""
     schema = schema_of(Outline)
-    beats = schema["properties"]["beats"]
-    beats |= {"minItems": len(kinds), "maxItems": len(kinds)} if kinds else {"maxItems": 6}
+    if kinds:
+        idea = {"type": "string", "maxLength": 200}
+        schema["properties"]["beats"] = _obj({k: idea for k in kinds})
+        return schema
+    beats = schema["properties"]["beats"] | {"maxItems": 6}
     item = beats["items"]
-    key = "kind" if kinds else "role"
-    item["properties"] = {k: item["properties"][k] for k in (key, "idea")}  # the rest is code's
-    item["properties"][key] = {"type": "string", "enum": kinds or sorted(roles)}
-    item["required"] = [key, "idea"]
+    item["properties"] = {k: item["properties"][k] for k in ("role", "idea")}  # the rest is code's
+    item["properties"]["role"]["enum"] = sorted(roles)
+    item["required"] = ["role", "idea"]
+    schema["properties"]["beats"] = beats
     return schema
 
 
@@ -815,6 +819,12 @@ def next_step(folder: Path) -> dict[str, Any]:
         return {"error": f'no "{b.style}" sequence fits the {", ".join(lack)} beat of a {fmt}: add one'}
 
     def check_outline(data: Any) -> Outline:
+        if grammar and isinstance(data.get("beats"), dict):  # keyed by kind: each idea on its own beat
+            given = data["beats"]
+            data = {
+                **data,
+                "beats": [{"kind": g.kind, "idea": given[g.kind]} for g in grammar if g.kind in given],
+            }
         o = Outline.model_validate(data)
         if grammar:  # the model wrote the ideas; the order, roles and budgets are the format's
             if (got := [x.kind for x in o.beats]) != (order := [g.kind for g in grammar]):

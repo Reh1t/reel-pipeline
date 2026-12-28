@@ -21,7 +21,7 @@ def test_given_beats_drive_the_outline_in_order(tmp_path: Path) -> None:
     d = v2(tmp_path, format="explainer", sources=FACTS, beats=BEATS, seconds=30)
     req = next_step(d)
     assert req["step"] == "outline" and all(b in req["prompt"] for b in BEATS)
-    assert req["schema"]["properties"]["beats"]["minItems"] == len(BEATS)
+    assert len(req["schema"]["properties"]["beats"]["required"]) == len(BEATS)
     run(d, limit=40)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
     assert [a.split(": ", 1)[1] for a in plan["story"]["arc"]] == BEATS  # none invented, none reordered

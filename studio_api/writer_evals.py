@@ -134,10 +134,9 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
         words = " ".join(have).split()
         return {"text": " ".join(words + [case.slug] * max(0, least - len(words))) + "?" * (n == 1)}
     if req["step"] == "outline":
-        item = props["beats"]["items"]["properties"]
-        beats = [{"role": r, "idea": r} for r in ("hook", "proof", "close")]
-        if "kind" in item:  # a format: one idea per beat, labelled in its order; code sets their roles
-            beats = [{"kind": k, "idea": f"idea {k}"} for k in item["kind"]["enum"]]
+        beats: Any = [{"role": r, "idea": r} for r in ("hook", "proof", "close")]
+        if props["beats"].get("type") == "object":  # a format: one idea per beat, keyed by kind
+            beats = {k: f"idea {k}" for k in props["beats"]["required"]}
         text = {k: case.slug for k in ("audience", "problem", "hook", "tone", "cta")}
         return {"core_promise": promise, **text, "target_sec": case.seconds, "beats": beats}
     if req["step"] == "script":
