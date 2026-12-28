@@ -15,7 +15,13 @@ def ignored(path: str) -> bool:
 
 
 @pytest.mark.parametrize(
-    "path", ["docs/ARCHITECTURE.md", "docs/WALKTHROUGH.md", "docs/adr/0001-server-owns-state.md"]
+    "path",
+    [
+        "docs/ARCHITECTURE.md",
+        "docs/WALKTHROUGH.md",
+        "docs/REVIEWING_CONTRIBUTIONS.md",
+        "docs/adr/0001-server-owns-state.md",
+    ],
 )
 def test_public_docs_are_tracked(path: str) -> None:
     assert not ignored(path)
