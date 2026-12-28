@@ -8,18 +8,20 @@
 function sections(text) {
   const out = new Map(); // not a plain object: a "## __proto__" or "## Constructor" heading is just a name
   let lines = null;
-  // cut each "<!--" to the next "-->" (a "<!--" inside a comment is part of it); a BOM some Windows editors add goes too
-  const body = text.replace(/^\uFEFF/, "");
-  const open = body.indexOf("<!--", body.lastIndexOf("-->") + 1);
-  if (open >= 0)
-    throw new Error(
-      `--brief-file: line ${body.slice(0, open).split("\n").length}: a <!-- is never closed with -->, so it would hide the rest of the file`,
-    );
-  const [first, ...rest] = body.split("<!--");
-  const plain = [
-    first,
-    ...rest.map((p) => p.split("-->").slice(1).join("-->")),
-  ].join("");
+  // cut each "<!--" to its "-->", which must come before the next "<!--" (no nesting); a BOM some editors add goes too
+  const [first, ...rest] = text.replace(/^\uFEFF/, "").split("<!--");
+  let seen = first;
+  for (const p of rest) {
+    const end = p.indexOf("-->");
+    if (end < 0)
+      throw new Error(
+        `--brief-file: line ${seen.split("\n").length}: a <!-- is never closed with -->, so it would hide what follows`,
+      );
+    seen += `<!--${p}`;
+  }
+  const plain = [first, ...rest.map((p) => p.slice(p.indexOf("-->") + 3))].join(
+    "",
+  );
   for (const raw of plain.split(/\r?\n/)) {
     const head = raw.match(/^##\s+(.+?)\s*#*\s*$/); // "## Idea ##" closes with hashes
     if (head) {
@@ -34,8 +36,8 @@ function sections(text) {
       lines = out.get(name);
       continue;
     }
-    // "- x", "+ x", "1. x", "1) x"; a bare marker left by an editor is an empty line
-    const line = raw.replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "").trim();
+    // "- x", "+ x", "1. x", "1) x" (one or two digits: "2023. Acme…" keeps its year); a bare marker left by an editor is an empty line
+    const line = raw.replace(/^\s*(?:[-*+]|\d{1,2}[.)])(?:\s+|$)/, "").trim();
     if (lines && line) lines.push(line);
   }
   return out;

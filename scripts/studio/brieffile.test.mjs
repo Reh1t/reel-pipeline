@@ -105,11 +105,30 @@ test("a heading named like an Object property is just an unknown section", () =>
   assert.deepEqual(unknown, ["__proto__", "constructor", "tostring"]);
 });
 
-test("comments are cut by their markers: nested or back to back", () => {
-  const { title } = briefFileArgs(
-    "## Idea\nA <!-- x <!-- y --> B <!--a--><!--b--> C",
-  );
+test("comments are cut by their markers, back to back too", () => {
+  const { title } = briefFileArgs("## Idea\nA <!-- x --> B <!--a--><!--b--> C");
   assert.equal(title, "A  B  C");
+});
+
+test("no nesting: an open comment is an error even when a closed one follows", () => {
+  assert.throws(
+    () =>
+      briefFileArgs(
+        "## Idea\nX\n<!-- check this\n## Must not say\n- free\n## Voice notes\n<!-- calm -->",
+      ),
+    /line 3/,
+  );
+});
+
+test("a list marker is one or two digits: a leading year stays", () => {
+  const { lists } = briefFileArgs(
+    "## Facts\n2023. Acme launched in Paris.\n1990) Founded in Ohio\n12. twelfth",
+  );
+  assert.deepEqual(lists.sources, [
+    "2023. Acme launched in Paris.",
+    "1990) Founded in Ohio",
+    "twelfth",
+  ]);
 });
 
 test("a comment left open is an error naming its line, never a silent cut", () => {
