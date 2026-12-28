@@ -139,11 +139,11 @@ def _outline_schema(roles: set[Role], n: int = 0) -> Any:
 def _link_or_file(s: str) -> bool:
     """One token that names a place to read, not a fact: a URL (scheme, www. or domain/path) or a path
     (~, /, ./, a drive letter, a slash, or a file extension). A number such as 12.50 is text."""
+    if re.match(r"\w+://|www\.|~|\.{0,2}/|[A-Za-z]:\\", s):  # a path or link, even one with spaces
+        return True
     if re.search(r"\s", s) or re.fullmatch(r"[\d.,]+[%kKmMbB]?", s):
         return False
-    return bool(
-        re.match(r"\w+://|www\.|~|\.{0,2}/|[A-Za-z]:\\", s) or re.search(r"[/\\]|\.[A-Za-z]{2,5}$", s)
-    )
+    return bool(re.search(r"[/\\]|\.[A-Za-z]{2,5}$", s))
 
 
 def _given_facts(brief: Brief) -> str:
@@ -696,6 +696,8 @@ class _Run:
         beats = "".join(f"\n- {b}" for b in self.brief.beats)
         beats = f"\nStory beats:{beats}" if beats else ""  # the person's beats are facts too
         self.facts = f"{self.brief.brief}{beats}\n{self.research[:FACTS_MAX]}{cut}"
+        # the numbers a line may say: the brief, the beats and the whole research (not the prompt's cut)
+        self.known = _numbers(f"{self.brief.brief} {' '.join(self.brief.beats)} {self.research}")
         self.sensitive = _sensitive(self.brief.brief)  # the topic; research footers say "legal", "terms"
         self.system = _rules(self.sensitive, self.brief.language)
         self.notes: list[str] = []  # the brief's questions and assumptions, for the plan's openQuestions
@@ -832,7 +834,7 @@ def next_step(folder: Path) -> dict[str, Any]:
     claim_notes: list[str] = []  # claims the facts don't hold that a reword couldn't remove
     if outline.beats[0].kind:  # a format: one beat at a time (writer plan P-8)
         written: list[str] = []
-        known = _numbers(f"{run.brief.brief} {' '.join(run.brief.beats)} {run.research}")
+        known = run.known
         for i in range(len(outline.beats)):
             step = f"script.b{i + 1}"
             last_try = len(list(run.dir.glob(f"{step}.bad-*.json"))) >= TRIES - 1
@@ -1071,8 +1073,13 @@ def _grounded(
             for p in line_problems(outline.beats, new, outline.core_promise)
             if p.split(":")[0].split()[1] in mine or ("1" in mine and "answer the opening" in p)
         ]
+        promise = _norm(outline.core_promise)
+        if promise in _norm(" ".join(lines)) and promise not in _norm(" ".join(new)):
+            wrong.append(f'keep the core promise word for word: "{outline.core_promise}"')
         for k in bad:
             text = new[k - 1]
+            if _norm(text) == _norm(lines[k - 1]):
+                wrong.append(f"line {k}: it is unchanged: say only what the facts say")
             wrong += [f'line {k}: "{d}" is not in the facts' for d in _numbers(text) - known]
             wrong += [f'line {k}: never say "{p}"' for p in run.brief.must_not_say if _norm(p) in _norm(text)]
         said, was = _norm(" ".join(new)), _norm(" ".join(lines))
@@ -1213,9 +1220,7 @@ def _assemble(
     }
     problems: list[str] = []
     on_screen: list[str] = []
-    known = _numbers(
-        f"{run.brief.brief} {' '.join(run.brief.beats)} {run.research}"
-    )  # the whole research, not the prompt's cut
+    known = run.known
     shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
     pictures: set[str] = set()  # the writer's picks of each shot, as check_slots: no picture twice
     for s, b, (block, answer), look in zip(shots, beat_of, answers, looks, strict=True):

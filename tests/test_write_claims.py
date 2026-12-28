@@ -96,3 +96,23 @@ def test_one_or_two_beats_are_refused_and_a_number_in_a_beat_is_a_fact(tmp_path:
 
     run(d, model, limit=46)
     assert len(prompts) == 1  # "200" is in a beat: a fact, not asked again
+
+
+def test_a_reword_that_returns_the_flagged_line_unchanged_is_asked_again(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", sources=FACTS, seconds=30)
+    rewords: list[str] = []
+    lines: dict[str, str] = {}
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"] == "script.b2":
+            lines["2"] = answer(r)["text"]
+            return {"text": lines["2"]}
+        if r["step"] == "claims":
+            return {"verdicts": [{"line": 2, "ok": False, "claim": "pumps never break"}]}
+        if r["step"] == "reword":
+            rewords.append(r["prompt"])
+            return {"2": {"text": lines["2"]}}
+        return answer(r)
+
+    run(d, model, limit=46)
+    assert len(rewords) == 3 and "line 2: it is unchanged" in rewords[1]
