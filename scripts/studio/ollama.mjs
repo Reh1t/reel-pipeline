@@ -71,7 +71,7 @@ export async function gpuTemp(cmd = "nvidia-smi") {
 /** Free memory in GB on the emptiest NVIDIA GPU, or null. */
 export async function freeVramGB(cmd = "nvidia-smi") {
   const mib = await gpuQuery("memory.free", cmd);
-  return mib && Math.max(...mib) / 1024;
+  return mib && (Math.max(...mib) * 1.048576) / 1000; // GB, as Ollama gives model sizes
 }
 
 /** A long draft held the GPU at 91-95 °C and the laptop powered off: let it cool between calls. */

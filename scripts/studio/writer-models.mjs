@@ -115,7 +115,7 @@ export function modelPicker({
       return model;
     log(`[write] using ${fallback} instead (onTooBig: fallback)`);
     await unload(model);
-    return fallback;
+    return size({ model: fallback, fallback: "", numCtx }); // sized too: its spill is reported
   };
   pick.done = async () => last && unload(last);
   return pick;

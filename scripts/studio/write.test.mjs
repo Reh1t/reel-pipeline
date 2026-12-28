@@ -221,8 +221,10 @@ test("the picker checks each model once, reports a spill, falls back when asked 
     ...deps,
     config: { ...config, onTooBig: "fallback" },
   });
+  checked.length = 0;
   assert.equal((await fallback("outline")).model, "small");
   assert.equal((await fallback("outline")).model, "small");
+  assert.deepEqual(checked, ["big@16384", "small@16384"]); // the fallback is sized too
   const fits = modelPicker({ ...deps, freeVram: async () => 12 });
   assert.equal((await fits("outline")).model, "big");
   const down = modelPicker({
