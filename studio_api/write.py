@@ -140,7 +140,7 @@ class GrammarBeat(_Step):
     job: str = Field(min_length=1)
     share: float = Field(gt=0, lt=1)  # of the video's time
     optional: bool = False  # dropped in short videos
-    callback: bool = False  # it answers or calls back the opening line (checked by the script step)
+    callback: bool = False  # it answers the opening line: the per-beat script (#453) asks for and checks it
 
 
 class Grammar(_Step):
@@ -172,7 +172,8 @@ FORMAT_SEC = 30  # a format brief without seconds: its word budgets and length
 
 def beats_for(fmt: Format, seconds: float) -> list[Beat]:
     """The format's beats for this length, each with its word range: 2.2 words a second of its share up to
-    the most the fit-to-time check allows (WORDS_PER_SEC with 15% slack), so a line in range always fits."""
+    the most the fit-to-time check allows for that share (WORDS_PER_SEC with 15% slack). Shortcut: the plan's
+    beat times still come from its sequences; the per-beat script (#453) sets them from these budgets."""
     keep = [b for b in GRAMMARS[fmt].beats if seconds > SHORT or not b.optional]
     total = sum(b.share for b in keep)
     return [
