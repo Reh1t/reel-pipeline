@@ -395,7 +395,11 @@ def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) 
         props = req["schema"]["properties"].items()
         return {  # the open params get the kit's first choice: the same picture too
             k: ({"text": "Same words"} if "text" in v["properties"] else {"steps": ["Look", "Think"]})
-            | {f: p["enum"][0] for f, p in v["properties"].items() if "enum" in p}
+            | {
+                f: p["enum"][0] if "enum" in p else "heart"
+                for f, p in v["properties"].items()
+                if f[-2:] == "_1"
+            }
             for k, v in props
         }
 

@@ -303,6 +303,10 @@ OPEN = {
     "name": KIT["icons"],
 }  # param -> the kit's list
 FIELD = {"name": "icon"}  # what the writer calls an open param
+# Icons are named, not picked: the renderer maps any plain name to a drawn icon (#471's resolveIcon, ~2,200).
+FREE = {
+    "name": {"type": "string", "pattern": r"^[A-Za-z]+( [A-Za-z]+)?$", "description": "the object, 1-2 words"}
+}
 
 
 def _open(s: SeqShot) -> list[tuple[int, str, str]]:
@@ -324,11 +328,18 @@ def _look(picks: dict[str, str]) -> str:
     return " ".join(picks.values())
 
 
+def _fits(param: str, value: str) -> bool:
+    """A pick the kit can draw: a listed pose or expression, or an icon named plainly in 1-2 words."""
+    if param in FREE:
+        return bool(re.fullmatch(FREE[param]["pattern"], value))
+    return value in OPEN[param]
+
+
 def _slot_schema(s: SeqShot) -> Any:
     """The slot's answer schema: its words, steps or scene, plus its open params as the kit's choices."""
     schema = json.loads(json.dumps(SCHEMA.get(_kind(s.block), SHOWS)))
     for _, p, f in _open(s):
-        schema["properties"][f] = {"type": "string", "enum": OPEN[p]}
+        schema["properties"][f] = FREE.get(p) or {"type": "string", "enum": OPEN[p]}
         schema["required"] = [*schema.get("required", []), f]
     return schema
 
@@ -643,8 +654,10 @@ def next_step(folder: Path) -> dict[str, Any]:
         for k, _, s in slots:
             given = dict(data[k])
             picks[k] = {f: str(given.pop(f, "")) for _, _, f in _open(s)}
-            if bad := [f for (_, p, f) in _open(s) if picks[k][f] not in OPEN[p]]:
-                raise ValueError(f"{k}: pick {', '.join(bad)} from the list given")
+            if bad := [f for (_, p, f) in _open(s) if not _fits(p, picks[k][f])]:
+                raise ValueError(
+                    f"{k}: {', '.join(bad)}: a pose or expression from the list, an icon in 1-2 words"
+                )
             kind = _kind(s.block)
             if kind == "text":
                 out[k] = Words.model_validate(given).text
@@ -683,7 +696,8 @@ def next_step(folder: Path) -> dict[str, Any]:
             "topic; a `shows` sentence puts its on-screen words in double quotes (at most 6). Never copy the "
             "layout's words, never repeat the voice line, and every shot's words differ. Pick each pose, "
             "expression and icon so the shot acts out its line: when the line names an action the list has "
-            "(a yawn, a wave), show that action.\n" + lines,
+            "(a yawn, a wave), show that action. Name each icon plainly: the concrete object the line is "
+            "about, 1-2 words (solar panel, water tank, heart).\n" + lines,
             _obj({k: _slot_schema(s) for k, _, s in slots}),
         )
     shows, picks = got

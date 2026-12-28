@@ -141,7 +141,11 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
 
     def slot(k: str, schema: Any) -> Any:  # by the slot's schema: on-screen words, steps or a scene
         n = list(shots).index(k)
-        picks = {f: p["enum"][n % len(p["enum"])] for f, p in schema["properties"].items() if "enum" in p}
+        picks = {  # the open params: a listed pose or expression, an icon by name
+            f: p["enum"][n % len(p["enum"])] if "enum" in p else ["sun", "tree", "heart", "book"][n % 4]
+            for f, p in schema["properties"].items()
+            if "enum" in p or "pattern" in p
+        }
         if "text" in schema["properties"]:
             return {"text": f"{case.slug} fact {'abcdefgh'[n % 8]}{'abcdefgh'[n // 8]}", **picks}  # new words
         if "steps" in schema["properties"]:
