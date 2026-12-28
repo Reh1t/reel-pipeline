@@ -2,7 +2,7 @@
   "id": "reminder",
   "fits": "A value or practice (often faith or health): question, myth, correction, a sourced quote, practice.",
   "beats": [
-    {"kind": "question", "fits": "hook", "job": "a question the viewer asks themselves", "share": 0.12},
+    {"kind": "question", "fits": "hook", "job": "ask a question the viewer asks themselves, as a question", "share": 0.12},
     {"kind": "myth", "fits": "proof", "job": "what many people believe", "share": 0.12},
     {"kind": "correction", "fits": "proof", "job": "what the sources actually say", "share": 0.14},
     {"kind": "quote", "fits": "proof", "job": "a quote, word for word, with who said it", "share": 0.18},

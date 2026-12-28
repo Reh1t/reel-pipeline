@@ -9,7 +9,7 @@ from test_write import STUB, answer, run
 from test_write_brief import v2
 
 from studio_api.plan_import import WORDS_PER_SEC
-from studio_api.write import GRAMMARS, beats_for, next_step
+from studio_api.write import GRAMMARS, beats_for, line_problems, next_step
 
 
 def shares(g: Any) -> list[float]:
@@ -50,18 +50,61 @@ def test_with_a_format_the_outline_fills_ideas_and_code_keeps_the_order(tmp_path
         if r["step"] == "outline":  # the model's roles are wrong on purpose: code sets them
             beats = [{"role": "proof", "idea": f"idea {k}"} for k in kinds]
             return {**STUB["outline"], "beats": beats}
-        if r["step"] == "script":
+        if r["step"] == "script.b3":
             assert "mechanism" in r["prompt"] and "words" in r["prompt"]
-            return {
-                "lines": [f"Line {k} about yawning, and why." for k in kinds[:-1]]
-                + [STUB["outline"]["core_promise"]]
-            }
+        assert r["step"] != "script"  # with a format, one call per beat
         return answer(r)
 
     run(d, model)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
     assert [a.split(":")[0] for a in plan["story"]["arc"]] == kinds
     assert [s["beat"] for s in plan["shots"] if s.get("say")] == kinds
+
+    done = next_step(d)
+    assert done["done"] and done["problems"] == [], done["problems"]
+    say = [s["say"] for s in plan["shots"] if s.get("say")]
+    beat_sec = [sum(s["durBeats"] for s in plan["shots"] if s["beat"] == k) for k in kinds]
+    assert beat_sec.index(max(beat_sec)) == kinds.index("mechanism")  # time follows the word budget
+    assert say[0] != say[-1]
+
+
+def test_script_checks_budgets_both_ways_banned_phrases_the_promise_and_the_callback() -> None:
+    beats = beats_for("explainer", 30)
+    promise = "Yawns cool the brain"
+    short = ["Have you ever wondered why you yawn"] + ["word " * b.words_min for b in beats[1:]]
+    got = line_problems(beats, short, promise)
+    assert any(p.startswith("line 1:") and "words" in p for p in got)  # too short
+    assert any('"have you ever wondered"' in p for p in got)
+    assert any("core promise" in p for p in got)
+    assert any("call back" in p for p in got)
+    assert any("must ask a question" in p for p in got)
+    fine = [" ".join([f"sleepy{'abcdefgh'[i]}"] + ["yawn"] * (b.words_min - 1)) for i, b in enumerate(beats)]
+    fine[2] = " ".join([promise] + ["yawn"] * (beats[2].words_min - 4))
+    fine[0] += "?"
+    assert line_problems(beats, fine, promise) == []
+    long = [*fine[:-1], "yawn " * (beats[-1].words_max + 1)]
+    assert any(p.startswith(f"line {len(beats)}:") for p in line_problems(beats, long, promise))
+    same = [fine[0], "So " + fine[1], "So " + fine[2]]  # two lines in a row open alike: a list, not a story
+    assert 'line 3 starts with "so" like the line before: start it differently' in line_problems(
+        beats, same, promise
+    )
+
+
+def test_a_line_that_fails_is_asked_again_with_the_reason_and_the_third_goes_on_flagged(
+    tmp_path: Path,
+) -> None:
+    d = v2(tmp_path, format="explainer", sources=["notes.txt"], seconds=30)
+    asks: list[str] = []
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"] == "script.b1":
+            asks.append(r["prompt"])
+            return {"text": "Too short."}
+        return answer(r)
+
+    done, _ = run(d, model, limit=16)
+    assert len(asks) == 3 and "needs" in asks[1]
+    assert any(p.startswith("line 1:") for p in done["problems"])
 
 
 def test_a_format_brief_without_seconds_is_planned_at_the_length_its_budgets_use(tmp_path: Path) -> None:

@@ -1,12 +1,11 @@
 {
   "id": "explainer",
-  "fits": "Why or how something works, answered with its mechanism, an everyday example and a tip.",
+  "fits": "One question answered as one story: the question, the everyday moment, why it happens, what it means, the answer.",
   "beats": [
-    {"kind": "situation", "fits": "hook", "job": "an everyday moment the viewer knows, in the present tense", "share": 0.12},
-    {"kind": "question", "fits": "hook", "job": "the open question that moment raises; do not answer it yet", "share": 0.12},
-    {"kind": "mechanism", "fits": "proof", "job": "why it happens: the cause, with an everyday comparison", "share": 0.28},
-    {"kind": "example", "fits": "proof", "job": "when it shows up: one concrete case", "share": 0.18, "optional": true},
-    {"kind": "tip", "fits": "payoff", "job": "what the viewer can do or notice now", "share": 0.14},
-    {"kind": "callback", "fits": "close", "job": "call back the opening moment with the new understanding", "share": 0.16, "callback": true}
+    {"kind": "question", "fits": "hook", "job": "ask the one question this video answers, as a question, about the viewer's own experience", "share": 0.14},
+    {"kind": "moment", "fits": "proof", "job": "the everyday moment when it happens, told so the viewer sees it", "share": 0.18},
+    {"kind": "mechanism", "fits": "proof", "job": "why it happens in that moment: the cause, with an everyday comparison", "share": 0.3},
+    {"kind": "meaning", "fits": "payoff", "job": "what that means for the viewer, following from the cause", "share": 0.18},
+    {"kind": "answer", "fits": "close", "job": "answer the opening question in one plain line, reusing its words", "share": 0.2, "callback": true}
   ]
 }

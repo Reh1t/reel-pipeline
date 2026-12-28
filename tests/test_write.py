@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -20,8 +21,20 @@ def brief(tmp: Path, text: str = STUB["brief"]["brief"]) -> Path:
     return d
 
 
+def beat_line(prompt: str) -> str:
+    """A stub line for a format's beat: its word range, the promise or the callback when the prompt asks."""
+    lo = int(re.search(r"(\d+)-\d+ words, spoken", prompt).group(1))  # type: ignore[union-attr]
+    words = re.findall(r"word for word: '([^']*)'", prompt) + re.findall(r"in new words: '(\w+)", prompt)
+    n = int(re.search(r"Write line (\d+)", prompt).group(1))  # type: ignore[union-attr]
+    have = [f"line{'abcdefgh'[n]}", *" ".join(words).split()]  # each line opens differently
+    ask = "?" * ("as a question" in prompt)
+    return " ".join(have + ["yawn"] * max(0, lo - len(have))) + ask
+
+
 def answer(req: dict[str, Any]) -> Any:
     """A stub model: valid output for each step's schema."""
+    if req["step"].startswith("script.b"):
+        return {"text": beat_line(req["prompt"])}
     n = req["schema"]["properties"].get("beats", req["schema"]["properties"].get("lines", {})).get("minItems")
     if req["step"] in ("outline", "script") and n and n != 3:  # a format's beat count (writer plan P-6)
         if req["step"] == "outline":
