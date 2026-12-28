@@ -39,6 +39,7 @@ class SeqShot(_File):
     slot: str  # the name the writer fills, e.g. "headline", "product"
     block: str  # a block id from the registry: the layer the writer fills, drawn over `layers`
     layers: list[SeqLayer] = Field(default_factory=list)  # fixed layers under it: background, character, prop
+    over: list[SeqLayer] = Field(default_factory=list)  # fixed layers over it, e.g. caption.karaoke
     dur_beats: Positive
     transition_in: Transition = "cut"
     camera: Camera = "none"  # the camera move inside the shot; with transition_in it carries the continuity
@@ -87,7 +88,7 @@ def load_library(folder: Path = LIBRARY) -> dict[str, Sequence]:
             f'{path.name}: {seq.id}/{v.id}: unknown block "{b}"'
             for v in seq.variants
             for s in v.shots
-            for b in [s.block, *(x.block for x in s.layers)]
+            for b in [s.block, *(x.block for x in [*s.layers, *s.over])]
             if b not in BLOCKS
         ]
     if problems:
@@ -100,9 +101,12 @@ SEQUENCES = load_library()
 
 def pick_variant(sequence: Sequence, seed: int | str, recent: list[str]) -> str:
     """A variant id: the same seed gives the same choice; variants in `recent` ("seq/variant" ids from the
-    creator's last 10 videos) are skipped unless every variant is in it."""
-    fresh = [v.id for v in sequence.variants if f"{sequence.id}/{v.id}" not in recent]
-    return random.Random(f"{seed}/{sequence.id}").choice(fresh or [v.id for v in sequence.variants])
+    creator's last 10 videos, oldest first) are skipped; when every variant is in it, the least recent one."""
+    ids = [f"{sequence.id}/{v.id}" for v in sequence.variants]
+    fresh = [i for i in ids if i not in recent]
+    if not fresh:
+        return min(ids, key=lambda i: max(n for n, r in enumerate(recent) if r == i)).split("/", 1)[1]
+    return random.Random(f"{seed}/{sequence.id}").choice(fresh).split("/", 1)[1]
 
 
 def expand(sequence_id: str, variant_id: str, slots: dict[str, dict[str, JsonValue]]) -> list[dict[str, Any]]:
@@ -125,6 +129,7 @@ def expand(sequence_id: str, variant_id: str, slots: dict[str, dict[str, JsonVal
             "layers": [
                 *(x.model_dump(by_alias=True) for x in s.layers),
                 {"block": s.block, "params": {**s.params, **slots.get(s.slot, {})}},
+                *(x.model_dump(by_alias=True) for x in s.over),
             ],
         }
         for s in variant.shots

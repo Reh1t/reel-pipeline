@@ -1,0 +1,18 @@
+{
+  "id": "silhouette-close",
+  "title": "Silhouette: say the promise again, then the call to follow",
+  "fits": ["close"],
+  "styles": ["silhouette"],
+  "variants": [
+    {"id": "wave", "shots": [
+      {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "push", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.silhouette", "params": {"pose": "talk", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
+      {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "pop", "camera": "float", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "prop.icon", "params": {"name": "heart", "color": "#FFFFFF", "y": 0.32, "size": 0.16}}, {"block": "prop.icon", "params": {"name": "moon", "x": 0.5, "y": 0.25, "size": 0.12, "color": "#FFFFFF"}}]},
+      {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "dissolve", "camera": "pull", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.silhouette", "params": {"pose": "wave", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
+    ]},
+    {"id": "point", "shots": [
+      {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "float", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.silhouette", "params": {"pose": "point", "x": 0.3, "facing": "right", "y": 0.9, "scale": 0.85}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
+      {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "whip-left", "camera": "pull", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.crowd", "params": {"look": "silhouette", "count": 9, "rows": 2, "y": 0.92, "color": "#121214", "highlight": [4]}}]},
+      {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "zoom", "camera": "push", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.silhouette", "params": {"pose": "celebrate", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
+    ]}
+  ]
+}

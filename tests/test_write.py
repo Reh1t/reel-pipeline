@@ -258,7 +258,13 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     import studio_api.write as w
 
     shots = [
-        {"slot": f"w{i}", "block": "type.kinetic", "durBeats": 6, "layers": [{"block": "bg.paper"}]}
+        {
+            "slot": f"w{i}",
+            "block": "diagram.process" if i == 1 else "type.kinetic",
+            "durBeats": 6,
+            "layers": [{"block": "bg.paper"}],
+            "over": [{"block": "caption.karaoke", "params": {"wordsPerLine": 3}}],
+        }
         for i in range(3)
     ]
     words = {
@@ -282,12 +288,20 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     def model(req: dict[str, Any]) -> Any:
         if req["step"] != "slots":
             return answer(req)
-        return {k: {"text": f"Yawn fact {'abc'[int(k[0]) - 1]}"} for k in req["schema"]["properties"]}
+        props = req["schema"]["properties"]
+        return {
+            k: {"steps": ["See a yawn", "Copy it"]}
+            if k.endswith("w1")
+            else {"text": f'"Yawn fact {"abc"[int(k[0]) - 1]}{"xyz"[int(k[-1])] * (req["attempt"] > 1)}"'}
+            for k in props  # try 1 shows the same words twice in a beat: asked again
+        }
 
     done, _ = run(d, model)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
-    assert [x["block"] for x in plan["shots"][0]["layers"]] == ["bg.paper", "type.kinetic"]
-    assert plan["shots"][0]["layers"][1]["params"]["text"] == "Yawn fact a" and not done["problems"]
+    assert [x["block"] for x in plan["shots"][0]["layers"]] == ["bg.paper", "type.kinetic", "caption.karaoke"]
+    assert plan["shots"][1]["layers"][1]["params"]["steps"] == ["See a yawn", "Copy it"]
+    assert plan["shots"][0]["layers"][1]["params"]["text"] == "Yawn fact ax" and not done["problems"]
+    assert (d / "slots.bad-1.json").exists()
 
     from studio_api.blocks import SCENES
 
