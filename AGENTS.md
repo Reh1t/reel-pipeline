@@ -9,6 +9,8 @@ flow, the films, the motion kit and its scripts). Don't reach for another editor
 pipeline when this one can do it; if it can't yet, extend it here. Prefer local models through Ollama for
 any writing, scoring or checking step, as much as possible, before anything else.
 
+Reviewing someone else's pull request? Follow `docs/REVIEWING_CONTRIBUTIONS.md`.
+
 ## The studio flow (default way to make a video)
 
 ```bash

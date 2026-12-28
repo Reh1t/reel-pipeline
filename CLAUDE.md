@@ -38,5 +38,5 @@ QA is measured). This file holds how we change the code.
 - `studio_api/`: typed domain, state, audit log, API and MCP surfaces (Python, Pydantic, mypy strict).
 - `scripts/`: Node CLIs and pipeline stages (run as workers). `pipeline/`: Python media stages.
 - `src/`: Remotion compositions and the motion kit. Films in `src/motion/films/<slug>/` (client films stay out of git).
-- Docs that should be public: `docs/ARCHITECTURE.md`, `docs/WALKTHROUGH.md`, `docs/adr/`, `docs/templates/`. Other `docs/`
-  files are private plans.
+- Docs that should be public: `docs/ARCHITECTURE.md`, `docs/WALKTHROUGH.md`, `docs/adr/`, `docs/REVIEWING_CONTRIBUTIONS.md`,
+  `docs/templates/`. Other `docs/` files are private plans.

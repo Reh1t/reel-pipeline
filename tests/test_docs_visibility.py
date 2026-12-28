@@ -19,6 +19,7 @@ def ignored(path: str) -> bool:
     [
         "docs/ARCHITECTURE.md",
         "docs/WALKTHROUGH.md",
+        "docs/REVIEWING_CONTRIBUTIONS.md",
         "docs/adr/0001-server-owns-state.md",
         "docs/templates/brief-2d.md",
     ],
