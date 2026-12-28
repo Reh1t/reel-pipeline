@@ -109,8 +109,8 @@ const readTrace = (dir) => {
   return fs
     .readdirSync(traceDir)
     .filter((f) => f.endsWith(".json"))
-    .sort()
-    .map((f) => readJSON(path.join(traceDir, f)));
+    .map((f) => readJSON(path.join(traceDir, f)))
+    .sort((a, b) => a.n - b.n); // by call number: file names sort wrong from the 100th call
 };
 
 /** A readable account of one writing run, for review: the brief, how the work was split, and per model call what
@@ -168,7 +168,7 @@ export function writerReport(brief, trace, done) {
   lines.push(
     "## Result",
     "",
-    `Plan: ${done?.plan ?? ""}`,
+    done?.stopped ? `Stopped: ${done.stopped}` : `Plan: ${done?.plan ?? ""}`,
     "",
     ...(done?.problems?.length
       ? ["Still open:", ...done.problems.map((p) => `- ${p}`)]
@@ -238,49 +238,62 @@ export async function write(
       style,
     });
   const t0 = Date.now();
-  for (let i = 0; i < STEPS_MAX; i++) {
-    const req = next(dir);
-    if (req.error) throw new Error(req.error);
-    if (req.done) {
+  let result = null;
+  try {
+    for (let i = 0; i < STEPS_MAX; i++) {
+      const req = next(dir);
+      if (req.error) throw new Error(req.error);
+      if (req.done) {
+        result = req;
+        log(
+          `[write] ${req.plan} in ${((Date.now() - t0) / 1000).toFixed(0)} s`,
+        );
+        for (const p of req.problems) log(`[write]   still open: ${p}`);
+        return req;
+      }
+      const t = Date.now();
+      const record = {};
+      const call = () =>
+        withRetries(
+          () =>
+            ask(model, req.system, req.prompt, {
+              json: req.schema,
+              timeoutMin,
+              think,
+              record,
+            }),
+          { sleep, log },
+        );
+      let out;
+      try {
+        out = await call();
+      } catch (err) {
+        if (!think || !/does not support thinking/i.test(err.message))
+          throw err;
+        think = false; // for the rest of the run: this model can't reason first
+        log(
+          `[write] ${model} has no thinking: thinking off for this run (pass --no-think to skip this try)`,
+        );
+        out = await call();
+      }
+      traceCall(dir, req, { model, think, record, answer: out });
+      const file = path.join(dir, req.file);
+      fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
+      fs.renameSync(`${file}.tmp`, file);
+      log(
+        `[write] ${req.step} (try ${req.attempt}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
+      );
+    }
+    throw new Error(`write: no plan after ${STEPS_MAX} steps`);
+  } catch (err) {
+    result = { stopped: err.message, problems: [] };
+    throw err;
+  } finally {
+    // also when a step fails: the stopped run is the one most worth reading
+    if (fs.existsSync(path.join(dir, "trace")))
       fs.writeFileSync(
         path.join(dir, "REPORT.md"),
-        writerReport(readJSON(briefFile), readTrace(dir), req),
+        writerReport(readJSON(briefFile), readTrace(dir), result),
       );
-      log(`[write] ${req.plan} in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-      for (const p of req.problems) log(`[write]   still open: ${p}`);
-      return req;
-    }
-    const t = Date.now();
-    const record = {};
-    const call = () =>
-      withRetries(
-        () =>
-          ask(model, req.system, req.prompt, {
-            json: req.schema,
-            timeoutMin,
-            think,
-            record,
-          }),
-        { sleep, log },
-      );
-    let out;
-    try {
-      out = await call();
-    } catch (err) {
-      if (!think || !/does not support thinking/i.test(err.message)) throw err;
-      think = false; // for the rest of the run: this model can't reason first
-      log(
-        `[write] ${model} has no thinking: thinking off for this run (pass --no-think to skip this try)`,
-      );
-      out = await call();
-    }
-    traceCall(dir, req, { model, think, record, answer: out });
-    const file = path.join(dir, req.file);
-    fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
-    fs.renameSync(`${file}.tmp`, file);
-    log(
-      `[write] ${req.step} (try ${req.attempt}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
-    );
   }
-  throw new Error(`write: no plan after ${STEPS_MAX} steps`);
 }

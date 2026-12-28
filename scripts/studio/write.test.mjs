@@ -256,7 +256,9 @@ test("generate sends think and a larger token budget, and records the streamed t
     assert.equal(body.think, false);
     assert.equal(body.options.num_predict, 6000);
   } finally {
-    process.env = before;
+    for (const k of Object.keys(process.env))
+      if (!(k in before)) delete process.env[k];
+    Object.assign(process.env, before);
     server.close();
   }
 });
@@ -314,4 +316,36 @@ test("the report fences text that itself holds ``` with a longer fence", () => {
     { plan: "p", problems: [] },
   );
   assert.ok(md.includes("````\na ```js x``` b\n````"));
+});
+
+test("a run that stops still writes REPORT.md, saying why", async () => {
+  const slug = `test-write-stop-${process.pid}`;
+  const dir = path.join(projectDir(slug), "write");
+  const steps = [
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 1,
+      system: "s",
+      prompt: "p",
+      schema: {},
+    },
+    { error: "outline: 3 answers failed their checks" },
+  ];
+  try {
+    await assert.rejects(
+      write(slug, {
+        brief: "b",
+        model: "m",
+        next: () => steps.shift(),
+        ask: async () => "{}",
+        log: () => {},
+      }),
+      /3 answers failed/,
+    );
+    const report = fs.readFileSync(path.join(dir, "REPORT.md"), "utf8");
+    assert.match(report, /Stopped: outline: 3 answers failed/);
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true });
+  }
 });
