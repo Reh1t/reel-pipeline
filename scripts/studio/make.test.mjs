@@ -33,21 +33,33 @@ test("planSummary: each shot's spoken line, what is on screen, and the length", 
             block: "char.doodle",
             params: { pose: "shrug", facing: "right", x: 0.5 },
           },
-          { block: "type.kinetic", params: { text: "Uphill?", color: "#111" } },
+          {
+            block: "type.kinetic",
+            params: { text: "Uphill?", color: "#111", size: "display" },
+          },
           { block: "caption.karaoke", params: { position: "bottom" } },
         ],
       },
       { id: "2", durSec: 3, say: "", layers: [{ block: "prop.icon" }] },
+      {
+        id: "3",
+        durSec: 1,
+        say: "Then up.",
+        layers: [
+          { block: "diagram.process", params: { steps: ["Sun", "Pump"] } },
+        ],
+      },
     ],
   };
   const text = planSummary(plan);
-  assert.match(text, /2 shots, about 5 s \(target 25 s\)/);
+  assert.match(text, /3 shots, about 6 s \(target 25 s\)/);
   assert.match(text, /1\. "Water runs uphill\." \(2\.0 s\)/);
   assert.match(
     text,
     /on screen: char\.doodle \(shrug\) · type\.kinetic \(Uphill\?\)/,
   );
-  assert.doesNotMatch(text, /bg\.paper|caption\.karaoke|#111|right/); // backdrop, captions, colours, layout
+  assert.doesNotMatch(text, /bg\.paper|caption\.karaoke|#111|right|display/); // backdrop, captions, colours, layout
+  assert.match(text, /on screen: diagram\.process \(Sun, Pump\)/);
   assert.match(text, /2\. \(no voice\) \(3\.0 s\)\n {5}on screen: prop\.icon/);
 });
 

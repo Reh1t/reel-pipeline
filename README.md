@@ -153,7 +153,8 @@ node scripts/studio.mjs make "How a mountain house uses solar power to pump wate
 
 1. The local writer turns the prompt into a plan (a few minutes; the terminal shows each step).
 2. The terminal prints every shot (its spoken line, what is on screen, its length) and opens the approve page
-   (`http://127.0.0.1:4318/approve/<slug>`). Read it and press **Approve**. Nothing is built before that.
+   (`http://127.0.0.1:4318/approve/<slug>`). Read it and press **Approve**. Nothing is built before that;
+   not right? Press Ctrl+C in the terminal: the project is kept and nothing is built.
 3. It then voices (Kokoro, a stock voice) and renders the video to `out/projects/<slug>/renders/<slug>-<time>.mp4`.
 
 Needs: Node.js and `npm install`, [uv](https://docs.astral.sh/uv/), ffmpeg, the `.venv` with `requirements.txt`

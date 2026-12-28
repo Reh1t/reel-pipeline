@@ -27,14 +27,26 @@ export function makeSlug(
 }
 
 const HIDDEN = /^(bg|caption)\./; // the backdrop and the captions are on every shot
-const LAYOUT = new Set(["facing", "position", "align"]);
+// the params that carry what the viewer reads or sees (block props in src/plan): not sizes, colours or layout
+const WORDS = [
+  "text",
+  "title",
+  "label",
+  "name",
+  "pose",
+  "expression",
+  "source",
+  "value",
+];
+const LISTS = ["steps", "labels", "values", "leftItems", "rightItems"];
 
-/** What a layer shows: its block and its words (text, pose, icon name), not colours or layout. */
+/** What a layer shows: its block, then its words and listed items (a diagram's steps, a chart's labels). */
 const describe = (layer) => {
-  const words = Object.entries(layer.params || {})
-    .filter(([k, v]) => typeof v === "string" && !LAYOUT.has(k))
-    .map(([, v]) => v)
-    .filter((v) => v && !v.startsWith("#"));
+  const p = layer.params || {};
+  const words = [
+    ...WORDS.map((k) => p[k]),
+    ...LISTS.flatMap((k) => (Array.isArray(p[k]) ? p[k] : [])),
+  ].filter((v) => typeof v === "string" || typeof v === "number");
   return words.length ? `${layer.block} (${words.join(", ")})` : layer.block;
 };
 
@@ -94,10 +106,10 @@ export async function askApproval(slug, { log = console.log } = {}) {
   };
   try {
     await call(`${base}/request-approval`, { method: "POST" });
-    log(`[make] Approve the plan (or ask for changes) at ${approveUrl(slug)}`);
+    log(`[make] Read and approve the plan at ${approveUrl(slug)}`);
     openBrowser(approveUrl(slug));
     log(
-      "[make] Waiting for a person to approve…  (Ctrl+C stops; the project is kept)",
+      "[make] Waiting for a person to approve…  Not right? Press Ctrl+C: the project is kept, nothing is built.",
     );
     const decided = waitForDecision(
       async () => (await call(`${base}/plan`)).state,

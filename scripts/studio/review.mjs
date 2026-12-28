@@ -6,6 +6,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { API_PORT, approveUrl, reviewUrl } from "./config.mjs";
+
 import path from "node:path";
 import { checkRenderable, screenLeaves } from "./compose.mjs";
 import { freshPreviews, previewKey } from "./preview.mjs";
@@ -28,6 +29,9 @@ import {
   readJSON,
   status,
 } from "./project.mjs";
+
+/** Where a quiet studio API (started by make) writes its output. */
+const API_LOG = path.join(ROOT, "out", "studio-api.log");
 
 const esc = (s) =>
   String(s ?? "").replace(
@@ -457,11 +461,19 @@ export async function startApi({ log = console.log, quiet = false } = {}) {
     log(
       `[review] Starting the studio API (uv run python -m studio_api.app)  (Ctrl+C to stop)`,
     );
+    let out = "inherit";
+    if (quiet) {
+      // its access log would bury what the terminal shows: it goes to a file, named in any error
+      fs.mkdirSync(path.dirname(API_LOG), { recursive: true });
+      out = fs.openSync(API_LOG, "a");
+      log(`[review] Studio API log: ${API_LOG}`);
+    }
     api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
       cwd: ROOT,
-      stdio: quiet ? "ignore" : "inherit", // quiet: its access log would bury what the terminal shows
+      stdio: ["ignore", out, out],
     });
   }
+  const seeLog = quiet && api ? ` (see ${API_LOG})` : "";
   const exited = api
     ? new Promise((resolve, reject) => {
         api.on("error", () =>
@@ -474,13 +486,22 @@ export async function startApi({ log = console.log, quiet = false } = {}) {
         // Ctrl+C stops both; any other non-zero exit is a failed start (e.g. port 4318 taken).
         api.on("exit", (code, signal) =>
           code && signal !== "SIGINT"
-            ? reject(new Error(`the studio API exited with code ${code}`))
+            ? reject(
+                new Error(`the studio API exited with code ${code}${seeLog}`),
+              )
             : resolve("exited"),
         );
       })
     : null;
   for (let i = 0; i < 60 && !(await apiUp()); i++)
     await new Promise((r) => setTimeout(r, 500));
+  if (quiet && !(await apiUp())) {
+    if (api) stopApi(api);
+    exited?.catch(() => {});
+    throw new Error(
+      `the studio API did not answer on port ${API_PORT} within 30 s${seeLog}`,
+    );
+  }
   return { api, exited };
 }
 

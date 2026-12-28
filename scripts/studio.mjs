@@ -649,7 +649,8 @@ async function main() {
       return;
     }
     case "make": {
-      const prompt = String(need(slugArg, '"<prompt>"'));
+      // all the words after make: an unquoted prompt is still the whole prompt
+      const prompt = need(args._.slice(1).join(" ").trim(), '"<prompt>"');
       let slug = "";
       if (args.slug && args.slug !== true) {
         slug = slugify(args.slug);
