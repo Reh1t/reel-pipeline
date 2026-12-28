@@ -632,10 +632,17 @@ test("brief v2 flags: choices checked, lists split on |, the format guessed when
     format: "Explainer",
     "must-say": "contagious | yawn",
     sources: "a.txt",
+    beats: "a yawn | a friend yawns | why",
   });
   assert.deepEqual(
-    [got.format, got.language, got.must_say, got.sources],
-    ["explainer", "en", ["contagious", "yawn"], ["a.txt"]],
+    [got.format, got.language, got.must_say, got.sources, got.beats],
+    [
+      "explainer",
+      "en",
+      ["contagious", "yawn"],
+      ["a.txt"],
+      ["a yawn", "a friend yawns", "why"],
+    ],
   );
   assert.equal(briefArgs({}).format, "");
   assert.throws(() => briefArgs({ format: "vlog" }), /--format must be one of/);

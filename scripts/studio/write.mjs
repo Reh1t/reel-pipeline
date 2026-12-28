@@ -97,6 +97,7 @@ export function briefArgs(args) {
     must_not_say: list("must-not-say"),
     cta: text("cta"),
     sources: list("sources"),
+    beats: list("beats"),
   };
 }
 

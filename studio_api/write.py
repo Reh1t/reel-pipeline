@@ -137,13 +137,11 @@ def _outline_schema(roles: set[Role], n: int = 0) -> Any:
 
 
 def _link_or_file(s: str) -> bool:
-    """One token that names a place to read, not a fact: a URL (scheme, www. or domain/path) or a path
-    (~, /, ./, a drive letter, a slash, or a file extension). A number such as 12.50 is text."""
-    if re.match(r"\w+://|www\.|~|\.{0,2}/|[A-Za-z]:\\", s):  # a path or link, even one with spaces
+    """A place to read, not a fact: a URL (scheme, www. or domain/path) or a path (~/, ./, /dir/, a drive
+    letter, or one token ending in a file extension). "~10 years", "24/7" and 12.50 are text."""
+    if re.match(r"\w+://|www\.|~$|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:\\|/[^/\s]+/", s):  # even with spaces
         return True
-    if re.search(r"\s", s) or re.fullmatch(r"[\d.,]+[%kKmMbB]?", s):
-        return False
-    return bool(re.search(r"[/\\]|\.[A-Za-z]{2,5}$", s))
+    return not re.search(r"\s", s) and bool(re.search(r"[A-Za-z]\.[A-Za-z]{2,5}([/\\]|$)", s))
 
 
 def _given_facts(brief: Brief) -> str:
@@ -153,7 +151,7 @@ def _given_facts(brief: Brief) -> str:
     return "\n".join(f"- {s}" for s in pasted)
 
 
-def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
+def _intake(brief: Brief, guess: Guess | None, research: str, read: str = "") -> list[str]:
     """The brief's open questions (at most 3, only what changes the video) and the defaults used meanwhile."""
     if brief.format is None:
         return []
@@ -165,7 +163,9 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
             out.append(
                 f"question: is this {' or '.join(', '.join(get_args(Format)).rsplit(', ', 1))}? ({fmt}?)"
             )
-    if brief.sources and not research.strip():  # shortcut: sources are read by writer plan P-2 (Lane C)
+    if (
+        any(_link_or_file(s) for s in brief.sources) and not read.strip()
+    ):  # shortcut: sources are read by writer plan P-2 (Lane C)
         out.append("assumption: the sources given are not read yet: the facts come from the brief alone")
     if not research.strip():
         if fmt in ("launch", "app-promo"):
@@ -691,7 +691,8 @@ class _Run:
         self.dir = folder
         self.brief = Brief.model_validate_json((folder / "brief.json").read_text("utf8"))
         given = _given_facts(self.brief)  # pasted facts lead: only these, and research, may be said
-        self.research = (f"Facts given:\n{given}\n" if given else "") + _research(folder.parent)
+        self.from_sources = _research(folder.parent)  # what the sources gave once read
+        self.research = (f"Facts given:\n{given}\n" if given else "") + self.from_sources
         cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
         beats = "".join(f"\n- {b}" for b in self.brief.beats)
         beats = f"\nStory beats:{beats}" if beats else ""  # the person's beats are facts too
@@ -762,7 +763,7 @@ def next_step(folder: Path) -> dict[str, Any]:
                 "sure: false if the brief could be two kinds.",
                 schema_of(Guess),
             )
-    run.notes = _intake(run.brief, guess, run.research)
+    run.notes = _intake(run.brief, guess, run.research, run.from_sources)
     b = run.brief
     fmt = b.format or (guess.format if guess else "")
     wants = "".join(
