@@ -146,6 +146,10 @@ function loadBriefFile() {
     );
   }
   fromFile = briefFileArgs(text);
+  if (fromFile.unknown.length)
+    console.warn(
+      `--brief-file: these sections are not in docs/templates/brief-2d.md and were left out: ${fromFile.unknown.join(", ")}`,
+    );
   args = { ...fromFile.flags, ...cliArgs };
 }
 
@@ -687,9 +691,9 @@ async function main() {
     case "make": {
       // all the words after make: an unquoted prompt is still the whole prompt
       const typed = args._.slice(1).join(" ").trim();
-      if (!typed && cliArgs["brief-file"] && !fromFile.flags.brief)
+      if (!typed && cliArgs["brief-file"] && !fromFile.title)
         throw new Error(
-          "the brief file has no filled sections: fill in at least the Idea",
+          "the brief file has no Idea: fill in at least that section",
         );
       const prompt = need(
         typed || fromFile.flags.brief,

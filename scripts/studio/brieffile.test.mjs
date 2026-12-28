@@ -15,6 +15,7 @@ test("the empty template gives no flags: every section falls back to today's beh
     flags: {},
     lists: { must_say: [], must_not_say: [], sources: [] },
     title: "",
+    unknown: [],
   });
 });
 
@@ -73,4 +74,15 @@ test("a repeated heading adds to its section; an unclosed comment is dropped to 
   );
   assert.deepEqual(lists.sources, ["one", "two"]);
   assert.doesNotMatch(flags.brief, /left open|loud/);
+});
+
+test("headings and values as people write them: colons, hyphens, spaces, units", () => {
+  const { flags, lists, unknown } = briefFileArgs(
+    "\uFEFF## Idea\nX\n## Format:\nHow to\n## Style\naspect: vertical 9:16.\nseconds: 1 minute\n## Must-not say:\n- free\n## Notes\nhi",
+  );
+  assert.equal(flags.format, "explainer"); // "how to" is how-to, which explains
+  assert.equal(flags.aspect, "9:16");
+  assert.equal(flags.seconds, "60");
+  assert.deepEqual(lists.must_not_say, ["free"]);
+  assert.deepEqual(unknown, ["notes"]); // reported, not silently lost
 });

@@ -9,12 +9,18 @@ function sections(text) {
   const out = {};
   let name = null;
   const plain = text
+    .replace(/^\uFEFF/, "") // a byte-order mark some Windows editors add
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<!--[\s\S]*$/, "");
   for (const raw of plain.split(/\r?\n/)) {
     const head = raw.match(/^##\s+(.+?)\s*$/);
     if (head) {
-      name = head[1].toLowerCase();
+      // "## Must-not say:" is "must not say"
+      name = head[1]
+        .toLowerCase()
+        .replace(/:$/, "")
+        .replace(/[-\s]+/g, " ")
+        .trim();
       out[name] ||= [];
       continue;
     }
@@ -24,13 +30,34 @@ function sections(text) {
   return out;
 }
 
-/** "Story." -> "story", "30 seconds" -> "30": the value as the flag expects it. */
-const tidy = (key, v) =>
-  key === "seconds"
-    ? (v.match(/^\d+/)?.[0] ?? v)
-    : key === "aspect"
-      ? v.split(/\s+/)[0]
-      : v.toLowerCase().replace(/[^a-z-].*$/, "");
+/** "How to." -> "how-to", "about 30 s" -> "30", "1 minute" -> "60", "vertical 9:16" -> "9:16": as the flag expects.
+ * Anything else is passed on as written, so the flag's own check names it. */
+function tidy(key, v) {
+  if (key === "aspect") return v.match(/\d+:\d+/)?.[0] ?? v;
+  if (key === "seconds") {
+    const m = v.match(/(\d+)\s*(min|minutes?|m\b)?/i);
+    return m ? String(Number(m[1]) * (m[2] ? 60 : 1)) : v;
+  }
+  return v
+    .toLowerCase()
+    .replace(/[.!]+$/, "")
+    .trim()
+    .replace(/\s+/g, "-");
+}
+
+/** The template's sections; a filled section under another heading is reported, not silently lost. */
+const KNOWN = [
+  "idea",
+  "format",
+  "style",
+  "story beats",
+  "facts",
+  "must say",
+  "must not say",
+  "objects and characters to show",
+  "reference",
+  "voice notes",
+];
 
 /** A filled brief -> `flags` as the command line gives them (brief, format, style, aspect, seconds), `lists` for
  * brief v2 (kept whole, so a "|" inside a line stays) and the idea as `title`. An empty section gives nothing. */
@@ -68,5 +95,6 @@ export function briefFileArgs(text) {
       sources: get("facts"), // each fact with its link: where the facts come from
     },
     title: idea,
+    unknown: Object.keys(s).filter((k) => s[k].length && !KNOWN.includes(k)),
   };
 }
