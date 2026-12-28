@@ -9,7 +9,14 @@ from test_plan import plan, shot  # pytest puts tests/ on sys.path
 import studio_api.plan_timing as timing
 from studio_api.models import to_json
 from studio_api.plan import load_plan
-from studio_api.plan_timing import PAUSE_SEC, TAIL_SEC, apply_voice, snap_to_beats, voice_script
+from studio_api.plan_timing import (
+    PAUSE_SEC,
+    TAIL_SEC,
+    apply_voice,
+    snap_to_beats,
+    voice_script,
+    with_stock_voice,
+)
 
 
 def spoken() -> dict[str, Any]:
@@ -42,11 +49,14 @@ def test_voice_script_holds_only_the_spoken_shots_with_no_pause() -> None:
     ]
 
 
-def test_voice_script_names_a_stock_voice_so_auto_never_clones_a_sample() -> None:
+def test_a_build_names_a_stock_voice_unless_the_command_line_chooses_one() -> None:
     # voice.py's "auto" clones voices/my_voice: a plan build must not use a person's clone
-    script = voice_script(load_plan(spoken()))
-    assert script["tts"] == "kokoro"
-    assert script["voiceSpeaker"] == "af_kore"
+    assert with_stock_voice([]) == ["--tts", "kokoro", "--speaker", "af_kore"]
+    assert with_stock_voice(["--takes", "2"]) == ["--tts", "kokoro", "--speaker", "af_kore", "--takes", "2"]
+    # a chosen backend keeps its own default speaker (qwen3 rejects af_kore)
+    assert with_stock_voice(["--tts", "qwen3"]) == ["--tts", "qwen3"]
+    assert with_stock_voice(["--tts=chatterbox"]) == ["--tts=chatterbox"]
+    assert with_stock_voice(["--speaker", "Aiden"]) == ["--speaker", "Aiden"]
 
 
 def test_spoken_shots_take_the_voice_length_and_silent_shots_keep_theirs() -> None:
