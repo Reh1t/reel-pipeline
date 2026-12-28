@@ -203,6 +203,18 @@ def test_a_block_that_shows_an_asset_needs_one() -> None:
         assert plan_problems(p) == ['s1: block "media.image" needs an asset']
 
 
+def test_a_quote_of_a_person_or_text_names_its_source() -> None:
+    def quote(**params: Any) -> Any:
+        return load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "type.quote", "params": params}])]))
+
+    for kind in ("person", "text"):
+        for source in (None, "", "  ", 5):
+            p = quote(text="Be kind.", quoteOf=kind, **({} if source is None else {"source": source}))
+            assert plan_problems(p) == [f"s1: a quote of a {kind} needs its source"], (kind, source)
+        assert plan_problems(quote(text="Be kind.", quoteOf=kind, source="Ann Lee")) == []
+    assert plan_problems(quote(text="Drink water before you sleep.")) == []  # a reminder, not a quote
+
+
 def test_an_asset_must_be_a_file_under_public() -> None:
     for asset in ("https://example.com/a.jpg", "C:/a.jpg", "/etc/a.jpg", "../README.md", "library/none.jpg"):
         p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "media.image", "asset": asset}])]))

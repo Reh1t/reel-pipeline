@@ -148,6 +148,21 @@
       }
     },
     {
+      "id": "type.quote",
+      "params": {
+        "text": "",
+        "source": "",
+        "quoteOf": "",
+        "font": "mono",
+        "size": 44,
+        "y": 0.2,
+        "color": "#F2F2F7",
+        "fill": "#0E0E10",
+        "emphasis": [],
+        "emphasisColor": ""
+      }
+    },
+    {
       "id": "diagram.flow",
       "params": {
         "steps": ["Idea", "Plan", "Video"],

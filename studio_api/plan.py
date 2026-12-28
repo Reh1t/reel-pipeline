@@ -112,6 +112,13 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
             for x in s.layers
             if x.block in NEEDS_ASSET and x.asset.strip() and not _in_public(x.asset)
         ]
+        problems += [  # a respectful quote always says who or what it quotes
+            (s.id, "quote-source", f"{s.id}: a quote of a {x.params['quoteOf']} needs its source")
+            for x in s.layers
+            if x.block == "type.quote"
+            and x.params.get("quoteOf") in ("person", "text")
+            and not (isinstance(x.params.get("source"), str) and str(x.params["source"]).strip())
+        ]
         if (s.dur_sec is None) == (s.dur_beats is None):
             problems.append((s.id, "length", f"{s.id}: give exactly one of durSec or durBeats"))
             continue

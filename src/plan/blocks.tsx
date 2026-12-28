@@ -27,6 +27,7 @@ import { type DiagramProps, Flow, Process } from "./diagrams";
 import { Callout, Chart, Compare, Gauge } from "./diagramsData";
 import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
 import { captionParams } from "./karaoke";
+import { QuoteBox, type QuoteParams } from "./QuoteBox";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
 import type { PlanAspect, ShotWord } from "./types";
 
@@ -226,6 +227,10 @@ const Karaoke: React.FC<BlockProps> = (props) => (
   />
 );
 
+const Quote: React.FC<BlockProps> = ({ params }) => (
+  <QuoteBox p={paramsOf<QuoteParams>("type.quote", params)} />
+);
+
 const diagram =
   (id: string, Diagram: React.FC<DiagramProps>): React.FC<BlockProps> =>
   ({ params, durationInFrames }) => (
@@ -250,6 +255,7 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.paper": ParamsBlock("bg.paper", PaperLayer),
   "fx.doodle": ParamsBlock("fx.doodle", DoodleLayer),
   "caption.karaoke": Karaoke,
+  "type.quote": Quote,
   "diagram.flow": diagram("diagram.flow", Flow),
   "diagram.process": diagram("diagram.process", Process),
   "diagram.compare": diagram("diagram.compare", Compare),
