@@ -298,9 +298,10 @@ export const Figure: React.FC<{
   look: CharStyle;
   c: CharParams;
   t: number; // seconds into the shot
+  shotT?: number; // the shot's own clock when t is shifted (a crowd's cycles); the yawn opens on it
   frame: number;
   seed?: number;
-}> = ({ look, c, t, frame, seed = 0 }) => {
+}> = ({ look, c, t, shotT = t, frame, seed = 0 }) => {
   const L = LOOK[look];
   const silhouette = look === "silhouette";
   const bold = look === "bold";
@@ -365,7 +366,7 @@ export const Figure: React.FC<{
     );
   const talking = c.talking || pose === "talk";
   // a mouth that opens and closes in an uneven rhythm, not a metronome
-  const yawning = c.expression === "yawn" ? yawnOpen(c, t) : -1;
+  const yawning = c.expression === "yawn" ? yawnOpen(c, shotT) : -1;
   const open =
     yawning >= 0
       ? yawning

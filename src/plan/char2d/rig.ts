@@ -277,13 +277,22 @@ export function yawnPose(headR: number, body: Body = NEUTRAL_BODY): number[] {
   return a;
 }
 
-/** How far a yawning mouth is open (0..1, smooth over 0.6 s then held) from the last key into the yawn pose, else
- * the shot start; -1 before a keyed yawn begins. */
+/**
+ * How far a yawning mouth is open (0..1, smooth over 0.6 s, then held) since the figure went into the yawn pose (the
+ * shot start for a base yawn, or the expression alone with no yawn pose anywhere); -1 while it is in another pose.
+ */
 export function yawnOpen(c: CharParams, t: number): number {
-  const keys = c.poses.filter((k) => k.pose === "yawn");
-  const at = keys.filter((k) => k.at <= t).at(-1)?.at;
-  if (at === undefined && keys.length && c.pose !== "yawn") return -1;
-  const x = Math.min(1, (t - (at ?? 0)) / 0.6);
+  const posed = c.pose === "yawn" || c.poses.some((k) => k.pose === "yawn");
+  let start: number | null = posed && c.pose !== "yawn" ? null : 0;
+  let cur = c.pose;
+  for (const k of c.poses) {
+    if (k.at > t) break;
+    if (k.pose !== "yawn") start = null;
+    else if (cur !== "yawn") start = k.at;
+    cur = k.pose;
+  }
+  if (start === null) return -1;
+  const x = Math.min(1, (t - start) / 0.6);
   return x * x * (3 - 2 * x);
 }
 

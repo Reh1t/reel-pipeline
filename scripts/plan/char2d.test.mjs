@@ -551,4 +551,24 @@ test("yawn mouth: opens over 0.6 s from the shot start or the key into yawn, the
   assert.equal(yawnOpen(late, 1), 0);
   assert.equal(yawnOpen(late, 2), 1);
   assert.equal(charParams({ expression: "yawn" }).expression, "yawn");
+  // a second yawn key keeps the held mouth; walk then yawn opens from the key
+  const again = c("yawn", [{ at: 2, pose: "yawn" }]);
+  assert.equal(yawnOpen(again, 2), 1);
+  const walkThen = c("yawn", [
+    { at: 2, pose: "walk" },
+    { at: 4, pose: "yawn" },
+  ]);
+  assert.equal(yawnOpen(walkThen, 1), 1);
+  assert.equal(yawnOpen(walkThen, 3), -1, "walking: not yawning");
+  assert.equal(yawnOpen(walkThen, 4), 0);
+  // leaving the yawn pose closes the mouth
+  const done = c("stand", [
+    { at: 1, pose: "yawn" },
+    { at: 3, pose: "stand" },
+  ]);
+  assert.equal(yawnOpen(done, 2), 1);
+  assert.equal(yawnOpen(done, 5), -1);
+  // the crowd shifts each figure's cycle time, but its yawn opens on shot time
+  const src = readFileSync("src/plan/char2d/scene.tsx", "utf8");
+  assert.match(src, /shotT=\{frame \/ fps\}/);
 });

@@ -505,6 +505,7 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
                 look={look}
                 c={c}
                 t={frame / fps + hash01(i) * 2}
+                shotT={frame / fps}
                 frame={frame}
                 seed={i}
               />
