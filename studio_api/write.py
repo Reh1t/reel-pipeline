@@ -340,6 +340,9 @@ STOP = set(
 )
 
 
+LINKS = {"so", "but", "and", "then", "that's", "which", "because", "now", "plus", "also"}  # link words
+
+
 def _stem(w: str) -> str:
     """A rough English stem, cut at 5 letters: "crying", "cries" and "cry" meet, as do "waking" and
     "wake", "running" and "run"."""
@@ -369,7 +372,8 @@ def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str
         if b.kind == "question" and not any(c in line for c in "?\u061f\uff1f"):  # Latin, Arabic, full-width
             out.append(f"line {i + 1}: the question beat must ask a question")
         first = _norm(line).split()[:1]
-        if i and first and first == _norm(lines[i - 1]).split()[:1]:  # "So ... So ...": a list, not a story
+        # "So ... So ...": linked like a list, not a story; subjects ("Your ... Your ...") may repeat
+        if i and first and first[0] in LINKS and first == _norm(lines[i - 1]).split()[:1]:
             out.append(f'line {i + 1} starts with "{first[0]}" like the line before: start it differently')
     by = _promise_line(beats, promise)
     if len(lines) > by and _norm(promise) not in _norm(" ".join(lines[: by + 1])):
@@ -377,7 +381,8 @@ def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str
     if len(lines) == len(beats) > 1 and _norm(lines[-1]).strip() == _norm(promise).strip():
         out.append(f"line {len(lines)}: the close repeats the promise word for word: say something new")
     for i, (b, line) in enumerate(zip(beats, lines, strict=False)):  # "yawns" answers "yawn"
-        opening = _content(lines[0])  # none (a short or non-English opening): nothing to check against
+        opening = _content(lines[0])  # under two (short, or mostly not English): nothing to check against
+        opening = opening if len(opening) >= 2 else set()
         if i and b.callback and _norm(lines[0]).strip() in _norm(line):
             out.append(f"line {i + 1}: it repeats the opening line: answer it in new words")
         elif i and b.callback and opening and not opening & _content(line):
@@ -916,7 +921,8 @@ def next_step(folder: Path) -> dict[str, Any]:
     # only text problems: the model can't fix timing or ids by rewording. A format's lines were already
     # asked again one by one; shortcut: no whole-script fix for them, until the critic step (writer plan P-9)
     beat_lines = bool(outline.beats[0].kind)  # a format's lines were checked one by one: only shots are fixed
-    fixable = [p for p in problems[1] if p.startswith("shot ")] if beat_lines else problems[1]
+    on_screen = ("shot ", "the video must not say or show")  # what the shots-only fix can change
+    fixable = [p for p in problems[1] if p.startswith(on_screen)] if beat_lines else problems[1]
     if fixable:  # a format's line problems were retried already: they are published as they are
         fix, retry = run.read(
             "fix",

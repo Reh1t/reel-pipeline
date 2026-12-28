@@ -197,6 +197,11 @@ test("each step gets its kind's model and context; --model overrides every step"
     ...WRITER_MODELS.kinds.classify,
   });
   assert.equal(stepModel("a-new-step").kind, "write"); // unlisted steps write
+  const cfg = {
+    steps: { script: "classify" },
+    kinds: { classify: { model: "m" }, write: { model: "w" } },
+  };
+  assert.equal(stepModel("script.b2", "", cfg).kind, "classify"); // a beat line is a script step
   const o = stepModel("choose", "gemma2:9b");
   assert.deepEqual(
     [o.model, o.fallback, o.numCtx],

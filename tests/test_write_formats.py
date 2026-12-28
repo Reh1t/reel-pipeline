@@ -84,7 +84,9 @@ def test_script_checks_budgets_both_ways_banned_phrases_the_promise_and_the_call
     assert line_problems(beats, fine, promise) == []
     long = [*fine[:-1], "yawn " * (beats[-1].words_max + 1)]
     assert any(p.startswith(f"line {len(beats)}:") for p in line_problems(beats, long, promise))
-    same = [fine[0], "So " + fine[1], "So " + fine[2]]  # two lines in a row open alike: a list, not a story
+    subject = [fine[0], "Your " + fine[1], "Your " + fine[2]]  # a subject may open two lines in a row
+    assert not [p for p in line_problems(beats, subject, promise) if "starts with" in p]
+    same = [fine[0], "So " + fine[1], "So " + fine[2]]  # two links in a row: a list, not a story
     assert 'line 3 starts with "so" like the line before: start it differently' in line_problems(
         beats, same, promise
     )
@@ -146,7 +148,7 @@ def test_line_checks_read_punctuation_curly_quotes_other_question_marks_and_skip
         for p in line_problems([q], [f"\u0645\u0627 \u0627\u0644\u0630\u064a{pad}\u061f"], "x")
         if "ask" in p
     ]
-    opening, close = "Why do you yawn" + pad + "?", "That is what it means for your brain" + pad
+    opening, close = "Why do you yawn after lunch" + pad + "?", "That is what it means for your brain" + pad
     answer = beats[1].model_copy(update={"callback": True})
     got = line_problems([q, answer], [opening, close.replace("yawn", "word")], "Cool brains")
     assert any(p.startswith("line 2: it must answer the opening line") for p in got)

@@ -26,6 +26,9 @@ from studio_api.models import write_text
 from studio_api.plan_import import word_count
 from studio_api.service import ROOT, STUDIO
 from studio_api.trace import read_spans, summarize
+
+# BANNED: the writer's own list of openers and stock phrases (P-7, premortem 4a), so the eval scores what the
+# writer refuses. Since #453 it holds "let's dive" (not "let's dive in") and no "unlock": older runs differ.
 from studio_api.write import BANNED, PROMISE_BY, _norm, _numbers, next_step
 
 CASES = ROOT / "evals" / "writer" / "cases"
@@ -37,7 +40,6 @@ PLAN_SEC = 360  # most seconds to write a 30 s plan (P-18)
 STEPS = ("outline", "script", "choose", "slots", "fix")
 
 
-# Openers from P-7 and stock phrases that mark a script as machine-written (premortem 4a).
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
