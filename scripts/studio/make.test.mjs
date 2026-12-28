@@ -93,6 +93,10 @@ test("waitForDecision polls until the person approves or asks for changes", asyn
     await waitForDecision(async () => "built", { sleep }),
     "approved",
   );
+  await assert.rejects(
+    waitForDecision(async () => "failed", { sleep }),
+    /project is failed/,
+  );
 });
 
 const fakeSteps = (decision, calls) => ({

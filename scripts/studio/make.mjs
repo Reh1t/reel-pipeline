@@ -80,7 +80,8 @@ export function planSummary(plan) {
 }
 
 /** Poll the project's state while it waits in review: back to "drafting" is "changes"; any later state (approved,
- * or already building or built from another tab or agent) is "approved", and the build re-checks the approval. */
+ * or already building or built from another tab or agent) is "approved", and the build re-checks the approval;
+ * any other state (a failed build) is an error. */
 export async function waitForDecision(
   status,
   { pollMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {},
@@ -88,7 +89,9 @@ export async function waitForDecision(
   for (;;) {
     const state = await status();
     if (state === "drafting") return "changes";
-    if (state !== "in_review") return "approved";
+    if (["approved", "building", "built"].includes(state)) return "approved";
+    if (state !== "in_review")
+      throw new Error(`the project is ${state}, not waiting for approval`);
     await sleep(pollMs);
   }
 }
