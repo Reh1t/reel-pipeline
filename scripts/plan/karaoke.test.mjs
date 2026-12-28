@@ -1,10 +1,9 @@
 // caption.karaoke's pure parts (src/plan/karaoke.ts): word timing, line and page chunking, the lit word, RTL and fonts.
 import { test } from "node:test";
-import { hexToRgba, isLightHex } from "../../src/theme.ts";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { FONT_FACES } from "../../src/fontManifest.ts";
-import { readFileSync } from "node:fs";
+import { hexToRgba, isLightHex } from "../../src/theme.ts";
 import {
   CAPTION_STYLES,
   activeWord,
@@ -230,6 +229,10 @@ test("emphasis with symbols marks only that form; bare 4/8-letter words are not 
   const m = emphasized(["C++", ".NET", "$5", "5%"]);
   for (const w of ["C++,", ".NET", "$5.", "5%"]) assert.ok(m(w), w);
   for (const w of ["C", "net", "5"]) assert.ok(!m(w), w);
+  // markdown accents and ellipses are not symbols: they mark the plain word
+  assert.ok(emphasized(["**now**"])("now"));
+  assert.ok(emphasized(["Wait…"])("Wait,"));
+  assert.ok(emphasized(["...and"])("and"));
   assert.equal(hexToRgba("face", 1), "rgba(56, 189, 248, 1)"); // unchanged fallback, not #FFAACC
   assert.ok(isLightHex("#FFFFFFEE"));
 });

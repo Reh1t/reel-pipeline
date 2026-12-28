@@ -101,11 +101,11 @@ const LegacyBlock =
   };
 
 /** A layer's params over the block's defaults in blocks.json, wrong types dropped. */
+const defaultsOf = <T,>(id: string): T =>
+  (shared.blocks.find((b) => b.id === id)?.params ?? {}) as T;
+
 const paramsOf = <T,>(id: string, params: Record<string, unknown>): T =>
-  withDefaults(
-    shared.blocks.find((b) => b.id === id)?.params ?? {},
-    params,
-  ) as T;
+  withDefaults(defaultsOf<Record<string, unknown>>(id), params) as T;
 
 const SolidBg: React.FC<BlockProps> = ({ params }) => {
   const { color } = paramsOf<{ color: string }>("bg.solid", params);
@@ -220,8 +220,7 @@ const Karaoke: React.FC<BlockProps> = (props) => (
   <KaraokeCaption
     {...props}
     p={captionParams(
-      (shared.blocks.find((b) => b.id === "caption.karaoke")?.params ??
-        {}) as KaraokeParams,
+      defaultsOf<KaraokeParams>("caption.karaoke"),
       props.params,
     )}
   />

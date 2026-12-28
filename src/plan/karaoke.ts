@@ -275,7 +275,8 @@ export function emphasized(list: unknown): (word: string) => boolean {
         : [],
     )
     .filter((w) => bare(w));
-  const symbolic = (w: string) => literal(w) !== bare(w);
+  // a real symbol ("C++", "$5", "5%", ".NET"), not markdown or an ellipsis ("**now**", "Wait…", "...and")
+  const symbolic = (w: string) => /[+$%#&@]|^\.\p{L}/u.test(w);
   const exact = new Set(words.filter(symbolic).map(literal));
   const marked = new Set(words.filter((w) => !symbolic(w)).map(bare));
   return (word) => {

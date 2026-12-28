@@ -111,6 +111,7 @@ export const KaraokeCaption: React.FC<{
   const lit = activeWord(page.lines.flat(), frame);
   // words that pop in as spoken need no page entrance
   const enter = look.reveal ? 1 : prog(frame, page.from, 5, EASE.out);
+  // shortcut: only hex colours are judged (rgb()/named read as dark text), parse them when a plan needs them
   const light = isLightHex(p.color);
   const nastaliq = families.includes("Noto Nastaliq Urdu");
   return (
