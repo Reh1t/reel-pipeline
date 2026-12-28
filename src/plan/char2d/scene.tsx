@@ -25,7 +25,8 @@ import {
 import { SKIES, skyGlow } from "./sky";
 
 /**
- * Self-drawn icons in a 100×100 box (no third-party art), drawn as round-capped lines. SOLID ones are always filled;
+ * Our own drawn icons in a 100×100 box, drawn as round-capped lines; prop.icon tries them first, then Lucide's open
+ * set (ISC, see ./icons). SOLID ones are always filled;
  * FILLABLE ones are one closed shape, so `solid: true` may fill them (sun rays or clock hands would vanish).
  */
 export const ICONS: Record<string, string> = {

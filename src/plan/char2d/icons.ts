@@ -25,30 +25,40 @@ const pascal = (words: string[]) =>
 const wordsOf = (k: string) =>
   k.split(/(?=[A-Z0-9])/).map((w) => w.toLowerCase());
 
-/** An icon for any name a writer gives: "solar panel", "Solar-Panel" and "solar_panel" all find SolarPanel. */
+/**
+ * An icon for a name a writer gives: "solar panel", "Solar-Panel", "SolarPanel" all find SolarPanel.
+ * A name that fits no icon gets the lightbulb rather than a wrong picture.
+ */
 export function resolveIcon(name: unknown, own: readonly string[]): IconPick {
-  const words =
+  const all =
     typeof name === "string"
       ? name
           .replace(/([a-z0-9])([A-Z])/g, "$1 $2") // "SolarPanel", "solarPanel" keep their word breaks
           .toLowerCase()
           .split(/[^a-z0-9]+/)
-          .filter((w) => w && !/^\d+$/.test(w)) // a bare number names no object
+          .filter(Boolean)
       : [];
-  if (!words.length) return { own: "lightbulb" };
-  const joined = words.join("-");
-  if (own.includes(joined)) return { own: joined };
-  if (Object.hasOwn(LUCIDE, pascal(words))) return mine(pascal(words), own);
-  // one word at a time, the last first ("mountain house" -> house, "rocket ship" -> ship): the noun ends it
-  for (const w of [...words].reverse()) {
-    if (own.includes(w)) return { own: w };
-    if (Object.hasOwn(LUCIDE, pascal([w]))) return mine(pascal([w]), own);
-  }
-  // shortcut: no synonyms; the shortest icon with one of the words as a whole word ("water pump" -> GlassWater)
-  const holding = Object.keys(LUCIDE)
-    .filter((k) => wordsOf(k).some((w) => words.includes(w)))
+  if (!all.some((w) => /[a-z]/.test(w))) return { own: "lightbulb" }; // a bare number names no object
+  // 1. the whole name, with or without its separators ("wi-fi" -> Wifi, "clock 3" -> Clock3)
+  for (const key of [all.join("-"), all.join("")])
+    if (own.includes(key)) return { own: key };
+  for (const key of [pascal(all), pascal([all.join("")])])
+    if (Object.hasOwn(LUCIDE, key)) return mine(key, own);
+  const words = all.filter((w) => w.length > 2 && !/^\d+$/.test(w)); // "a", "to", "3" name nothing alone
+  // 2. an icon named by all the words, any order ("right arrow" -> ArrowRight); the shortest wins
+  const every = Object.keys(LUCIDE)
+    .filter(
+      (k) => words.length > 1 && words.every((w) => wordsOf(k).includes(w)),
+    )
     .sort((a, b) => a.length - b.length || a.localeCompare(b));
-  return holding.length ? mine(holding[0], own) : { own: "lightbulb" };
+  if (every.length) return mine(every[0], own);
+  // 3. one of our drawn icons, then 4. a one-word Lucide icon, the first word first ("rocket ship" -> Rocket)
+  const ours = words.find((w) => own.includes(w));
+  if (ours) return { own: ours };
+  const one = words.find((w) => Object.hasOwn(LUCIDE, pascal([w])));
+  if (one) return mine(pascal([one]), own);
+  // 5. nothing fits: the lightbulb, never a guess from one shared word ("right arrow" was ArrowUp)
+  return { own: "lightbulb" };
 }
 
 // a Lucide alias of an icon we draw ourselves ("home" is Lucide's House) uses ours, so one film has one house style

@@ -32,26 +32,20 @@ test("our own icons win; any Lucide icon resolves by a loose name", () => {
     ["Solar_Panel", "SolarPanel"],
     ["droplet", "Droplet"],
     ["battery", "Battery"],
-    ["mountain house", "House"], // ours is "house", but a two-word name looks up Lucide by its words, last first
+    ["right arrow", "ArrowRight"], // all the words, any order
+    ["rocket ship", "Rocket"], // no icon has both words: a one-word icon, the first word first
+    ["Wi-Fi", "Wifi"], // the name with its separators removed
+    ["clock 3", "Clock3"],
   ])
-    assert.equal(
-      resolveIcon(name).lucide ?? resolveIcon(name).own,
-      lucide === "House" ? "house" : lucide,
-      name,
-    );
-  // no "pump" icon: the shortest icon with "water" as a whole word beats the lightbulb
-  assert.match(resolveIcon("water pump").lucide ?? "", /Water/);
+    assert.equal(resolveIcon(name).lucide, lucide, name);
+  assert.deepEqual(resolveIcon("mountain house"), { own: "house" }); // our drawn icon before a Lucide one
   // a Lucide alias of an icon we draw ("home" is Lucide's House) uses ours: one house style per film
   assert.deepEqual(resolveIcon("home"), { own: "house" });
-  // names copied from the Lucide site keep their word breaks
   for (const n of ["SolarPanel", "solarPanel"])
     assert.equal(resolveIcon(n).lucide, "SolarPanel", n);
-  assert.equal(resolveIcon("ArrowRight").lucide, "ArrowRight");
-  // a bare number names no object
-  assert.deepEqual(resolveIcon("2"), { own: "lightbulb" });
-  // ... and a word only matches whole words: "gear" never finds PackageArrowBendUpLeft, "bank" never Banknote
-  for (const w of ["gear", "bank"])
-    assert.doesNotMatch(resolveIcon(w).lucide ?? "", /Package|Banknote/, w);
+  // nothing fits: the lightbulb, never a guess from one shared word
+  for (const n of ["2", "a", "to", "magnifying glass zz", "water pump"])
+    assert.deepEqual(resolveIcon(n), { own: "lightbulb" }, n);
 });
 
 test("a name nothing matches falls back to the lightbulb, never a crash", () => {
