@@ -87,6 +87,8 @@ export async function embed(model, texts) {
   return (await res.json()).embeddings;
 }
 
+const THINK_BUDGET = 6000; // tokens of reasoning allowed on top of the answer's budget
+
 export async function generate(model, system, prompt, options = {}) {
   await waitForCoolGpu();
   const t0 = Date.now();
@@ -146,7 +148,12 @@ async function stream(
         think,
         // json: true for any JSON, or a JSON schema object the answer must fit (Ollama's structured output)
         ...(json ? { format: json === true ? "json" : json } : {}),
-        options: { temperature, num_predict: numPredict, num_ctx: numCtx },
+        // thinking tokens count against num_predict: give them their own budget so the answer isn't cut off
+        options: {
+          temperature,
+          num_predict: think ? numPredict + THINK_BUDGET : numPredict,
+          num_ctx: numCtx,
+        },
       }),
       signal: AbortSignal.timeout(timeoutMin * 60_000),
     });

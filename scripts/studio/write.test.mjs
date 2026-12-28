@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { projectDir, writeJSON } from "./project.mjs";
-import { styleArg, styleHasSequences, withRetries, write } from "./write.mjs";
+import {
+  styleArg,
+  styleHasSequences,
+  withRetries,
+  write,
+  writerReport,
+} from "./write.mjs";
 
 test("write saves each answer where the next step reads it, retries a failed call and stops at done", async () => {
   const slug = `test-write-${process.pid}`;
@@ -211,4 +219,100 @@ test("each model call is traced: what it was given, its thinking, its answer and
   } finally {
     fs.rmSync(projectDir(slug), { recursive: true, force: true });
   }
+});
+
+test("generate sends think and a larger token budget, and records the streamed thinking", async () => {
+  let body;
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      body = JSON.parse(raw);
+      res.write(JSON.stringify({ thinking: "First, " }) + "\n");
+      res.write(JSON.stringify({ thinking: "the hook." }) + "\n");
+      res.write(JSON.stringify({ response: '{"ok":1}' }) + "\n");
+      res.end(
+        JSON.stringify({ done: true, prompt_eval_count: 5, eval_count: 9 }) +
+          "\n",
+      );
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const before = { ...process.env };
+  process.env.OLLAMA_HOST = `127.0.0.1:${server.address().port}`;
+  process.env.STUDIO_GPU_MAX_C = "999";
+  delete process.env.STUDIO_TRACE;
+  try {
+    const { generate } = await import("./ollama.mjs?think-server");
+    const record = {};
+    assert.equal(
+      await generate("m", "s", "p", { think: true, record }),
+      '{"ok":1}',
+    );
+    assert.equal(body.think, true);
+    assert.ok(body.options.num_predict > 6000); // thinking counts against num_predict
+    assert.equal(record.thinking, "First, the hook.");
+    assert.equal(record.tokensOut, 9);
+    await generate("m", "s", "p", {});
+    assert.equal(body.think, false);
+    assert.equal(body.options.num_predict, 6000);
+  } finally {
+    process.env = before;
+    server.close();
+  }
+});
+
+test("a model without thinking: write turns thinking off once and says so", async () => {
+  const slug = `test-write-nothink-${process.pid}`;
+  const steps = [
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 1,
+      system: "s",
+      prompt: "p",
+      schema: {},
+    },
+    { done: true, plan: "plan.json", problems: [] },
+  ];
+  const thinks = [];
+  const logs = [];
+  try {
+    await write(slug, {
+      brief: "b",
+      model: "llama3.2",
+      next: () => steps.shift(),
+      ask: async (m, sys, p, opts) => {
+        thinks.push(opts.think);
+        if (opts.think)
+          throw new Error(
+            'Ollama HTTP 400: {"error":"\"llama3.2\" does not support thinking"}',
+          );
+        return "{}";
+      },
+      log: (m) => logs.push(m),
+    });
+    assert.deepEqual(thinks, [true, false]);
+    assert.ok(logs.some((l) => /thinking off/.test(l)));
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true });
+  }
+});
+
+test("the report fences text that itself holds ``` with a longer fence", () => {
+  const md = writerReport(
+    { brief: "b" },
+    [
+      {
+        n: 1,
+        step: "s",
+        attempt: 1,
+        given: { system: "", prompt: "" },
+        thinking: "a ```js x``` b",
+        answer: "```json\n{}\n```",
+      },
+    ],
+    { plan: "p", problems: [] },
+  );
+  assert.ok(md.includes("````\na ```js x``` b\n````"));
 });

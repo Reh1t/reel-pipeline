@@ -119,7 +119,16 @@ export function writerReport(brief, trace, done) {
   const steps = [...new Set(trace.map((t) => t.step))];
   const kept = (t, i) =>
     !trace.slice(i + 1).some((u) => u.step === t.step) ? "kept" : "rejected";
-  const block = (s) => "```\n" + String(s ?? "").trim() + "\n```";
+  const block = (s) => {
+    const text = String(s ?? "").trim();
+    // a fence longer than any run of backticks inside, so text holding ``` can't close it early
+    const longest = Math.max(
+      0,
+      ...(text.match(/`+/g) || []).map((m) => m.length),
+    );
+    const fence = "`".repeat(Math.max(3, longest + 1));
+    return `${fence}\n${text}\n${fence}`;
+  };
   const lines = [
     "# Writer report",
     "",
@@ -243,16 +252,28 @@ export async function write(
     }
     const t = Date.now();
     const record = {};
-    const out = await withRetries(
-      () =>
-        ask(model, req.system, req.prompt, {
-          json: req.schema,
-          timeoutMin,
-          think,
-          record,
-        }),
-      { sleep, log },
-    );
+    const call = () =>
+      withRetries(
+        () =>
+          ask(model, req.system, req.prompt, {
+            json: req.schema,
+            timeoutMin,
+            think,
+            record,
+          }),
+        { sleep, log },
+      );
+    let out;
+    try {
+      out = await call();
+    } catch (err) {
+      if (!think || !/does not support thinking/i.test(err.message)) throw err;
+      think = false; // for the rest of the run: this model can't reason first
+      log(
+        `[write] ${model} has no thinking: thinking off for this run (pass --no-think to skip this try)`,
+      );
+      out = await call();
+    }
     traceCall(dir, req, { model, think, record, answer: out });
     const file = path.join(dir, req.file);
     fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
