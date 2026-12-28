@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { projectDir, writeJSON } from "./project.mjs";
@@ -286,7 +285,7 @@ test("a model without thinking: write turns thinking off once and says so", asyn
         thinks.push(opts.think);
         if (opts.think)
           throw new Error(
-            'Ollama HTTP 400: {"error":"\"llama3.2\" does not support thinking"}',
+            'Ollama HTTP 400: {"error":"llama3.2 does not support thinking"}',
           );
         return "{}";
       },
