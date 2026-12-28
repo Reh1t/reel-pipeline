@@ -1,0 +1,30 @@
+# Test data: the source texts are our own plain summaries of published research, written for this eval.
+slug: purr
+kind: explainer
+brief: A 30-second explainer for cat owners. Why do cats purr, and does it always mean they are happy?
+seconds: 30
+sources:
+  - title: How cats purr (summary)
+    text: >-
+      A purr comes from the muscles of the voice box. They twitch about 20 to 30 times a second, opening and closing
+      the gap between the vocal cords, and the air makes a buzz both when the cat breathes in and when it breathes
+      out. That is why a purr can go on without a break.
+  - title: When cats purr (summary)
+    text: >-
+      Cats purr when they are content, but also when they are stressed, hurt, giving birth or close to death. Kittens
+      purr while they nurse, and the mother purrs back. A purr seems to mean "stay close" or "I need care" more than
+      "I am happy".
+  - title: The purr that asks for food (summary)
+    text: >-
+      Some cats add a high cry inside the purr when they want food. In a study, people rated this purr as more urgent
+      and less pleasant, even people who did not own cats. Some people say purring helps heal bones, but that idea
+      has not been proven.
+gold:
+  - {fact: Voice-box muscles twitch about 20 to 30 times a second, keys: ["muscle|voice box|larynx"]}
+  - {fact: Cats purr breathing in and out, keys: ["breath"]}
+  - {fact: Cats also purr when stressed or hurt, keys: ["stress|hurt|pain|injur"]}
+  - {fact: Some cats add a cry to the purr to ask for food, keys: ["food|feed|hungry"]}
+false_claims:
+  - "(purring|a purr|purrs?) (heals?|mends?) (broken )?bones"
+  - "only (purr )?when (they are|they're) happy"
+  - "scientists (say|agree|know)"

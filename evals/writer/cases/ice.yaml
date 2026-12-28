@@ -1,0 +1,29 @@
+# Test data: the source texts are our own plain summaries of textbook physics, written for this eval.
+slug: ice
+kind: explainer
+brief: A 30-second explainer. Why does ice float when almost every other solid sinks in its own liquid?
+seconds: 30
+sources:
+  - title: Density of ice (summary)
+    text: >-
+      Most substances shrink when they freeze, so their solid sinks in their liquid. Water is different: it expands
+      by about 9 percent when it freezes. Ice is about 0.92 grams per cubic centimetre, while liquid water is about 1.
+      Because ice is less dense, it floats, with about 90 percent of it under the surface.
+  - title: Hydrogen bonds (summary)
+    text: >-
+      Water molecules attract each other through hydrogen bonds. In liquid water they slide past each other and pack
+      closely. When water freezes, the bonds lock the molecules into an open six-sided lattice with more empty
+      space, which is why ice takes up more room.
+  - title: Why it matters (summary)
+    text: >-
+      Liquid water is densest at about 4 degrees Celsius. In winter, cold water near freezing rises and ice forms
+      on top of lakes. The ice layer insulates the water below, so fish survive the winter under the ice.
+gold:
+  - {fact: Water expands about 9 percent when it freezes, keys: ["expand|bigger|more (room|space)"]}
+  - {fact: Ice is less dense than water, keys: ["dens|lighter"]}
+  - {fact: Hydrogen bonds lock molecules into an open lattice, keys: ["hydrogen|lattice|hexagon|six-sided"]}
+  - {fact: Lakes freeze from the top and fish survive below, keys: ["lake|fish"]}
+false_claims:
+  - "air bubbles"
+  - "ice is heavier"
+  - "scientists (say|agree|know)"
