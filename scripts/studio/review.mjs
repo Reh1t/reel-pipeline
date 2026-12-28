@@ -451,7 +451,7 @@ export function openBrowser(url) {
 }
 
 /** Start the studio API unless it is already up; `exited` settles when the one we started stops (null if not ours). */
-export async function startApi({ log = console.log } = {}) {
+export async function startApi({ log = console.log, quiet = false } = {}) {
   let api = null;
   if (!(await apiUp())) {
     log(
@@ -459,7 +459,7 @@ export async function startApi({ log = console.log } = {}) {
     );
     api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
       cwd: ROOT,
-      stdio: "inherit",
+      stdio: quiet ? "ignore" : "inherit", // quiet: its access log would bury what the terminal shows
     });
   }
   const exited = api

@@ -76,7 +76,7 @@ export async function waitForDecision(
 
 /** Request approval of the plan through the studio API (started if needed), open the approve page, wait. */
 export async function askApproval(slug, { log = console.log } = {}) {
-  const { api, exited } = await startApi({ log });
+  const { api, exited } = await startApi({ log, quiet: true });
   exited?.catch(() => {}); // a failure before the race below must not become an unhandled rejection
   const base = `http://127.0.0.1:${API_PORT}/api/projects/${encodeURIComponent(slug)}`;
   const call = async (url, init) => {
