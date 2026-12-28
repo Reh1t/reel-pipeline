@@ -44,11 +44,18 @@ def test_each_check_is_scored(tmp_path: Path) -> None:
     lines = ["Have you ever wondered why it has 3 legs and 9 eyes?", "Let\u2019s dive in.", "Done."]
     for shot, line in zip([s for s in data["shots"] if s.get("say")], lines, strict=True):
         shot["say"] = line
-    data["shots"][0]["layers"][0]["params"]["shows"] = "a cat's paw with 12 claws and \u201cair bubbles\u201d"
+    data["shots"][0]["layers"] = [  # a fixed background under the slot layer
+        {"block": "bg.paper", "params": {}},
+        {"block": "x", "params": {"shows": "a cat's paw with 12 claws and \u201cair bubbles\u201d"}},
+    ]
+    data["shots"][1]["layers"][-1]["params"] = {"text": "about 5 legs"}  # a word slot
     plan.write_text(json.dumps(data), "utf8")
     s = score(case, tmp_path / "t", seconds=1.0, trace=tmp_path / "none.jsonl")
     assert s.banned_found == ["have you ever wondered", "let's dive in"] and not s.hook_ok
-    assert s.false_found == ["air bubbles"] and s.unsourced == ["9"]  # 12 is in the picture, not on screen
+    assert s.false_found == ["air bubbles"] and s.unsourced == [
+        "5",
+        "9",
+    ]  # 12 is in the picture, not on screen
     assert s.gold_used == 1 and s.promise_at is None  # "three legs" is the fake promise; no line says it
     assert s.pace_ok  # 16 words in 6 s
 

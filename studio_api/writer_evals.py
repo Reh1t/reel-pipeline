@@ -118,11 +118,8 @@ def setup(case: Case, root: Path, model: str) -> Path:
 def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     """A canned model: valid answers built from the case's gold facts."""
     promise = case.gold[0].fact[:100]
-    lines = [
-        f"{promise}.",
-        " ".join(f"{g.fact}." for g in case.gold[1:3]) or "That is all.",
-        f"Remember: {promise}.",
-    ]
+    middle = " ".join(f"{g.fact}." for g in case.gold[1:3]) or "That is all."
+    lines = [f"{promise}.", middle, f"Remember: {promise}."]
     props = req["schema"]["properties"]
     if req["step"] == "outline":
         beats = [{"role": r, "idea": r} for r in ("hook", "proof", "close")]
@@ -184,10 +181,10 @@ def score(case: Case, project: Path, seconds: float, trace: Path) -> Score:
     s.plan_written = True
     curly = str.maketrans({"\u2019": "'", "\u201c": '"', "\u201d": '"'})  # as write.py reads them
     lines = [str(sh["say"]).translate(curly) for sh in plan["shots"] if sh.get("say")]
-    shows = [
-        str(ly.get("params", {}).get("shows", "")) for sh in plan["shots"] for ly in sh.get("layers", [])[:1]
-    ]
-    screen = " ".join(re.findall(r'"([^"]*)"', " ".join(shows).translate(curly)))  # the words on screen
+    tops = [sh["layers"][-1].get("params", {}) for sh in plan["shots"] if sh.get("layers")]  # the slot layers
+    quotes = [" ".join(re.findall(r'"([^"]*)"', str(p.get("shows", "")).translate(curly))) for p in tops]
+    shown = [str(p["text"]) if "text" in p else q for p, q in zip(tops, quotes, strict=True)]  # as write.py
+    screen = " ".join(shown).translate(curly)
     said = " ".join(lines)
     total = word_count(said)
     s.words_per_sec = round(total / float(plan["story"]["targetSec"]), 2)
@@ -221,26 +218,17 @@ def report(scores: list[Score], meta: dict[str, str]) -> str:
     answers = sum(s.answers for s in scores)
     promised = sum(s.promise_at is not None and s.promise_at <= PROMISE_BY for s in ok)
     numbers, wrong = sum(len(s.unsourced) for s in scores), sum(len(s.false_found) for s in scores)
+    hooks, paced = _share(sum(s.hook_ok for s in ok), n), _share(sum(s.pace_ok for s in ok), n)
+    gold = _share(sum(s.gold_used for s in scores), sum(s.gold_total for s in scores))
+    valid = _share(answers - sum(s.rejected for s in scores), answers)
     parts = [
-        (
-            "P-7 hook",
-            f"first sentence <= {HOOK_WORDS} words, no banned opener: 100%",
-            _share(sum(s.hook_ok for s in ok), n),
-        ),
-        ("P-8 script", f"{PACE[0]}-{PACE[1]} words/s in >= 95%", _share(sum(s.pace_ok for s in ok), n)),
+        ("P-7 hook", f"first sentence <= {HOOK_WORDS} words, no banned opener: 100%", hooks),
+        ("P-8 script", f"{PACE[0]}-{PACE[1]} words/s in >= 95%", paced),
         ("P-8 script", "0 banned phrases", str(sum(len(s.banned_found) for s in scores))),
         ("P-8 script", f"promise by {PROMISE_BY:.0%} in 100%", _share(promised, n)),
-        (
-            "P-3 facts",
-            "gold facts used (recall >= 80% once facts are extracted)",
-            _share(sum(s.gold_used for s in scores), sum(s.gold_total for s in scores)),
-        ),
+        ("P-3 facts", "gold facts used (recall >= 80% once facts are extracted)", gold),
         ("P-10 claims", "0 unsourced numbers, 0 known-wrong claims", f"{numbers} numbers, {wrong} claims"),
-        (
-            "P-18 models",
-            ">= 99% answers valid first try",
-            _share(answers - sum(s.rejected for s in scores), answers),
-        ),
+        ("P-18 models", ">= 99% answers valid first try", valid),
         (
             "P-18 models",
             f"plan written in <= {PLAN_SEC // 60} min",
@@ -278,7 +266,7 @@ def main(argv: list[str] | None = None) -> None:
     if not cases:
         ap.error(f"no case named {args.case!r} in {CASES}")
     now = datetime.now(UTC)
-    model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL", "qwen3.5:9b")
+    model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "writer.models.json"
     name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}"
     RESULTS.mkdir(parents=True, exist_ok=True)
     while True:  # reserve the run's file: never overwrite another run's
