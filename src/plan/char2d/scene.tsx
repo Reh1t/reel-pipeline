@@ -378,7 +378,13 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
           boxSizing: "border-box",
           fontFamily: theme.display,
           fontWeight: 700,
-          fontSize: fitFont(text, num(params.size, 0.05) * width, w, h),
+          // a thought cloud's text fits the rectangle inside its ellipse (~0.6 of w and h), not the full box
+          fontSize: fitFont(
+            text,
+            num(params.size, 0.05) * width,
+            w * (thought ? 0.6 : 1),
+            h * (thought ? 0.6 : 1),
+          ),
           lineHeight: 1.15,
           color: ink,
           opacity: interpolate(pop, [0.6, 1], [0, 1], {
