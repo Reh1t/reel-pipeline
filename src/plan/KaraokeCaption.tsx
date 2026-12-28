@@ -162,7 +162,17 @@ export const KaraokeCaption: React.FC<{
           }}
         >
           {page.lines.map((line, i) => (
-            <div key={i} style={{ display: "flex", gap: fontSize * 0.28 }}>
+            <div
+              key={i}
+              style={{
+                display: "flex",
+                gap: fontSize * 0.28,
+                // a revealed line keeps its height before its first word, so the lines above don't jump
+                minHeight: look.reveal
+                  ? fontSize * (nastaliq ? 1.9 : 1.15)
+                  : undefined,
+              }}
+            >
               {line.map((w, j) => {
                 const on = w === lit;
                 const marked = hit(w.text);

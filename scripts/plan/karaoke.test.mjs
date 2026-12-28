@@ -204,6 +204,9 @@ test("emphasis matches whole words, any case, around punctuation and curly quote
   ])
     assert.ok(name(w), w);
   for (const w of ["Mayan", "wellness", "it", "its"]) assert.ok(!name(w), w); // "it's" never marks every "it"
+  const bare = emphasized(["let", "that"]);
+  for (const w of ["let's", "That's", "let’s"]) assert.ok(!bare(w), w); // a contraction is not the bare word
+  assert.ok(bare("let") && bare("That"));
   assert.deepEqual(captionParams(DEFAULTS, { emphasis: "new room" }).emphasis, [
     "new room",
   ]); // one string is a list of one

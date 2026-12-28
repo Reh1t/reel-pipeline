@@ -248,9 +248,14 @@ const bare = (w: string) =>
     .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, ""); // marks stay: "को" is not "की"
 
 /**
- * A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; "Maya" also marks "Maya's",
- * and "well" marks "well-known".
+ * A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; "Maya" also marks "Maya's"
+ * (a possessive; contractions like "let's" or "that's" are not forms of "let" or "that"), and "well" marks "well-known".
  */
+// words whose "'s" is "is"/"us"/"has", not a possessive: "let's" is not a form of "let"
+const CONTRACTED = new Set(
+  "let that it he she what there here who where how when why".split(" "),
+);
+
 export function emphasized(list: unknown): (word: string) => boolean {
   // a non-list (an object passes the type check of withDefaults) marks nothing: never throw mid-render
   const items: unknown[] = Array.isArray(list) ? list : [];
@@ -266,9 +271,10 @@ export function emphasized(list: unknown): (word: string) => boolean {
   );
   return (word) => {
     const b = bare(word);
-    // "Maya" marks "Maya's"; an entry "it's" marks only "it's", never every "it"
+    // "Maya" marks "Maya's" (a possessive); "let" never marks the contraction "let's"
+    const stem = b.replace(/'s$/, "");
     return (
-      marked.has(b.replace(/'s$/, "")) ||
+      (stem !== b && !CONTRACTED.has(stem) && marked.has(stem)) ||
       marked.has(b) ||
       b.split(/[-–—/…]+/).some((part) => marked.has(bare(part)))
     );
