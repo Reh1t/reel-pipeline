@@ -551,6 +551,9 @@ test("yawn mouth: opens over 0.6 s from the shot start or the key into yawn, the
   assert.equal(yawnOpen(late, 1), 0);
   assert.equal(yawnOpen(late, 2), 1);
   assert.equal(charParams({ expression: "yawn" }).expression, "yawn");
+  // the expression alone (no yawn pose anywhere) yawns the whole shot, whatever the keys
+  const faceOnly = c("stand", [{ at: 2, pose: "walk" }]);
+  assert.equal(yawnOpen(faceOnly, 3), 1);
   // a second yawn key keeps the held mouth; walk then yawn opens from the key
   const again = c("yawn", [{ at: 2, pose: "yawn" }]);
   assert.equal(yawnOpen(again, 2), 1);

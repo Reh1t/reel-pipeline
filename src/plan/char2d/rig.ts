@@ -285,7 +285,7 @@ export function yawnOpen(c: CharParams, t: number): number {
   const posed = c.pose === "yawn" || c.poses.some((k) => k.pose === "yawn");
   let start: number | null = posed && c.pose !== "yawn" ? null : 0;
   let cur = c.pose;
-  for (const k of c.poses) {
+  for (const k of posed ? c.poses : []) {
     if (k.at > t) break;
     if (k.pose !== "yawn") start = null;
     else if (cur !== "yawn") start = k.at;
