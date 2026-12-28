@@ -234,7 +234,10 @@ export function captionParams<T extends Record<string, unknown>>(
   const base = Object.fromEntries(
     Object.entries(defaults).map(([k, d]) => [k, preset[k] ?? d]),
   );
-  return withDefaults(base as T, raw);
+  // one string ("new room") is a list of one: withDefaults would drop it against the [] default
+  const emphasis =
+    typeof raw.emphasis === "string" ? [raw.emphasis] : raw.emphasis;
+  return withDefaults(base as T, { ...raw, emphasis });
 }
 
 // A word without its surrounding punctuation, any case; curly apostrophes read as straight ones.
@@ -244,7 +247,10 @@ const bare = (w: string) =>
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, ""); // marks stay: "को" is not "की"
 
-/** A test for the plan's `emphasis` words: whole words, any case, punctuation ignored. */
+/**
+ * A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; "Maya" also marks "Maya's",
+ * and "well" marks "well-known".
+ */
 export function emphasized(list: unknown): (word: string) => boolean {
   // a non-list (an object passes the type check of withDefaults) marks nothing: never throw mid-render
   const items: unknown[] = Array.isArray(list) ? list : [];
@@ -258,5 +264,8 @@ export function emphasized(list: unknown): (word: string) => boolean {
       .map(bare)
       .filter(Boolean),
   );
-  return (word) => marked.has(bare(word));
+  return (word) => {
+    const b = bare(word).replace(/'s$/, "");
+    return marked.has(b) || b.split("-").some((part) => marked.has(part));
+  };
 }

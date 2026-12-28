@@ -193,6 +193,12 @@ test("emphasis matches whole words, any case, around punctuation and curly quote
     assert.ok(!hit(w), w); // a Hindi vowel sign is part of the word
   assert.ok(!emphasized([])("anything"));
   for (const bad of [{ a: 1 }, null, 7, "a"]) assert.ok(!emphasized(bad)("a")); // never throws
+  const name = emphasized(["Maya", "well"]);
+  for (const w of ["Maya’s", "well-known", "WELL."]) assert.ok(name(w), w);
+  assert.ok(!name("Mayan") && !name("wellness"));
+  assert.deepEqual(captionParams(DEFAULTS, { emphasis: "new room" }).emphasis, [
+    "new room",
+  ]); // one string is a list of one
   assert.deepEqual(DEFAULTS.emphasis, []);
   assert.equal(DEFAULTS.emphasisColor, ""); // brand default: underline, no colour
 });
