@@ -494,13 +494,14 @@ export async function startApi({ log = console.log, quiet = false } = {}) {
         );
       })
     : null;
+  // a start failure is handled where `exited` is awaited; this only stops Node crashing on it in between
+  exited?.catch(() => {});
   // an API that dies at once fails now, with its exit code, not after the whole wait
   for (let i = 0; i < 60 && api?.exitCode == null && !(await apiUp()); i++)
     await new Promise((r) => setTimeout(r, 500));
   if (quiet && api?.exitCode != null) await exited;
   if (quiet && !(await apiUp())) {
     if (api) stopApi(api);
-    exited?.catch(() => {});
     throw new Error(
       `the studio API did not answer on port ${API_PORT} within 30 s${seeLog}`,
     );

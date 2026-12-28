@@ -683,6 +683,7 @@ async function main() {
         at: (name, resume) => (step = { name, resume }),
         steps: { build },
       });
+      step = null; // a finished make (changes requested) needs no resume hint
       if (!r.built) process.exit(3);
       return;
     }
