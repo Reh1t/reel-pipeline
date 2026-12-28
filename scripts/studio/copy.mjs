@@ -230,7 +230,7 @@ export function hasCta(say, cta) {
 /** Strings the viewer reads on a scene's screen (keys that aren't art prompts, ids or styling). */
 const SKIP_KEYS =
   /^(type|say|prompt|imagePrompt|outName|seed|src|surface|tone|layout|motion|mode|variant|kind|color|icon|id|accent|emphasis)$/;
-function screenStrings(v, key = "") {
+export function screenStrings(v, key = "") {
   if (SKIP_KEYS.test(key)) return [];
   if (typeof v === "string") return [v];
   if (Array.isArray(v)) return v.flatMap((x) => screenStrings(x, key));

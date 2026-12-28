@@ -218,6 +218,19 @@ export function numberSourced({ digits, unit = "", parts }, research) {
   if (hasNumber(research, digits)) return true;
   if (parts?.length > 1 && parts.every((p) => hasNumber(research, p)))
     return true;
+  // A price is spoken in parts too: "nineteen ninety-nine" is 19.99, "ninety-nine cents" is the .99 of a price.
+  if (
+    parts?.length > 1 &&
+    /^[1-9]\d$/.test(parts.at(-1)) &&
+    hasNumber(research, digits.replace(/(\d\d)$/, ".$1"))
+  )
+    return true;
+  if (
+    /^cents?$/.test(unit) &&
+    /^\d{1,2}$/.test(digits) &&
+    new RegExp(`\\.${digits.padStart(2, "0")}(?!\\d)`).test(research)
+  )
+    return true;
   const scales = UNIT_SCALES.find(([re]) => re.test(unit))?.[1];
   const n = Number(digits);
   if ([1, ...(scales ?? [])].some((sc) => inOtherForm(n * sc, research)))

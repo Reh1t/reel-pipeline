@@ -87,6 +87,27 @@ function meta(html, key) {
   return m ? decodeEntities(m[1] ?? m[2] ?? "").trim() : "";
 }
 
+// Endings many owners share: country ones (acme.co.uk) and hosts that give every project a subdomain.
+// shortcut: the common ones, not the whole Public Suffix List; add an ending here when a product uses it.
+const SHARED_ENDING =
+  /^(?:(?:co|com|net|org|gov|edu|ac|or|ne)\.[a-z]{2}|vercel\.app|netlify\.app|github\.io|gitlab\.io|pages\.dev|workers\.dev|web\.app|firebaseapp\.com|herokuapp\.com|onrender\.com|fly\.dev|webflow\.io|framer\.website|framer\.app|carrd\.co|notion\.site|wixsite\.com|myshopify\.com|blogspot\.com)$/;
+
+/** Is `url` on the product's own site (its domain or any subdomain of it), judged by the page at `base`? */
+export function sameSite(url, base) {
+  try {
+    const labels = new URL(base).hostname.replace(/^www\./, "").split(".");
+    const shared = SHARED_ENDING.test(labels.slice(-2).join("."));
+    const root = labels.slice(shared ? -3 : -2).join(".");
+    const { hostname, protocol } = new URL(url);
+    return (
+      /^https?:$/.test(protocol) &&
+      (hostname === root || hostname.endsWith(`.${root}`))
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Pure HTML → { title, description, themeColor, icons, headings, links, text }. Exported for tests. */
 export function extractPage(html, baseUrl) {
   const title = stripTags(
@@ -126,18 +147,6 @@ export function extractPage(html, baseUrl) {
 
   // Same-site links (URL without #fragment + link text), so research can follow docs, pricing, FAQ…
   // "Same site" includes subdomains of the product's domain (docs.example.com).
-  const root = new URL(baseUrl).hostname
-    .replace(/^www\./, "")
-    .split(".")
-    .slice(-2)
-    .join(".");
-  const sameSite = (u) => {
-    const h = new URL(u).hostname;
-    return (
-      /^https?:$/.test(new URL(u).protocol) &&
-      (h === root || h.endsWith(`.${root}`))
-    );
-  };
   const linkSeen = new Set();
   const links = [
     ...body.matchAll(/<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi),
@@ -150,7 +159,8 @@ export function extractPage(html, baseUrl) {
       };
     })
     .filter((l) => {
-      if (!l.url || !sameSite(l.url) || linkSeen.has(l.url)) return false;
+      if (!l.url || !sameSite(l.url, baseUrl) || linkSeen.has(l.url))
+        return false;
       linkSeen.add(l.url);
       return true;
     });

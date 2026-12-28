@@ -625,8 +625,11 @@ def main(argv: list[str] | None = None) -> int:
             resolved_scene["wordTimings"] = item["wordTimings"]
         resolved_scenes.append(resolved_scene)
 
+        # --scene N leaves the other scenes' audio alone: a line edited since keeps its old key, or the next full
+        # build would take the old audio for the new line.
+        cached = item["cached_entry"] if isinstance(item["cached_entry"], dict) else {}
         cache[filename] = {
-            "hash": item["cache_key"],
+            "hash": item["cache_key"] if item["needs_tts"] else cached.get("hash"),
             "audio": f"build/voice/{filename}",
             "audioDuration": round(duration, 3),
             "wordTimings": item.get("wordTimings"),

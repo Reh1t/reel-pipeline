@@ -76,9 +76,14 @@ export function createProject({
     throw new Error(
       "Give the product: a website URL (--product) or a description (--info).",
     );
-  const isUrl = /^https?:\/\//i.test(product || "");
+  product = String(product || "").trim();
+  // "acme.com" or "acme.com/pricing", as people type a site; "Acme" and "A notes app." stay text.
+  if (/^(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#]\S*)?$/i.test(product))
+    product = `https://${product}`;
+  const isUrl = /^https?:\/\//i.test(product);
   const slug = slugify(
-    name || (isUrl ? product : info.split(/\s+/).slice(0, 3).join(" ")),
+    name ||
+      (isUrl ? product : (product || info).split(/\s+/).slice(0, 3).join(" ")),
   );
   const dir = projectDir(slug);
   if (fs.existsSync(path.join(dir, "project.json")))
@@ -125,8 +130,10 @@ export function loadProject(slug) {
   return p;
 }
 
+// Whole words at the start of a subdomain or path part: "/press", "/privacy-policy", "status.acme.com",
+// never "/compression" or "/designing".
 const SKIP =
-  /privacy|terms|cookie|legal|login|log-in|signin|sign-in|register|signup|sign-up|careers|jobs|status|press|investor|\/blog\/.|\/course\/|\.(png|jpe?g|svg|pdf|zip|xml|md)$/i;
+  /(?:^|[/.])(?:privacy|terms|cookies?|legal|log[-_]?in|sign[-_]?in|register|sign[-_]?up|careers|jobs|status|press(?:room|kit)?|investors?)(?![a-z0-9])|\/blog\/.|\/course\/|\.(png|jpe?g|svg|pdf|zip|xml|md)$/i;
 const WANT = [
   [/feature|product|how-it-works|platform|solution/i, 4],
   [/docs?\/?$|documentation|getting-started|quickstart|introduction/i, 4],
@@ -139,18 +146,26 @@ const WANT = [
   [/changelog|release/i, 1],
 ];
 
+/** A link's subdomain and path, without the site's own name: acmepress.io is not a press page. */
+const pageOf = (url) => {
+  const { hostname, pathname } = new URL(url);
+  return `${hostname.split(".").slice(0, -2).join(".")}${pathname}`;
+};
+
 /** Pick up to `max` same-site pages worth reading after the home page. Exported for tests. */
 export function pickPages(links, homeUrl, max = 4) {
   // A store listing links to the store's own pages (gift cards, help), never the product's.
   if (isStorePage(homeUrl)) return [];
   const home = homeUrl.replace(/\/$/, "");
   return links
-    .filter((l) => l.url.replace(/\/$/, "") !== home && !SKIP.test(l.url))
+    .filter(
+      (l) => l.url.replace(/\/$/, "") !== home && !SKIP.test(pageOf(l.url)),
+    )
     .map((l) => {
       // Link text counts only when it's a short nav label ("About", "Docs"), not a sentence that
       // merely contains the word ("Read about access keys.").
       const navText = l.text.split(/\s+/).length <= 3 ? l.text : "";
-      const hay = `${new URL(l.url).hostname} ${new URL(l.url).pathname} ${navText}`;
+      const hay = `${pageOf(l.url)} ${navText}`;
       const score = WANT.reduce(
         (acc, [re, w]) => (re.test(hay) ? Math.max(acc, w) : acc),
         0,

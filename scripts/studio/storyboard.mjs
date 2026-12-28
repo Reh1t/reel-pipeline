@@ -19,6 +19,7 @@ import {
   lineSec,
   narrationSec,
   normWords,
+  screenStrings,
   STOP as COPY_STOP,
   words,
 } from "./copy.mjs";
@@ -39,6 +40,24 @@ export const CATALOG = JSON.parse(
 );
 const CATALOG_IDS = new Set(CATALOG.scenes.map((s) => s.id));
 const DECORATIVE = new Set(["dot-orbit", "interactive-grid"]);
+/** Words that promise a lot. The facts back a word when they use any of its forms ("instant" for "instantly"). */
+const BIG_PROMISES = [
+  /\b(?:instant(?:ly)?|immediate(?:ly)?)\b/i,
+  /\balways\b/i,
+  /\bnever\b/i,
+  /\bforever\b/i,
+  /\bguarantee(?:s|d)?\b/i,
+  /\bunlimited\b/i,
+  /\b(?:perfect|flawless)(?:ly)?\b/i,
+];
+/** The promising words a scene says or shows that the research never uses. */
+// shortcut: only looks for the word, so "not guaranteed" in the facts backs "guaranteed"; the person decides.
+const unbackedPromises = (scene, research) => {
+  const text = [scene.say, ...screenStrings(scene.screen)].join("\n");
+  return BIG_PROMISES.filter((re) => !re.test(research))
+    .map((re) => text.match(re)?.[0])
+    .filter(Boolean);
+};
 
 export function skeleton(project) {
   return {
@@ -263,6 +282,11 @@ export function checkStoryboard(sb, sources = {}, ref = null, fmt = null) {
         );
       }
     }
+    if (Object.keys(sources).length)
+      for (const word of unbackedPromises(s, allText))
+        warnings.push(
+          `${tag}: "${word}" promises more than the facts: no source says it (say what the facts show instead)`,
+        );
     need(s.shows, `${tag}: nothing on screen described`);
     if (!s.proves) warnings.push(`${tag}: doesn't say what the visual proves`);
     const w = words(s.say);

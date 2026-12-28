@@ -7,8 +7,7 @@ export type BrandingConfig = {
 export type AspectRatioPreset = "9:16" | "16:9";
 export type AestheticPreset =
   "default" | "cloud-os" | "editorial-swiss" | "cobalt-glass";
-export type TtsBackendPreset =
-  "auto" | "kokoro" | "chatterbox" | "qwen3" | "orpheus";
+export type TtsBackendPreset = "auto" | "kokoro" | "chatterbox" | "qwen3";
 
 export type ThemePresetName =
   "midnight" | "editorial" | "neon" | "emerald" | "studio-light";

@@ -24,13 +24,7 @@ const AESTHETICS = new Set([
   "editorial-swiss",
   "cobalt-glass",
 ]);
-const TTS_BACKENDS = new Set([
-  "auto",
-  "kokoro",
-  "chatterbox",
-  "qwen3",
-  "orpheus",
-]);
+const TTS_BACKENDS = new Set(["auto", "kokoro", "chatterbox", "qwen3"]);
 const SURFACES = new Set(["dark", "light", "paper", "accent"]);
 const CAMERAS = new Set([
   "none",

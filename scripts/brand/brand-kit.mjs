@@ -26,6 +26,7 @@ import {
   decodeEntities,
   findBrowser,
   researchPage,
+  sameSite,
 } from "../research/local-browser.mjs";
 
 const ROOT = path.resolve(
@@ -172,20 +173,6 @@ export function closestFont(name) {
 }
 
 // ---- logo ----------------------------------------------------------------------------------------
-const sameSite = (url, base) => {
-  try {
-    const root = new URL(base).hostname
-      .replace(/^www\./, "")
-      .split(".")
-      .slice(-2)
-      .join(".");
-    const h = new URL(url).hostname;
-    return h === root || h.endsWith(`.${root}`);
-  } catch {
-    return false;
-  }
-};
-
 /** Logo candidates in the page, best first: inline SVG in the home link/header, logo images, icons. */
 export function logoCandidates(html, baseUrl) {
   const abs = (href) => {

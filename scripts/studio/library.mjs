@@ -165,6 +165,10 @@ export function addItem({
     throw new Error(
       "--license is required (only add what you made or may share)",
     );
+  if (kind === "objects" && !names.length)
+    throw new Error(
+      '--names is required for objects: what it is, e.g. --names "box,parcel"',
+    );
   const lib = loadLibrary();
   if (lib.items.some((i) => i.kind === kind && i.id === name))
     throw new Error(`${kind}/${name} already exists`);
@@ -172,10 +176,6 @@ export function addItem({
   const dest = path.join(PUBLIC, rel);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   if (path.resolve(file) !== path.resolve(dest)) fs.copyFileSync(file, dest);
-  if (kind === "objects" && !names.length)
-    throw new Error(
-      '--names is required for objects: what it is, e.g. --names "box,parcel"',
-    );
   const entry = {
     id: name,
     kind,

@@ -132,6 +132,39 @@ test("a number only counts as sourced when it stands on its own", () => {
   );
 });
 
+const promised = (sb, sources) =>
+  checkStoryboard(sb, sources).warnings.filter((w) =>
+    w.includes("promises more than the facts"),
+  );
+
+test("words that promise more than the facts are flagged with their scene, never blocking", () => {
+  const sb = good();
+  sb.scenes[1].say = "Recordings become summaries Instantly.";
+  sb.scenes[1].screen = { title: "Guaranteed notes", icon: "never" };
+  const facts = { P1: "A summary takes 2 minutes." };
+  const w = promised(sb, facts);
+  assert.equal(w.length, 2, w.join("\n"));
+  assert.match(w[0], /^scene 2: "Instantly" /);
+  assert.match(w[1], /^scene 2: "Guaranteed" /);
+  assert.deepEqual(checkStoryboard(sb, facts).errors, []);
+  // Like the numbers: with no research there is nothing to compare with.
+  assert.deepEqual(promised(sb, {}), []);
+});
+
+test("a promising word the facts use, in any of its forms, is not flagged", () => {
+  const sb = good();
+  sb.scenes[0].say = "Parcels ship instantly, and labels never expire.";
+  const facts = { P1: "Instant labels.", P2: "Labels NEVER expire." };
+  assert.deepEqual(promised(sb, facts), []);
+  // Another product, whose facts back only one of the two.
+  assert.deepEqual(
+    promised(sb, { P1: "A plant sensor. Alerts are instant." }).map(
+      (w) => w.split(" promises")[0],
+    ),
+    ['scene 1: "never"'],
+  );
+});
+
 test("unknown sources and unknown scenes are errors; empty visuals are errors", () => {
   const sb = good();
   sb.findings.features[0].sources = ["P9"];
@@ -180,6 +213,48 @@ test("pickPages prefers docs/about/faq and skips legal and login pages", () => {
   ]);
 });
 
+test("pickPages judges a page by its path, not by the site's name", () => {
+  const pages = (home, ...paths) =>
+    pickPages(
+      paths.map((p) => ({ url: `${home}${p}`, text: "" })),
+      home,
+      9,
+    ).map((l) => l.url.slice(home.length));
+  // "press", "legal" and "jobs" inside a name skipped every page of these sites
+  for (const home of [
+    "https://www.acmepress.io",
+    "https://acmejobs.com",
+    "https://legalacme.com",
+  ])
+    assert.deepEqual(pages(home, "/features", "/pricing", "/press"), [
+      "/features",
+      "/pricing",
+    ]);
+  // "product" in a name made every page of the site look like a product page
+  assert.deepEqual(
+    pages("https://productacme.com", "/team", "/pricing", "/features"),
+    ["/features", "/pricing"],
+  );
+  const home = "https://acme.com";
+  assert.deepEqual(
+    pages(home, "/features/designing-forms", "/product/compression").sort(),
+    ["/features/designing-forms", "/product/compression"],
+  );
+  assert.deepEqual(
+    pages(
+      home,
+      "/privacy-policy/features",
+      "/legal/terms-of-service/features",
+      "/sign-up/features",
+      "/login.php/features",
+      "/features/logo.svg",
+    ),
+    [],
+  );
+  const status = { url: "https://status.acme.com/features", text: "" };
+  assert.deepEqual(pickPages([status], home), []);
+});
+
 test("extractPage keeps same-site links (incl. subdomains), drops others and fragments", () => {
   const html = `<html><head><title>T</title></head><body><h1>Hi</h1>
     <a href="/about#team">About</a><a href="https://docs.x.com/a">Docs</a><a href="https://other.com/">Other</a></body></html>`;
@@ -188,6 +263,29 @@ test("extractPage keeps same-site links (incl. subdomains), drops others and fra
     p.links.map((l) => l.url),
     ["https://x.com/about", "https://docs.x.com/a"],
   );
+});
+
+test("extractPage never takes another owner's site for the product's", () => {
+  const found = (home, ...hrefs) =>
+    extractPage(
+      `<body>${hrefs.map((h) => `<a href="${h}">x</a>`).join("")}</body>`,
+      home,
+    ).links.map((l) => l.url);
+  for (const [home, own, other] of [
+    [
+      "https://www.acme.co.uk/",
+      "https://docs.acme.co.uk/a",
+      "https://other.co.uk/a",
+    ],
+    ["https://acme.com.pk/", "https://acme.com.pk/a", "https://other.com.pk/a"],
+    [
+      "https://acme.vercel.app/",
+      "https://acme.vercel.app/a",
+      "https://other.vercel.app/a",
+    ],
+    ["https://app.acme.com/", "https://docs.acme.com/a", "https://acme.org/a"],
+  ])
+    assert.deepEqual(found(home, own, other), [own], home);
 });
 
 test("every catalog scene has an example to follow, so the converter can fill it", () => {
@@ -1511,6 +1609,27 @@ test("library: every file listed and complete; objects match by what they are, n
   assert.equal(findObject("an alarm clock"), null);
 });
 
+test("library add: a refused object leaves no file behind", async () => {
+  const { addItem, checkLibrary, LIBRARY } = await import("./library.mjs");
+  const id = `test-${process.pid}`;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "library-"));
+  const file = path.join(dir, `${id}.png`);
+  const copy = path.join(LIBRARY, "objects", `${id}.png`);
+  fs.writeFileSync(file, "png");
+  try {
+    assert.throws(
+      () =>
+        addItem({ file, kind: "objects", about: "A bell.", license: "MIT" }),
+      /--names is required/,
+    );
+    assert.equal(fs.existsSync(copy), false);
+    assert.deepEqual(checkLibrary(), []);
+  } finally {
+    fs.rmSync(copy, { force: true });
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("polish reuses a library object instead of generating it (and can be told not to)", async () => {
   const { polish } = await import("./compose.mjs");
   const scene = () => ({
@@ -2717,6 +2836,20 @@ test("a written-out number needs a source, the same as digits", () => {
   ]);
   assert.deepEqual(missing("Open twenty-four seven.", "24/7 support"), []);
 
+  // Prices are spoken in parts, with or without "cents".
+  const price = "Pro costs $19.99 a month, Lite $4.99, Team $149.99.";
+  assert.deepEqual(missing("Just nineteen ninety-nine a month.", price), []);
+  assert.deepEqual(missing("Only four ninety-nine.", price), []);
+  assert.deepEqual(missing("One forty-nine ninety-nine a year.", price), []);
+  assert.deepEqual(
+    missing("Nineteen dollars and ninety-nine cents.", price),
+    [],
+  );
+  assert.deepEqual(missing("Just twenty-nine ninety-nine.", price), [
+    "twenty-nine ninety-nine",
+  ]);
+  assert.deepEqual(missing("Only fifty cents.", price), ["fifty"]);
+
   // Halves and decimals of a large number.
   assert.deepEqual(missing("Half a million users.", "500,000 users"), []);
   assert.deepEqual(missing("A half million users.", "500k users"), []);
@@ -2797,11 +2930,53 @@ test("a new project refuses a reference video that isn't there, and says how to 
   }
 });
 
+test("a product link works without https://, and a product described in words names the project", () => {
+  const id = `t${process.pid}`;
+  const made = (product) => {
+    const p = createProject({ product });
+    fs.rmSync(projectDir(p.slug), { recursive: true, force: true });
+    return p;
+  };
+  for (const [typed, url] of [
+    [`${id}.example`, `https://${id}.example`],
+    [`www.${id}.example/pricing`, `https://www.${id}.example/pricing`],
+    [`https://${id}.example`, `https://${id}.example`],
+  ]) {
+    const p = made(typed);
+    assert.deepEqual([p.slug, p.product.url, p.product.info], [id, url, ""]);
+  }
+  const words = made(`${id} plant sensor for balconies.`);
+  assert.equal(words.slug, `${id}-plant-sensor`); // was "video" for every such product
+  assert.equal(words.product.url, "");
+  assert.equal(words.product.info, `${id} plant sensor for balconies.`);
+});
+
 test("doctor accepts the Node versions package.json asks for", () => {
   for (const v of ["22.18.0", "22.20.1", "24.0.0", "25.1.0"])
     assert.equal(nodeSupported(v), true, v);
   for (const v of ["20.19.0", "22.17.9", "23.11.0"])
     assert.equal(nodeSupported(v), false, v);
+});
+
+test("the script checker takes exactly the voices pipeline/voice.py has", async () => {
+  const { validate } = await import("./compose.mjs");
+  const voices = fs
+    .readFileSync(path.join(ROOT, "pipeline", "voice.py"), "utf8")
+    .match(/^TTS_BACKENDS = \((.*)\)/m)[1]
+    .match(/[a-z0-9]+/g);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "voices-"));
+  const errors = (tts) => {
+    const file = path.join(dir, "video.json");
+    const scenes = [{ type: "end-card", name: "Acme", say: "Try Acme." }];
+    fs.writeFileSync(file, JSON.stringify({ tts, scenes }));
+    return validate(file).errors;
+  };
+  try {
+    for (const tts of voices) assert.deepEqual(errors(tts), [], tts);
+    assert.deepEqual(errors("orpheus"), ["Invalid tts backend 'orpheus'."]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 import { previewScene } from "./preview.mjs";
