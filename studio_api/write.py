@@ -33,7 +33,7 @@ from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
 from studio_api.plan_import import ASPECTS, WORDS_PER_SEC, word_count
 from studio_api.plan_import import words as split_words
-from studio_api.sequences import SEQUENCES, Style, expand, pick_variant
+from studio_api.sequences import SEQUENCES, SeqShot, Style, expand, pick_variant
 
 TRIES = 3  # answers that fail their schema before the run stops
 HISTORY = 10  # other projects' newest plans whose variants are avoided (critique 2, C1)
@@ -294,6 +294,37 @@ ASK = {
     "steps": "`steps`: 2-4 short steps (at most 4 words each) the line explains, from the facts only.",
 }
 SCHEMA = {"text": WORDS, "steps": STEPS}
+
+
+KIT = json.loads((Path(__file__).parents[1] / "src" / "plan" / "char2d" / "kit.json").read_text("utf8"))
+OPEN = {
+    "pose": KIT["poses"],
+    "expression": KIT["expressions"],
+    "name": KIT["icons"],
+}  # param -> the kit's list
+FIELD = {"name": "icon"}  # what the writer calls an open param
+
+
+def _open(s: SeqShot) -> list[tuple[int, str, str]]:
+    """A sequence shot's open params ("?": the writer picks from the kit per shot): (layer, param, field)."""
+    out: list[tuple[int, str, str]] = []
+    count: dict[str, int] = {}
+    for n, layer in enumerate(s.layers):
+        for p, v in layer.params.items():
+            if v == "?" and p in OPEN:
+                f = FIELD.get(p, p)
+                count[f] = count.get(f, 0) + 1
+                out.append((n, p, f"{f}_{count[f]}"))
+    return out
+
+
+def _slot_schema(s: SeqShot) -> Any:
+    """The slot's answer schema: its words, steps or scene, plus its open params as the kit's choices."""
+    schema = json.loads(json.dumps(SCHEMA.get(_kind(s.block), SHOWS)))
+    for _, p, f in _open(s):
+        schema["properties"][f] = {"type": "string", "enum": OPEN[p]}
+        schema["required"] = [*schema.get("required", []), f]
+    return schema
 
 
 def _kind(block: str) -> str:
@@ -586,7 +617,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             _obj({f"beat{i + 1}": {"type": "string", "enum": fits[i]} for i in range(n)}),
         )
 
-    variants = _variants(run, picks)
+    variants = _variants(run, picks, fits)
     slots = [
         (f"{i + 1}.{s.slot}", i, s)
         for i, (seq, var) in enumerate(variants)
@@ -597,26 +628,38 @@ def next_step(folder: Path) -> dict[str, Any]:
 
     last_try = len(list(run.dir.glob("slots.bad-*.json"))) >= TRIES - 1
 
-    def check_slots(data: Any) -> dict[str, Any]:
-        def one(k: str, block: str) -> Any:
-            kind = _kind(block)
-            if kind == "text":
-                return Words.model_validate(data[k]).text
-            if kind == "steps":
-                return Steps.model_validate(data[k]).steps
-            return _not_the_layout(k, block, Slot.model_validate(data[k]).shows, last_try)
-
-        out = {k: one(k, s.block) for k, _, s in slots}
+    def check_slots(data: Any) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
+        """Each slot's words, steps or scene, and its picks for the open params."""
+        out: dict[str, Any] = {}
+        picks: dict[str, dict[str, str]] = {}
         seen: dict[str, str] = {}
-        for k, v in out.items():  # each fact once on screen (no repeated words across shots)
-            if isinstance(v, str) and _kind(next(s.block for x, _, s in slots if x == k)) == "text":
-                n = f"{k.split('.')[0]}:{_norm(v)}"  # within one beat: a close may show the promise again
-                if n in seen and not last_try:  # the last try goes on, flagged by the plan's checks
-                    raise ValueError(f"{k} shows the same words as {seen[n]}: each shot shows new words")
+        wrong: list[str] = []
+        for k, _, s in slots:
+            given = dict(data[k])
+            picks[k] = {f: str(given.pop(f, "")) for _, _, f in _open(s)}
+            if bad := [f for (_, p, f) in _open(s) if picks[k][f] not in OPEN[p]]:
+                raise ValueError(f"{k}: pick {', '.join(bad)} from the list given")
+            kind = _kind(s.block)
+            if kind == "text":
+                out[k] = Words.model_validate(given).text
+            elif kind == "steps":
+                out[k] = Steps.model_validate(given).steps
+            else:
+                out[k] = _not_the_layout(k, s.block, Slot.model_validate(given).shows, last_try)
+            # each on-screen fact and picture once in the video
+            look = " ".join(picks[k].values())
+            keys = [_norm(out[k])] if kind == "text" else []
+            for n in keys + [f"picture:{look}"] * bool(look):
+                if n in seen:
+                    wrong.append(
+                        f"{k} shows the same {'picture' if 'picture:' in n else 'words'} as {seen[n]}"
+                    )
                 seen[n] = k
-        return out
+        if wrong and not last_try:  # the last try goes on, flagged by the plan's checks
+            raise ValueError("; ".join(wrong) + ": each shot shows something new")
+        return out, picks
 
-    shows, retry = run.read("slots", check_slots)
+    got, retry = run.read("slots", check_slots)
     if retry is not None:
         lines = "\n".join(
             f"{k} ({s.slot} shot): voice line {script.lines[i]!r}. "
@@ -632,11 +675,13 @@ def next_step(folder: Path) -> dict[str, Any]:
             retry,
             f"Video: {run.facts.strip()}\nAnswer each shot in the field its line names, about THIS video's "
             "topic; a `shows` sentence puts its on-screen words in double quotes (at most 6). Never copy the "
-            "layout's words, never repeat the voice line, and every shot's words differ.\n" + lines,
-            _obj({k: SCHEMA.get(_kind(s.block), SHOWS) for k, _, s in slots}),
+            "layout's words, never repeat the voice line, and every shot's words differ. Pick each pose, "
+            "expression and icon so the shot acts out its line: when the line names an action the list has "
+            "(a yawn, a wave), show that action.\n" + lines,
+            _obj({k: _slot_schema(s) for k, _, s in slots}),
         )
-
-    plan, problems = _assemble(run, outline, script.lines, variants, shows, target)
+    shows, picks = got
+    plan, problems = _assemble(run, outline, script.lines, variants, shows, target, picks)
     if problems[1]:  # only text problems: the model can't fix timing or ids by rewording
         fix, retry = run.read(
             "fix", lambda d: (check_script({"lines": d["lines"]}).lines, check_slots(d["shots"]))
@@ -653,17 +698,21 @@ def next_step(folder: Path) -> dict[str, Any]:
                 _obj(
                     {
                         "lines": {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n},
-                        "shots": _obj({k: SCHEMA.get(_kind(s.block), SHOWS) for k, _, s in slots}),
+                        "shots": _obj({k: _slot_schema(s) for k, _, s in slots}),
                     }
                 ),
             )
         if fix is not None:
-            plan, problems = _assemble(run, outline, fix[0], variants, fix[1], target)
+            plan, problems = _assemble(run, outline, fix[0], variants, fix[1][0], target, fix[1][1])
     return _publish_plan(folder, plan, problems)
 
 
-def _variants(run: _Run, picks: list[str]) -> list[tuple[str, str]]:
-    """variants.json: the code's pick per beat, saved so a resumed run keeps it whatever the history does."""
+def _variants(run: _Run, picks: list[str], fits: list[list[str]]) -> list[tuple[str, str]]:
+    """variants.json: the code's pick per beat, saved so a resumed run keeps it whatever the history does.
+
+    No layout twice in one video: a beat whose pick has no variant left takes another sequence that fits it
+    and has one; when none has, the least recent variant comes back.
+    """
     f = run.dir / "variants.json"
     try:  # only for the same picks: a redone choose step picks again
         saved = json.loads(f.read_text("utf8"))
@@ -673,8 +722,12 @@ def _variants(run: _Run, picks: list[str]) -> list[tuple[str, str]]:
         pass  # none yet, or unreadable: pick again
     recent = _recent(run.dir.parent)
     out: list[tuple[str, str]] = []
-    for seq in picks:
+    used: set[str] = set()
+    for seq, ok in zip(picks, fits, strict=True):
+        if all(f"{seq}/{v.id}" in used for v in SEQUENCES[seq].variants):
+            seq = next((k for k in ok if any(f"{k}/{v.id}" not in used for v in SEQUENCES[k].variants)), seq)
         var = pick_variant(SEQUENCES[seq], run.brief.seed or run.dir.parent.name, recent)
+        used.add(f"{seq}/{var}")
         recent.append(f"{seq}/{var}")  # the same sequence twice in one video gets another variant
         out.append((seq, var))
     f.write_text(json.dumps({"picks": picks, "variants": out}), "utf8")
@@ -688,6 +741,7 @@ def _assemble(
     variants: list[tuple[str, str]],
     shows: dict[str, Any],
     target: float,
+    picks: dict[str, dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], tuple[list[str], list[str]]]:
     """The plan, its plan_problems, and the writer's text problems (the ones a fix step can reword)."""
     shots: list[dict[str, Any]] = []
@@ -704,6 +758,11 @@ def _assemble(
             for s in mine
         }
         part = expand(seq, var, slots)
+        for shot, sh in zip(part, mine, strict=True):  # the writer's picks for the open params
+            for n, p, f in _open(sh):
+                shot["layers"][n]["params"][p] = (
+                    (picks or {}).get(f"{i + 1}.{sh.slot}", {}).get(f, OPEN[p][0])
+                )
         part[0]["say"] = lines[i]
         for s in part:
             s |= {"beat": outline.beats[i].kind or outline.beats[i].role, "proves": outline.beats[i].idea}
@@ -746,20 +805,24 @@ def _assemble(
     problems: list[str] = []
     on_screen: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
-    shown: set[str] = set()  # (beat, words) of on-screen words, as check_slots refuses before its last try
+    shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
+    pictures: set[str] = set()  # the characters and props of each shot: no picture twice in the video
     for s, b, (block, answer) in zip(shots, beat_of, answers, strict=True):
         kind = _kind(block)
-        key = f"{b}:{_norm(str(answer))}"
+        key = _norm(str(answer))
         if kind == "text" and key in shown:
-            problems.append(
-                f"shot {s['id']}: it shows the same words as another shot of its beat; show new words"
-            )
+            problems.append(f"shot {s['id']}: it shows the same words as another shot; show new words")
         if kind == "text":
             shown.add(key)
         if kind == "shows" and _copies_layout(block, str(answer)):
             problems.append(
                 f"shot {s['id']}: it copies its layout description; say what it shows of the line"
             )
+        drawn = [x.get("params", {}) for x in s["layers"] if str(x["block"]).startswith(("char.", "prop."))]
+        look = json.dumps(drawn, sort_keys=True)
+        if drawn and look in pictures:
+            problems.append(f"shot {s['id']}: it shows the same picture as another shot")
+        pictures.add(look)
         if kind != "shows":  # words or steps, shown as written
             quoted = " ".join(answer) if isinstance(answer, list) else str(answer)
             screen = f'"{quoted}"'  # compared as a quote, so a short line repeated on screen is caught

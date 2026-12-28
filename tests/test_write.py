@@ -268,7 +268,7 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
             "block": "diagram.process" if i == 1 else "type.kinetic",
             "durBeats": 6,
             "layers": [{"block": "bg.paper"}],
-            "over": [{"block": "caption.karaoke", "params": {"wordsPerLine": 3}}],
+            "over": [{"block": "caption.karaoke", "params": {"wordsPerLine": 3}}] if i == 1 else [],
         }
         for i in range(3)
     ]
@@ -303,7 +303,11 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
 
     done, _ = run(d, model)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
-    assert [x["block"] for x in plan["shots"][0]["layers"]] == ["bg.paper", "type.kinetic", "caption.karaoke"]
+    assert [x["block"] for x in plan["shots"][1]["layers"]] == [
+        "bg.paper",
+        "diagram.process",
+        "caption.karaoke",
+    ]
     assert plan["shots"][1]["layers"][1]["params"]["steps"] == ["See a yawn", "Copy it"]
     assert plan["shots"][0]["layers"][1]["params"]["text"] == "Yawn fact ax" and not done["problems"]
     assert (d / "slots.bad-1.json").exists()
@@ -389,11 +393,85 @@ def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) 
         if req["step"] != "slots":
             return answer(req)
         props = req["schema"]["properties"].items()
-        return {
-            k: {"text": "Same words"} if "text" in v["properties"] else {"steps": ["Look", "Think"]}
+        return {  # the open params get the kit's first choice: the same picture too
+            k: ({"text": "Same words"} if "text" in v["properties"] else {"steps": ["Look", "Think"]})
+            | {f: p["enum"][0] for f, p in v["properties"].items() if "enum" in p}
             for k, v in props
         }
 
     done, steps = run(d, model, limit=16)
     assert steps.count("slots") == 3 and done.get("done"), (steps, done)
     assert "same words as another shot" in fixes[0]
+
+
+def test_open_layer_params_are_picked_from_the_kit_per_shot(tmp_path: Path, monkeypatch: Any) -> None:
+    import studio_api.sequences as seqs
+    import studio_api.write as w
+
+    shots = [
+        {
+            "slot": f"w{i}",
+            "block": "type.kinetic",
+            "durBeats": 6,
+            "layers": [
+                {"block": "bg.paper"},
+                {"block": "char.doodle", "params": {"pose": "?", "expression": "?", "x": 0.3}},
+                {"block": "prop.icon", "params": {"name": "?", "y": 0.3}},
+            ],
+        }
+        for i in range(3)
+    ]
+    library = {
+        f"{r}-open": seqs.Sequence.model_validate(
+            {
+                "id": f"{r}-open",
+                "title": "Open",
+                "fits": [r],
+                "styles": ["flat"],
+                "variants": [{"id": v, "shots": shots} for v in "ab"],
+            }
+        )
+        for r in ("hook", "proof", "close")
+    }
+    library = {**seqs.SEQUENCES, **library}
+    monkeypatch.setattr(seqs, "SEQUENCES", library)
+    monkeypatch.setattr(w, "SEQUENCES", library)
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "flat"}), "utf8")
+    asked: list[dict[str, Any]] = []
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] != "slots":
+            return answer(req)
+        asked.append(req)
+        props = req["schema"]["properties"]
+        poses = props[next(iter(props))]["properties"]["pose_1"]["enum"]
+        first = len(asked) == 1  # try 1: every shot of a beat shows the same picture
+        return {
+            k: {
+                "text": f"New fact {'abcdefghijkl'[int(k[0]) * 3 + int(k[-1])]}",
+                "pose_1": poses[0] if first else poses[(int(k[0]) * 3 + int(k[-1])) % len(poses)],
+                "expression_1": "happy",
+                "icon_1": "heart",
+            }
+            for k in props
+        }
+
+    done, steps = run(d, model)
+    assert steps.count("slots") == 2 and not done["problems"], done["problems"]
+    assert "same picture" in asked[1]["prompt"]
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    char, icon = plan["shots"][1]["layers"][1]["params"], plan["shots"][1]["layers"][2]["params"]
+    assert (char["pose"], char["expression"], char["x"], icon["name"]) == ("wave", "happy", 0.3, "heart")
+    assert '"?"' not in json.dumps(plan)  # every open param picked
+
+
+def test_no_layout_twice_a_beat_whose_pick_is_used_up_takes_another_that_fits(tmp_path: Path) -> None:
+    import studio_api.write as w
+
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "doodle"}), "utf8")
+    picks = ["doodle-explain"] * 3  # two variants for three beats
+    fits = [["doodle-explain"], ["doodle-explain"], ["doodle-explain", "doodle-question"]]
+    got = w._variants(w._Run(d), picks, fits)
+    assert len(set(got)) == 3 and got[2][0] == "doodle-question"

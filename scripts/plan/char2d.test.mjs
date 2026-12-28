@@ -575,3 +575,18 @@ test("yawn mouth: opens over 0.6 s from the shot start or the key into yawn, the
   const src = readFileSync("src/plan/char2d/scene.tsx", "utf8");
   assert.match(src, /shotT=\{frame \/ fps\}/);
 });
+
+test("kit.json, the writer's list of what the kit draws, matches the rig and the icons", () => {
+  const kit = JSON.parse(readFileSync("src/plan/char2d/kit.json", "utf8"));
+  const scene = readFileSync("src/plan/char2d/scene.tsx", "utf8"); // .tsx: read, not imported
+  const icons = scene.slice(scene.indexOf("export const ICONS"));
+  const names = [
+    ...icons.slice(0, icons.indexOf("\n};")).matchAll(/^ {2}"?([a-z-]+)"?:/gm),
+  ];
+  assert.deepEqual(kit.poses, [...POSES]);
+  assert.deepEqual(kit.expressions, [...EXPRESSIONS]);
+  assert.deepEqual(
+    kit.icons,
+    names.map((m) => m[1]),
+  );
+});
