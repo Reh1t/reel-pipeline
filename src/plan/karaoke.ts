@@ -217,10 +217,12 @@ export type CaptionLook =
   (typeof CAPTION_STYLES)[keyof typeof CAPTION_STYLES]["look"];
 
 /** The style's preset, or null for "" and unknown names (today's caption). */
-export const captionStyle = (style: unknown) =>
-  typeof style === "string" && Object.hasOwn(CAPTION_STYLES, style)
-    ? CAPTION_STYLES[style as keyof typeof CAPTION_STYLES]
+export const captionStyle = (style: unknown) => {
+  const name = typeof style === "string" ? style.trim().toLowerCase() : ""; // a model may write "Punch"
+  return Object.hasOwn(CAPTION_STYLES, name)
+    ? CAPTION_STYLES[name as keyof typeof CAPTION_STYLES]
     : null;
+};
 
 /** A caption layer's params: the block's defaults, then its style's preset, then what the plan set. */
 export function captionParams<T extends Record<string, unknown>>(
@@ -242,12 +244,12 @@ const bare = (w: string) =>
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
-/** A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; non-strings are skipped. */
-export function emphasized(
-  list: readonly unknown[],
-): (word: string) => boolean {
+/** A test for the plan's `emphasis` words: whole words, any case, punctuation ignored. */
+export function emphasized(list: unknown): (word: string) => boolean {
+  // a non-list (an object passes the type check of withDefaults) marks nothing: never throw mid-render
+  const items: unknown[] = Array.isArray(list) ? list : [];
   const marked = new Set(
-    list
+    items
       .filter((e): e is string => typeof e === "string")
       .flatMap((e) => e.split(/\s+/))
       .map(bare)

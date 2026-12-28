@@ -136,6 +136,10 @@ test("no style keeps today's caption: the block's own defaults, two lines", () =
   assert.equal(p.style, "");
   assert.equal(p.lines, 2);
   assert.equal(captionParams(DEFAULTS, { style: "nope" }).size, DEFAULTS.size); // unknown style: today's look
+  assert.equal(
+    captionParams(DEFAULTS, { style: " Punch " }).size,
+    CAPTION_STYLES.punch.size,
+  );
 });
 
 test("each style sets its chunk size: punch 1-2 words, the others at most 4 a line and 2 lines", () => {
@@ -171,6 +175,7 @@ test("emphasis matches whole words, any case, around punctuation and curly quote
   for (const w of ["newer", "rooms", "don", "5", "", "—"])
     assert.ok(!hit(w), w);
   assert.ok(!emphasized([])("anything"));
+  for (const bad of [{ a: 1 }, null, 7, "a"]) assert.ok(!emphasized(bad)("a")); // never throws
   assert.deepEqual(DEFAULTS.emphasis, []);
   assert.equal(DEFAULTS.emphasisColor, ""); // brand default: underline, no colour
 });
