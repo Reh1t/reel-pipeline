@@ -253,7 +253,9 @@ def test_once_a_line_opens_with_so_but_or_and_the_next_beats_are_told_not_to(tmp
 
     run(d, model, limit=40)
     assert "Do not start with So, But or And: line 2 already does." in prompts["script.b4"]
-    assert "So, But or And" not in prompts["script.b2"]
+    assert "Do not start with So" not in prompts["script.b2"]
+    assert "start with the subject" in prompts["script.b1"]  # never invited to open with a link word
+    assert "start with a link word" not in prompts["script.b1"]
 
 
 def test_a_format_outline_labels_each_idea_with_its_beat_and_out_of_order_is_asked_again(

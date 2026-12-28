@@ -119,8 +119,8 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
         f"{so_far}\n\nWrite line {i + 1}, the {b.kind} beat: {b.job}. Idea: {b.idea}. It follows from "
         "the line before, as the next step of one story, not a new fact.\n"
         f"{b.words_min}-{b.words_max} words, spoken: {sentences}. Talk to the viewer as you; "
-        "start with a link word (But, So, That's why) only where the line turns or follows, most lines start "
-        f"with their subject; give an everyday comparison for anything abstract; numbers only from the facts."
+        "start with the subject, who or what acts (a family, the pump, you), not a link word such as So, "
+        f"But or And; give an everyday comparison for anything abstract; numbers only from the facts."
         f"{must}{nxt}"
     )
 
