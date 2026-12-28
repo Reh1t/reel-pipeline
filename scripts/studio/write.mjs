@@ -19,7 +19,8 @@ import {
   writeJSON,
 } from "./project.mjs";
 
-const STEPS_MAX = 19; // 6 steps (format, outline, script, choose, slots, fix) x 3 tries, then one more
+// format, outline, up to 8 beat lines (or one script), choose, slots, fix: 13 steps x 3 tries, then one more
+const STEPS_MAX = 40;
 
 /** The next request from studio_api.write (a JSON line), whatever its exit code. */
 export function nextStep(dir) {
@@ -105,6 +106,7 @@ const FORMATS = [
   "app-promo",
   "reminder",
   "how-made",
+  "how-to",
 ];
 
 /** Does the sequence library (sequences/*.json) have this style for the hook and the close? */

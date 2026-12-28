@@ -413,3 +413,15 @@ def test_script_step_finds_python_from_another_folder(tmp_path: Path) -> None:
     )
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == str(len(sb["scenes"]))
+
+
+def test_a_shot_shows_one_text_channel_slam_or_karaoke() -> None:
+    both = [
+        {"block": "bg.paper"},
+        {"block": "type.kinetic", "params": {"text": "Cool"}},
+        {"block": "caption.karaoke"},
+    ]
+    shots = [shot("s1", layers=both), shot("s2", layers=both[:2]), shot("s3", layers=[both[0], both[2]])]
+    assert [p for p in plan_problems(load_plan(plan(shots=shots))) if "karaoke" in p] == [
+        "s1: slam text and karaoke captions on one shot; keep one"
+    ]

@@ -1,0 +1,12 @@
+{
+  "id": "story",
+  "fits": "What happens to someone, told as events: who they are, what breaks their day, how it gets worse, the turn, how it ends.",
+  "beats": [
+    {"kind": "setup", "fits": "hook", "job": "who this is and their ordinary moment, so the viewer cares, in the present tense", "share": 0.16},
+    {"kind": "inciting", "fits": "proof", "job": "the event that breaks that moment: what happens to them, shown, not explained", "share": 0.16},
+    {"kind": "stakes", "fits": "proof", "job": "it gets worse: what they could lose now, and the choice in front of them", "share": 0.2},
+    {"kind": "doubt", "fits": "proof", "job": "what makes the choice hard: the fear or the cost", "share": 0.1, "optional": true},
+    {"kind": "turn", "fits": "payoff", "job": "what they do, and what changes because of it", "share": 0.2},
+    {"kind": "resolution", "fits": "close", "job": "how it ends for them, and the one thing the viewer takes away, tied back to the setup", "share": 0.18, "callback": true}
+  ]
+}

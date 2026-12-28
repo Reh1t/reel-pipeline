@@ -1,0 +1,11 @@
+{
+  "id": "explainer",
+  "fits": "One question answered as one story: the question, the everyday moment, why it happens, what it means, the answer.",
+  "beats": [
+    {"kind": "question", "fits": "hook", "job": "ask the one question this video answers, as a question, about the viewer's own experience", "share": 0.14},
+    {"kind": "moment", "fits": "proof", "job": "the everyday moment when it happens, told so the viewer sees it", "share": 0.18},
+    {"kind": "mechanism", "fits": "proof", "job": "why it happens in that moment: the cause, with an everyday comparison", "share": 0.3},
+    {"kind": "meaning", "fits": "payoff", "job": "what that means for the viewer, following from the cause", "share": 0.18},
+    {"kind": "answer", "fits": "close", "job": "answer the opening question in one plain line, reusing its words", "share": 0.2, "callback": true}
+  ]
+}

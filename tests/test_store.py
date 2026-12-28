@@ -234,6 +234,17 @@ def test_a_write_cut_off_by_a_crash_is_set_aside_not_lost(tmp_path: Path) -> Non
     assert len(kept) == 1 and kept[0].read_bytes() == b'{"seq": 2, "half'
 
 
+@pytest.mark.parametrize("char", ["\u2028", "\u2029", "\x85"])
+def test_a_unicode_line_break_in_a_note_does_not_split_its_event(tmp_path: Path, char: str) -> None:
+    store = at(tmp_path, S.IN_REVIEW)
+    note = f"Looks good.{char}Ship it."  # pasted text can carry these; JSON leaves them as they are
+    store.apply(P, "approve", "human", "http", {"notes": note})
+    assert store.state(P) == S.APPROVED
+    assert store.events(P)[-1].payload["notes"] == note
+    store.verify_chain(P)
+    assert store.apply(P, "start_build", "agent", "cli", payload("start_build")).accepted
+
+
 def test_a_check_can_refuse_a_legal_command_and_the_refusal_is_logged(tmp_path: Path) -> None:
     store = at(tmp_path, S.IN_REVIEW)
 
