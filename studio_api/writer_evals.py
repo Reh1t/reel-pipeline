@@ -65,7 +65,6 @@ class Gold(_Strict):
 
 class Case(_Strict):
     slug: str
-    kind: str = "explainer"
     brief: str
     seconds: float = Field(ge=6, le=180)
     sources: list[Source] = Field(min_length=1)
@@ -157,15 +156,14 @@ def run_case(case: Case, model: str, *, fake: bool = False, root: Path | None = 
             args = ["node", str(STUDIO), "write", case.slug, *(["--model", model] if model else [])]
             try:
                 r = subprocess.run(
-                    args, env=env, cwd=ROOT, capture_output=True, text=True, encoding="utf8", timeout=TIMEOUT
+                    args, env=env, cwd=ROOT, capture_output=True, encoding="utf8", timeout=TIMEOUT
                 )
-                failed = (
-                    f"write exited {r.returncode}: {(r.stdout + r.stderr)[-400:]}" if r.returncode else ""
-                )
+                out = (r.stdout + r.stderr)[-400:]
+                failed = f"write exited {r.returncode}: {out}" if r.returncode else ""
             except subprocess.TimeoutExpired:  # score what it left; the other cases still run
                 failed = f"write timed out after {TIMEOUT} s"
         s = score(case, project, time.monotonic() - start, trace)
-        s.error = s.error or failed
+        s.error = failed or s.error  # the run's own failure, not "no plan.json"
         return s
 
 
@@ -184,10 +182,12 @@ def score(case: Case, project: Path, seconds: float, trace: Path) -> Score:
         s.error = str(e)[:300]
         return s
     s.plan_written = True
-    lines = [str(sh["say"]) for sh in plan["shots"] if sh.get("say")]
-    screen = " ".join(
-        re.findall(r'"([^"]*)"', " ".join(str(sh["layers"][0]["params"]) for sh in plan["shots"]))
-    )
+    curly = str.maketrans({"\u2019": "'", "\u201c": '"', "\u201d": '"'})  # as write.py reads them
+    lines = [str(sh["say"]).translate(curly) for sh in plan["shots"] if sh.get("say")]
+    shows = [
+        str(ly.get("params", {}).get("shows", "")) for sh in plan["shots"] for ly in sh.get("layers", [])[:1]
+    ]
+    screen = " ".join(re.findall(r'"([^"]*)"', " ".join(shows).translate(curly)))  # the words on screen
     said = " ".join(lines)
     total = word_count(said)
     s.words_per_sec = round(total / float(plan["story"]["targetSec"]), 2)
@@ -275,6 +275,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--fake", action="store_true", help="a canned model, no Ollama (tests the harness only)")
     args = ap.parse_args(argv)
     cases = [c for c in load_cases() if not args.case or c.slug == args.case]
+    if not cases:
+        ap.error(f"no case named {args.case!r} in {CASES}")
     now = datetime.now(UTC)
     model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL", "qwen3.5:9b")
     name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}"

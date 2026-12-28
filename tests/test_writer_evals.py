@@ -41,15 +41,16 @@ def test_each_check_is_scored(tmp_path: Path) -> None:
     run_case(case, model="", fake=True, root=tmp_path)
     plan = tmp_path / "t" / "plan.json"
     data = json.loads(plan.read_text("utf8"))
-    lines = ["Have you ever wondered why it has 3 legs and 9 eyes?", "Air bubbles.", "Done."]
+    lines = ["Have you ever wondered why it has 3 legs and 9 eyes?", "Let\u2019s dive in.", "Done."]
     for shot, line in zip([s for s in data["shots"] if s.get("say")], lines, strict=True):
         shot["say"] = line
+    data["shots"][0]["layers"][0]["params"]["shows"] = "a cat's paw with 12 claws and \u201cair bubbles\u201d"
     plan.write_text(json.dumps(data), "utf8")
     s = score(case, tmp_path / "t", seconds=1.0, trace=tmp_path / "none.jsonl")
-    assert s.banned_found == ["have you ever wondered"] and not s.hook_ok
-    assert s.false_found == ["air bubbles"] and s.unsourced == ["9"]
+    assert s.banned_found == ["have you ever wondered", "let's dive in"] and not s.hook_ok
+    assert s.false_found == ["air bubbles"] and s.unsourced == ["9"]  # 12 is in the picture, not on screen
     assert s.gold_used == 1 and s.promise_at is None  # "three legs" is the fake promise; no line says it
-    assert s.pace_ok  # 15 words in 6 s
+    assert s.pace_ok  # 16 words in 6 s
 
 
 def test_report_has_a_table_per_part_with_its_target() -> None:
@@ -70,3 +71,6 @@ def test_main_saves_json_and_markdown_without_overwriting(
     saved = sorted((tmp_path / "results").glob("*.json"))
     assert len(saved) == 2 and len(list((tmp_path / "results").glob("*.md"))) == 2
     assert json.loads(saved[0].read_text("utf8"))["scores"][0]["case"] == "yawn"
+    with pytest.raises(SystemExit):  # a typo runs nothing and saves nothing
+        main(["--fake", "--case", "yawm"])
+    assert len(list((tmp_path / "results").glob("*.json"))) == 2

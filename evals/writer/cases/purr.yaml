@@ -1,6 +1,5 @@
 # Test data: the source texts are our own plain summaries of published research, written for this eval.
 slug: purr
-kind: explainer
 brief: A 30-second explainer for cat owners. Why do cats purr, and does it always mean they are happy?
 seconds: 30
 sources:

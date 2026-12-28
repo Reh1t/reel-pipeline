@@ -1,6 +1,5 @@
 # Test data: the source texts are our own plain summaries of published research, written for this eval.
 slug: yawn
-kind: explainer
 brief: A 30-second explainer for curious people. Why do we yawn, and why is it contagious?
 seconds: 30
 sources:

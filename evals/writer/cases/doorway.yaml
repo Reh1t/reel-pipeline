@@ -1,6 +1,5 @@
 # Test data: the source texts are our own plain summaries of published research, written for this eval.
 slug: doorway
-kind: explainer
 brief: A 30-second doodle explainer. Why do we forget what we came for when we walk into a room?
 seconds: 30
 sources:
