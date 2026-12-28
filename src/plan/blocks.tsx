@@ -20,6 +20,7 @@ import {
   PaperLayer,
   SkyLayer,
 } from "./char2d/scene";
+import { skyParams } from "./char2d/sky";
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
 import { type DiagramProps, Flow, Process } from "./diagrams";
@@ -202,6 +203,11 @@ const CharBlock =
     />
   );
 
+/** bg.sky: its params over the defaults, but `glow` as the plan wrote it, so false, 0 or null can turn it off. */
+const SkyBlock: React.FC<BlockProps> = ({ params }) => (
+  <SkyLayer params={skyParams(paramsOf("bg.sky", params), params)} />
+);
+
 /** A scene block (src/plan/char2d/scene.tsx) that needs only its params over the defaults. */
 const ParamsBlock =
   (
@@ -241,7 +247,7 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "char.silhouette": CharBlock("silhouette"),
   "char.crowd": ParamsBlock("char.crowd", CrowdLayer),
   "prop.icon": ParamsBlock("prop.icon", IconLayer),
-  "bg.sky": ParamsBlock("bg.sky", SkyLayer),
+  "bg.sky": SkyBlock,
   "bg.paper": ParamsBlock("bg.paper", PaperLayer),
   "fx.doodle": ParamsBlock("fx.doodle", DoodleLayer),
   "caption.karaoke": Karaoke,

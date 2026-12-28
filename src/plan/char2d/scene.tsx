@@ -1,3 +1,4 @@
+import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import {
   AbsoluteFill,
@@ -9,8 +10,17 @@ import {
 import { SPRING } from "../../kit/motion/tokens";
 import { useTheme } from "../../kit/motion/theme";
 import { bubbleTail, fitFont, type P } from "./bubble";
-import { Figure, type CharStyle } from "./Character";
-import { charParams, crowdSlots, hash01, POSES } from "./rig";
+import { Figure } from "./Character";
+import {
+  charParams,
+  crowdFill,
+  crowdInk,
+  crowdSlots,
+  hash01,
+  LOOK_SCALE,
+  POSES,
+  type CharStyle,
+} from "./rig";
 import { SKIES, skyGlow } from "./sky";
 
 /**
@@ -108,7 +118,11 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   const br = width * 0.06;
   const ground = str(params.ground, "#0E0E12");
   const gy = height * 0.86;
-  const glow = skyGlow(str(params.glow, ""), presetGlow);
+  const glow = skyGlow(
+    params.glow,
+    presetGlow,
+    (c) => typeof CSS === "undefined" || CSS.supports("color", c),
+  );
   return (
     <AbsoluteFill
       style={{
@@ -324,6 +338,8 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
     ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`);
   const text = str(params.text, ""); // a number is dropped upstream: paramsOf keeps only the default's type
   const r = Math.min(w, h) * 0.38;
+  // a thought cloud's text sits in the rectangle inside its ellipse (~0.6 of w and h), not the full box
+  const [tw, th] = thought ? [w * 0.6, h * 0.6] : [w, h];
   // the shape and the text share one move: out from the tail tip, scaling up around the bubble's centre
   const move = `translate(${(tx * (1 - pop)).toFixed(1)}px,${(ty * (1 - pop)).toFixed(1)}px) scale(${pop.toFixed(4)})`;
   return (
@@ -375,25 +391,33 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
       <div
         style={{
           position: "absolute",
-          left: cx - w / 2,
-          top: cy - h / 2,
-          width: w,
-          height: h,
+          // the text box is the one fitFont plans for: the full bubble, or the rectangle inside a thought cloud
+          left: cx - tw / 2,
+          top: cy - th / 2,
+          width: tw,
+          height: th,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           textAlign: "center",
-          padding: `0 ${w * 0.1}px`,
+          padding: `0 ${tw * 0.1}px`,
           boxSizing: "border-box",
           fontFamily: theme.display,
           fontWeight: 700,
-          // a thought cloud's text fits the rectangle inside its ellipse (~0.6 of w and h), not the full box
           fontSize: fitFont(
             text,
             num(params.size, 0.05) * width,
-            w * (thought ? 0.6 : 1),
-            h * (thought ? 0.6 : 1),
+            tw,
+            th,
+            (s) =>
+              measureText({
+                text: s,
+                fontFamily: theme.display,
+                fontSize: 100,
+                fontWeight: "700",
+              }).width / 100,
           ),
+          whiteSpace: "pre-line", // a newline in the text starts a line
           lineHeight: 1.15,
           color: ink,
           opacity: interpolate(pop, [0.6, 1], [0, 1], {
@@ -409,9 +433,13 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
   );
 };
 
-const LOOKS = ["stickman", "doodle", "silhouette"] as const;
+const LOOKS = ["stickman", "doodle", "silhouette", "bold"] as const;
 
-/** char.crowd: `count` figures in `rows` rows across `w` of the canvas; `highlight` indexes stand out. */
+/**
+ * char.crowd: `count` figures in `rows` rows across `w` of the canvas; `highlight` indexes stand out. `on` says what
+ * the crowd stands on (light or dark) and picks the inks when `color`/`highlightColor` are empty. Params arrive over
+ * blocks.json's defaults (paramsOf), so no default is repeated here.
+ */
 export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
   params,
 }) => {
@@ -435,7 +463,13 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
   const hiPose = POSES.includes(low(params.highlightPose) as never)
     ? low(params.highlightPose)
     : "wave";
-  const k = (num(params.scale, 0.45) * 0.4 * height) / 200;
+  const ink = crowdInk(
+    str(params.on, ""),
+    str(params.color, ""),
+    str(params.highlightColor, ""),
+  );
+  // every look as tall as the stickman (the doodle's short body made its crowd ~12% smaller)
+  const k = (num(params.scale, 0.45) * 0.4 * height * LOOK_SCALE[look]) / 200;
   const spread = num(params.w, 0.72) * width;
   return (
     <svg
@@ -449,11 +483,13 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
           const jitter = 1 + (hash01(i + 7) - 0.5) * 0.12; // no two figures the same height
           const s = k * depth * jitter * (hi ? 1.08 : 1);
           const flip = hash01(i + 19) < 0.5 ? -1 : 1;
+          const tone = hi ? ink.highlight : ink.color;
           const c = charParams({
             pose: hi ? hiPose : pose,
-            color: hi
-              ? str(params.highlightColor, "#1C1C1E")
-              : str(params.color, "#9A9AA0"),
+            // bold figures are filled with the tone and outlined in near-black; the others are drawn in the tone
+            ...(look === "bold"
+              ? { color: "#1C1C1E", fill: tone }
+              : { color: tone, fill: crowdFill(ink.fill, tone) }),
             expression: hi ? "happy" : "neutral",
           });
           const gx = num(params.x, 0.5) * width + x * spread * depth;

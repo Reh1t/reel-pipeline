@@ -1,0 +1,18 @@
+{
+  "id": "stickman-question",
+  "title": "Stickman: a figure meets the question, thinks, the answer lands",
+  "fits": ["hook", "payoff"],
+  "styles": ["stickman"],
+  "variants": [
+    {"id": "think", "shots": [
+      {"slot": "question", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "push", "layers": [{"block": "bg.solid", "params": {"color": "#FFFFFF"}}, {"block": "char.stickman", "params": {"pose": "shrug", "expression": "surprised", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
+      {"slot": "think", "block": "type.kinetic", "durBeats": 6, "transitionIn": "dissolve", "camera": "float", "layers": [{"block": "bg.solid", "params": {"color": "#FFFFFF"}}, {"block": "char.stickman", "params": {"pose": "think", "expression": "neutral", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}, {"block": "prop.icon", "params": {"name": "lightbulb", "y": 0.3, "size": 0.16}}]},
+      {"slot": "answer", "block": "type.kinetic", "durBeats": 6, "transitionIn": "whip-left", "camera": "push", "layers": [{"block": "bg.solid", "params": {"color": "#FFFFFF"}}, {"block": "char.stickman", "params": {"pose": "point", "expression": "happy", "x": 0.3, "facing": "right", "y": 0.9, "scale": 0.85}}, {"block": "fx.doodle", "params": {"kind": "underline", "y": 0.55, "w": 0.6}}]}
+    ]},
+    {"id": "crowd", "shots": [
+      {"slot": "question", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "pull", "layers": [{"block": "bg.solid", "params": {"color": "#FFFFFF"}}, {"block": "char.crowd", "params": {"look": "stickman", "count": 9, "rows": 2, "y": 0.92, "highlight": [4]}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
+      {"slot": "think", "block": "type.kinetic", "durBeats": 6, "transitionIn": "zoom", "camera": "push", "layers": [{"block": "bg.solid", "params": {"color": "#FFFFFF"}}, {"block": "char.stickman", "params": {"pose": "think", "expression": "neutral", "x": 0.5, "facing": "left", "y": 0.9, "scale": 0.85}}, {"block": "fx.doodle", "params": {"kind": "circle", "y": 0.45, "w": 0.5, "h": 0.2}}]},
+      {"slot": "answer", "block": "type.kinetic", "durBeats": 6, "transitionIn": "pop", "camera": "float", "layers": [{"block": "bg.solid", "params": {"color": "#FFFFFF"}}, {"block": "char.stickman", "params": {"pose": "celebrate", "expression": "happy", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
+    ]}
+  ]
+}

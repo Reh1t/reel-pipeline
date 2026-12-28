@@ -67,6 +67,7 @@ class Case(_Strict):
     slug: str
     brief: str
     seconds: float = Field(ge=6, le=180)
+    style: str = "product"  # the look whose sequences the writer may use
     sources: list[Source] = Field(min_length=1)
     gold: list[Gold] = Field(min_length=1)
     false_claims: list[str] = []  # regexes for known-wrong or unsourced wording
@@ -110,7 +111,14 @@ def setup(case: Case, root: Path, model: str) -> Path:
         sources.append({"id": f"S{i}", "kind": "user", "url": "", "title": s.title, "file": f"S{i}.txt"})
     (research / "index.json").write_text(json.dumps({"sources": sources}), "utf8")
     (project / "write").mkdir()
-    brief = {"brief": case.brief, "aspect": "9:16", "seconds": case.seconds, "seed": "eval", "model": model}
+    brief = {
+        "brief": case.brief,
+        "aspect": "9:16",
+        "seconds": case.seconds,
+        "seed": "eval",
+        "model": model,
+        "style": case.style,
+    }
     (project / "write" / "brief.json").write_text(json.dumps(brief), "utf8")
     return project
 
@@ -181,9 +189,17 @@ def score(case: Case, project: Path, seconds: float, trace: Path) -> Score:
     s.plan_written = True
     curly = str.maketrans({"\u2019": "'", "\u201c": '"', "\u201d": '"'})  # as write.py reads them
     lines = [str(sh["say"]).translate(curly) for sh in plan["shots"] if sh.get("say")]
-    tops = [sh["layers"][-1].get("params", {}) for sh in plan["shots"] if sh.get("layers")]  # the slot layers
+    slot = ("text", "steps", "shows")  # the slot layer's fields; fixed layers (bg, caption) have none
+    tops: list[dict[str, Any]] = [
+        next((x.get("params", {}) for x in sh["layers"] if set(x.get("params", {})) & set(slot)), {})
+        for sh in plan["shots"]
+        if sh.get("layers")
+    ]
     quotes = [" ".join(re.findall(r'"([^"]*)"', str(p.get("shows", "")).translate(curly))) for p in tops]
-    shown = [str(p["text"]) if "text" in p else q for p, q in zip(tops, quotes, strict=True)]  # as write.py
+    shown = [  # as write.py: words as written, steps joined, a scene's quoted words
+        str(p["text"]) if "text" in p else " ".join(map(str, p["steps"])) if "steps" in p else q
+        for p, q in zip(tops, quotes, strict=True)
+    ]
     screen = " ".join(shown).translate(curly)
     said = " ".join(lines)
     total = word_count(said)
@@ -266,7 +282,7 @@ def main(argv: list[str] | None = None) -> None:
     if not cases:
         ap.error(f"no case named {args.case!r} in {CASES}")
     now = datetime.now(UTC)
-    model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "writer.models.json"
+    model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "per-step"
     name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}"
     RESULTS.mkdir(parents=True, exist_ok=True)
     while True:  # reserve the run's file: never overwrite another run's

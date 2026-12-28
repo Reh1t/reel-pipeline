@@ -81,7 +81,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs draft    <slug> [--revise]     (re)write the storyboard with the local model
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
-  node scripts/studio.mjs write    <slug> --brief "..." [--aspect] [--seconds N] [--seed s] [--model m] [--style doodle|silhouette|stickman|flat]
+  node scripts/studio.mjs write    <slug> --brief "..." [--aspect] [--seconds N] [--seed s] [--model m] [--style doodle|silhouette|stickman|flat] [--no-think]   (write/REPORT.md: each step's input, thinking, answer)
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
   node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
@@ -99,7 +99,9 @@ function parseArgs(argv) {
       continue;
     }
     const next = argv[i + 1];
-    if (next === undefined || next.startsWith("--")) out[a.slice(2)] = true;
+    // --no-* flags never take a value: `--no-think yawn` keeps "yawn" as the slug
+    if (next === undefined || next.startsWith("--") || a.startsWith("--no-"))
+      out[a.slice(2)] = true;
     else {
       out[a.slice(2)] = next;
       i++;
@@ -625,7 +627,8 @@ async function main() {
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
         style: styleArg(args.style),
-        model: args.model || MODEL,
+        model: args.model || process.env.STUDIO_MODEL || "", // "": writer.models.json per step
+        think: !args["no-think"], // --no-think: faster, but write/REPORT.md has no reasoning to review
       });
       return;
     }

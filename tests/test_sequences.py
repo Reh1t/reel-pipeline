@@ -75,7 +75,7 @@ def test_pick_variant_is_seeded_and_avoids_recent() -> None:
     assert {pick_variant(seq, 7, []) for _ in range(5)} == {pick_variant(seq, 7, [])}
     assert len({pick_variant(seq, n, []) for n in range(30)}) == 3  # the seed spreads the choice
     assert pick_variant(seq, 7, ["demo/a", "demo/b"]) == "c"
-    assert pick_variant(seq, 7, ["demo/a", "demo/b", "demo/c"]) == pick_variant(seq, 7, [])
+    assert pick_variant(seq, 7, ["demo/b", "demo/a", "demo/c", "demo/b"]) == "a"  # all recent: the least
 
 
 def plan(shots: list[dict[str, Any]]) -> dict[str, Any]:
@@ -137,3 +137,25 @@ def test_a_shot_can_carry_fixed_layers_under_its_slot_block(tmp_path: Path) -> N
     }
     with pytest.raises(ValueError, match=r'unknown block "bg\.nope"'):
         load_library(write(tmp_path, bad))
+
+
+@pytest.mark.parametrize("style", ["doodle", "stickman", "silhouette"])
+def test_each_2d_style_covers_every_beat_with_varied_sequences(style: str) -> None:
+    mine = [s for s in SEQUENCES.values() if style in s.styles]
+    for role in ("hook", "proof", "payoff", "close"):
+        assert any(role in s.fits for s in mine), (style, role)
+    for s in mine:
+        assert len(s.variants) >= 2
+        for v in s.variants:  # a background under each slot, the words on top
+            assert all(x.layers and x.layers[0].block.startswith("bg.") for x in v.shots), (s.id, v.id)
+            cap = [
+                x for x in v.shots[0].over if x.block == "caption.karaoke"
+            ]  # the first shot carries the line
+            assert cap and cap[0].params["wordsPerLine"] == 3, (s.id, v.id)
+
+
+def test_when_every_variant_is_recent_the_least_recent_one_comes_back() -> None:
+    seq = SEQUENCES["doodle-explain"]  # two variants
+    a, b = (f"{seq.id}/{v.id}" for v in seq.variants)
+    assert pick_variant(seq, 1, [a, b]) == seq.variants[0].id
+    assert pick_variant(seq, 1, [a, b, a]) == seq.variants[1].id

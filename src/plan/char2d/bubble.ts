@@ -44,20 +44,42 @@ export function bubbleTail(
 }
 
 /**
- * A font size (px) at most `size` at which `text` fits inside a w × h box with a margin: by area for the whole text
- * and by width for its longest word. shortcut: an estimate (bold glyph about 0.6 em, ragged lines), not a measured
- * layout; measure the text if bubbles start to clip.
+ * A font size (px) at most `size` at which `text` fits inside a w × h box with a margin (80% of each side): words
+ * wrap greedily, each newline starts a line, lines are 1.15 em. `em(s)` is the width of `s` at a 1 px font; the
+ * default estimates a bold glyph at 0.6 em, the bubble passes a measured width.
  */
 export function fitFont(
   text: string,
   size: number,
   w: number,
   h: number,
+  em: (s: string) => number = (s) => s.length * 0.6,
 ): number {
-  const n = text.length;
-  if (!n) return size;
-  const longest = Math.max(...text.split(/\s+/).map((s) => s.length));
-  const byArea = Math.sqrt((0.45 * w * h) / (n * 0.6 * 1.15));
-  const byWord = (0.8 * w) / (longest * 0.6);
-  return Math.max(1, Math.min(size, byArea, byWord));
+  if (!text.trim()) return size;
+  const [maxW, maxH] = [0.8 * w, 0.8 * h];
+  const space = em(" ");
+  const fits = (fs: number): boolean => {
+    let lines = 0;
+    for (const para of text.replace(/\n+$/, "").split("\n")) {
+      lines++;
+      let cur = 0;
+      for (const word of para.split(/\s+/).filter(Boolean)) {
+        const ww = em(word) * fs;
+        if (ww > maxW) return false;
+        if (cur && cur + space * fs + ww > maxW) {
+          lines++;
+          cur = ww;
+        } else cur = cur ? cur + space * fs + ww : ww;
+      }
+    }
+    return lines * fs * 1.15 <= maxH;
+  };
+  if (fits(size)) return size;
+  let [lo, hi] = [1, size];
+  for (let i = 0; i < 20; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }

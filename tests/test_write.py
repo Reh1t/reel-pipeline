@@ -258,7 +258,13 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     import studio_api.write as w
 
     shots = [
-        {"slot": f"w{i}", "block": "type.kinetic", "durBeats": 6, "layers": [{"block": "bg.paper"}]}
+        {
+            "slot": f"w{i}",
+            "block": "diagram.process" if i == 1 else "type.kinetic",
+            "durBeats": 6,
+            "layers": [{"block": "bg.paper"}],
+            "over": [{"block": "caption.karaoke", "params": {"wordsPerLine": 3}}],
+        }
         for i in range(3)
     ]
     words = {
@@ -282,12 +288,20 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     def model(req: dict[str, Any]) -> Any:
         if req["step"] != "slots":
             return answer(req)
-        return {k: {"text": f"Yawn fact {'abc'[int(k[0]) - 1]}"} for k in req["schema"]["properties"]}
+        props = req["schema"]["properties"]
+        return {
+            k: {"steps": ["See a yawn", "Copy it"]}
+            if k.endswith("w1")
+            else {"text": f'"Yawn fact {"abc"[int(k[0]) - 1]}{"xyz"[int(k[-1])] * (req["attempt"] > 1)}"'}
+            for k in props  # try 1 shows the same words twice in a beat: asked again
+        }
 
     done, _ = run(d, model)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
-    assert [x["block"] for x in plan["shots"][0]["layers"]] == ["bg.paper", "type.kinetic"]
-    assert plan["shots"][0]["layers"][1]["params"]["text"] == "Yawn fact a" and not done["problems"]
+    assert [x["block"] for x in plan["shots"][0]["layers"]] == ["bg.paper", "type.kinetic", "caption.karaoke"]
+    assert plan["shots"][1]["layers"][1]["params"]["steps"] == ["See a yawn", "Copy it"]
+    assert plan["shots"][0]["layers"][1]["params"]["text"] == "Yawn fact ax" and not done["problems"]
+    assert (d / "slots.bad-1.json").exists()
 
     from studio_api.blocks import SCENES
 
@@ -295,5 +309,65 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     with pytest.raises(ValueError, match="layout"):
         w._not_the_layout("1.x", "legacy.end-card", layout[:80])
     w._not_the_layout("1.x", "legacy.end-card", "A sleepy cat doodle yawns under a moon")
+    assert (
+        w.Words.model_validate({"text": "\u201cYes\u201d or \u201cNo\u201d"}).text
+        == "\u201cYes\u201d or \u201cNo\u201d"
+    )
+    assert w.Words.model_validate({"text": "'90s music"}).text == "'90s music"
+    assert w.Steps.model_validate({"steps": ['"1. Plan"', '2) "Ship".']}).steps == ["Plan", "Ship"]
+    assert w.Words.model_validate({"text": "2025. Year of the agent"}).text == "2025. Year of the agent"
+    assert w.Words.model_validate({"text": "\u2018It\u2019s done\u2019"}).text == "It\u2019s done"
+    with pytest.raises(ValueError):  # quotes only: nothing on screen
+        w.Words.model_validate({"text": '""'})
+    with pytest.raises(ValueError, match="4 words"):
+        w.Steps.model_validate({"steps": ["Approve the production deploy now", "Ship"]})
+    assert w.Steps.model_validate({"steps": ["Approve the production deploy", "Ship"]})
     with pytest.raises(ValueError, match="6 words"):
         w.Words.model_validate({"text": "a b c d e f g"})
+
+
+def test_drafted_by_names_the_models_each_step_used(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "model": ""}), "utf8")
+    (d / "models.json").write_text(json.dumps({"outline": "qwen3.5:9b", "choose": "qwen2.5:3b"}), "utf8")
+    run(d)
+    assert json.loads((d.parent / "plan.json").read_text("utf8"))["draftedBy"] == "qwen2.5:3b, qwen3.5:9b"
+
+
+def test_a_slot_that_keeps_copying_its_layout_goes_on_flagged(tmp_path: Path) -> None:
+    from studio_api.blocks import SCENES
+
+    d = brief(tmp_path)
+
+    fixes: list[str] = []
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] == "fix":
+            fixes.append(req["prompt"])
+        if req["step"] != "slots":
+            return answer(req)
+        props = req["schema"]["properties"]
+        seq, var = json.loads((d / "variants.json").read_text("utf8"))["variants"][0]
+        shot = next(
+            x for v in SEQUENCES[seq].variants if v.id == var for x in v.shots if x.block != "legacy.end-card"
+        )
+        first, block = (
+            f"1.{shot.slot}",
+            shot.block,
+        )  # this slot copies its layout every time; the rest are fine
+        layout = str(SCENES[block.removeprefix("legacy.")]["shows"])[:200]
+        return {k: {"shows": layout if k == first else f"doodle for {k.split('.')[1]}"} for k in props}
+
+    done, steps = run(d, model)
+    assert steps.count("slots") == 3 and done.get("done"), (steps, done)  # asked twice more, then written
+    assert (d / "slots.bad-2.json").exists() and "copies its layout" in fixes[0]  # the fix step sees it
+
+
+def test_the_outline_may_only_use_roles_the_style_has(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    req = next_step(d)
+    role = req["schema"]["properties"]["beats"]["items"]["properties"]["role"]
+    assert set(role["enum"]) <= {"hook", "proof", "payoff", "close"}
+    bad = {**OUTLINE, "beats": [*OUTLINE["beats"][:-1], {"role": "nope", "idea": "x"}]}
+    (d / "outline.json").write_text(json.dumps(bad), "utf8")
+    assert next_step(d)["step"] == "outline"  # refused and asked again

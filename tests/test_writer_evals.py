@@ -48,12 +48,17 @@ def test_each_check_is_scored(tmp_path: Path) -> None:
         {"block": "bg.paper", "params": {}},
         {"block": "x", "params": {"shows": "a cat's paw with 12 claws and \u201cair bubbles\u201d"}},
     ]
-    data["shots"][1]["layers"][-1]["params"] = {"text": "about 5 legs"}  # a word slot
+    data["shots"][1]["layers"] = [  # a word slot under a caption
+        {"block": "type.kinetic", "params": {"text": "about 5 legs"}},
+        {"block": "caption.karaoke", "params": {"wordsPerLine": 3}},
+    ]
+    data["shots"][2]["layers"] = [{"block": "diagram.process", "params": {"steps": ["Count 7 toes", "Done"]}}]
     plan.write_text(json.dumps(data), "utf8")
     s = score(case, tmp_path / "t", seconds=1.0, trace=tmp_path / "none.jsonl")
     assert s.banned_found == ["have you ever wondered", "let's dive in"] and not s.hook_ok
     assert s.false_found == ["air bubbles"] and s.unsourced == [
         "5",
+        "7",
         "9",
     ]  # 12 is in the picture, not on screen
     assert s.gold_used == 1 and s.promise_at is None  # "three legs" is the fake promise; no line says it
@@ -81,3 +86,13 @@ def test_main_saves_json_and_markdown_without_overwriting(
     with pytest.raises(SystemExit):  # a typo runs nothing and saves nothing
         main(["--fake", "--case", "yawm"])
     assert len(list((tmp_path / "results").glob("*.json"))) == 2
+
+
+def test_a_run_with_no_model_named_is_labelled_per_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("studio_api.writer_evals.RESULTS", tmp_path)
+    monkeypatch.setattr("studio_api.writer_evals.run_case", lambda c, m, fake=False: Score(case=c.slug))
+    monkeypatch.delenv("STUDIO_MODEL", raising=False)
+    main(["--case", "yawn"])
+    assert [p.name.endswith("-writer-per-step.json") for p in tmp_path.glob("*.json")] == [True]

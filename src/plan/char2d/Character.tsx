@@ -3,41 +3,32 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import {
   blinking,
   charParams,
-  DOODLE,
   hash01,
   armOffset,
-  NEUTRAL_BODY,
+  isDark,
   poseAt,
   thinkPose,
   type PoseFix,
   robeHem,
   skeleton,
-  type Body,
   type CharParams,
+  type CharStyle,
+  LOOK,
   type Expression,
   type Pt,
 } from "./rig";
 
-export type CharStyle = "stickman" | "doodle" | "silhouette";
-
-/** One rig, three looks: line weight, head size, proportions, fill and wobble. */
-const LOOK: Record<
-  CharStyle,
-  { headR: number; line: number; torso: number; wobble: number; body: Body }
-> = {
-  stickman: { headR: 25, line: 9, torso: 9, wobble: 0, body: NEUTRAL_BODY },
-  // the doodle: a big round head (about a third of the figure), a filled bean body, short legs
-  doodle: { ...DOODLE, line: 6, torso: 6, wobble: 1 },
-  silhouette: { headR: 16, line: 14, torso: 0, wobble: 0, body: NEUTRAL_BODY },
-};
+export type { CharStyle } from "./rig";
 
 /** Each look's think pose, fitted so the hand reaches its own chin. */
+const fixFor = (look: CharStyle): PoseFix => ({
+  think: thinkPose(LOOK[look].headR, LOOK[look].body),
+});
 const FIX: Record<CharStyle, PoseFix> = {
-  stickman: { think: thinkPose(LOOK.stickman.headR, LOOK.stickman.body) },
-  doodle: { think: thinkPose(LOOK.doodle.headR, LOOK.doodle.body) },
-  silhouette: {
-    think: thinkPose(LOOK.silhouette.headR, LOOK.silhouette.body),
-  },
+  stickman: fixFor("stickman"),
+  doodle: fixFor("doodle"),
+  silhouette: fixFor("silhouette"),
+  bold: fixFor("bold"),
 };
 
 const f = (n: number) => n.toFixed(1);
@@ -286,26 +277,38 @@ export const Figure: React.FC<{
 }> = ({ look, c, t, frame, seed = 0 }) => {
   const L = LOOK[look];
   const silhouette = look === "silhouette";
+  const bold = look === "bold";
   const { angles, pose } = poseAt(c.pose, c.poses, t, FIX[look]);
   const s = skeleton(angles, L.headR, Math.sin(t * 1.8 + seed), L.body);
   const boil = L.wobble ? Math.floor(frame / 4) * 31 + seed * 101 : 0;
-  const line = (pts: Pt[], k: number, w = L.line) => (
-    <path
-      d={strokePath(pts, L.wobble, boil + k * 13)}
-      fill="none"
-      stroke={c.color}
-      strokeWidth={w}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  );
+  const line = (pts: Pt[], k: number, w = L.line) => {
+    const d = strokePath(pts, L.wobble, boil + k * 13);
+    const path = (stroke: string, sw: number) => (
+      <path
+        d={d}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={sw}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    );
+    // bold: the limb in the fill colour over a wider stroke of the ink, so it reads as an outlined shape
+    return bold ? (
+      <>
+        {path(c.color, w + 7)}
+        {path(c.fill, w)}
+      </>
+    ) : (
+      path(c.color, w)
+    );
+  };
   // silhouettes taper (upper limb wider than lower); line looks keep one stroke so the joints stay clean
   const n = across(s);
   // arms start at the edge of the body (the doodle's bean, the silhouette's shoulder), legs at the hip joints
   // a folded arm (the think pose) comes in from the body's edge to the spine, smoothly as it folds
-  const bodyHalf = look === "doodle" ? 13 : silhouette ? 11 : 0;
-  const armF = armOffset(bodyHalf, angles[3]);
-  const armB = armOffset(bodyHalf, angles[5]);
+  const armF = armOffset(L.arm, angles[3]);
+  const armB = armOffset(L.arm, angles[5]);
   const legOff = silhouette ? 6 : 0;
   const robed = silhouette && c.outfit === "robe"; // the robe hides the legs, its hem sways instead
   const side = (p: Pt, off: number): Pt => ({
@@ -380,14 +383,14 @@ export const Figure: React.FC<{
             ry={L.headR * (silhouette ? 1.08 : 1)}
             fill={silhouette ? c.color : c.fill}
             stroke={c.color}
-            strokeWidth={silhouette ? 0 : L.line}
+            strokeWidth={silhouette ? 0 : bold ? 3.5 : L.line}
           />
         )}
         {!silhouette && (
           <g transform={`rotate(${f(s.headTilt * 0.5)})`}>
             <Face
               r={L.headR}
-              ink={c.color}
+              ink={bold && isDark(c.fill) ? "#FFFFFF" : c.color}
               expression={c.expression}
               open={open}
               blink={blink}
@@ -413,6 +416,7 @@ export const CharacterLayer: React.FC<{
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const c = charParams(params);
+  const style = look === "stickman" && c.look === "bold" ? "bold" : look;
   const k = (c.scale * 0.4 * height) / UNIT;
   return (
     <svg
@@ -425,7 +429,7 @@ export const CharacterLayer: React.FC<{
         transform={`translate(${f(c.x * width)},${f(c.y * height)}) scale(${c.facing === "left" ? -k : k},${k})`}
       >
         <Figure
-          look={look}
+          look={style}
           c={c}
           t={frame / fps}
           frame={frame}
