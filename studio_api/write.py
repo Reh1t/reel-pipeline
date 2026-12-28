@@ -1092,7 +1092,9 @@ def _grounded(
         if wrong and not last_try:
             raise ValueError("; ".join(wrong))
         named = {p.split(":")[0].split()[1] for p in wrong if p.startswith("line ")}
-        flagged.update(k for k in bad if str(k) in named or any(not p.startswith("line ") for p in wrong))
+        # a kept problem of another line (a lost callback) or of the whole script flags every reworded line
+        everyone = bool(named - {str(k) for k in bad}) or any(not p.startswith("line ") for p in wrong)
+        flagged.update(k for k in bad if everyone or str(k) in named)
         return new
 
     new, retry = run.read("reword", check_reword)

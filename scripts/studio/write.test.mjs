@@ -645,6 +645,13 @@ test("brief v2 flags: choices checked, lists split on |, the format guessed when
     ],
   );
   assert.equal(briefArgs({}).format, "");
+  for (const beats of [
+    "start|end",
+    "a|b|c|d|e|f|g|h|i",
+    `a|b|${"x".repeat(201)}`,
+  ]) {
+    assert.throws(() => briefArgs({ beats }), /--beats takes 3 to 8 beats/);
+  }
   assert.throws(() => briefArgs({ format: "vlog" }), /--format must be one of/);
   assert.throws(
     () => briefArgs({ language: "fr" }),

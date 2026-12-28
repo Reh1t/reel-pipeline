@@ -135,3 +135,35 @@ def test_a_reword_that_returns_the_flagged_line_unchanged_is_asked_again(tmp_pat
 
     run(d, model, limit=46)
     assert len(rewords) == 3 and "line 2: it is unchanged" in rewords[1]
+
+
+def test_a_reword_that_breaks_the_callback_is_noted_on_the_last_try(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", sources=FACTS, seconds=30)
+    first: list[str] = []
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"] == "script.b1":
+            first.append(answer(r)["text"])
+            return {"text": first[0]}
+        if r["step"] == "claims":
+            return {"verdicts": [{"line": 1, "ok": False, "claim": "yawns spread by smell"}]}
+        if r["step"] == "reword":  # new words only: the close no longer shares a word with the opening
+            fresh = [
+                "zebra",
+                "otter",
+                "llama",
+                "koala",
+                "panda",
+                "tiger",
+                "camel",
+                "horse",
+                "moose",
+                "bison",
+                "eagle",
+                "heron",
+            ]
+            return {"1": {"text": " ".join(fresh[: len(first[0].split())]) + "?"}}
+        return answer(r)
+
+    run(d, model, limit=46)
+    assert "writer check: line 1: a claim may not be in the facts: yawns spread by smell" in notes(d)

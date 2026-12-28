@@ -88,6 +88,17 @@ export function briefArgs(args) {
       .split("|")
       .map((s) => s.trim())
       .filter(Boolean);
+  // as Brief.beats: none or 3-8, each up to 200 characters, checked before brief.json is written
+  const beats = list("beats");
+  if (
+    (beats.length && beats.length < 3) ||
+    beats.length > 8 ||
+    beats.some((b) => b.length > 200)
+  ) {
+    throw new Error(
+      `--beats takes 3 to 8 beats split on |, each up to 200 characters (got ${beats.length})`,
+    );
+  }
   return {
     // "": the writer guesses the format and says so
     format: one("format", FORMATS, ""),
@@ -97,7 +108,7 @@ export function briefArgs(args) {
     must_not_say: list("must-not-say"),
     cta: text("cta"),
     sources: list("sources"),
-    beats: list("beats"),
+    beats,
   };
 }
 
