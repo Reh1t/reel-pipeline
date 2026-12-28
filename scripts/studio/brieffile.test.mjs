@@ -13,7 +13,7 @@ const TEMPLATE = fs.readFileSync(
 test("the empty template gives no flags: every section falls back to today's behaviour", () => {
   assert.deepEqual(briefFileArgs(TEMPLATE), {
     flags: {},
-    lists: { must_say: [], must_not_say: [], sources: [] },
+    lists: { must_say: [], must_not_say: [], sources: [], beats: [] },
     title: "",
     unknown: [],
   });
@@ -29,7 +29,7 @@ test("a filled brief maps onto the flags write already takes (brief v2)", () => 
     .replace("seconds:\n", "seconds: 30 seconds\n")
     .replace(
       "## Story beats\n",
-      "## Story beats\n\n1. A dry mountain house.\n2. Panels on the roof.\n",
+      "## Story beats\n\n1. A dry mountain house.\n2. Panels on the roof.\n3. Water at night.\n",
     )
     .replace(
       "## Facts\n",
@@ -55,10 +55,12 @@ test("a filled brief maps onto the flags write already takes (brief v2)", () => 
     "A pump can run on solar panels. https://example.org/pump",
   ]);
   assert.match(flags.brief, /^Idea:\n- Sunlight can lift water uphill\.\n/);
-  assert.match(
-    flags.brief,
-    /Story beats, in order:\n- A dry mountain house\.\n- Panels on the roof\./,
-  );
+  assert.deepEqual(lists.beats, [
+    "A dry mountain house.",
+    "Panels on the roof.",
+    "Water at night.",
+  ]); // brief v2's beats drive the outline, so the brief's text doesn't repeat them
+  assert.doesNotMatch(flags.brief, /Story beats|dry mountain/);
   assert.match(
     flags.brief,
     /Facts \(only these may be said\):\n- A pump can run/,
@@ -80,7 +82,8 @@ test("headings as people write them: colons, hyphens, closing hashes, parenthese
     "\uFEFF## Idea ##\nX\n## Format:\nhow-to\n## Story beats (in order)\n- a\n## Must-not say:\n- free\n+ cheap\n-\n## Notes\nhi",
   );
   assert.equal(flags.format, "how-to");
-  assert.match(flags.brief, /^Idea:\n- X\n\nStory beats, in order:\n- a/);
+  assert.equal(flags.brief, "Idea:\n- X");
+  assert.deepEqual(lists.beats, ["a"]); // "(in order)" is the same section
   assert.deepEqual(lists.must_not_say, ["free", "cheap"]); // a bare bullet is no item
   assert.deepEqual(unknown, ["notes"]); // reported, not silently lost
 });

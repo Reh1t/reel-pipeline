@@ -72,6 +72,20 @@ export function styleArg(v) {
 }
 
 /** Brief v2 flags (Brief in studio_api/write.py), checked before anything is written. Lists split on "|". */
+/** As Brief.beats: none or 3-8, each up to 200 characters; checked before brief.json is written, so a
+ * bad list never leaves a brief the writer refuses on every resume. */
+export function checkBeats(beats, where) {
+  if (
+    (beats.length && beats.length < 3) ||
+    beats.length > 8 ||
+    beats.some((b) => [...b].length > 200)
+  )
+    throw new Error(
+      `${where} takes 3 to 8 beats, each up to 200 characters (got ${beats.length})`,
+    );
+  return beats;
+}
+
 export function briefArgs(args) {
   const one = (flag, choices, dflt) => {
     const v = args[flag];
@@ -88,17 +102,7 @@ export function briefArgs(args) {
       .split("|")
       .map((s) => s.trim())
       .filter(Boolean);
-  // as Brief.beats: none or 3-8, each up to 200 characters, checked before brief.json is written
-  const beats = list("beats");
-  if (
-    (beats.length && beats.length < 3) ||
-    beats.length > 8 ||
-    beats.some((b) => [...b].length > 200)
-  ) {
-    throw new Error(
-      `--beats takes 3 to 8 beats split on |, each up to 200 characters (got ${beats.length})`,
-    );
-  }
+  const beats = checkBeats(list("beats"), "--beats");
   return {
     // "": the writer guesses the format and says so
     format: one("format", FORMATS, ""),

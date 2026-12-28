@@ -87,7 +87,6 @@ export function briefFileArgs(text) {
   // the parts the writer reads as the brief; the Reference link is for the person and is left out
   const told = [
     ["Idea", idea ? [idea] : []],
-    ["Story beats, in order", get("story beats")],
     ["Facts (only these may be said)", get("facts")],
     ["Objects and characters to show", get("objects and characters to show")],
     ["Voice notes", get("voice notes")],
@@ -105,6 +104,7 @@ export function briefFileArgs(text) {
       must_say: get("must say"),
       must_not_say: get("must not say"),
       sources: get("facts"), // each fact with its link: where the facts come from
+      beats: get("story beats"), // brief v2's beats: they drive the outline, in order
     },
     title: idea,
     unknown: [

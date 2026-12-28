@@ -6,6 +6,7 @@ import test from "node:test";
 import { projectDir, writeJSON } from "./project.mjs";
 import {
   briefArgs,
+  checkBeats,
   styleArg,
   styleHasSequences,
   withRetries,
@@ -652,6 +653,11 @@ test("brief v2 flags: choices checked, lists split on |, the format guessed when
   ]) {
     assert.throws(() => briefArgs({ beats }), /--beats takes 3 to 8 beats/);
   }
+  assert.throws(
+    () => checkBeats(["a", "b"], "## Story beats"),
+    /## Story beats takes 3 to 8 beats/,
+  ); // the brief file's beats too, before brief.json is written
+  assert.deepEqual(checkBeats([], "x"), []);
   assert.throws(() => briefArgs({ format: "vlog" }), /--format must be one of/);
   assert.throws(
     () => briefArgs({ language: "fr" }),

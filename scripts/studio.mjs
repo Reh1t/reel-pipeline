@@ -32,7 +32,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
-import { briefArgs, styleArg, write } from "./studio/write.mjs";
+import { briefArgs, checkBeats, styleArg, write } from "./studio/write.mjs";
 import { make, makeSlug, makeStyle } from "./studio/make.mjs";
 import { briefFileArgs, joinBrief } from "./studio/brieffile.mjs";
 import { doctor } from "./studio/doctor.mjs";
@@ -160,9 +160,14 @@ function v2Args() {
     ["must_say", "must-say"],
     ["must_not_say", "must-not-say"],
     ["sources", "sources"],
+    ["beats", "beats"],
   ])
     if (cliArgs[flag] === undefined && fromFile.lists[key]?.length)
       v2[key] = fromFile.lists[key];
+  checkBeats(
+    v2.beats,
+    cliArgs.beats === undefined ? "## Story beats" : "--beats",
+  );
   return v2;
 }
 const [cmd, slugArg] = args._;

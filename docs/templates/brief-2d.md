@@ -26,7 +26,7 @@ seconds:
 
 ## Story beats
 
-<!-- In order, one line each: what happens or what is said. -->
+<!-- In order, one line each: what happens or what is said. 3 to 8 lines (a start, a middle and an end), or none: the outline follows them. -->
 
 ## Facts
 
