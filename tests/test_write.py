@@ -314,7 +314,9 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
         == "\u201cYes\u201d or \u201cNo\u201d"
     )
     assert w.Words.model_validate({"text": "'90s music"}).text == "'90s music"
-    assert w.Steps.model_validate({"steps": ['1. "Plan"', "2) Ship"]}).steps == ["Plan", "Ship"]
+    assert w.Steps.model_validate({"steps": ['"1. Plan"', "2) Ship"]}).steps == ["Plan", "Ship"]
+    assert w.Words.model_validate({"text": "2025. Year of the agent"}).text == "2025. Year of the agent"
+    assert w.Words.model_validate({"text": "\u2018It\u2019s done\u2019"}).text == "It\u2019s done"
     with pytest.raises(ValueError):  # quotes only: nothing on screen
         w.Words.model_validate({"text": '""'})
     with pytest.raises(ValueError, match="4 words"):

@@ -91,13 +91,16 @@ class Script(_Step):
 PAIRS = ('""', "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb")
 
 
-def _unwrap(v: Any) -> Any:
-    """Models quote or number on-screen words: a pair wrapping it all and a "1." go ('""' becomes empty)."""
+def _unwrap(v: Any, numbered: bool = False) -> Any:
+    """Models quote on-screen words (and number list steps): a pair wrapping it all goes ('""' becomes
+    empty), then, for steps, a leading "1." or "1)". An apostrophe between letters is not a quote."""
     if not isinstance(v, str):
         return v
-    v = re.sub(r"^\s*\d+[.)]\s+", "", v.strip())
-    wrapped = len(v) >= 2 and v[0] + v[-1] in PAIRS and not {v[0], v[-1]} & set(v[1:-1])
-    return v[1:-1].strip() if wrapped else v
+    v = v.strip()
+    inner = re.sub(r"(?<=\w)['\u2019](?=\w)", "", v[1:-1])
+    if len(v) >= 2 and v[0] + v[-1] in PAIRS and not {v[0], v[-1]} & set(inner):
+        v = v[1:-1].strip()
+    return re.sub(r"^\d+[.)]\s+", "", v) if numbered else v
 
 
 class Words(_Step):
@@ -153,7 +156,7 @@ class Steps(_Step):
     @field_validator("steps", mode="before")
     @classmethod
     def _unquote(cls, v: Any) -> Any:
-        return [_unwrap(s) for s in v] if isinstance(v, list) else v
+        return [_unwrap(s, numbered=True) for s in v] if isinstance(v, list) else v
 
     @model_validator(mode="after")
     def _short(self) -> Steps:
