@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { briefFileArgs } from "./brieffile.mjs";
+import { briefFileArgs, joinBrief } from "./brieffile.mjs";
 import { ROOT } from "./project.mjs";
 
 const TEMPLATE = fs.readFileSync(
@@ -68,12 +68,11 @@ test("a filled brief maps onto the flags write already takes (brief v2)", () => 
   assert.equal(title, "Sunlight can lift water uphill."); // two lines, one idea
 });
 
-test("a repeated heading adds to its section; an unclosed comment is dropped to the end", () => {
-  const { flags, lists } = briefFileArgs(
-    "## Facts\n- one\n## Idea\nX\n## Facts\n- two\n<!-- left open\n## Voice notes\nloud",
+test("a repeated heading adds to its section", () => {
+  const { lists } = briefFileArgs(
+    "## Facts\n- one\n## Idea\nX\n## Facts\n- two",
   );
   assert.deepEqual(lists.sources, ["one", "two"]);
-  assert.doesNotMatch(flags.brief, /left open|loud/);
 });
 
 test("headings as people write them: colons, hyphens, closing hashes, parentheses", () => {
@@ -106,9 +105,31 @@ test("a heading named like an Object property is just an unknown section", () =>
   assert.deepEqual(unknown, ["__proto__", "constructor", "tostring"]);
 });
 
-test("comments are cut by their markers: nested, back to back, or left open", () => {
+test("comments are cut by their markers: nested or back to back", () => {
   const { title } = briefFileArgs(
-    "## Idea\nA <!-- x <!-- y --> B <!--a--><!--b--> C <!-- open\n## Facts\n- gone",
+    "## Idea\nA <!-- x <!-- y --> B <!--a--><!--b--> C",
   );
   assert.equal(title, "A  B  C");
+});
+
+test("a comment left open is an error naming its line, never a silent cut", () => {
+  assert.throws(
+    () => briefFileArgs("## Idea\nX\n<!-- check this\n## Must not say\n- free"),
+    /line 3.*<!--.*-->/,
+  );
+});
+
+test("joinBrief: a typed brief goes first, the file's text still follows (write and make alike)", () => {
+  assert.equal(joinBrief("typed", "Idea:\n- X"), "typed\n\nIdea:\n- X");
+  assert.equal(joinBrief("", "Idea:\n- X"), "Idea:\n- X");
+  assert.equal(joinBrief("typed", undefined), "typed");
+  const studio = fs.readFileSync(
+    path.join(ROOT, "scripts", "studio.mjs"),
+    "utf8",
+  );
+  assert.equal(
+    studio.match(/joinBrief\(/g)?.length,
+    2,
+    "write and make both use it",
+  );
 });

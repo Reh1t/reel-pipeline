@@ -4,12 +4,18 @@
  */
 
 /** "## Facts" sections of a markdown brief -> { facts: ["line", …] }: comments, bullets and blank lines dropped.
- * A repeated heading adds to its section; an unclosed comment runs to the end, as in a markdown viewer. */
+ * A repeated heading adds to its section; a comment left open is an error, so no section is lost unseen. */
 function sections(text) {
   const out = new Map(); // not a plain object: a "## __proto__" or "## Constructor" heading is just a name
   let lines = null;
-  // cut each "<!--" to its "-->", or to the end when left open; a byte-order mark some Windows editors add goes too
-  const [first, ...rest] = text.replace(/^\uFEFF/, "").split("<!--");
+  // cut each "<!--" to the next "-->" (a "<!--" inside a comment is part of it); a BOM some Windows editors add goes too
+  const body = text.replace(/^\uFEFF/, "");
+  const open = body.indexOf("<!--", body.lastIndexOf("-->") + 1);
+  if (open >= 0)
+    throw new Error(
+      `--brief-file: line ${body.slice(0, open).split("\n").length}: a <!-- is never closed with -->, so it would hide the rest of the file`,
+    );
+  const [first, ...rest] = body.split("<!--");
   const plain = [
     first,
     ...rest.map((p) => p.split("-->").slice(1).join("-->")),
@@ -34,6 +40,10 @@ function sections(text) {
   }
   return out;
 }
+
+/** The brief write and make send: a typed brief first, then the file's text, so neither hides the other. */
+export const joinBrief = (typed, file) =>
+  [typed, file].filter(Boolean).join("\n\n");
 
 /** The template's sections; a filled section under another heading is reported, not silently lost. */
 const KNOWN = [

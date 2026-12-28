@@ -34,7 +34,7 @@ import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { briefArgs, styleArg, write } from "./studio/write.mjs";
 import { make, makeSlug, makeStyle } from "./studio/make.mjs";
-import { briefFileArgs } from "./studio/brieffile.mjs";
+import { briefFileArgs, joinBrief } from "./studio/brieffile.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -677,7 +677,11 @@ async function main() {
     case "write": {
       const slug = need(slugArg, "<slug>");
       await write(slug, {
-        brief: args.brief === true ? "" : args.brief || "",
+        // a typed --brief first, then the brief file's text (as make does)
+        brief: joinBrief(
+          cliArgs.brief === true ? "" : cliArgs.brief,
+          fromFile.flags.brief,
+        ),
         aspect: aspectArg(args.aspect), // "" when not given: the project's format
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
@@ -696,8 +700,7 @@ async function main() {
           "the brief file has no Idea: fill in at least that section",
         );
       const prompt = need(
-        // a typed prompt goes first; the file's story, facts and notes still follow it
-        [typed, fromFile.flags.brief].filter(Boolean).join("\n\n"),
+        joinBrief(typed, fromFile.flags.brief), // the typed prompt first, then the file's text
         '"<prompt>" or --brief-file',
       );
       let slug = "";
