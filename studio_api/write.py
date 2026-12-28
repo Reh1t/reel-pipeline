@@ -18,7 +18,15 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
@@ -83,6 +91,11 @@ class Script(_Step):
 class Words(_Step):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]  # on screen
 
+    @field_validator("text", mode="before")
+    @classmethod
+    def _unquote(cls, v: Any) -> Any:  # models wrap on-screen words in quotes; '""' becomes empty, refused
+        return v.strip("\"'\u201c\u201d ") if isinstance(v, str) else v
+
     @model_validator(mode="after")
     def _six_words(self) -> Words:
         if word_count(self.text) > 6:
@@ -121,9 +134,15 @@ WORDS = schema_of(Words)
 
 
 class Steps(_Step):
-    steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=28)]] = (
+    steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]] = (
         Field(min_length=2, max_length=4)
     )
+
+    @model_validator(mode="after")
+    def _short(self) -> Steps:
+        if long := [s for s in self.steps if word_count(s) > 4]:
+            raise ValueError(f"at most 4 words a step: {long}")
+        return self
 
 
 STEPS = schema_of(Steps)
@@ -370,7 +389,6 @@ def next_step(folder: Path) -> dict[str, Any]:
         seen: dict[str, str] = {}
         for k, v in out.items():  # each fact once on screen (no repeated words across shots)
             if isinstance(v, str) and _kind(next(s.block for x, _, s in slots if x == k)) == "text":
-                v = out[k] = v.strip("\"'\u201c\u201d ")
                 if (n := _norm(v)) in seen:
                     raise ValueError(f"{k} shows the same words as {seen[n]}: each shot shows new words")
                 seen[n] = k
@@ -390,9 +408,9 @@ def next_step(folder: Path) -> dict[str, Any]:
         return run.request(
             "slots",
             retry,
-            f"Video: {run.facts.strip()}\nFor each shot: `shows` is one sentence about THIS video's topic,"
-            ' with the on-screen words in double quotes ("...", at most 6 words); never copy the layout\'s '
-            "words, never repeat the voice line, and every shot's words differ.\n" + lines,
+            f"Video: {run.facts.strip()}\nAnswer each shot in the field its line names, about THIS video's "
+            "topic; a `shows` sentence puts its on-screen words in double quotes (at most 6). Never copy the "
+            "layout's words, never repeat the voice line, and every shot's words differ.\n" + lines,
             _obj({k: SCHEMA.get(_kind(s.block), SHOWS) for k, _, s in slots}),
         )
 

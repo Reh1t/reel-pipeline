@@ -309,5 +309,10 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     with pytest.raises(ValueError, match="layout"):
         w._not_the_layout("1.x", "legacy.end-card", layout[:80])
     w._not_the_layout("1.x", "legacy.end-card", "A sleepy cat doodle yawns under a moon")
+    with pytest.raises(ValueError):  # quotes only: nothing on screen
+        w.Words.model_validate({"text": '""'})
+    with pytest.raises(ValueError, match="4 words"):
+        w.Steps.model_validate({"steps": ["Approve the production deploy now", "Ship"]})
+    assert w.Steps.model_validate({"steps": ["Approve the production deploy", "Ship"]})
     with pytest.raises(ValueError, match="6 words"):
         w.Words.model_validate({"text": "a b c d e f g"})
