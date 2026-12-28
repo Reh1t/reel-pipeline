@@ -1,0 +1,29 @@
+# Test data: the source texts are our own plain summaries of common solar water pumping practice, written for this eval.
+slug: mountain-pump
+brief: >-
+  A 35-second 2D video. A house high on a mountain has a spring below it. How can solar power pump the water up
+  to the house?
+seconds: 35
+style: silhouette
+format: ""
+sources:
+  - title: Solar water pumping (summary)
+    text: >-
+      A solar water pump runs straight from solar panels in the daytime. A small pump placed in the spring or a well
+      is wired to the panels through a pump controller, and pushes water up a pipe to the house.
+  - title: A tank instead of a battery (summary)
+    text: >-
+      Instead of storing electricity in batteries, the pump fills a water tank placed above the house while the sun
+      shines. Gravity then brings water down to the taps at any hour, even at night. The tank is the storage.
+  - title: Sizing it (summary)
+    text: >-
+      The higher the water must climb, the more power the pump needs. The height from the water to the tank is
+      called the head. Installers size the panels for the head and for how much water the house uses in a day.
+gold:
+  - {fact: The pump runs straight from the panels in daytime, keys: ["panel"]}
+  - {fact: A tank above the house stores the water, keys: ["tank"]}
+  - {fact: Gravity brings the water down to the taps, keys: ["gravity|flows? down"]}
+  - {fact: The higher the climb the more power the pump needs, keys: ["higher|height|head|climb"]}
+false_claims:
+  - "(any|every) pump"
+  - "no (power|panels) needed"

@@ -59,6 +59,7 @@ class Case(_Strict):
     brief: str
     seconds: float = Field(ge=6, le=180)
     style: str = "product"  # the look whose sequences the writer may use
+    format: str | None = None  # brief v2: a format, "" to have the writer guess it; None: a pre-v2 brief
     sources: list[Source] = Field(min_length=1)
     gold: list[Gold] = Field(min_length=1)
     false_claims: list[str] = []  # regexes for known-wrong or unsourced wording
@@ -109,6 +110,7 @@ def setup(case: Case, root: Path, model: str) -> Path:
         "seed": "eval",
         "model": model,
         "style": case.style,
+        **({"format": case.format} if case.format is not None else {}),
     }
     (project / "write" / "brief.json").write_text(json.dumps(brief), "utf8")
     return project
@@ -120,8 +122,26 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     middle = " ".join(f"{g.fact}." for g in case.gold[1:3]) or "That is all."
     lines = [f"{promise}.", middle, f"Remember: {promise}."]
     props = req["schema"]["properties"]
+    if req["step"] == "format":
+        return {"format": props["format"]["enum"][0], "sure": True}
+    if req["step"].startswith("script.b"):  # a format's beat line: its least words, the promise when asked
+        least = int(re.search(r"(\d+)-\d+ words, spoken", req["prompt"]).group(1))  # type: ignore[union-attr]
+        n = int(req["step"][len("script.b") :])
+        have = [f"line{'abcdefghij'[n]}", *re.findall(r"word for word: '([^']*)'", req["prompt"])]
+        words = " ".join(have).split()
+        return {"text": " ".join(words + [case.slug] * max(0, least - len(words))) + "?" * (n == 1)}
     if req["step"] == "outline":
+        n = (
+            props["beats"].get("minItems", 0)
+            if props["beats"].get("minItems") == props["beats"].get("maxItems")
+            else 0
+        )
         beats = [{"role": r, "idea": r} for r in ("hook", "proof", "close")]
+        if n:  # a format: exactly its beats; code sets their roles
+            beats = [
+                {"role": props["beats"]["items"]["properties"]["role"]["enum"][0], "idea": f"idea {i}"}
+                for i in range(n)
+            ]
         text = {k: case.slug for k in ("audience", "problem", "hook", "tone", "cta")}
         return {"core_promise": promise, **text, "target_sec": case.seconds, "beats": beats}
     if req["step"] == "script":
@@ -147,15 +167,17 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     return {"lines": lines, "shots": slots} if req["step"] == "fix" else slots
 
 
-def run_case(case: Case, model: str, *, fake: bool = False, root: Path | None = None) -> Score:
+def run_case(
+    case: Case, model: str, *, fake: bool = False, root: Path | None = None, think: bool = True
+) -> Score:
     """Write the case's plan (fake model in-process, else `studio write` on Ollama) and score it."""
     with tempfile.TemporaryDirectory(prefix=f"writer-eval-{case.slug}-") as tmp:
         root = root or Path(tmp)
         project = setup(case, root, model or ("fake" if fake else ""))
-        trace = root / "trace.jsonl"
+        trace = root / f"{case.slug}.trace.jsonl"  # per case: a kept run holds several
         start, failed = time.monotonic(), ""
         if fake:
-            for _ in range(len(STEPS) * 3 + 1):
+            for _ in range(40):  # as STEPS_MAX in scripts/studio/write.mjs
                 req = next_step(project / "write")
                 if "step" not in req:
                     failed = req.get("error", "")
@@ -164,6 +186,7 @@ def run_case(case: Case, model: str, *, fake: bool = False, root: Path | None = 
         else:
             env = {**os.environ, "STUDIO_PROJECTS_DIR": str(root), "STUDIO_TRACE": str(trace)}
             args = ["node", str(STUDIO), "write", case.slug, *(["--model", model] if model else [])]
+            args += [] if think else ["--no-think"]
             try:
                 r = subprocess.run(
                     args, env=env, cwd=ROOT, capture_output=True, encoding="utf8", timeout=TIMEOUT
@@ -282,6 +305,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--model", default="", help="Ollama model (default: the studio's, or STUDIO_MODEL)")
     ap.add_argument("--case", default="", help="run one case by slug")
     ap.add_argument("--fake", action="store_true", help="a canned model, no Ollama (tests the harness only)")
+    ap.add_argument("--no-think", action="store_true", help="the model answers without reasoning first")
+    ap.add_argument(
+        "--keep", action="store_true", help="keep each case's project (write/REPORT.md) in out/evals/<run>/"
+    )
     args = ap.parse_args(argv)
     cases = [c for c in load_cases() if not args.case or c.slug == args.case]
     if not cases:
@@ -302,7 +329,10 @@ def main(argv: list[str] | None = None) -> None:
     md = ""
     for c in cases:
         print(f"[writer eval] {c.slug}...", flush=True)
-        scores.append(run_case(c, args.model, fake=args.fake))
+        keep = (
+            ROOT / "out" / "evals" / name if args.keep else None
+        )  # the run's own folder (out/ is not in git)
+        scores.append(run_case(c, args.model, fake=args.fake, root=keep, think=not args.no_think))
         # Saved after every case: a run stopped partway keeps what it finished.
         write_text(
             RESULTS / f"{name}.json",
