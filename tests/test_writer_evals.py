@@ -81,3 +81,13 @@ def test_main_saves_json_and_markdown_without_overwriting(
     with pytest.raises(SystemExit):  # a typo runs nothing and saves nothing
         main(["--fake", "--case", "yawm"])
     assert len(list((tmp_path / "results").glob("*.json"))) == 2
+
+
+def test_a_run_with_no_model_named_is_labelled_per_step(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("studio_api.writer_evals.RESULTS", tmp_path)
+    monkeypatch.setattr("studio_api.writer_evals.run_case", lambda c, m, fake=False: Score(case=c.slug))
+    monkeypatch.delenv("STUDIO_MODEL", raising=False)
+    main(["--case", "yawn"])
+    assert [p.name.endswith("-writer-per-step.json") for p in tmp_path.glob("*.json")] == [True]

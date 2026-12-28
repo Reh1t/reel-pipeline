@@ -1,0 +1,31 @@
+{
+  "meta": {
+    "date": "2026-12-28",
+    "model": "writer.models.json",
+    "commit": "0b51979"
+  },
+  "scores": [
+    {
+      "case": "yawn",
+      "plan_written": false,
+      "answers": 7,
+      "rejected": 4,
+      "words_per_sec": null,
+      "pace_ok": false,
+      "hook_words": 0,
+      "hook_ok": false,
+      "promise_at": null,
+      "banned_found": [],
+      "gold_used": 0,
+      "gold_total": 4,
+      "unsourced": [],
+      "false_found": [],
+      "problems": [],
+      "seconds": 167.4,
+      "llm_calls": 7,
+      "tokens_in": 6074,
+      "tokens_out": 2011,
+      "error": "write exited 1:  (try 1, qwen3.5:9b) 5.6 s\n[write] qwen2.5:3b (context 8192): 79 tokens/s, 2.7 of 2.7 GB on the GPU\n[write] choose (try 1, qwen2.5:3b) 7.0 s\n[write] slots (try 1, qwen3.5:9b) 44.3 s\n[write] slots (try 2, qwen3.5:9b) 28.5 s\n[write] slots (try 3, qwen3.5:9b) 28.4 s\nstudio: slots: 3 answers failed their checks; last: 1.product copies the layout description: say what this shot shows of its voice line\n"
+    }
+  ]
+}

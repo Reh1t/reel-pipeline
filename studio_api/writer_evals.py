@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> None:
     if not cases:
         ap.error(f"no case named {args.case!r} in {CASES}")
     now = datetime.now(UTC)
-    model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "writer.models.json"
+    model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "per-step"
     name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}"
     RESULTS.mkdir(parents=True, exist_ok=True)
     while True:  # reserve the run's file: never overwrite another run's
