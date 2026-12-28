@@ -48,8 +48,8 @@ def test_with_a_format_the_outline_fills_ideas_and_code_keeps_the_order(tmp_path
     )
 
     def model(r: dict[str, Any]) -> Any:
-        if r["step"] == "outline":  # the model's roles are wrong on purpose: code sets them
-            beats = [{"role": "proof", "idea": f"idea {k}"} for k in kinds]
+        if r["step"] == "outline":  # the model names each idea's beat; code sets the roles
+            beats = [{"kind": k, "idea": f"idea {k}"} for k in kinds]
             return {**STUB["outline"], "beats": beats}
         if r["step"] == "script.b3":
             assert "mechanism" in r["prompt"] and "words" in r["prompt"]
@@ -254,3 +254,18 @@ def test_once_a_line_opens_with_so_but_or_and_the_next_beats_are_told_not_to(tmp
     run(d, model, limit=40)
     assert "Do not start with So, But or And: line 2 already does." in prompts["script.b4"]
     assert "So, But or And" not in prompts["script.b2"]
+
+
+def test_a_format_outline_labels_each_idea_with_its_beat_and_out_of_order_is_asked_again(
+    tmp_path: Path,
+) -> None:
+    d = v2(tmp_path, format="how-to", seconds=35)
+    req = next_step(d)
+    kinds = req["schema"]["properties"]["beats"]["items"]["properties"]["kind"]["enum"]
+    assert kinds == ["problem", "need", "steps", "result", "mistake"]  # the format's order
+    swapped = [kinds[1], kinds[0], *kinds[2:]]  # the reason before the problem
+    (d / "outline.json").write_text(
+        json.dumps({**STUB["outline"], "beats": [{"kind": k, "idea": f"idea {k}"} for k in swapped]}), "utf8"
+    )
+    again = next_step(d)
+    assert again["step"] == "outline" and "problem, need, steps, result, mistake" in again["prompt"]

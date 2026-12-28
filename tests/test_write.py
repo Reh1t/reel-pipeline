@@ -38,9 +38,10 @@ def answer(req: dict[str, Any]) -> Any:
     if req["step"].startswith("script.b"):
         return {"text": beat_line(req["prompt"])}
     n = req["schema"]["properties"].get("beats", req["schema"]["properties"].get("lines", {})).get("minItems")
-    if req["step"] in ("outline", "script") and n and n != 3:  # a format's beat count (writer plan P-6)
-        if req["step"] == "outline":
-            return {**OUTLINE, "beats": [{"role": "proof", "idea": f"idea {i}"} for i in range(n)]}
+    item = req["schema"]["properties"].get("beats", {}).get("items", {}).get("properties", {})
+    if req["step"] == "outline" and "kind" in item:  # a format: one idea per beat, labelled (writer plan P-6)
+        return {**OUTLINE, "beats": [{"kind": k, "idea": f"idea {k}"} for k in item["kind"]["enum"]]}
+    if req["step"] == "script" and n and n != 3:  # a format's beat count (writer plan P-6)
         return {"lines": [f"Line {'abcdefgh'[i]} about yawning." for i in range(n - 1)] + [PROMISE]}
     if req["step"] in ("outline", "script"):
         return STUB[req["step"]]

@@ -125,16 +125,18 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
     )
 
 
-def _outline_schema(roles: set[Role], n: int = 0) -> Any:
-    """The outline's schema: beats of {role, idea}, roles limited to those the style has sequences for;
-    with a format, exactly n beats (their roles are then code's); without, 3-6."""
+def _outline_schema(roles: set[Role], kinds: list[str] | None = None) -> Any:
+    """The outline's schema: beats of {role, idea}, roles limited to those the style has sequences for,
+    3-6 of them; with a format, one {kind, idea} per beat of its grammar: the model names the beat each idea
+    is for (roles are then code's), so an idea can't drift to the beat before."""
     schema = schema_of(Outline)
     beats = schema["properties"]["beats"]
-    beats |= {"minItems": n, "maxItems": n} if n else {"maxItems": 6}
+    beats |= {"minItems": len(kinds), "maxItems": len(kinds)} if kinds else {"maxItems": 6}
     item = beats["items"]
-    item["properties"] = {k: item["properties"][k] for k in ("role", "idea")}  # the rest is code's
-    item["properties"]["role"]["enum"] = sorted(roles)
-    item["required"] = ["role", "idea"]
+    key = "kind" if kinds else "role"
+    item["properties"] = {k: item["properties"][k] for k in (key, "idea")}  # the rest is code's
+    item["properties"][key] = {"type": "string", "enum": kinds or sorted(roles)}
+    item["required"] = [key, "idea"]
     return schema
 
 
@@ -184,7 +186,7 @@ def _intake(brief: Brief, guess: Guess | None, research: str, read: str = "") ->
 
 
 class Beat(_Step):
-    role: Role  # the sequence role it fits
+    role: Role = "proof"  # the sequence role it fits (a format's outline names kinds; code sets the roles)
     idea: str = Field(max_length=200)
     kind: str = ""  # with a format: the beat's place in its grammar (mechanism, tip, callback, ...)
     job: str = ""
@@ -815,8 +817,11 @@ def next_step(folder: Path) -> dict[str, Any]:
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
         if grammar:  # the model wrote the ideas; the order, roles and budgets are the format's
-            if len(o.beats) != len(grammar):
-                raise ValueError(f"give exactly {len(grammar)} beats, in the order asked")
+            if (got := [x.kind for x in o.beats]) != (order := [g.kind for g in grammar]):
+                raise ValueError(
+                    f"give the beats in this order: {', '.join(order)}, each idea doing its own beat's job "
+                    f"(got {', '.join(got)})"
+                )
             return o.model_copy(
                 update={
                     "target_sec": float(seconds or FORMAT_SEC),  # the length the budgets were built for
@@ -851,7 +856,7 @@ def next_step(folder: Path) -> dict[str, Any]:
                 else "beats: 3-6 story beats in order, the first a hook, the last a close that repeats the "
                 "promise; proof beats show why it is true, payoff what one gains."
             ),
-            _outline_schema(roles, len(grammar)),
+            _outline_schema(roles, [g.kind for g in grammar]),
         )
     target = float(seconds or outline.target_sec)
     n = len(outline.beats)
