@@ -338,6 +338,8 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
     ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`);
   const text = str(params.text, ""); // a number is dropped upstream: paramsOf keeps only the default's type
   const r = Math.min(w, h) * 0.38;
+  // a thought cloud's text sits in the rectangle inside its ellipse (~0.6 of w and h), not the full box
+  const [tw, th] = thought ? [w * 0.6, h * 0.6] : [w, h];
   // the shape and the text share one move: out from the tail tip, scaling up around the bubble's centre
   const move = `translate(${(tx * (1 - pop)).toFixed(1)}px,${(ty * (1 - pop)).toFixed(1)}px) scale(${pop.toFixed(4)})`;
   return (
@@ -389,24 +391,24 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
       <div
         style={{
           position: "absolute",
-          left: cx - w / 2,
-          top: cy - h / 2,
-          width: w,
-          height: h,
+          // the text box is the one fitFont plans for: the full bubble, or the rectangle inside a thought cloud
+          left: cx - tw / 2,
+          top: cy - th / 2,
+          width: tw,
+          height: th,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           textAlign: "center",
-          padding: `0 ${w * 0.1}px`,
+          padding: `0 ${tw * 0.1}px`,
           boxSizing: "border-box",
           fontFamily: theme.display,
           fontWeight: 700,
-          // a thought cloud's text fits the rectangle inside its ellipse (~0.6 of w and h), not the full box
           fontSize: fitFont(
             text,
             num(params.size, 0.05) * width,
-            w * (thought ? 0.6 : 1),
-            h * (thought ? 0.6 : 1),
+            tw,
+            th,
             (s) =>
               measureText({
                 text: s,

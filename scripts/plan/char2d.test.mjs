@@ -493,6 +493,13 @@ test("bubble text: each newline starts a line, and a measured width can replace 
     `four lines at ${f} fit the height`,
   );
   assert.equal(fitFont("Hi", 40, 600, 200), 40, "short text keeps its size");
+  assert.equal(
+    fitFont("One\nTwo\n\n", 80, 600, 200),
+    fitFont("One\nTwo", 80, 600, 200),
+    "trailing newlines draw no line",
+  );
+  const src = readFileSync("src/plan/char2d/scene.tsx", "utf8");
+  assert.match(src, /width: tw,/, "the text box is the box fitFont plans for");
   // a wide font (1 em per glyph) must shrink more than the 0.6 em estimate
   const wide = fitFont("WWWW", 100, 300, 300, (s) => s.length);
   assert.ok(wide * 4 <= 0.8 * 300 + 1e-9, `${wide}`);

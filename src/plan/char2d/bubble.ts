@@ -60,7 +60,7 @@ export function fitFont(
   const space = em(" ");
   const fits = (fs: number): boolean => {
     let lines = 0;
-    for (const para of text.split("\n")) {
+    for (const para of text.replace(/\n+$/, "").split("\n")) {
       lines++;
       let cur = 0;
       for (const word of para.split(/\s+/).filter(Boolean)) {
