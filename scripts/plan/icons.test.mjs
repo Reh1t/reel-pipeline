@@ -36,7 +36,6 @@ test("our own icons win; any Lucide icon resolves by a loose name", () => {
     ["up arrow", "ArrowUp"], // short words count when every word must match
     ["up right arrow", "ArrowUpRight"],
     ["up down arrow", "ArrowDownUp"], // Lucide's name for it
-    ["rocket ship", "Rocket"], // no icon has both words: a one-word icon, the first word first
     ["Wi-Fi", "Wifi"], // the name with its separators removed
     ["clock 3", "Clock3"],
   ])
@@ -47,8 +46,33 @@ test("our own icons win; any Lucide icon resolves by a loose name", () => {
   for (const n of ["SolarPanel", "solarPanel"])
     assert.equal(resolveIcon(n).lucide, "SolarPanel", n);
   // nothing fits: the lightbulb, never a guess from one shared word
-  for (const n of ["2", "a", "to", "magnifying glass zz", "water pump"])
+  // a multi-word name never guesses from one word alone ("hot dog" is not Dog)
+  for (const n of [
+    "2",
+    "a",
+    "to",
+    "magnifying glass zz",
+    "water pump",
+    "hot dog",
+    "power plant",
+    "rocket ship",
+  ])
     assert.deepEqual(resolveIcon(n), { own: "lightbulb" }, n);
+});
+
+test("a plural finds our own icon by its singular", () => {
+  for (const [n, own] of [
+    ["books", "book"],
+    ["hearts", "heart"],
+    ["houses", "house"],
+    ["old books", "book"],
+  ])
+    assert.deepEqual(resolveIcon(n), { own }, n);
+});
+
+test("solid never fills a Lucide icon (its inner marks would vanish)", () => {
+  const scene2 = scene.slice(scene.indexOf("if (choice.lucide)"));
+  assert.match(scene2.slice(0, scene2.indexOf("/>")), /fill="none"/);
 });
 
 test("a name nothing matches falls back to the lightbulb, never a crash", () => {

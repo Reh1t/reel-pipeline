@@ -90,7 +90,7 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
         color={color}
         strokeWidth={num(params.weight, 6) * 0.24}
         absoluteStrokeWidth={false}
-        fill={params.solid === true ? color : "none"}
+        fill="none" // solid would fill every part, hiding inner marks (ShieldCheck's tick)
         style={box}
       />
     );

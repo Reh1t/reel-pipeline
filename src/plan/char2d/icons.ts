@@ -39,13 +39,17 @@ export function resolveIcon(name: unknown, own: readonly string[]): IconPick {
           .filter(Boolean)
       : [];
   if (!all.some((w) => /[a-z]/.test(w))) return { own: "lightbulb" }; // a bare number names no object
+  // a plural ("books") finds our own icon by its singular; Lucide's names are tried as given
+  const ownOf = (w: string) =>
+    [w, w.replace(/s$/, ""), w.replace(/es$/, "")].find((k) => own.includes(k));
   // 1. the whole name, with or without its separators ("wi-fi" -> Wifi, "clock 3" -> Clock3)
-  for (const key of [all.join("-"), all.join("")])
-    if (own.includes(key)) return { own: key };
+  for (const key of [all.join("-"), all.join("")]) {
+    const o = ownOf(key);
+    if (o) return { own: o };
+  }
   for (const key of [pascal(all), pascal([all.join("")])])
     if (Object.hasOwn(LUCIDE, key)) return mine(key, own);
   const named = all.filter((w) => !/^\d+$/.test(w));
-  const words = named.filter((w) => w.length > 2); // "a", "to", "up" name nothing alone (but count in step 2)
   // 2. an icon named by all the words, short ones too, any order ("up arrow" -> ArrowUp); the shortest wins
   const every = Object.keys(LUCIDE)
     .filter(
@@ -53,12 +57,12 @@ export function resolveIcon(name: unknown, own: readonly string[]): IconPick {
     )
     .sort((a, b) => a.length - b.length || a.localeCompare(b));
   if (every.length) return mine(every[0], own);
-  // 3. one of our drawn icons, then 4. a one-word Lucide icon, the first word first ("rocket ship" -> Rocket)
-  const ours = words.find((w) => own.includes(w));
-  if (ours) return { own: ours };
-  const one = words.find((w) => Object.hasOwn(LUCIDE, pascal([w])));
-  if (one) return mine(pascal([one]), own);
-  // 5. nothing fits: the lightbulb, never a guess from one shared word ("right arrow" was ArrowUp)
+  // 3. one of our drawn icons named by a word ("old books" -> book); 4. else the lightbulb,
+  // never a Lucide guess from one word ("hot dog" is not Dog)
+  for (const w of named.filter((w) => w.length > 2)) {
+    const o = ownOf(w);
+    if (o) return { own: o };
+  }
   return { own: "lightbulb" };
 }
 
