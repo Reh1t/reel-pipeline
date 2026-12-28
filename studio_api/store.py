@@ -135,7 +135,8 @@ class Store:
         done = text[
             : text.rfind("\n") + 1
         ]  # an unterminated tail is a write that never returned: not an event
-        return [AuditEvent.model_validate_json(line) for line in done.splitlines() if line.strip()]
+        # not splitlines(): it also cuts at U+2028, U+2029 and U+0085, which JSON leaves inside a pasted note
+        return [AuditEvent.model_validate_json(line) for line in done.split("\n") if line.strip()]
 
     def _set_aside_partial(self, project: str) -> None:
         """Move a tail cut off by a crash to events.partial-<time>.jsonl; the next event gets a new line."""

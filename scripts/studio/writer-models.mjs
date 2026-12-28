@@ -18,7 +18,8 @@ export const WRITER_MODELS = JSON.parse(
 
 /** { kind, model, fallback, numCtx } for a step; an override model answers every step. */
 export function stepModel(step, override = "", config = WRITER_MODELS) {
-  const kind = config.steps[step] || "write";
+  const kind =
+    config.steps[step] || config.steps[step.split(".")[0]] || "write"; // script.b2 as script
   const { model, fallback, numCtx } = config.kinds[kind];
   return override
     ? { kind, model: override, fallback: "", numCtx }

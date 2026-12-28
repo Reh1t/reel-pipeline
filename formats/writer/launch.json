@@ -1,0 +1,13 @@
+{
+  "id": "launch",
+  "fits": "A new product: the pain, the reveal, proof and the call to action.",
+  "beats": [
+    {"kind": "hook", "fits": "hook", "job": "the outcome or the pain, in one striking line", "share": 0.12},
+    {"kind": "pain", "fits": "proof", "job": "the problem people have today", "share": 0.14},
+    {"kind": "reveal", "fits": "payoff", "job": "the product appears and says what it does", "share": 0.14},
+    {"kind": "proof", "fits": "proof", "job": "the first proof it works", "share": 0.16},
+    {"kind": "proof-2", "fits": "proof", "job": "a second proof", "share": 0.14, "optional": true},
+    {"kind": "payoff", "fits": "payoff", "job": "what life looks like with it", "share": 0.14},
+    {"kind": "cta", "fits": "close", "job": "where to get it, and the promise once more", "share": 0.16}
+  ]
+}

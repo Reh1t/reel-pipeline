@@ -26,27 +26,18 @@ from studio_api.models import write_text
 from studio_api.plan_import import word_count
 from studio_api.service import ROOT, STUDIO
 from studio_api.trace import read_spans, summarize
-from studio_api.write import _norm, _numbers, next_step
+
+# BANNED: the writer's own list of openers and stock phrases (P-7, premortem 4a), so the eval scores what the
+# writer refuses. Since #453 it holds "let's dive" (not "let's dive in") and no "unlock": older runs differ.
+from studio_api.write import BANNED, PROMISE_BY, _norm, _numbers, next_step
 
 CASES = ROOT / "evals" / "writer" / "cases"
 RESULTS = ROOT / "evals" / "results"
 TIMEOUT = 1800  # seconds per case
 PACE = (2.3, 3.2)  # spoken words a second (P-8)
 HOOK_WORDS = 12  # most words in the first sentence (P-7, R1)
-PROMISE_BY = 0.35  # the promise is said by this share of the narration (P-8)
 PLAN_SEC = 360  # most seconds to write a 30 s plan (P-18)
 STEPS = ("outline", "script", "choose", "slots", "fix")
-# Openers from P-7 and stock phrases that mark a script as machine-written (premortem 4a).
-BANNED = [
-    "have you ever wondered",
-    "ever feel like",
-    "did you know",
-    "in today's video",
-    "let's dive in",
-    "game changer",
-    "unlock",
-    "delve",
-]
 
 
 class _Strict(BaseModel):
@@ -140,11 +131,17 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     shots = props["shots"]["properties"] if req["step"] == "fix" else props
 
     def slot(k: str, schema: Any) -> Any:  # by the slot's schema: on-screen words, steps or a scene
+        n = list(shots).index(k)
+        picks = {  # the open params: a listed pose or expression, an icon by name
+            f: p["enum"][n % len(p["enum"])] if "enum" in p else ["sun", "tree", "heart", "book"][n % 4]
+            for f, p in schema["properties"].items()
+            if "enum" in p or "pattern" in p
+        }
         if "text" in schema["properties"]:
-            return {"text": f"{case.slug} fact {'abcdefgh'[list(shots).index(k) % 8]}"}  # new words per shot
+            return {"text": f"{case.slug} fact {'abcdefgh'[n % 8]}{'abcdefgh'[n // 8]}", **picks}  # new words
         if "steps" in schema["properties"]:
-            return {"steps": ["Look", "Think"]}
-        return {"shows": f'a doodle of "{case.slug}"'}
+            return {"steps": ["Look", "Think"], **picks}
+        return {"shows": f'a doodle of "{case.slug}"', **picks}
 
     slots = {k: slot(k, v) for k, v in shots.items()}
     return {"lines": lines, "shots": slots} if req["step"] == "fix" else slots

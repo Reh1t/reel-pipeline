@@ -1,0 +1,12 @@
+{
+  "id": "app-promo",
+  "fits": "What an app lets you do, shown as actions and a result.",
+  "beats": [
+    {"kind": "outcome", "fits": "hook", "job": "the result the viewer wants, shown first", "share": 0.14},
+    {"kind": "action-1", "fits": "proof", "job": "the first thing you do in the app", "share": 0.18},
+    {"kind": "action-2", "fits": "proof", "job": "the next thing you do", "share": 0.18},
+    {"kind": "action-3", "fits": "proof", "job": "one more action", "share": 0.14, "optional": true},
+    {"kind": "result", "fits": "payoff", "job": "what you end up with", "share": 0.18},
+    {"kind": "cta", "fits": "close", "job": "where to get it", "share": 0.18}
+  ]
+}

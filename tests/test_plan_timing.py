@@ -56,7 +56,9 @@ def test_a_build_names_a_stock_voice_unless_the_command_line_chooses_one() -> No
     # a chosen backend keeps its own default speaker (qwen3 rejects af_kore)
     assert with_stock_voice(["--tts", "qwen3"]) == ["--tts", "qwen3"]
     assert with_stock_voice(["--tts=chatterbox"]) == ["--tts=chatterbox"]
-    assert with_stock_voice(["--speaker", "Aiden"]) == ["--speaker", "Aiden"]
+    # a speaker alone still names its engine, so "auto" (which may clone voices/my_voice) never runs
+    assert with_stock_voice(["--speaker", "Aiden"]) == ["--tts", "qwen3", "--speaker", "Aiden"]
+    assert with_stock_voice(["--speaker=af_heart"]) == ["--tts", "kokoro", "--speaker=af_heart"]
 
 
 def test_spoken_shots_take_the_voice_length_and_silent_shots_keep_theirs() -> None:
