@@ -8,17 +8,28 @@ import pytest
 from test_write import STUB, answer, run
 from test_write_brief import v2
 
+from studio_api.plan_import import WORDS_PER_SEC
 from studio_api.write import GRAMMARS, beats_for, next_step
 
 
-@pytest.mark.parametrize("fmt", ["explainer", "story", "launch", "app-promo", "reminder", "how-made"])
+def shares(g: Any) -> list[float]:
+    return [b.share / sum(x.share for x in g.beats) for b in g.beats]
+
+
+@pytest.mark.parametrize(
+    "fmt", ["explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to"]
+)
 def test_each_format_has_a_grammar_with_budgets_that_fill_the_time(fmt: str) -> None:
     g = GRAMMARS[fmt]
     assert g.beats[0].fits == "hook" and g.beats[-1].fits == "close"
     beats = beats_for(fmt, 30)
     assert [b.kind for b in beats] == [b.kind for b in g.beats]  # 30 s keeps the optional beats
     mid = sum(b.words_min + b.words_max for b in beats) / 2
-    assert abs(mid - 30 * 2.75) <= 0.1 * 30 * 2.75
+    assert abs(mid - 30 * WORDS_PER_SEC) <= 0.1 * 30 * WORDS_PER_SEC  # the voice speed the timing check uses
+    assert all(
+        b.words_max <= 30 * b_share * WORDS_PER_SEC * 1.15
+        for b, b_share in zip(beats, shares(g), strict=True)
+    )
     short = beats_for(fmt, 15)
     assert len(short) == len([b for b in g.beats if not b.optional])  # short videos drop optional beats
 
@@ -60,3 +71,18 @@ def test_a_format_brief_without_seconds_is_planned_at_the_length_its_budgets_use
     run(d)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
     assert plan["story"]["targetSec"] == 30
+
+
+def test_story_and_how_to_follow_their_arcs() -> None:
+    assert [b.kind for b in GRAMMARS["story"].beats] == [
+        "setup",
+        "inciting",
+        "stakes",
+        "doubt",
+        "turn",
+        "resolution",
+    ]
+    assert [b.kind for b in GRAMMARS["how-to"].beats] == ["problem", "need", "steps", "result", "mistake"]
+    assert [b.kind for b in beats_for("how-to", 30) if b.callback] == [
+        "result"
+    ]  # it solves the opening problem

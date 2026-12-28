@@ -1,14 +1,12 @@
 {
   "id": "story",
-  "fits": "What happened to someone: stakes, an odd move, doubt, the turn and the lesson.",
+  "fits": "What happens to someone, told as events: who they are, what breaks their day, how it gets worse, the turn, how it ends.",
   "beats": [
-    {"kind": "stakes", "fits": "hook", "job": "who, and what they could lose", "share": 0.12},
-    {"kind": "odd-move", "fits": "proof", "job": "the surprising thing they did", "share": 0.12},
-    {"kind": "doubt", "fits": "proof", "job": "why people thought it would fail", "share": 0.1, "optional": true},
-    {"kind": "turn", "fits": "proof", "job": "but then: what changed", "share": 0.14},
-    {"kind": "how", "fits": "proof", "job": "how it worked", "share": 0.14},
-    {"kind": "problem", "fits": "proof", "job": "the one problem that remained", "share": 0.1, "optional": true},
-    {"kind": "result", "fits": "payoff", "job": "what came of it", "share": 0.14},
-    {"kind": "lesson", "fits": "close", "job": "the lesson, tied back to the stakes", "share": 0.14}
+    {"kind": "setup", "fits": "hook", "job": "who this is and their ordinary moment, so the viewer cares, in the present tense", "share": 0.16},
+    {"kind": "inciting", "fits": "proof", "job": "the event that breaks that moment: what happens to them, shown, not explained", "share": 0.16},
+    {"kind": "stakes", "fits": "proof", "job": "it gets worse: what they could lose now, and the choice in front of them", "share": 0.2},
+    {"kind": "doubt", "fits": "proof", "job": "what makes the choice hard: the fear or the cost", "share": 0.1, "optional": true},
+    {"kind": "turn", "fits": "payoff", "job": "what they do, and what changes because of it", "share": 0.2},
+    {"kind": "resolution", "fits": "close", "job": "how it ends for them, and the one thing the viewer takes away, tied back to the setup", "share": 0.18, "callback": true}
   ]
 }

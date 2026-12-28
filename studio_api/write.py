@@ -17,7 +17,7 @@ import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -56,7 +56,7 @@ class _Step(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made"]  # writer plan P-6
+Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to"]  # P-6
 LANGUAGES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}  # English first; the others are extras
 
 
@@ -106,7 +106,7 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
         out.append(f"assumption: format: {fmt} (guessed)")
         if not guess.sure:
             out.append(
-                f"question: is this an explainer, story, launch, app-promo, reminder or how-made? ({fmt}?)"
+                f"question: is this {' or '.join(', '.join(get_args(Format)).rsplit(', ', 1))}? ({fmt}?)"
             )
     if brief.sources and not research.strip():  # shortcut: sources are read by writer plan P-2 (Lane C)
         out.append("assumption: the sources given are not read yet: the facts come from the brief alone")
@@ -131,6 +131,7 @@ class Beat(_Step):
     job: str = ""
     words_min: int = 0
     words_max: int = 0
+    callback: bool = False  # it answers or calls back the opening line
 
 
 class GrammarBeat(_Step):
@@ -139,6 +140,7 @@ class GrammarBeat(_Step):
     job: str = Field(min_length=1)
     share: float = Field(gt=0, lt=1)  # of the video's time
     optional: bool = False  # dropped in short videos
+    callback: bool = False  # it answers or calls back the opening line (checked by the script step)
 
 
 class Grammar(_Step):
@@ -169,7 +171,8 @@ FORMAT_SEC = 30  # a format brief without seconds: its word budgets and length
 
 
 def beats_for(fmt: Format, seconds: float) -> list[Beat]:
-    """The format's beats for this length, each with its word range (2.5-3.0 words a second of its share)."""
+    """The format's beats for this length, each with its word range: 2.2 words a second of its share up to
+    the most the fit-to-time check allows (WORDS_PER_SEC with 15% slack), so a line in range always fits."""
     keep = [b for b in GRAMMARS[fmt].beats if seconds > SHORT or not b.optional]
     total = sum(b.share for b in keep)
     return [
@@ -178,8 +181,9 @@ def beats_for(fmt: Format, seconds: float) -> list[Beat]:
             idea="",
             kind=b.kind,
             job=b.job,
-            words_min=max(1, math.floor(b.share / total * seconds * 2.5)),
-            words_max=math.ceil(b.share / total * seconds * 3.0),
+            words_min=max(1, math.floor(b.share / total * seconds * 2.2)),
+            words_max=max(1, math.floor(b.share / total * seconds * WORDS_PER_SEC * 1.15)),
+            callback=b.callback,
         )
         for b in keep
     ]
@@ -464,7 +468,8 @@ def next_step(folder: Path) -> dict[str, Any]:
                 f"Brief: {run.brief.brief}\n\nWhich kind of short video is this? explainer (why or how "
                 "something works), story (what happened to someone), launch (a new product), app-promo "
                 "(what an app lets you do), reminder (a value or practice, often faith or health), "
-                "how-made (how a thing was made). sure: false if the brief could be two kinds.",
+                "how-made (how a thing was made), how-to (steps the viewer follows to do something). "
+                "sure: false if the brief could be two kinds.",
                 schema_of(Guess),
             )
     run.notes = _intake(run.brief, guess, run.research)

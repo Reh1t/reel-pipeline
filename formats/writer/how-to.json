@@ -1,0 +1,11 @@
+{
+  "id": "how-to",
+  "fits": "Steps the viewer follows to do something: the problem, what they need, the steps in order, the result, a common mistake.",
+  "beats": [
+    {"kind": "problem", "fits": "hook", "job": "the problem the viewer has, in their words, and that this video solves it", "share": 0.14},
+    {"kind": "need", "fits": "proof", "job": "what they need before starting, named plainly", "share": 0.14},
+    {"kind": "steps", "fits": "proof", "job": "the steps in order, first, then, then; each one an action", "share": 0.3},
+    {"kind": "result", "fits": "payoff", "job": "what they get once it works, solving the opening problem", "share": 0.2, "callback": true},
+    {"kind": "mistake", "fits": "close", "job": "the one common mistake to avoid, or the tip that saves the most trouble", "share": 0.22}
+  ]
+}

@@ -105,6 +105,7 @@ const FORMATS = [
   "app-promo",
   "reminder",
   "how-made",
+  "how-to",
 ];
 
 /** Does the sequence library (sequences/*.json) have this style for the hook and the close? */

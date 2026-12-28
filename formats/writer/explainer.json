@@ -7,6 +7,6 @@
     {"kind": "mechanism", "fits": "proof", "job": "why it happens: the cause, with an everyday comparison", "share": 0.28},
     {"kind": "example", "fits": "proof", "job": "when it shows up: one concrete case", "share": 0.18, "optional": true},
     {"kind": "tip", "fits": "payoff", "job": "what the viewer can do or notice now", "share": 0.14},
-    {"kind": "callback", "fits": "close", "job": "call back the opening moment with the new understanding", "share": 0.16}
+    {"kind": "callback", "fits": "close", "job": "call back the opening moment with the new understanding", "share": 0.16, "callback": true}
   ]
 }
