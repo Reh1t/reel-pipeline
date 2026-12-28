@@ -345,3 +345,13 @@ test("bubble text: long text shrinks to fit, short text keeps its size", async (
       0.8 * 300 + 1e-9,
   );
 });
+
+test("bg.sky: a backlight glow behind the figures, preset by default, 'none' turns it off", () => {
+  const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
+  const p = blocks.find((b) => b.id === "bg.sky").params;
+  assert.equal(p.glow, "", "empty: the preset's glow");
+  assert.equal(typeof p.glowX, "number");
+  assert.equal(typeof p.glowY, "number");
+  const src = readFileSync("src/plan/char2d/scene.tsx", "utf8");
+  assert.match(src, /glow !== "none"/);
+});

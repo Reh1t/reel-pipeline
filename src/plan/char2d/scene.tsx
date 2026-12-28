@@ -88,12 +88,15 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
   );
 };
 
-/** top, bottom, and what an unset `stars` (-1) and `body` ("") mean for the preset: no stars in daylight. */
-const SKIES: Record<string, [string, string, number, string]> = {
-  dusk: ["#1C1A3A", "#E59A63", 60, "moon"],
-  night: ["#05060F", "#252A4A", 120, "moon"],
-  dawn: ["#3B3F6B", "#F2C6A0", 12, "sun"],
-  day: ["#7FB2E5", "#E8F1F8", 0, "sun"],
+/**
+ * top, bottom, and what an unset `stars` (-1), `body` ("") and `glow` ("") mean for the preset: no stars in
+ * daylight; a glow behind the figures on the darker skies, so a dark silhouette still reads against them.
+ */
+const SKIES: Record<string, [string, string, number, string, string]> = {
+  dusk: ["#1C1A3A", "#E59A63", 60, "moon", "#F0A060"],
+  night: ["#05060F", "#252A4A", 120, "moon", "#6470B8"],
+  dawn: ["#3B3F6B", "#F2C6A0", 12, "sun", "#F7D2A8"],
+  day: ["#7FB2E5", "#E8F1F8", 0, "sun", "none"],
 };
 
 /** bg.sky: a gradient sky, stars that twinkle, a sun or moon, and a dark ground for silhouettes to stand on. */
@@ -102,7 +105,7 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
 }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
-  const [top, bottom, presetStars, presetBody] = pick(
+  const [top, bottom, presetStars, presetBody, presetGlow] = pick(
     SKIES,
     params.preset,
     "dusk",
@@ -115,6 +118,7 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   const br = width * 0.06;
   const ground = str(params.ground, "#0E0E12");
   const gy = height * 0.86;
+  const glow = low(params.glow) || presetGlow;
   return (
     <AbsoluteFill
       style={{
@@ -130,6 +134,21 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
           <stop offset="0" stopColor="#FFF6E0" stopOpacity={0.35} />
           <stop offset="1" stopColor="#FFF6E0" stopOpacity={0} />
         </radialGradient>
+        <radialGradient id="plan-sky-backlight">
+          <stop offset="0" stopColor={glow} stopOpacity={0.6} />
+          <stop offset="0.55" stopColor={glow} stopOpacity={0.22} />
+          <stop offset="1" stopColor={glow} stopOpacity={0} />
+        </radialGradient>
+        {glow !== "none" && (
+          // a backlight on the horizon behind the figures (glowX/glowY place its centre)
+          <ellipse
+            cx={num(params.glowX, 0.5) * width}
+            cy={num(params.glowY, 0.72) * height}
+            rx={width * 0.8}
+            ry={height * 0.34}
+            fill="url(#plan-sky-backlight)"
+          />
+        )}
         {Array.from({ length: stars }, (_, i) => (
           <circle
             key={i}
