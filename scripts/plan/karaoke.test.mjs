@@ -193,18 +193,17 @@ test("emphasis matches whole words, any case, around punctuation and curly quote
     assert.ok(!hit(w), w); // a Hindi vowel sign is part of the word
   assert.ok(!emphasized([])("anything"));
   for (const bad of [{ a: 1 }, null, 7, "a"]) assert.ok(!emphasized(bad)("a")); // never throws
-  const name = emphasized(["Maya", "well", "it's", "Mike's", "simple"]);
+  const name = emphasized(["Maya", "well", "it's", "simple"]);
   for (const w of [
     "Maya’s",
     "well-known",
     "WELL.",
-    "it's",
-    "Mike",
+    "it’s",
     "simple—really",
     "and/simple",
   ])
     assert.ok(name(w), w);
-  assert.ok(!name("Mayan") && !name("wellness"));
+  for (const w of ["Mayan", "wellness", "it", "its"]) assert.ok(!name(w), w); // "it's" never marks every "it"
   assert.deepEqual(captionParams(DEFAULTS, { emphasis: "new room" }).emphasis, [
     "new room",
   ]); // one string is a list of one

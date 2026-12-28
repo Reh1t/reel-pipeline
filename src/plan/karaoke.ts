@@ -245,8 +245,7 @@ const bare = (w: string) =>
   w
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
-    .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, "") // marks stay: "को" is not "की"
-    .replace(/'s$/, ""); // on both sides, so "Maya" and "Maya's" match each other
+    .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, ""); // marks stay: "को" is not "की"
 
 /**
  * A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; "Maya" also marks "Maya's",
@@ -267,7 +266,9 @@ export function emphasized(list: unknown): (word: string) => boolean {
   );
   return (word) => {
     const b = bare(word);
+    // "Maya" marks "Maya's"; an entry "it's" marks only "it's", never every "it"
     return (
+      marked.has(b.replace(/'s$/, "")) ||
       marked.has(b) ||
       b.split(/[-–—/…]+/).some((part) => marked.has(bare(part)))
     );
