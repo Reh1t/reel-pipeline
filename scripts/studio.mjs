@@ -148,7 +148,7 @@ function loadBriefFile() {
   fromFile = briefFileArgs(text);
   if (fromFile.unknown.length)
     console.warn(
-      `--brief-file: these sections are not in docs/templates/brief-2d.md and were left out: ${fromFile.unknown.join(", ")}`,
+      `--brief-file: these sections or Style lines are not in docs/templates/brief-2d.md and were left out: ${fromFile.unknown.join(", ")}`,
     );
   args = { ...fromFile.flags, ...cliArgs };
 }

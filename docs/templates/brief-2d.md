@@ -13,11 +13,13 @@ markers are ignored. A flag on the command line (for example --seconds 30) wins 
 
 ## Format
 
-<!-- story, how-to or explainer -->
+<!-- One word: story, how-to or explainer. -->
 
 ## Style
 
-<!-- Keep the lines you need: style is doodle, stickman, silhouette or flat; aspect is 9:16, 16:9 or 1:1. -->
+<!-- Only these three lines, as "key: value"; leave a value empty for the default. style is doodle, stickman
+or silhouette; aspect is 9:16, 16:9 or 1:1; seconds is a number (30, 30s or 30 seconds). Any other line here is
+reported and left out. -->
 style:
 aspect:
 seconds:

@@ -24,7 +24,7 @@ test("a filled brief maps onto the flags write already takes (brief v2)", () => 
     "## Idea\n",
     "## Idea\n\nSunlight can lift\nwater uphill.\n",
   )
-    .replace("## Format\n", "## Format\n\nHow-to.\n")
+    .replace("## Format\n", "## Format\n\nhow-to\n")
     .replace("style:\n", "style: doodle\n")
     .replace("seconds:\n", "seconds: 30 seconds\n")
     .replace(
@@ -76,38 +76,32 @@ test("a repeated heading adds to its section; an unclosed comment is dropped to 
   assert.doesNotMatch(flags.brief, /left open|loud/);
 });
 
-test("headings and values as people write them: colons, hyphens, spaces, units", () => {
+test("headings as people write them: colons, hyphens, closing hashes, parentheses", () => {
   const { flags, lists, unknown } = briefFileArgs(
-    "\uFEFF## Idea\nX\n## Format:\nHow to\n## Style\naspect: vertical 9:16.\nseconds: 1 minute\n## Must-not say:\n- free\n## Notes\nhi",
+    "\uFEFF## Idea ##\nX\n## Format:\nhow-to\n## Story beats (in order)\n- a\n## Must-not say:\n- free\n+ cheap\n-\n## Notes\nhi",
   );
-  assert.equal(flags.format, "how-to"); // "How to" as people write it
-  assert.equal(flags.aspect, "9:16");
-  assert.equal(flags.seconds, "60");
-  assert.deepEqual(lists.must_not_say, ["free"]);
+  assert.equal(flags.format, "how-to");
+  assert.match(flags.brief, /^Idea:\n- X\n\nStory beats, in order:\n- a/);
+  assert.deepEqual(lists.must_not_say, ["free", "cheap"]); // a bare bullet is no item
   assert.deepEqual(unknown, ["notes"]); // reported, not silently lost
 });
 
-test("lengths and aspects in the shapes people write; a bare bullet is not an item", () => {
-  const len = (v) => briefFileArgs(`## Style\nseconds: ${v}`).flags.seconds;
-  assert.equal(len("1:30"), "90");
-  assert.equal(len("1 min 30 sec"), "90");
-  assert.equal(len("1.5 minutes"), "90");
-  assert.equal(len("about 30"), "30");
-  assert.equal(len("long"), "long"); // passed on: the --seconds check names it
-  assert.equal(briefFileArgs("## Style\naspect: 16x9").flags.aspect, "16:9");
-  const { lists } = briefFileArgs("## Must not say\n-\n+ free\n1) cheap");
-  assert.deepEqual(lists.must_not_say, ["free", "cheap"]);
+test("Style takes only style:, aspect: and seconds: lines; values pass on as written", () => {
+  const style = (body) => briefFileArgs(`## Style\n${body}`);
+  const { flags, unknown } = style(
+    "style: Stickman\naspect: 9:16\nseconds: 30 sec\nmood: calm\nDoodle, vertical",
+  );
+  assert.deepEqual(flags, { style: "Stickman", aspect: "9:16", seconds: "30" });
+  assert.deepEqual(unknown, ["style: mood: calm", "style: Doodle, vertical"]); // never guessed from
+  for (const v of ["45", "45s", "45 seconds", "45 Sec"])
+    assert.equal(style(`seconds: ${v}`).flags.seconds, "45", v);
+  for (const v of ["30-45 seconds", "1:30", "about 30", "1 minute"])
+    assert.throws(() => style(`seconds: ${v}`), new RegExp(`seconds: ${v}`));
 });
 
-test("ranges, closing hashes, parentheses, key-less style lines and format words", () => {
-  const { flags, unknown } = briefFileArgs(
-    "## Idea ##\nX\n## Format\nExplainer video\n## Style\nStickman, vertical, 30-45 seconds\n## Story beats (in order)\n- a",
+test("a heading named like an Object property is just an unknown section", () => {
+  const { unknown } = briefFileArgs(
+    "## __proto__\nx\n## Constructor\ny\n## toString\nz",
   );
-  assert.equal(flags.seconds, "30"); // a range is not a sum (it was 75)
-  assert.equal(flags.style, "stickman");
-  assert.equal(flags.aspect, "9:16");
-  assert.equal(flags.format, "explainer");
-  assert.match(flags.brief, /^Idea:\n- X/);
-  assert.match(flags.brief, /Story beats, in order:\n- a/);
-  assert.deepEqual(unknown, []);
+  assert.deepEqual(unknown, ["__proto__", "constructor", "tostring"]);
 });
