@@ -12,6 +12,30 @@ export function strings(
   return (ok.length ? ok : fallback).slice(0, max);
 }
 
+/**
+ * A chart's rows: each finite number of `values` with the label at the same index (a string or a number), at most
+ * `max`. Bad entries drop their own row only, so labels stay on their bars and no number is made up.
+ */
+export function chartRows(values: unknown, labels: unknown, max: number) {
+  const ls = Array.isArray(labels) ? labels : [];
+  return (Array.isArray(values) ? values : [])
+    .map((v, i) => ({
+      value: v as number,
+      label:
+        typeof ls[i] === "string" || Number.isFinite(ls[i])
+          ? String(ls[i])
+          : "",
+    }))
+    .filter((r) => typeof r.value === "number" && Number.isFinite(r.value))
+    .slice(0, max);
+}
+
+/** A value as the chart shows it: its own decimals, at most 2 (0.25 → "0.25", 4.6 → "4.6", 1200 → "1200"). */
+export function decimalsOf(v: number) {
+  const d = (String(v).split(".")[1] ?? "").length;
+  return v !== 0 && Math.abs(v) < 0.01 ? Math.min(4, d || 4) : Math.min(2, d); // 0.001 stays 0.001
+}
+
 export const clampTo = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
 
@@ -45,6 +69,24 @@ export function staggerStarts(
   return Array.from({ length: n }, (_, i) =>
     Math.round(lead + Math.max(0, gap) * i),
   );
+}
+
+/** The callout's label centre: on the side of the point with more room, above it unless it is near the top. */
+export function calloutLabel(
+  x: number,
+  y: number,
+  area: ReturnType<typeof diagramArea>,
+  width: number,
+  height: number,
+) {
+  const px = x * width;
+  const py = y * height;
+  const dx = width * 0.22 * (px > width / 2 ? -1 : 1);
+  const dy = height * 0.11 * (py - height * 0.12 < area.top ? 1 : -1);
+  return {
+    x: clampTo(px + dx, area.left + width * 0.22, area.right - width * 0.22), // half the label's 44% width
+    y: clampTo(py + dy, area.top, area.bottom),
+  };
 }
 
 /** A one-line label's font size: `size` when the text fits, else shrunk to fit, never below `min` of it (CSS then ellipsizes). */

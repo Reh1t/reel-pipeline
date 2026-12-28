@@ -806,7 +806,7 @@ class Service:
     # builds
 
     def start_build(self, slug: str, key: str, actor: Actor, surface: Surface) -> BuildRun:
-        """Build the approved storyboard. The same `key` again returns its run instead of a second build."""
+        """Build the approved storyboard or plan. The same `key` again returns its run, not a second build."""
         if self.is_sheet(slug):
             raise StudioError("INVALID", 400, "an image storyboard has nothing to build")
         self._sync(slug)
@@ -817,20 +817,22 @@ class Service:
         (as start_build's effect), so no edit slips in. approval.json alone is not proof: any process can
         write it, so the hash must also be the one in the log's last accepted approve: a person's, or an
         agent's under a delegation (approve_delegated)."""
-        path = self._storyboard_path(slug)
-        approval = path.parent / "approval.json"
-        sb = load(Storyboard, path)
-        current = storyboard_hash(sb)
+        folder = self._folder(slug)
+        approval = folder / "approval.json"
+        sb = None if self.kind(slug) == "plan" else load(Storyboard, self._storyboard_path(slug))
+        current = self._plan(slug)[1] if sb is None else storyboard_hash(sb)
         # _read: this runs under the store lock already (events() would wait on it)
         approves = [
             e for e in self.store._read(slug) if e.command in ("approve", "approve_delegated") and e.accepted
         ]
         logged = approves[-1].payload.get("hash") if approves else None
         if not approval.exists() or load(Approval, approval).hash != current or logged != current:
-            raise StudioError("NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug))
-        if _stage_running(path.parent):
+            what = "storyboard" if sb is not None else "plan"
+            raise StudioError("NOT_APPROVED", 409, f"approve the current {what} first", approve_url(slug))
+        if _stage_running(folder):
             raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
-        self._enforce(slug, sb, payload)  # the policy may have changed since the approval
+        if sb is not None:  # shortcut: the policy judges storyboards only (as at a plan's request_approval)
+            self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 
     def get_build_status(self, slug: str, run_id: str | None = None) -> BuildStatus:
         """The project's state and one run (the latest if no run_id): stages so far, result, last output."""

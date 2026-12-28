@@ -147,6 +147,48 @@
       }
     },
     {
+      "id": "diagram.compare",
+      "params": {
+        "leftTitle": "Before",
+        "rightTitle": "After",
+        "leftItems": ["Hours of editing"],
+        "rightItems": ["One prompt"],
+        "winner": "right",
+        "ink": "#1C1C1E",
+        "accent": "#8E8E93"
+      }
+    },
+    {
+      "id": "diagram.gauge",
+      "params": {
+        "value": 60,
+        "label": "Done",
+        "unit": "%",
+        "ink": "#1C1C1E",
+        "accent": "#8E8E93"
+      }
+    },
+    {
+      "id": "diagram.callout",
+      "params": {
+        "label": "Here",
+        "x": 0.5,
+        "y": 0.45,
+        "ink": "#1C1C1E",
+        "accent": "#8E8E93"
+      }
+    },
+    {
+      "id": "diagram.chart",
+      "params": {
+        "values": [40, 70, 100],
+        "labels": ["A", "B", "C"],
+        "unit": "",
+        "ink": "#1C1C1E",
+        "accent": "#8E8E93"
+      }
+    },
+    {
       "id": "diagram.process",
       "params": {
         "steps": ["Write the idea", "Approve the plan", "Render"],

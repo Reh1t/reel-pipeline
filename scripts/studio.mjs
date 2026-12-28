@@ -19,6 +19,7 @@
  *                                    lines and on-screen content copied as approved); --check re-checks a hand-edited
  *                                    video.json; --plan builds from plan.json (its storyboard must be the approved one)
  *   node scripts/studio.mjs build    <slug> [--no-qa]         refuses unless the current storyboard is approved; then runs QA
+ *                                    (a plan project: voice + PlanFilm render into renders/<slug>-<time>.mp4, no QA yet)
  *   node scripts/studio.mjs qa       <slug>                   stems + measurements + pass/warn/fail checks of the built video
  *
  * Everything runs locally: the installed Chrome/Edge for research, yt-dlp + ffmpeg + faster-whisper
@@ -50,6 +51,11 @@ import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 import { loadFormat } from "./studio/formats.mjs";
 import { acquire } from "./studio/buildlock.mjs";
+import {
+  isPlanProject,
+  planRender,
+  timedPlanPath,
+} from "./studio/planbuild.mjs";
 import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
@@ -79,6 +85,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
   node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
+                                   (a plan project: voice + PlanFilm render into renders/, no QA yet)
   node scripts/studio.mjs qa       <slug>                re-run the QA report
 
 Projects live in out/projects/<slug>/. Details: README.md.`;
@@ -123,8 +130,9 @@ function printStatus(slug) {
 }
 
 async function build(slug) {
-  loadProject(slug);
   const dir = projectDir(slug);
+  if (isPlanProject(dir)) return await buildPlan(slug, dir);
+  loadProject(slug);
   const sb = readJSON(path.join(dir, "storyboard.json"));
   const approval = readJSON(path.join(dir, "approval.json"));
   if (!sb || !approval) {
@@ -211,6 +219,47 @@ async function build(slug) {
     fs.mkdirSync(path.join(dir, "qa"), { recursive: true });
     fs.copyFileSync(SHARED_RESOLVED, builtCopy(dir));
     finish(args["no-qa"] ? 0 : qa(slug, out));
+  } catch (err) {
+    console.error(`build: ${err.message}`);
+    finish(1);
+  }
+}
+
+/** A plan project: the approved plan.json, voiced and timed (studio_api.plan_timing), rendered by PlanFilm. */
+async function buildPlan(slug, dir) {
+  auditLog(["check", slug]); // the log's last approve must name this plan.json, as for a storyboard
+  lockOrExit(); // plan_timing writes public/build/; it sees REEL_BUILD_LOCK and does not lock again
+  await unloadModels(); // the writer's GPU memory goes to the voice
+  if (!args["no-qa"]) console.log("Note: plan builds run no QA yet.");
+  const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
+  const finish = (code) => {
+    if (!process.env.STUDIO_BUILD_RUN)
+      auditLog(["end", slug, runId, String(code)], { bestEffort: true });
+    process.exit(code);
+  };
+  try {
+    const planFile = path.join(dir, "plan.json");
+    let plan = readJSON(planFile);
+    if (plan.shots.some((s) => s.say?.trim())) {
+      const t = spawnSync(
+        "uv",
+        ["run", "python", "-m", "studio_api.plan_timing", planFile],
+        { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+      );
+      process.stdout.write(t.stdout ?? "");
+      const timed = t.status === 0 && timedPlanPath(t.stdout);
+      if (!timed) finish(t.status || 1);
+      plan = readJSON(timed);
+    }
+    const { out, args: render } = planRender(dir, slug, plan, new Date(), {
+      quick: Boolean(args.quick),
+    });
+    const r = spawnSync(process.execPath, render, {
+      cwd: ROOT,
+      stdio: "inherit",
+    });
+    if (r.status === 0) console.log(`Built ${out}`);
+    finish(r.status ?? 1);
   } catch (err) {
     console.error(`build: ${err.message}`);
     finish(1);

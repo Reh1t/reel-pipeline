@@ -4,9 +4,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   boxGap,
+  calloutLabel,
   clampTo,
   diagramArea,
   fitSize,
+  chartRows,
+  decimalsOf,
   staggerStarts,
   strings,
 } from "../../src/plan/diagramMath.ts";
@@ -69,6 +72,37 @@ test("parts appear in order over the first 60% of the shot, at most 0.7 s apart"
   assert.deepEqual(s, [6, 22, 38]); // (54 - 6) / 3 = 16 frames apart
   assert.deepEqual(staggerStarts(2, 300, 30), [6, 27]); // capped at 21 frames
   assert.ok(staggerStarts(5, 10, 30).every((f) => f === 6)); // a very short shot: all at once
+});
+
+test("chart rows: a bad value drops its own row only, labels stay on their bars, numbers keep their decimals", () => {
+  const rows = chartRows([10, "20", 30, null, 0.25], ["a", "b", 2024, "d"], 6);
+  assert.deepEqual(rows, [
+    { value: 10, label: "a" },
+    { value: 30, label: "2024" },
+    { value: 0.25, label: "" },
+  ]);
+  assert.deepEqual(chartRows("x", [], 6), []); // nothing made up
+  assert.equal(chartRows([1, 2, 3, 4, 5, 6, 7], [], 6).length, 6);
+  assert.deepEqual(
+    [0.25, 4.6, 1200, 1 / 3, 0.001].map(decimalsOf),
+    [2, 1, 0, 2, 3],
+  );
+});
+
+test("the callout label sits on the roomier side, below the point when it is near the top", () => {
+  const a = diagramArea(1080, 1920);
+  const right = calloutLabel(0.2, 0.5, a, 1080, 1920);
+  assert.ok(right.x > 0.2 * 1080 && right.y < 0.5 * 1920);
+  const left = calloutLabel(0.8, 0.5, a, 1080, 1920);
+  assert.ok(left.x < 0.8 * 1080);
+  assert.ok(calloutLabel(0.5, 0.18, a, 1080, 1920).y > 0.18 * 1920);
+  for (const x of [0, 0.5, 1]) {
+    const c = calloutLabel(x, 0.5, a, 1080, 1920).x;
+    assert.ok(
+      c - 0.22 * 1080 >= a.left - 1e-9 && c + 0.22 * 1080 <= a.right + 1e-9,
+      "label box in the safe area",
+    );
+  }
 });
 
 test("diagram defaults: brand greys only, and wrong types in a plan fall back to them", () => {
