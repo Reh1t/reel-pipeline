@@ -265,6 +265,22 @@ def _promise_line(beats: list[Beat], promise: str = "") -> int:
 
 STOP = set(
     [
+        "and",
+        "are",
+        "but",
+        "can",
+        "did",
+        "for",
+        "has",
+        "how",
+        "its",
+        "not",
+        "our",
+        "the",
+        "was",
+        "who",
+        "why",
+        "you",
         "about",
         "after",
         "also",
@@ -324,10 +340,22 @@ STOP = set(
 )
 
 
+def _stem(w: str) -> str:
+    """A rough English stem, cut at 5 letters: "crying", "cries" and "cry" meet, as do "waking" and
+    "wake", "running" and "run"."""
+    for end in ("ing", "ed", "es", "s", "e"):
+        if w.endswith(end) and len(w) - len(end) >= 3:
+            w = w[: -len(end)]
+            break
+    if len(w) > 3 and w[-1] == w[-2]:
+        w = w[:-1]
+    return (w[:-1] + "y" if w.endswith("i") else w)[:5]  # "cries" and "cry"
+
+
 def _content(line: str) -> set[str]:
-    """A line's English content words as 4-letter stems ("yawns" and "yawned" are "yawn", "cry" stays);
-    common words left out. Shortcut: English only (Arabic and Urdu give none) until a stemmer per language."""
-    return {w[:4] for w in _norm(line).split() if len(w) > 2 and w.isascii() and w not in STOP}
+    """A line's English content words, stemmed; common words left out. Shortcut: English only (Arabic and
+    Urdu give none) until a stemmer per language."""
+    return {_stem(w) for w in _norm(line).split() if len(w) > 2 and w.isascii() and w not in STOP}
 
 
 def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str]:
@@ -888,7 +916,8 @@ def next_step(folder: Path) -> dict[str, Any]:
     # only text problems: the model can't fix timing or ids by rewording. A format's lines were already
     # asked again one by one; shortcut: no whole-script fix for them, until the critic step (writer plan P-9)
     beat_lines = bool(outline.beats[0].kind)  # a format's lines were checked one by one: only shots are fixed
-    if problems[1]:
+    fixable = [p for p in problems[1] if p.startswith("shot ")] if beat_lines else problems[1]
+    if fixable:  # a format's line problems were retried already: they are published as they are
         fix, retry = run.read(
             "fix",
             lambda d: (
@@ -897,7 +926,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             ),
         )
         if retry is not None and "error" not in retry:
-            listing = "\n".join(f"- {p}" for p in problems[1])
+            listing = "\n".join(f"- {p}" for p in fixable)
             given = {k: {"answer": v, **picks.get(k, {})} for k, v in shows.items()}  # with its picks
             lines_field = (
                 {}

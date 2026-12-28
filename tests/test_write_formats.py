@@ -207,3 +207,14 @@ def test_a_close_that_copies_the_opening_is_asked_for_new_words() -> None:
     opening = "Tonight a family eats dinner in their quiet town"
     got = line_problems([q, answer], [opening, opening + ". But safe routes keep them alive."], "x")
     assert "line 2: it repeats the opening line: answer it in new words" in got
+
+
+def test_word_forms_meet_and_short_common_words_dont_count_as_a_callback() -> None:
+    q, answer = beats_for("explainer", 30)[0], beats_for("explainer", 30)[-1]
+    answer = answer.model_copy(update={"callback": True})
+    pad = " word" * q.words_min
+    ok = line_problems([q, answer], [f"Why do we cry{pad}?", f"Crying lets your body rest{pad}"], "x")
+    assert not [p for p in ok if "opening" in p]
+    other = " thing" * q.words_min
+    miss = line_problems([q, answer], [f"Why is the sky blue{pad}?", f"The air scatters light{other}"], "x")
+    assert any("answer the opening" in p for p in miss)
