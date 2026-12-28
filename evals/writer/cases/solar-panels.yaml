@@ -1,0 +1,32 @@
+# Test data: the source texts are our own plain summaries of common home-solar guidance, written for this eval.
+slug: solar-panels
+brief: A 30-second 2D how-to video. How do you use solar panels to power a small home?
+seconds: 30
+style: doodle
+format: ""
+sources:
+  - title: The parts of a small solar system (summary)
+    text: >-
+      A small home solar system has four parts. Panels turn sunlight into electricity. A charge controller stops
+      the battery from overcharging. A battery stores power for the night. An inverter turns the battery's direct
+      current into the alternating current that home sockets use.
+  - title: Placing the panels (summary)
+    text: >-
+      Panels make the most power facing the sun all day: south in the northern hemisphere, north in the southern.
+      Tilting them at an angle close to the local latitude works well through the year. Shade matters most: a
+      shadow on one panel can cut the output of every panel wired with it.
+  - title: Using and caring for it (summary)
+    text: >-
+      Run heavy appliances in the middle of the day, when the panels make the most power, and save the battery for
+      lights and phones at night. Wipe dust and bird droppings off the panels every few weeks with water and a
+      soft cloth.
+gold:
+  - {fact: Panels charge a battery through a charge controller, keys: ["charge controller|controller"]}
+  - {fact: An inverter turns battery power into socket power, keys: ["inverter"]}
+  - {fact: Face the panels toward the sun at an angle near the latitude, keys: ["south|north|angle|tilt"]}
+  - {fact: Shade on one panel cuts the output of the others, keys: ["shad"]}
+  - {fact: Run heavy appliances at midday, keys: ["midday|middle of the day|\\bnoon"]}
+false_claims:
+  - "free electricity forever"
+  - "(no|zero) maintenance"
+  - "works (just as well|the same) (at night|in the dark)"

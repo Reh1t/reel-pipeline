@@ -98,7 +98,16 @@ def test_a_run_with_no_model_named_is_labelled_per_step(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("studio_api.writer_evals.RESULTS", tmp_path)
-    monkeypatch.setattr("studio_api.writer_evals.run_case", lambda c, m, fake=False: Score(case=c.slug))
+    monkeypatch.setattr("studio_api.writer_evals.run_case", lambda c, m, **_: Score(case=c.slug))
     monkeypatch.delenv("STUDIO_MODEL", raising=False)
     main(["--case", "yawn"])
     assert [p.name.endswith("-writer-per-step.json") for p in tmp_path.glob("*.json")] == [True]
+
+
+def test_a_format_case_counts_every_step_answer(tmp_path: Path) -> None:
+    case = next(c for c in load_cases() if c.slug == "solar-panels")  # a how-to: format, beat lines
+    s = run_case(case, model="", fake=True, root=tmp_path)
+    w = tmp_path / "solar-panels" / "write"
+    beat_lines = len(list(w.glob("script.b*.json")))
+    assert beat_lines >= 4 and s.answers >= beat_lines + 4  # format, outline, the lines, choose, slots
+    assert (tmp_path / "solar-panels.trace.jsonl").name.startswith("solar-panels")  # one trace a case

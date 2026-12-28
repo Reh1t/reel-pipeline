@@ -12,4 +12,5 @@
 - **ComfyUI (`GPL-3.0`)** with **ComfyUI-GGUF** — Runs FLUX.2 and LTX-Video as a separate local process ([github.com/comfyanonymous/ComfyUI](https://github.com/comfyanonymous/ComfyUI), [github.com/city96/ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF)). Model weights are downloaded by the user and keep their own licenses.
 - **faster-whisper (`MIT`)** and **yt-dlp (`Unlicense`)** — Optional reference transcripts / QA word timing, and downloading reference links.
 - **FFmpeg, librosa, SoundFile, NumPy, SciPy, pyloudnorm** — Audio preprocessing, loudness normalization (`loudnorm` / `ebur128`), measurement and procedural SFX synthesis.
+- **Lucide (`ISC`)** — Open line icons that prop.icon falls back to after our own drawn icons ([lucide.dev/license](https://lucide.dev/license)).
 - **Fonts** — Inter, Plus Jakarta Sans, Nunito, Varela Round, JetBrains Mono, Instrument Serif, Noto Nastaliq Urdu and Noto Naskh Arabic under the SIL Open Font License 1.1 (see [`public/fonts/OFL.md`](./public/fonts/OFL.md)).

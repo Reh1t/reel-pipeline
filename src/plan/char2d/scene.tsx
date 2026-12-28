@@ -1,4 +1,5 @@
 import { measureText } from "@remotion/layout-utils";
+import { LUCIDE, resolveIcon } from "./icons";
 import React from "react";
 import {
   AbsoluteFill,
@@ -24,7 +25,8 @@ import {
 import { SKIES, skyGlow } from "./sky";
 
 /**
- * Self-drawn icons in a 100×100 box (no third-party art), drawn as round-capped lines. SOLID ones are always filled;
+ * Our own drawn icons in a 100×100 box, drawn as round-capped lines; prop.icon tries them first, then Lucide's open
+ * set (ISC, see ./icons). SOLID ones are always filled;
  * FILLABLE ones are one closed shape, so `solid: true` may fill them (sun rays or clock hands would vanish).
  */
 export const ICONS: Record<string, string> = {
@@ -64,28 +66,37 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const name = Object.hasOwn(ICONS, low(params.name))
-    ? low(params.name)
-    : "lightbulb";
+  const choice = resolveIcon(params.name, Object.keys(ICONS));
+  const name = choice.own ?? "";
   const size = num(params.size, 0.18) * width;
   const at = num(params.at, 0) * fps;
   const pop = spring({ frame: frame - at, fps, config: SPRING.pop });
   const color = str(params.color, "#1C1C1E");
   const solid =
     SOLID.has(name) || (FILLABLE.has(name) && params.solid === true);
+  const box: React.CSSProperties = {
+    position: "absolute",
+    left: num(params.x, 0.5) * width - size / 2,
+    top: num(params.y, 0.5) * height - size / 2,
+    transform: `scale(${pop})`,
+    overflow: "visible",
+  };
+  if (choice.lucide) {
+    const Lucide = LUCIDE[choice.lucide];
+    // Lucide draws on a 24 grid: the same line weight as ours (weight of 100) is weight * 0.24
+    return (
+      <Lucide
+        size={size}
+        color={color}
+        strokeWidth={num(params.weight, 6) * 0.24}
+        absoluteStrokeWidth={false}
+        fill="none" // solid would fill every part, hiding inner marks (ShieldCheck's tick)
+        style={box}
+      />
+    );
+  }
   return (
-    <svg
-      viewBox="0 0 100 100"
-      width={size}
-      height={size}
-      style={{
-        position: "absolute",
-        left: num(params.x, 0.5) * width - size / 2,
-        top: num(params.y, 0.5) * height - size / 2,
-        transform: `scale(${pop})`,
-        overflow: "visible",
-      }}
-    >
+    <svg viewBox="0 0 100 100" width={size} height={size} style={box}>
       <path
         d={ICONS[name]}
         fill={solid ? color : "none"}
