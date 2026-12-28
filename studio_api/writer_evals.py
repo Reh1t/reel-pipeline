@@ -26,29 +26,18 @@ from studio_api.models import write_text
 from studio_api.plan_import import word_count
 from studio_api.service import ROOT, STUDIO
 from studio_api.trace import read_spans, summarize
-from studio_api.write import _norm, _numbers, next_step
+from studio_api.write import BANNED, PROMISE_BY, _norm, _numbers, next_step
 
 CASES = ROOT / "evals" / "writer" / "cases"
 RESULTS = ROOT / "evals" / "results"
 TIMEOUT = 1800  # seconds per case
 PACE = (2.3, 3.2)  # spoken words a second (P-8)
 HOOK_WORDS = 12  # most words in the first sentence (P-7, R1)
-PROMISE_BY = 0.35  # the promise is said by this share of the narration (P-8)
 PLAN_SEC = 360  # most seconds to write a 30 s plan (P-18)
 STEPS = ("outline", "script", "choose", "slots", "fix")
+
+
 # Openers from P-7 and stock phrases that mark a script as machine-written (premortem 4a).
-BANNED = [
-    "have you ever wondered",
-    "ever feel like",
-    "did you know",
-    "in today's video",
-    "let's dive in",
-    "game changer",
-    "unlock",
-    "delve",
-]
-
-
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

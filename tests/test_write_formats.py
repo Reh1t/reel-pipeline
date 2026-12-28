@@ -166,3 +166,44 @@ def test_a_beat_line_is_asked_again_for_the_brief_rules_too(tmp_path: Path) -> N
 
     run(d, model, limit=40)
     assert len(asks) == 2 and 'never say "bored"' in asks[1] and '"99" is not in the brief' in asks[1]
+
+
+def test_short_or_non_english_openings_and_long_promises_dont_trap_a_line() -> None:
+    q, answer = beats_for("explainer", 30)[0], beats_for("explainer", 30)[-1]
+    pad = " word" * q.words_min
+    got = line_problems([q, answer], [f"Why do we cry{pad}?", f"We cry to heal{pad}"], "x")
+    assert not [p for p in got if "opening" in p]  # "cry" is 3 letters: still a content word
+    arabic = "\u0644\u0645\u0627\u0630\u0627 \u0646\u062a\u062b\u0627\u0621\u0628\u061f"
+    assert not [p for p in line_problems([q, answer], [arabic, "x y"], "x") if "opening" in p]
+    beats = beats_for("story", 15)
+    long = " ".join(["promise"] * (beats[1].words_max + 1))  # longer than the 35% line can hold
+    from studio_api.write import _promise_line
+
+    assert (
+        beats[_promise_line(beats, long)].words_max > beats[1].words_max
+        or _promise_line(beats, long) == len(beats) - 1
+    )
+
+
+def test_with_a_format_shot_problems_still_get_one_fix_of_the_shots_only(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", sources=["notes.txt"], seconds=30)
+    fixes: list[dict[str, Any]] = []
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"] == "fix":
+            fixes.append(r)
+        a = answer(r)
+        if r["step"] == "slots" and not fixes:  # an on-screen number nobody gave
+            k = next(iter(a))
+            a[k] = {"shows": 'a clock that reads "77 seconds"'}
+        return a
+
+    run(d, model, limit=40)
+    assert fixes and "lines" not in fixes[0]["schema"]["properties"] and '"77"' in fixes[0]["prompt"]
+
+
+def test_a_close_that_copies_the_opening_is_asked_for_new_words() -> None:
+    q, answer = beats_for("story", 40)[0], beats_for("story", 40)[-1]
+    opening = "Tonight a family eats dinner in their quiet town"
+    got = line_problems([q, answer], [opening, opening + ". But safe routes keep them alive."], "x")
+    assert "line 2: it repeats the opening line: answer it in new words" in got

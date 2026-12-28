@@ -61,7 +61,7 @@ def test_each_check_is_scored(tmp_path: Path) -> None:
     data["shots"][2]["layers"] = [{"block": "diagram.process", "params": {"steps": ["Count 7 toes", "Done"]}}]
     plan.write_text(json.dumps(data), "utf8")
     s = score(case, tmp_path / "t", seconds=1.0, trace=tmp_path / "none.jsonl")
-    assert s.banned_found == ["have you ever wondered", "let's dive in"] and not s.hook_ok
+    assert s.banned_found == ["have you ever wondered", "let's dive"] and not s.hook_ok
     assert s.false_found == ["air bubbles"] and s.unsourced == [
         "5",
         "7",

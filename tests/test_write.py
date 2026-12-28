@@ -30,7 +30,7 @@ def beat_line(prompt: str) -> str:
     n = int(re.search(r"Write line (\d+)", prompt).group(1))  # type: ignore[union-attr]
     have = [f"line{'abcdefgh'[n]}", *" ".join(words).split()]  # each line opens differently
     ask = "?" * ("as a question" in prompt)
-    return " ".join(have + ["yawn"] * max(0, lo - len(have))) + ask
+    return " ".join(have + [f"yawn{'abcdefgh'[n]}"] * max(0, lo - len(have))) + ask
 
 
 def answer(req: dict[str, Any]) -> Any:
