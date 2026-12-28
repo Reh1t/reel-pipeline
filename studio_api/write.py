@@ -441,7 +441,7 @@ def next_step(folder: Path) -> dict[str, Any]:
         for k, v in out.items():  # each fact once on screen (no repeated words across shots)
             if isinstance(v, str) and _kind(next(s.block for x, _, s in slots if x == k)) == "text":
                 n = f"{k.split('.')[0]}:{_norm(v)}"  # within one beat: a close may show the promise again
-                if n in seen:
+                if n in seen and not last_try:  # the last try goes on, flagged by the plan's checks
                     raise ValueError(f"{k} shows the same words as {seen[n]}: each shot shows new words")
                 seen[n] = k
         return out
@@ -575,8 +575,16 @@ def _assemble(
     }
     problems: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
+    shown: set[str] = set()  # (beat, words) of on-screen words, as check_slots refuses before its last try
     for s, b, (block, answer) in zip(shots, beat_of, answers, strict=True):
         kind = _kind(block)
+        key = f"{b}:{_norm(str(answer))}"
+        if kind == "text" and key in shown:
+            problems.append(
+                f"shot {s['id']}: it shows the same words as another shot of its beat; show new words"
+            )
+        if kind == "text":
+            shown.add(key)
         if kind == "shows" and _copies_layout(block, str(answer)):
             problems.append(
                 f"shot {s['id']}: it copies its layout description; say what it shows of the line"

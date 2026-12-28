@@ -371,3 +371,24 @@ def test_the_outline_may_only_use_roles_the_style_has(tmp_path: Path) -> None:
     bad = {**OUTLINE, "beats": [*OUTLINE["beats"][:-1], {"role": "nope", "idea": "x"}]}
     (d / "outline.json").write_text(json.dumps(bad), "utf8")
     assert next_step(d)["step"] == "outline"  # refused and asked again
+
+
+def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "doodle"}), "utf8")
+    fixes: list[str] = []
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] == "fix":
+            fixes.append(req["prompt"])
+        if req["step"] != "slots":
+            return answer(req)
+        props = req["schema"]["properties"].items()
+        return {
+            k: {"text": "Same words"} if "text" in v["properties"] else {"steps": ["Look", "Think"]}
+            for k, v in props
+        }
+
+    done, steps = run(d, model, limit=16)
+    assert steps.count("slots") == 3 and done.get("done"), (steps, done)
+    assert "same words as another shot" in fixes[0]

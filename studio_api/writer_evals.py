@@ -138,7 +138,15 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     if req["step"] == "choose":
         return {k: v["enum"][0] for k, v in props.items()}
     shots = props["shots"]["properties"] if req["step"] == "fix" else props
-    slots = {k: {"shows": f'a doodle of "{case.slug}"'} for k in shots}
+
+    def slot(k: str, schema: Any) -> Any:  # by the slot's schema: on-screen words, steps or a scene
+        if "text" in schema["properties"]:
+            return {"text": f"{case.slug} fact {'abcdefgh'[list(shots).index(k) % 8]}"}  # new words per shot
+        if "steps" in schema["properties"]:
+            return {"steps": ["Look", "Think"]}
+        return {"shows": f'a doodle of "{case.slug}"'}
+
+    slots = {k: slot(k, v) for k, v in shots.items()}
     return {"lines": lines, "shots": slots} if req["step"] == "fix" else slots
 
 

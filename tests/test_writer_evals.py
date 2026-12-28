@@ -15,6 +15,12 @@ def test_cases_load_with_source_packs_and_gold_facts() -> None:
         assert 3 <= len(c.sources) <= 5 and len(c.gold) >= 3 and c.false_claims
 
 
+@pytest.mark.parametrize("slug", [c.slug for c in load_cases()])
+def test_every_case_writes_a_plan_with_the_fake_model(tmp_path: Path, slug: str) -> None:
+    s = run_case(next(c for c in load_cases() if c.slug == slug), model="", fake=True, root=tmp_path)
+    assert s.error == "" and s.plan_written, s.error  # 2D styles need text and steps slots, not shows
+
+
 def test_fake_run_writes_a_plan_and_scores_it(tmp_path: Path) -> None:
     case = next(c for c in load_cases() if c.slug == "ice")
     s = run_case(case, model="", fake=True, root=tmp_path)
