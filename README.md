@@ -163,7 +163,7 @@ Needs: Node.js and `npm install`, [uv](https://docs.astral.sh/uv/), ffmpeg, the 
 
 Flags: `--style doodle|stickman|silhouette|flat` (default doodle) · `--aspect 9:16|16:9|1:1` (default 9:16) ·
 `--seconds N` · `--slug name` (default: from the prompt plus the time, so no project is ever overwritten) ·
-`--format story|explainer|…` · `--think` (the model reasons first: better plans, far slower on an 8 GB GPU).
+`--format story|how-to|explainer|…` · `--think` (the model reasons first: better plans, far slower on an 8 GB GPU).
 Have a detailed idea (story beats, facts with their sources, what to show)? Copy
 [`docs/templates/brief-2d.md`](docs/templates/brief-2d.md), fill it in, and run
 `node scripts/studio.mjs make --brief-file my-brief.md`. Empty sections are left to the writer; a flag you type wins

@@ -45,7 +45,7 @@ test("a filled brief maps onto the flags write already takes (brief v2)", () => 
     )
     .replace("## Voice notes\n", "## Voice notes\n\nCalm and warm.\n");
   const { flags, lists, title } = briefFileArgs(filled);
-  assert.equal(flags.format, "explainer"); // brief v2 has no how-to
+  assert.equal(flags.format, "how-to"); // a format of its own since #452
   assert.equal(flags.style, "doodle");
   assert.equal(flags.seconds, "30");
   assert.equal(flags.aspect, undefined); // left empty: the default
@@ -80,7 +80,7 @@ test("headings and values as people write them: colons, hyphens, spaces, units",
   const { flags, lists, unknown } = briefFileArgs(
     "\uFEFF## Idea\nX\n## Format:\nHow to\n## Style\naspect: vertical 9:16.\nseconds: 1 minute\n## Must-not say:\n- free\n## Notes\nhi",
   );
-  assert.equal(flags.format, "explainer"); // "how to" is how-to, which explains
+  assert.equal(flags.format, "how-to"); // "How to" as people write it
   assert.equal(flags.aspect, "9:16");
   assert.equal(flags.seconds, "60");
   assert.deepEqual(lists.must_not_say, ["free"]);
@@ -97,4 +97,17 @@ test("lengths and aspects in the shapes people write; a bare bullet is not an it
   assert.equal(briefFileArgs("## Style\naspect: 16x9").flags.aspect, "16:9");
   const { lists } = briefFileArgs("## Must not say\n-\n+ free\n1) cheap");
   assert.deepEqual(lists.must_not_say, ["free", "cheap"]);
+});
+
+test("ranges, closing hashes, parentheses, key-less style lines and format words", () => {
+  const { flags, unknown } = briefFileArgs(
+    "## Idea ##\nX\n## Format\nExplainer video\n## Style\nStickman, vertical, 30-45 seconds\n## Story beats (in order)\n- a",
+  );
+  assert.equal(flags.seconds, "30"); // a range is not a sum (it was 75)
+  assert.equal(flags.style, "stickman");
+  assert.equal(flags.aspect, "9:16");
+  assert.equal(flags.format, "explainer");
+  assert.match(flags.brief, /^Idea:\n- X/);
+  assert.match(flags.brief, /Story beats, in order:\n- a/);
+  assert.deepEqual(unknown, []);
 });

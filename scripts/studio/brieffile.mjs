@@ -13,11 +13,12 @@ function sections(text) {
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<!--[\s\S]*$/, "");
   for (const raw of plain.split(/\r?\n/)) {
-    const head = raw.match(/^##\s+(.+?)\s*$/);
+    const head = raw.match(/^##\s+(.+?)\s*#*\s*$/); // "## Idea ##" closes with hashes
     if (head) {
       // "## Must-not say:" is "must not say"
       name = head[1]
         .toLowerCase()
+        .replace(/\s*\([^)]*\)\s*/g, " ") // "## Story beats (in order)"
         .replace(/:$/, "")
         .replace(/[-\s]+/g, " ")
         .trim();
@@ -48,6 +49,11 @@ function tidy(key, v) {
 
 /** "1:30" -> 90, "1 min 30 sec" -> 90, "1.5 minutes" -> 90, "about 30" -> 30; any other shape as written. */
 function seconds(v) {
+  // a range ("30-45 seconds", "30 to 45 s") is not a sum: its first number, the shorter film
+  const range = v.match(
+    /(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*\d+(?:\.\d+)?\s*(minutes?|mins?|m\b)?/i,
+  );
+  if (range) return String(Math.round(Number(range[1]) * (range[2] ? 60 : 1)));
   const clock = v.match(/^\D*(\d+):(\d{2})\b/);
   if (clock) return String(Number(clock[1]) * 60 + Number(clock[2]));
   const pairs = [
@@ -88,7 +94,23 @@ export function briefFileArgs(text) {
       .filter((m) => m && m[2].trim())
       .map((m) => [m[1].toLowerCase(), tidy(m[1].toLowerCase(), m[2].trim())]),
   );
-  const format = get("format")[0] && tidy("format", get("format")[0]);
+  // a line without "key:" ("Doodle, vertical, 30 seconds") still says what it can
+  for (const l of get("style").filter((l) => !/^\w+\s*:/.test(l))) {
+    const low = l.toLowerCase();
+    style.style ??= low.match(/\b(doodle|stickman|silhouette|flat)\b/)?.[1];
+    style.aspect ??= /\bvertical|portrait\b/.test(low)
+      ? "9:16"
+      : /\bhorizontal|landscape\b/.test(low)
+        ? "16:9"
+        : /\bsquare\b/.test(low)
+          ? "1:1"
+          : undefined;
+    if (/\d/.test(low) && /\b(s|secs?|seconds?|min|minutes?)\b/.test(low))
+      style.seconds ??= seconds(low);
+  }
+  const fmt = get("format")[0] && tidy("format", get("format")[0]);
+  // "Explainer video", "A story" -> the format word in it; anything else as written, so --format names it
+  const format = fmt?.match(/\b(how-to|explainer|story)\b/)?.[1] ?? fmt;
   const idea = get("idea").join(" "); // an idea written over two lines is one idea
   // the parts the writer reads as the brief; the Reference link is for the person and is left out
   const told = [
@@ -102,7 +124,7 @@ export function briefFileArgs(text) {
     brief: told
       .map(([h, lines]) => `${h}:\n${lines.map((l) => `- ${l}`).join("\n")}`)
       .join("\n\n"),
-    format: format === "how-to" ? "explainer" : format, // brief v2 has no how-to: a how-to explains
+    format,
     ...style,
   };
   return {
