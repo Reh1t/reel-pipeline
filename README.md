@@ -6,6 +6,9 @@
 > generated 3D objects, sound effects, music and a measured QA report.
 > **$0 per video. No cloud models, no API keys, no subscriptions.**
 >
+> **New: any-topic 2D videos from one command.** A doodle, stickman or silhouette story, how-to or explainer from
+> a prompt: `node scripts/studio.mjs make "<prompt>"`. [How](#make-a-2d-video-in-one-command).
+>
 > **[See example videos on the web page](https://reh1t.github.io/reel-pipeline/)**
 
 <!--
@@ -74,8 +77,9 @@ is measured before anyone calls it good.
 | Nothing is deleted | New renders and takes get a version or timestamp; earlier ones stay. |
 | Local and $0 | Code review rules flag any cloud model, paid API or remote inference call. |
 
-**Current focus:** a studio API that agents can drive end to end (HTTP and MCP, guardrails and tracing
-are in), then directed films made from data instead of code, then studio-made 9:16 videos.
+**Current focus:** any-topic 2D videos from one command and a prompt, with a writer good enough to tell a real
+story. Next ([#558](https://github.com/Reh1t/reel-pipeline/issues/558)): Urdu and Arabic videos, app screens, 3D and
+launch films.
 
 ---
 
@@ -85,6 +89,7 @@ are in), then directed films made from data instead of code, then studio-made 9:
 
 | Format | Size | Made by |
 | --- | --- | --- |
+| 2D video (any topic) | 9:16, 16:9 or 1:1 (`--aspect`), 30 fps | the studio: one `make` command and a prompt, you approve, it builds |
 | Launch video | 16:9, 9:16 or 1:1 (`--aspect`), 30 fps | the studio: one `start` command, you approve, it builds |
 | Directed film | set per film (16:9 or 9:16) | a coding agent with the motion-director skill |
 | 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` (the developer-reel scenes) |
@@ -95,16 +100,18 @@ Four looks ship today:
 
 | Look | Feel | Scenes |
 | --- | --- | --- |
-| `metaphor` | light, calm, premium launch film: one clay-glass 3D object per idea | `type-sky`, `end-card`, `object-line`, `tile-line`, `orb-agents`, `checklist`, `shortcut`, `word-swap`, `branch-graph`, `file-meter` |
+| `metaphor` | light, calm, premium launch film: one clay-glass 3D object per idea | `type-sky`, `end-card`, `object-line`, `tile-line`, `orb-agents`, `checklist`, `shortcut`, `before-after`, `word-swap`, `branch-graph`, `file-meter` |
 | `cloud-os` | desktop-OS product demo: sky, windows, mascot | `sky-opener`, `spatial-desktop`, `finder-info`, `notes-highlight`, `customizer-split`, `sky-rail`, `interactive-grid`, `mascot-orb`, `dot-orbit`, `logo-draw` |
 | `game` | 9:16 gameplay reel from the product's own recordings (`--footage`): stakes, the shot, the result | `phone-screen`, `end-card` |
+| 2D (`make`) | doodle, stickman or silhouette characters, diagrams, icons, bubbles and word-lit captions | `--style doodle\|stickman\|silhouette`; blocks in [`src/plan/blocks.json`](./src/plan/blocks.json) |
 | reel (9:16) | fast vertical developer reels, 1080x1920 | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` |
 
 The studio makes 16:9 videos by default and 9:16 or 1:1 with `--aspect`. A story format (`--story-format`, see
 [formats/](./formats/README.md)) fixes the story's shape: `launch` (free-form, the default), `moment` and `trailer`
 are tested; the other formats there are experimental. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
 and follows that look's rules. Without `--look`, it picks from the whole scene catalog, `cloud-os` scenes
-included. Reels are written by hand as a `video.json` (see
+included. A 2D video (`make`) has its own formats (`--format`): `story`, `how-to`, `explainer`, `launch`,
+`app-promo`, `reminder` and `how-made` ([formats/writer/](./formats/writer/)). Reels are written by hand as a `video.json` (see
 [Lower level](#lower-level-hand-written-videojson)); the studio can only borrow a few reel scenes.
 
 **Directed films** (like the one above) are the second way to make a video, for the highest quality bar:
@@ -163,12 +170,23 @@ Needs: Node.js and `npm install`, [uv](https://docs.astral.sh/uv/), ffmpeg, the 
 
 Flags: `--style doodle|stickman|silhouette` (default doodle) · `--aspect 9:16|16:9|1:1` (default 9:16) ·
 `--seconds N` · `--slug name` (default: from the prompt plus the time, so no project is ever overwritten) ·
-`--format story|how-to|explainer|…` · `--think` (the model reasons first: better plans, far slower on an 8 GB GPU).
+`--format story|how-to|explainer|launch|app-promo|reminder|how-made` · `--think` (the model reasons first: better plans, far slower on an 8 GB GPU).
 Have a detailed idea (story beats, facts with their sources, what to show)? Copy
 [`docs/templates/brief-2d.md`](docs/templates/brief-2d.md), fill it in, and run
 `node scripts/studio.mjs make --brief-file my-brief.md`. Empty sections are left to the writer; a flag you type wins
-over the file, and a prompt you type is added before the file's text.
+over the file, and a prompt you type is added before the file's text. The file's `## Story beats` become the
+beats the writer follows in order; `node scripts/studio.mjs write <slug> --brief "…" --beats "start|middle|end"` does
+the same from the command line.
 Stopped or failed? It names the step and the command that resumes it (`write`, `review` or `build <slug>`).
+
+What the writer does: your beats drive the outline; when you give facts, a line may only claim what they say; no two
+shots show the same picture. Every step's input, thinking and answer go to `write/REPORT.md` in the project, so you
+can see why it wrote what it wrote. The voice is the stock Kokoro voice `af_kore`; cloning a voice is opt-in, never
+the default. Objects come from our own drawn icons, then the open [Lucide](https://lucide.dev) set (ISC, see
+[CREDITS.md](./CREDITS.md)).
+
+Not in this release: Urdu and Arabic videos (captions already draw right to left), app screens, 3D and launch films
+made with `make`. They are next-update items ([#558](https://github.com/Reh1t/reel-pipeline/issues/558)).
 
 ## Quickstart
 
@@ -180,7 +198,16 @@ npm run setup        # checks every tool, installs what's missing, asks before e
 
 `npm run setup -- --yes` accepts every download and install, including system installers (`winget`, `brew`, or
 `sudo apt-get` and the Ollama install script on Linux), and prints each command it accepted. Rather install by
-hand? [Prerequisites](#prerequisites) has every step and link; `node scripts/studio.mjs doctor` checks the result. Then make a video with **one command**:
+hand? [Prerequisites](#prerequisites) has every step and link; `node scripts/studio.mjs doctor` checks the result.
+
+**A 2D video on any topic** (no ComfyUI needed; [more](#make-a-2d-video-in-one-command)):
+
+```bash
+node scripts/studio.mjs make "How bees make honey, as a short doodle explainer." --style doodle --seconds 25
+node scripts/studio.mjs make --brief-file my-brief.md   # copy docs/templates/brief-2d.md and fill it in first
+```
+
+**A launch video for your product**, also with **one command**:
 
 ```bash
 node scripts/studio.mjs start \
@@ -325,6 +352,9 @@ your card.
 
 ```text
 node scripts/studio.mjs doctor
+node scripts/studio.mjs make     "<prompt>" [--brief-file brief.md] [--style doodle|stickman|silhouette] [--aspect 9:16|16:9|1:1]
+                                 [--seconds N] [--format story|how-to|explainer|…] [--slug name] [--think]
+node scripts/studio.mjs write    <slug> --brief "…" [--beats "a|b|c"] [--brief-file brief.md] [--must-say "a|b"] [--sources "…"]
 node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug]
                                  [--look metaphor|game] [--story-format launch|moment|trailer|…] [--aspect 16:9|9:16|1:1]
                                  [--seconds N] [--drafts 1-5] [--voice kokoro|chatterbox] [--quick] [--no-build]
@@ -643,6 +673,8 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [x] CI on every pull request: lint, types, tests, Python checks, a 500-line PR limit
 - [x] Typed studio API (FastAPI + MCP) with a hash-chained audit log: agents drive everything except approval
 - [x] Guardrails as data (`policy.yaml`), versioned and audited; per-step build tracing (time, tokens, error codes)
+- [x] Any-topic 2D videos (doodle, stickman, silhouette; story, how-to, explainer) from one command and a prompt
+- [x] A writer that follows your beats, claims only your facts and shows its work (`write/REPORT.md`)
 - [ ] Directed films from data: one `film.json` per film and one renderer, written by a local model, no code per film
 - [x] Linux, macOS, AMD, Apple M-chip, Intel Arc and no-GPU computers detected, with the matching install
 - [ ] Linux, macOS, AMD and no-GPU computers verified end to end (a full video on each)
@@ -651,7 +683,10 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [x] Studio-made 9:16 and 1:1 videos (`--aspect`), story formats (`--story-format`), real app footage
 - [x] One command from brief to video, and fast 270p check renders (`--quick`)
 
-Ideas and votes welcome in [issues](https://github.com/Reh1t/reel-pipeline/issues).
+What comes next is tracked in [#558](https://github.com/Reh1t/reel-pipeline/issues/558): Urdu and Arabic videos, app
+screens, 3D and launch films. The writer's own plan (idea to story, screenplay, script and shot list) is
+[#557](https://github.com/Reh1t/reel-pipeline/issues/557). Ideas and votes welcome in
+[issues](https://github.com/Reh1t/reel-pipeline/issues).
 
 ---
 
@@ -662,6 +697,15 @@ Bug reports, platform reports and new scenes are welcome. Every pull request run
 [CLAUDE.md](./CLAUDE.md) and [AGENTS.md](./AGENTS.md). See [CONTRIBUTING.md](./CONTRIBUTING.md), the
 [Code of Conduct](./CODE_OF_CONDUCT.md) and [SECURITY.md](./SECURITY.md). Credits for upstream skills and
 libraries are in [CREDITS.md](./CREDITS.md).
+
+**Want to help?** Pick an issue labelled
+[`good first issue`](https://github.com/Reh1t/reel-pipeline/issues?q=is%3Aopen+label%3A%22good+first+issue%22) or
+[`help wanted`](https://github.com/Reh1t/reel-pipeline/issues?q=is%3Aopen+label%3A%22help+wanted%22), or start from
+the roadmap ([#558](https://github.com/Reh1t/reel-pipeline/issues/558)) and the writer
+([#557](https://github.com/Reh1t/reel-pipeline/issues/557)). New scenes: `npm run gallery` draws a picture of each one.
+How we review and accept your PR: [docs/REVIEWING_CONTRIBUTIONS.md](./docs/REVIEWING_CONTRIBUTIONS.md). Thanks to
+[@BurhanHussain1](https://github.com/BurhanHussain1) and [@Nitjsefnie](https://github.com/Nitjsefnie) for their
+contributions in this release.
 
 - **Pipeline code:** [MIT](./LICENSE).
 - **Remotion, models and fonts** keep their own licenses (see the [FAQ](#faq)).

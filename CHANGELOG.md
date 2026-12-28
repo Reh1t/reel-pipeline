@@ -6,6 +6,75 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+This release's focus: any-topic 2D videos (doodle, stickman, silhouette; a story, how-to or explainer) from one
+terminal command and a prompt, local and $0.
+
+### Added
+
+- **`studio make "<prompt>"`:** the local writer writes a plan, the terminal prints every shot, a person approves on
+  the approve page, then it voices and renders the MP4. No product page, coding or agent needed (#460).
+- **`--brief-file brief.md`** for `make` and `write`, from the template
+  [`docs/templates/brief-2d.md`](./docs/templates/brief-2d.md) (#478); its `## Story beats` section becomes the
+  beats (#509). **`studio write --beats "a|b|c"`** gives them on the command line (#492).
+- **Brief v2:** format, language, sources, `must_say`, `must_not_say` and at most 3 questions (#445).
+- **Formats as beat grammars:** story, how-to, explainer, launch, app-promo, reminder and how-made; code owns the
+  beat order and the script is written beat by beat as one story (#452, #453).
+- **The local writer, brief to `plan.json`** (`studio_api.write`): one local model per step, checks with one fix
+  round, sensitive topics (#363, #375, #376, #425). Each step's input, thinking and answer are traced, with a
+  `REPORT.md` to review (#429, #441).
+- **Plan projects:** a versioned edit plan with edit operations and hash conflicts, the approval gate, `edit_plan`
+  over the API and MCP, and a build that renders an approved plan to MP4 (#334-#345, #384, #391, #398).
+- **The 2D kit:** a character rig with poses and tweens (#366); stickman, doodle and silhouette characters and a
+  crowd (#368, #393, #399, #403, #421, #427); a yawn pose (#450); `kit.json`, the poses, expressions and icons the
+  writer picks per shot (#451); diagrams (flow, process, compare, gauge, callout, chart) (#370, #373); speech and
+  thought bubbles (#405); a quote box (#430); doodle, stickman and silhouette sequences (#347, #418).
+- **`prop.icon` draws any object** from the open Lucide icon set (ISC, credited in CREDITS.md) after our own drawn
+  icons (#471).
+- **Karaoke captions:** word-lit, right to left for Urdu and Arabic (#364); Shorts caption styles and keyword
+  emphasis (#415).
+- **Plan films play the voice and a music bed** ducked under it, with shot lengths from the voice and cuts on the
+  beat grid (#352, #358, #382, #387).
+- **Scenes** by @BurhanHussain1: `shortcut`, keycaps that press down in order (#496), and `before-after`, two lists
+  that become one (#497).
+- **`npm run gallery`:** a picture of each scene, for `.github/media/scenes/` (@BurhanHussain1, #494).
+- **`scripts/captions.mjs`** (`npm run captions`): SRT and VTT files from the word timings (@BurhanHussain1, #495).
+- **A warning when a scene promises more than the facts** (@Nitjsefnie, #409).
+- **Writer evals for any topic:** 4 explainer cases and a fake model, then a war story, a solar how-to and a
+  mountain pump; evals run formats, `--no-think` and `--keep` (#416, #491).
+- **A product-assemble scene** with its Blender clip planned and rendered in the build (#357, #359, #372).
+- **Setup detects the hardware** and installs the matching PyTorch; one place picks the torch device (Mac, AMD,
+  Intel, CPU) (#320, #322). CI runs the studio tests on macOS (Apple Silicon) on main and nightly (#324, #349).
+- **[docs/REVIEWING_CONTRIBUTIONS.md](./docs/REVIEWING_CONTRIBUTIONS.md):** how maintainers and agents review and
+  accept public PRs (#503).
+
+### Changed
+
+- **Plan builds use a stock voice** (Kokoro `af_kore`) and never clone by default; a speaker alone names its engine
+  (#448, #455). Voice cloning stays opt-in.
+- **The writer:** the person's beats drive the outline, and with facts given each line may only claim what they say
+  (#492); no two shots show the same picture (#506); at most one line opens with So, But or And (#507); an outline
+  names each idea's beat in the format's order (#508); no copied layouts or repeated words (#406, #439, #444).
+- **Without an image generator** the studio drafts from the catalog and locks Approve (#316).
+- **Docs:** the site's install matches setup, the real cost and team price, a why-not-a-prompt FAQ (#318); prepared
+  for every common computer, tested end to end on one (#328).
+
+### Fixed
+
+- From @BurhanHussain1: `--product` takes a site without `https://` (#479); research reads the product's own pages,
+  not another owner's or ones picked by the site's name (#480, #481); a price spoken in words counts as sourced
+  (#482); a refused library add leaves no file (#483); the voice "orpheus" is refused (#484); a full build remakes
+  lines `--scene` left alone (#485); clips from outside `public/` (#486); 9:16 images when no aspect is set (#487);
+  a video nobody hears fails QA (#488); multi-word product names in the speech check (#489); numbers of 1,000 and
+  more timed as spoken (#490); a pasted line separator no longer locks a project (#458); captions draw Ł, ₹, → and
+  Hebrew, and a glyph check finds what no font can draw (#500).
+- Bubbles honour newlines and fit measured lines (#432); `bg.sky` glow off values (#436); the think pose on every
+  look (#401, #423); beat grid steps (#378); a revised line gets a new screen (#330); PR size counts the PR's own
+  lines (#380).
+
+### Security
+
+- **The `@claude` workflow** runs only for the repo's owner, members and collaborators (#504).
+
 ## [0.3.2] — A first install that finishes, 6 of 6 evals (2026-12-27)
 
 ### Added
