@@ -11,6 +11,7 @@ import { useTheme } from "../../kit/motion/theme";
 import { bubbleTail, fitFont, type P } from "./bubble";
 import { Figure, type CharStyle } from "./Character";
 import { charParams, crowdSlots, hash01, POSES } from "./rig";
+import { SKIES, skyGlow } from "./sky";
 
 /**
  * Self-drawn icons in a 100×100 box (no third-party art), drawn as round-capped lines. SOLID ones are always filled;
@@ -88,17 +89,6 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
   );
 };
 
-/**
- * top, bottom, and what an unset `stars` (-1), `body` ("") and `glow` ("") mean for the preset: no stars in
- * daylight; a glow behind the figures on the darker skies, so a dark silhouette still reads against them.
- */
-const SKIES: Record<string, [string, string, number, string, string]> = {
-  dusk: ["#1C1A3A", "#E59A63", 60, "moon", "#F0A060"],
-  night: ["#05060F", "#252A4A", 120, "moon", "#6470B8"],
-  dawn: ["#3B3F6B", "#F2C6A0", 12, "sun", "#F7D2A8"],
-  day: ["#7FB2E5", "#E8F1F8", 0, "sun", "none"],
-};
-
 /** bg.sky: a gradient sky, stars that twinkle, a sun or moon, and a dark ground for silhouettes to stand on. */
 export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   params,
@@ -118,7 +108,7 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   const br = width * 0.06;
   const ground = str(params.ground, "#0E0E12");
   const gy = height * 0.86;
-  const glow = low(params.glow) || presetGlow;
+  const glow = skyGlow(str(params.glow, ""), presetGlow);
   return (
     <AbsoluteFill
       style={{

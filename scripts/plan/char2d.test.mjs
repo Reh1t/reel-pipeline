@@ -346,12 +346,21 @@ test("bubble text: long text shrinks to fit, short text keeps its size", async (
   );
 });
 
-test("bg.sky: a backlight glow behind the figures, preset by default, 'none' turns it off", () => {
+test("bg.sky glow: preset by default, none on a day sky, off words turn it off, a bad colour falls back", async () => {
+  const { SKIES, skyGlow } = await import("../../src/plan/char2d/sky.ts");
   const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
   const p = blocks.find((b) => b.id === "bg.sky").params;
   assert.equal(p.glow, "", "empty: the preset's glow");
-  assert.equal(typeof p.glowX, "number");
-  assert.equal(typeof p.glowY, "number");
-  const src = readFileSync("src/plan/char2d/scene.tsx", "utf8");
-  assert.match(src, /glow !== "none"/);
+  for (const k of ["glowX", "glowY"]) assert.equal(typeof p[k], "number");
+  for (const preset of ["dusk", "night", "dawn"])
+    assert.match(skyGlow("", SKIES[preset][4]), /^#[0-9a-f]{6}$/i, preset);
+  assert.equal(skyGlow("", SKIES.day[4]), "none");
+  for (const off of ["none", "OFF", "false", "no", "0"])
+    assert.equal(skyGlow(off, "#6470B8"), "none", off);
+  assert.equal(skyGlow("#FFAA00", "#6470B8"), "#ffaa00");
+  assert.equal(
+    skyGlow("warm", "#6470B8"),
+    "#6470B8",
+    "unknown word: the preset",
+  );
 });
