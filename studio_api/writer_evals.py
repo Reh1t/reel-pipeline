@@ -149,6 +149,8 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
         return {"core_promise": promise, **text, "target_sec": case.seconds, "beats": beats}
     if req["step"] == "script":
         return {"lines": lines}
+    if req["step"] == "claims":  # the fake's lines come from the gold facts
+        return {"verdicts": []}
     if req["step"] == "choose":
         return {k: v["enum"][0] for k, v in props.items()}
     shots = props["shots"]["properties"] if req["step"] == "fix" else props
