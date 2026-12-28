@@ -1,5 +1,6 @@
 // caption.karaoke's pure parts (src/plan/karaoke.ts): word timing, line and page chunking, the lit word, RTL and fonts.
 import { test } from "node:test";
+import { hexToRgba, isLightHex } from "../../src/theme.ts";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { FONT_FACES } from "../../src/fontManifest.ts";
@@ -212,4 +213,15 @@ test("emphasis matches whole words, any case, around punctuation and curly quote
   ]); // one string is a list of one
   assert.deepEqual(DEFAULTS.emphasis, []);
   assert.equal(DEFAULTS.emphasisColor, ""); // brand default: underline, no colour
+});
+
+test("colours with alpha are read by their colour: #FFFFFFEE is light, #000A dark", () => {
+  assert.ok(isLightHex("#FFFFFFEE"));
+  assert.ok(isLightHex("#FFFE"));
+  assert.ok(!isLightHex("#000000CC"));
+  assert.ok(!isLightHex("#000A"));
+  assert.ok(isLightHex("#fff") && !isLightHex("#1C1C1E"));
+  assert.equal(hexToRgba("#1C1C1E", 0.5), "rgba(28, 28, 30, 0.5)");
+  assert.equal(hexToRgba("#1C1C1EFF", 1), "rgba(28, 28, 30, 1)");
+  assert.equal(hexToRgba("nope", 1), "rgba(56, 189, 248, 1)"); // unchanged fallback
 });
