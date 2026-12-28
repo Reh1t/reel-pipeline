@@ -24,7 +24,13 @@ def answer(req: dict[str, Any]) -> Any:
         return STUB[req["step"]]
     if req["step"] == "choose":
         return {k: v["enum"][0] for k, v in req["schema"]["properties"].items()}
-    return {k: {"shows": f"doodle for {k.split('.')[1]}"} for k in req["schema"]["properties"]}  # slots
+    if req["step"] == "slots":
+        return {k: {"shows": f"doodle for {k.split('.')[1]}"} for k in req["schema"]["properties"]}
+    return {"lines": SCRIPT["lines"], "shots": answer({**req, "step": "slots", "schema": shots_schema(req)})}
+
+
+def shots_schema(req: dict[str, Any]) -> Any:
+    return req["schema"]["properties"]["shots"]
 
 
 def run(d: Path, model: Any = answer, limit: int = 12) -> tuple[dict[str, Any], list[str]]:
@@ -95,6 +101,32 @@ def test_variants_differ_from_other_projects_recent_plans(tmp_path: Path) -> Non
     assert a.isdisjoint(b)  # same seed, same choices: the history still changes every variant
 
 
+def test_invented_numbers_and_missing_promise_go_back_once(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    bad = {"lines": ["Why do we yawn?", "We yawn 20 times a day.", "Follow for more."]}
+    seen: list[dict[str, Any]] = []
+
+    def model(req: dict[str, Any]) -> Any:
+        seen.append(req)
+        if req["step"] in ("script", "fix"):
+            return {**answer(req), **bad} if req["step"] == "fix" else bad
+        return answer(req)
+
+    done, steps = run(d, model)
+    assert steps == ["outline", "script", "choose", "slots", "fix"]
+    assert '"20"' in seen[-1]["prompt"] and PROMISE in seen[-1]["prompt"]
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert any('"20"' in q for q in plan["openQuestions"]) and done["problems"]
+
+
+def test_sensitive_brief_is_flagged_and_asks_for_quotes(tmp_path: Path) -> None:
+    d = brief(tmp_path, "a short: can you cut off toxic family in Islam?")
+    assert "quote" in next_step(d)["system"].lower()
+    run(d)
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert any(q.startswith("sensitive: true") for q in plan["openQuestions"])
+
+
 def test_bad_inputs_give_an_error_line_not_a_traceback(tmp_path: Path) -> None:
     d = brief(tmp_path)
     (d / "brief.json").rename(d / "brief.v1.json")
@@ -128,3 +160,69 @@ def test_blank_slot_is_retried_plan_json_kept_and_a_finished_run_answers_the_sam
     assert steps.count("slots") == 2 and (d / "slots.bad-1.json").exists()
     assert (d.parent / "plan.json").read_text("utf8") == "{}" and Path(done["plan"]).name.startswith("plan-")
     assert next_step(d) == done and len(list(d.parent.glob("plan-*.json"))) == 1
+
+
+def test_outline_must_open_on_a_hook_and_end_on_a_close_and_screens_never_repeat_the_voice(
+    tmp_path: Path,
+) -> None:
+    d = brief(tmp_path)
+    (d / "outline.json").write_text(json.dumps({**OUTLINE, "beats": OUTLINE["beats"][:2]}), "utf8")
+    assert "close" in next_step(d)["prompt"]  # rejected and asked again
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] != "slots":
+            return answer(req)
+        line = SCRIPT["lines"]
+        return {k: {"shows": f'A card: "{line[int(k[0]) - 1]}"'} for k in req["schema"]["properties"]}
+
+    seen: list[str] = []
+    run(d, lambda req: seen.append(req["prompt"]) or model(req))
+    assert "repeats the voice line" in seen[-1]  # the fix step is told
+
+
+def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> None:
+    from studio_api.write import _norm, _numbers, _sensitive
+
+    assert _sensitive("why Muslims fast") == ["religion"] and _sensitive("taxes on churches") == [
+        "religion",
+        "money",
+    ]
+    assert _sensitive("a jewelry shop, a taxi app, a lawn mower, a tennis court, a scholarship guide") == []
+    assert _sensitive("Is Ramadan fasting healthy?") == ["religion", "health"] and _sensitive("bitcoin") == [
+        "money"
+    ]
+    assert _sensitive("How to read the Qur'an") == ["religion"] == _sensitive("Buddhist calm")
+    assert _numbers("1,000 users, steps 1, 2, 3") == {"1000", "1", "2", "3"} == _numbers("1000 users: 1,2,3")
+    assert _numbers("1.50 a cup") == {"1.5"} and _norm("Go.") not in _norm("A logo appears")
+    assert _norm("Café") == " café "
+    from studio_api.plan_import import word_count
+
+    assert word_count("Qué difícil es aprender también") == 5 and word_count("Это моя строка") == 3
+    assert word_count("नमस्ते दुनिया") == 2 == word_count("مَرْحَبًا بِكَ") and word_count("well-known A/B") == 4
+    assert (
+        word_count("Wait...what, yes,no (a…b) R&D") == 8
+        and _norm("नमस्ते") == " नमस्ते "
+        and _numbers("٢٠ days") == {"20"}
+    )
+    assert _norm("stay safe") in _norm("Remember: 'Stay safe'.")
+    for promise, line in [
+        ("Bosteza ya", "¡Bosteza ya!"),
+        ("ابدأ اليوم", "ابدأ اليوم\u06d4"),
+        ("stay calm", "\u2018Stay calm\u2019"),
+    ]:
+        assert _norm(promise) in _norm(line), line
+    from studio_api.write import _repeats
+
+    line = "We yawn to cool down our overheating brains."
+    assert _repeats(line, line) and _repeats(line, "Our brains overheat; we yawn to cool down.")
+    assert not _repeats(line, "A doodle brain with a thermometer") and not _repeats(
+        "Stop.", "A hand signals stop"
+    )
+
+
+def test_a_fixed_problem_leaves_no_writer_check(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    bad = {"lines": [*SCRIPT["lines"][:2], "Follow for more."]}
+    done, steps = run(d, lambda req: bad if req["step"] == "script" else answer(req))
+    assert steps[-1] == "fix" and done["problems"] == []
+    assert not json.loads((d.parent / "plan.json").read_text("utf8"))["openQuestions"]

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Callable
@@ -23,6 +24,7 @@ from studio_api.sequences import known
 
 PLAN_VERSION = 1
 MIN_SHOT_SEC = 0.6
+PUBLIC = Path(__file__).parents[1] / "public"  # what the renderer serves (staticFile)
 EPS = 1e-6  # 1.15 * 6 is 6.8999999999999995 in floats: a 6.9 s plan must still pass
 # schemaVersion N -> N+1. A Plan change bumps PLAN_VERSION and adds its step here: saved plans keep loading.
 MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
@@ -30,6 +32,14 @@ MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
 
 class PlanVersionError(ValueError):
     pass
+
+
+def _in_public(asset: str) -> bool:
+    """A relative path to a file inside public/: no URL, drive or absolute path (as timing.ts voice paths)."""
+    if re.match(r"^[a-z][a-z0-9+.-]*:|^[/\\]", asset, re.I):
+        return False
+    path = (PUBLIC / asset).resolve()
+    return path.is_relative_to(PUBLIC.resolve()) and path.is_file()
 
 
 def load_plan(data: Any) -> Plan:
@@ -96,6 +106,11 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
             (s.id, "no-asset", f'{s.id}: block "{x.block}" needs an asset')
             for x in s.layers
             if x.block in NEEDS_ASSET and not x.asset.strip()
+        ]
+        problems += [
+            (s.id, "asset-path", f'{s.id}: asset "{x.asset}" is not a file under public/')
+            for x in s.layers
+            if x.block in NEEDS_ASSET and x.asset.strip() and not _in_public(x.asset)
         ]
         if (s.dur_sec is None) == (s.dur_beats is None):
             problems.append((s.id, "length", f"{s.id}: give exactly one of durSec or durBeats"))

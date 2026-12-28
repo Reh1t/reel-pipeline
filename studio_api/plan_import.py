@@ -7,6 +7,7 @@ A storyboard scene becomes one shot with one `legacy.<scene>` layer. The shot ke
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from studio_api.blocks import MIN_SEC, SCENE_MIN_SEC
@@ -24,13 +25,26 @@ PLAN_KEYS = (
 SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives in the block name
 
 
+def word_count(say: str) -> int:
+    return len(words(say))
+
+
+def words(say: str) -> list[str]:
+    """Runs of letters, marks, digits and apostrophes (any script); everything else splits, as in copy.mjs."""
+    keep = "".join(
+        c if unicodedata.category(c)[0] in "LMN" or c in "'\u2019" else " "
+        for c in unicodedata.normalize("NFC", say)
+    )
+    return [t for t in keep.split() if re.search(r"[^\W_]", t)]
+
+
 def scene_seconds(say: str, scene: str) -> float:
     """A rough length: speech at the studio's rate, raised to the scene's minimum + 0.2 s.
 
     compose.mjs sceneSeconds also adds each example's pause (0.5-0.8 s), so real scenes run a bit longer.
     """
     # shortcut: no example pauses (spread over examples/*.json); P1 measures the voice instead.
-    speech = len(re.findall(r"[A-Za-z0-9'\u2019]+", say)) / WORDS_PER_SEC  # words() in copy.mjs
+    speech = word_count(say) / WORDS_PER_SEC
     return round(max(speech, MIN_SEC.get(scene, SCENE_MIN_SEC) + 0.2), 2)
 
 

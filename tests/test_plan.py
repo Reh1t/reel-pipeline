@@ -203,6 +203,14 @@ def test_a_block_that_shows_an_asset_needs_one() -> None:
         assert plan_problems(p) == ['s1: block "media.image" needs an asset']
 
 
+def test_an_asset_must_be_a_file_under_public() -> None:
+    for asset in ("https://example.com/a.jpg", "C:/a.jpg", "/etc/a.jpg", "../README.md", "library/none.jpg"):
+        p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "media.image", "asset": asset}])]))
+        assert plan_problems(p) == [f's1: asset "{asset}" is not a file under public/'], asset
+    ok = {"block": "media.image", "asset": "library/backgrounds/coastal-road.jpg"}
+    assert plan_problems(load_plan(plan(shots=[shot("s1", sec=6, layers=[ok])]))) == []
+
+
 def test_unknown_blocks_are_reported() -> None:
     p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "legacy.nope"}])]))
     assert plan_problems(p) == ['s1: unknown block "legacy.nope"']

@@ -2,6 +2,7 @@ import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { INTER_FONT } from "../fonts";
+import { FONT_FACES } from "../fontManifest";
 import { EASE, prog } from "../kit/motion";
 import {
   boxGap,
@@ -10,6 +11,7 @@ import {
   staggerStarts,
   strings,
 } from "./diagramMath";
+import { isRtl, scriptFont, uncoveredChars } from "./karaoke";
 
 /**
  * Explainer diagrams (dynamic studio plan point 17): flat strokes that draw on and parts that appear in turn,
@@ -18,8 +20,34 @@ import {
  */
 export type DiagramProps = {
   p: Record<string, unknown> & { ink: string; accent: string };
+  raw: Record<string, unknown>; // the layer's params as written: data blocks never show a default number for a bad one
   durationInFrames: number;
 };
+
+/** The font stack for a label: the vendored script font first for Urdu or Arabic, Inter for the rest. */
+const fontsFor = (text: string) => {
+  const script = scriptFont(text);
+  return script ? [script, INTER_FONT] : [INTER_FONT];
+};
+
+/** A label's width in Inter (or its script font) at `size`; a letter of a script no vendored font has fails loudly. */
+export function textWidth(text: string, size: number, weight: number) {
+  const fonts = fontsFor(text);
+  const missing = uncoveredChars(text, fonts, FONT_FACES);
+  // as caption.karaoke: Latin letters and symbols may fall back to a system font, other scripts and emoji fail
+  const fatal = missing.filter((c) =>
+    /\p{Extended_Pictographic}|[^\P{L}\p{Script=Latin}]/u.test(c),
+  );
+  if (fatal.length)
+    throw new Error(`diagram label: no vendored font has ${fatal.join(" ")}`);
+  return measureText({
+    text,
+    fontFamily: fonts.map((f) => `"${f}"`).join(", "),
+    fontSize: size,
+    fontWeight: String(weight),
+    letterSpacing: "-0.01em",
+  }).width;
+}
 
 export const DRAW = 14; // frames a stroke takes to draw on
 export const FADE = 8;
@@ -83,6 +111,8 @@ export const Label: React.FC<{
   anchor?: number;
   /** Keep to one line: shrink to fit (down to 75%), then cut with an ellipsis. Never spills out of its box. */
   oneLine?: boolean;
+  /** Wrap to at most this many lines, cutting the rest with an ellipsis. */
+  maxLines?: number;
   children: React.ReactNode;
 }> = ({
   x,
@@ -95,26 +125,20 @@ export const Label: React.FC<{
   align = "center",
   anchor = -50,
   oneLine = false,
+  maxLines,
   children,
 }) => {
   const t = prog(useCurrentFrame(), at, FADE, EASE.out);
-  const fontSize =
-    oneLine && typeof children === "string"
-      ? fitSize(
-          measureText({
-            text: children,
-            fontFamily: INTER_FONT,
-            fontSize: size,
-            fontWeight: String(weight),
-            letterSpacing: "-0.01em",
-          }).width,
-          maxWidth,
-          size,
-        )
-      : size;
+  const text = typeof children === "string" ? children : "";
+  const width = textWidth(text, size, weight); // also the glyph check
+  const fontSize = oneLine && text ? fitSize(width, maxWidth, size) : size;
   return (
     <div
+      dir={isRtl(text) ? "rtl" : undefined}
       style={{
+        fontFamily: fontsFor(text)
+          .map((f) => `"${f}"`)
+          .join(", "),
         position: "absolute",
         left: align === "center" ? x - maxWidth / 2 : x,
         top: y,
@@ -125,12 +149,18 @@ export const Label: React.FC<{
         fontSize,
         fontWeight: weight,
         lineHeight: 1.1,
+        ...(maxLines && {
+          display: "-webkit-box",
+          WebkitBoxOrient: "vertical",
+          WebkitLineClamp: maxLines,
+          overflow: "hidden",
+        }),
         ...(oneLine && {
           whiteSpace: "nowrap",
           overflow: "hidden",
           textOverflow: "ellipsis",
         }),
-        textAlign: align,
+        textAlign: align === "left" ? "start" : "center",
         letterSpacing: "-0.01em",
       }}
     >

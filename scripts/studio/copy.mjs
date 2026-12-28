@@ -39,8 +39,14 @@ export const beatWords = (b) =>
       )
     : b.voice.max_words;
 
+// as words() in studio_api/plan_import.py: anything but letters, marks, digits and apostrophes splits
+const WORD_SPLIT = /[^\p{L}\p{M}\p{N}'’]+/u;
+// Words split on spaces and punctuation but not apostrophes, any script (marks stay in their word).
+// shortcut: Chinese, Japanese and Thai have no spaces, so a run counts as one word.
 export const words = (s) =>
-  (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
+  String(s || "")
+    .split(WORD_SPLIT)
+    .filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
 
 /** Estimated narration seconds of one line / of the whole storyboard. */
 export const lineSec = (say) => words(say) / WORDS_PER_SEC + SCENE_OVERHEAD_SEC;

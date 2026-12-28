@@ -6,9 +6,8 @@
  * light/dark rhythm, pace, music) that the writer is told to follow and the review page checks the
  * storyboard against. Pure functions; nothing here calls a model.
  */
-import { maxScenes, speechWords } from "./copy.mjs";
+import { maxScenes, speechWords, words } from "./copy.mjs";
 
-const words = (s) => (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const sentences = (t) =>
   String(t || "")

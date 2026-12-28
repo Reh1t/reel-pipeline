@@ -224,8 +224,10 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 <p>The automatic checks below don't run on an image storyboard: look at it yourself.</p>"""
         elif service.kind(slug) == "plan":  # the plan's shots, readably; plan_problems are what must be fixed
             pv = service.get_plan(slug)
-            state, h, warnings = pv.state.value, pv.hash, list[str]()
-            must_fix = plan_problems(load_plan(pv.plan))
+            # the writer's notes (sensitive topic, checks it could not fix) are shown; blocking them is #395
+            loaded = load_plan(pv.plan)
+            state, h, warnings = pv.state.value, pv.hash, list(loaded.open_questions)
+            must_fix = plan_problems(loaded)
             blocked = bool(must_fix)
             rows = "".join(
                 "<tr>"
