@@ -129,11 +129,20 @@ def _outline_schema(roles: set[Role], n: int = 0) -> Any:
     return schema
 
 
+def _link_or_file(s: str) -> bool:
+    """One token that names a place to read, not a fact: a URL (scheme, www. or domain/path) or a path
+    (~, /, ./, a drive letter, a slash, or a file extension). A number such as 12.50 is text."""
+    if re.search(r"\s", s) or re.fullmatch(r"[\d.,]+[%kKmMbB]?", s):
+        return False
+    return bool(
+        re.match(r"\w+://|www\.|~|\.{0,2}/|[A-Za-z]:\\", s) or re.search(r"[/\\]|\.[A-Za-z]{2,5}$", s)
+    )
+
+
 def _given_facts(brief: Brief) -> str:
     """The facts pasted into the brief's sources (a link or a file name alone is not a fact yet), one a line;
     one marked "disputed" is said as disputed."""
-    link_or_file = r"https?://\S+|[\w./\\-]+\.\w{2,5}"  # a URL, or a path with an extension and no spaces
-    pasted = [s.strip() for s in brief.sources if s.strip() and not re.fullmatch(link_or_file, s.strip())]
+    pasted = [s.strip() for s in brief.sources if s.strip() and not _link_or_file(s.strip())]
     return "\n".join(f"- {s}" for s in pasted)
 
 
@@ -1062,10 +1071,13 @@ def _grounded(
         wrong += [f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said]
         if wrong and not last_try:
             raise ValueError("; ".join(wrong))
-        flagged.update(k for k in bad if any(p.startswith(f"line {k}:") for p in wrong))
+        named = {p.split(":")[0].split()[1] for p in wrong if p.startswith("line ")}
+        flagged.update(k for k in bad if str(k) in named or any(not p.startswith("line ") for p in wrong))
         return new
 
     new, retry = run.read("reword", check_reword)
+    if retry is not None and "error" in retry:  # advice too: the lines go on as written, noted
+        return lines, [f"line {k}: a claim may not be in the facts: {c}" for k, c in bad.items()]
     if retry is not None:
         asks = "\n".join(
             f"line {k} ({outline.beats[k - 1].words_min}-{outline.beats[k - 1].words_max} words): the facts "
