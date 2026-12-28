@@ -111,6 +111,8 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
     so_far = "\n".join(f"{n + 1}. {x}" for n, x in enumerate(lines)) or "(none yet)"
     if lines and (first := _norm(lines[-1]).split()[:1]):
         must += f'\nDo not start with "{first[0]}": the line before starts with it.'
+    if used := next((n + 1 for n, x in enumerate(lines) if (_norm(x).split() or [""])[0] in OPENERS), 0):
+        must += f"\nDo not start with So, But or And: line {used} already does."
 
     return (
         f"Brief: {run.facts.strip()}{wants}\nCore promise: {outline.core_promise}\nThe script so far:\n"
@@ -392,6 +394,7 @@ STOP = set(
 )
 
 
+OPENERS = ("so", "but", "and")  # one line a video may open with one: more reads as a list, not a story
 LINKS = {"so", "but", "and", "then", "that's", "which", "because", "now", "plus", "also"}  # link words
 
 
@@ -416,6 +419,7 @@ def _content(line: str) -> set[str]:
 def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str]:
     """A format's script checks for the lines so far: budget both ways, banned phrases, promise, callback."""
     out: list[str] = []
+    opened = 0  # the line that opened with So, But or And
     for i, (b, line) in enumerate(zip(beats, lines, strict=False)):
         n = word_count(line)
         if not b.words_min <= n <= b.words_max:
@@ -427,6 +431,13 @@ def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str
         # "So ... So ...": linked like a list, not a story; subjects ("Your ... Your ...") may repeat
         if i and first and first[0] in LINKS and first == _norm(lines[i - 1]).split()[:1]:
             out.append(f'line {i + 1} starts with "{first[0]}" like the line before: start it differently')
+        elif first and first[0] in OPENERS and opened:
+            out.append(
+                f'line {i + 1} starts with "{first[0]}": line {opened} already starts with So, But or And; '
+                "start this one with its subject"
+            )
+        if first and first[0] in OPENERS:
+            opened = opened or i + 1
     by = _promise_line(beats, promise)
     if len(lines) > by and _norm(promise) not in _norm(" ".join(lines[: by + 1])):
         out.append(f'line {by + 1}: say the core promise word for word by this line: "{promise}"')

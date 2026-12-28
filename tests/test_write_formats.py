@@ -91,6 +91,11 @@ def test_script_checks_budgets_both_ways_banned_phrases_the_promise_and_the_call
     assert 'line 3 starts with "so" like the line before: start it differently' in line_problems(
         beats, same, promise
     )
+    apart = [fine[0], "But, " + fine[1], fine[2], "And " + fine[3]]  # So/But/And: one line a video
+    assert line_problems(beats, apart[:3], promise) == []
+    assert line_problems(beats, apart, promise) == [
+        'line 4 starts with "and": line 2 already starts with So, But or And; start this one with its subject'
+    ]
 
 
 def test_a_line_that_fails_is_asked_again_with_the_reason_and_the_third_goes_on_flagged(
@@ -235,3 +240,17 @@ def test_a_short_beat_is_not_asked_for_longer_sentences_than_its_budget(tmp_path
     run(d, model, limit=40)
     short = [p for p in prompts if int(re.search(r"-(\d+) words, spoken", p).group(1)) < 6]  # type: ignore[union-attr]
     assert short and not [p for p in short if "of 6-" in p]
+
+
+def test_once_a_line_opens_with_so_but_or_and_the_next_beats_are_told_not_to(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", seconds=30)
+    prompts: dict[str, str] = {}
+
+    def model(r: dict[str, Any]) -> Any:
+        prompts[r["step"]] = r["prompt"]
+        a = answer(r)
+        return {"text": "So " + a["text"]} if r["step"] == "script.b2" else a
+
+    run(d, model, limit=40)
+    assert "Do not start with So, But or And: line 2 already does." in prompts["script.b4"]
+    assert "So, But or And" not in prompts["script.b2"]
