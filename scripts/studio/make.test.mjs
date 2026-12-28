@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { make, makeSlug, planSummary, waitForDecision } from "./make.mjs";
+
+const NOW = new Date("2026-12-28T15:30:00Z");
+
+test("makeSlug: a short slug from the prompt with a time suffix, never an existing project", () => {
+  const prompt =
+    "How a mountain house uses solar power to pump water. Doodle style.";
+  assert.equal(
+    makeSlug(prompt, { now: NOW, exists: () => false }),
+    "how-a-mountain-house-uses-solar-20261228-1530",
+  );
+  const taken = new Set(["why-we-yawn-20261228-1530"]);
+  assert.equal(
+    makeSlug("Why we yawn", { now: NOW, exists: (s) => taken.has(s) }),
+    "why-we-yawn-20261228-1530-2",
+  );
+});
+
+test("planSummary: each shot's spoken line, what is on screen, and the length", () => {
+  const plan = {
+    music: { bpm: 120 },
+    story: { targetSec: 25 },
+    shots: [
+      {
+        id: "1",
+        durBeats: 4,
+        say: "Water runs uphill.",
+        layers: [
+          { block: "bg.paper", params: {} },
+          {
+            block: "char.doodle",
+            params: { pose: "shrug", facing: "right", x: 0.5 },
+          },
+          { block: "type.kinetic", params: { text: "Uphill?", color: "#111" } },
+          { block: "caption.karaoke", params: { position: "bottom" } },
+        ],
+      },
+      { id: "2", durSec: 3, say: "", layers: [{ block: "prop.icon" }] },
+    ],
+  };
+  const text = planSummary(plan);
+  assert.match(text, /2 shots, about 5 s \(target 25 s\)/);
+  assert.match(text, /1\. "Water runs uphill\." \(2\.0 s\)/);
+  assert.match(
+    text,
+    /on screen: char\.doodle \(shrug\) · type\.kinetic \(Uphill\?\)/,
+  );
+  assert.doesNotMatch(text, /bg\.paper|caption\.karaoke|#111|right/); // backdrop, captions, colours, layout
+  assert.match(text, /2\. \(no voice\) \(3\.0 s\)\n {5}on screen: prop\.icon/);
+});
+
+test("waitForDecision polls until the person approves or asks for changes", async () => {
+  const states = ["in_review", "in_review", "approved"];
+  let sleeps = 0;
+  const sleep = async () => sleeps++;
+  assert.equal(
+    await waitForDecision(async () => states.shift(), { sleep }),
+    "approved",
+  );
+  assert.equal(sleeps, 2);
+  assert.equal(
+    await waitForDecision(async () => "drafting", { sleep }),
+    "changes",
+  );
+});
+
+const fakeSteps = (decision, calls) => ({
+  write: async (slug, opts) => {
+    calls.push(["write", slug, opts.brief, opts.think]);
+    return { done: true, plan: "plan.json", problems: [] };
+  },
+  readPlan: () => ({ shots: [{ id: "1", durSec: 2, say: "Hi.", layers: [] }] }),
+  approval: async (slug) => {
+    calls.push(["approval", slug]);
+    return decision;
+  },
+  build: async (slug) => calls.push(["build", slug]),
+});
+
+test("make writes, asks for approval, then builds; no build when changes are requested", async () => {
+  for (const [decision, built] of [
+    ["approved", true],
+    ["changes", false],
+  ]) {
+    const calls = [];
+    const steps = [];
+    const r = await make("Solar pump", {
+      slug: "solar",
+      writeOpts: { think: false },
+      log: () => {},
+      at: (name, resume) => steps.push([name, resume]),
+      steps: fakeSteps(decision, calls),
+    });
+    assert.deepEqual(calls.slice(0, 2), [
+      ["write", "solar", "Solar pump", false],
+      ["approval", "solar"],
+    ]);
+    assert.equal(
+      calls.some((c) => c[0] === "build"),
+      built,
+    );
+    assert.equal(r.built, built);
+    assert.deepEqual(
+      steps.map((s) => s[0]),
+      built ? ["write", "approval", "build"] : ["write", "approval"],
+    );
+    // each step names the command that resumes it
+    assert.match(steps[0][1], /studio\.mjs write solar --no-think/);
+    assert.match(steps[1][1], /studio\.mjs review solar/);
+  }
+});

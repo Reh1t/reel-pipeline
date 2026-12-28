@@ -44,7 +44,7 @@ reasonably recent NVIDIA GPU ([other computers](#hardware-and-platforms)), and w
 render.
 
 **Contents:** [Mission](#mission-and-vision) · [Looks and formats](#looks-and-formats) · [How it works](#how-it-works) ·
-[Quickstart](#quickstart) · [Studio API](#studio-api-agents-do-the-work-a-person-approves) ·
+[One-command 2D video](#make-a-2d-video-in-one-command) · [Quickstart](#quickstart) · [Studio API](#studio-api-agents-do-the-work-a-person-approves) ·
 [Guardrails](#guardrails-policyyaml) · [How we build it](#how-we-build-it) · [FAQ](#faq) · [Roadmap](#roadmap)
 
 ---
@@ -141,6 +141,29 @@ Nothing changes after step 4: the video script is copied from the approved story
 between. Edit the storyboard and the approval is void.
 
 ---
+
+## Make a 2D video in one command
+
+A 2D story or explainer (doodle, stickman, silhouette or flat) from a prompt, with no product page, no coding
+and no AI agent:
+
+```bash
+node scripts/studio.mjs make "How a mountain house uses solar power to pump water." --style doodle --seconds 25
+```
+
+1. The local writer turns the prompt into a plan (a few minutes; the terminal shows each step).
+2. The terminal prints every shot (its spoken line, what is on screen, its length) and opens the approve page
+   (`http://127.0.0.1:4318/approve/<slug>`). Read it and press **Approve**. Nothing is built before that.
+3. It then voices (Kokoro, a stock voice) and renders the video to `out/projects/<slug>/renders/<slug>-<time>.mp4`.
+
+Needs: Node.js and `npm install`, [uv](https://docs.astral.sh/uv/), ffmpeg, the `.venv` with `requirements.txt`
+(the Kokoro voice; see [Prerequisites](#prerequisites)), and [Ollama](https://ollama.com) with the writer's models
+(`scripts/studio/writer.models.json`): `ollama pull qwen3.5:9b` and `ollama pull qwen2.5:3b`. No ComfyUI needed.
+
+Flags: `--style doodle|stickman|silhouette|flat` (default doodle) · `--aspect 9:16|16:9|1:1` (default 9:16) ·
+`--seconds N` · `--slug name` (default: from the prompt plus the time, so no project is ever overwritten) ·
+`--format story|explainer|…` · `--think` (the model reasons first: better plans, far slower on an 8 GB GPU).
+Stopped or failed? It names the step and the command that resumes it (`write`, `review` or `build <slug>`).
 
 ## Quickstart
 

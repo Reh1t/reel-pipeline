@@ -9,6 +9,7 @@ import { API_PORT, approveUrl, reviewUrl } from "./config.mjs";
 import path from "node:path";
 import { checkRenderable, screenLeaves } from "./compose.mjs";
 import { freshPreviews, previewKey } from "./preview.mjs";
+import { isPlanProject } from "./planbuild.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
 import {
   CATALOG,
@@ -449,34 +450,8 @@ export function openBrowser(url) {
     .unref();
 }
 
-/** Stop the studio API we started, and its Python child (uv doesn't pass a kill on to it on Windows). */
-function stopApi(api) {
-  if (api.exitCode !== null) return;
-  if (process.platform === "win32")
-    spawn("taskkill", ["/PID", String(api.pid), "/T", "/F"], {
-      stdio: "ignore",
-    });
-  else api.kill("SIGINT");
-}
-
-/** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
-export function approvedNow(dir) {
-  const sb = readJSON(path.join(dir, "storyboard.json"));
-  const approval = readJSON(path.join(dir, "approval.json"));
-  return Boolean(sb && approval && approval.hash === storyboardHash(sb));
-}
-
-/**
- * Serve the review page and open it. With `untilApproved`, return once the person approves (polling
- * approval.json, which only the studio API writes), stopping the API if we started it.
- */
-export async function openReview(
-  slug,
-  { log = console.log, untilApproved = false, pollMs = 2000 } = {},
-) {
-  loadProject(slug); // a missing project fails here, not in the browser
-  const url = reviewUrl(slug);
-  const dir = projectDir(slug);
+/** Start the studio API unless it is already up; `exited` settles when the one we started stops (null if not ours). */
+export async function startApi({ log = console.log } = {}) {
   let api = null;
   if (!(await apiUp())) {
     log(
@@ -506,6 +481,39 @@ export async function openReview(
     : null;
   for (let i = 0; i < 60 && !(await apiUp()); i++)
     await new Promise((r) => setTimeout(r, 500));
+  return { api, exited };
+}
+
+/** Stop the studio API we started, and its Python child (uv doesn't pass a kill on to it on Windows). */
+export function stopApi(api) {
+  if (api.exitCode !== null) return;
+  if (process.platform === "win32")
+    spawn("taskkill", ["/PID", String(api.pid), "/T", "/F"], {
+      stdio: "ignore",
+    });
+  else api.kill("SIGINT");
+}
+
+/** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
+export function approvedNow(dir) {
+  const sb = readJSON(path.join(dir, "storyboard.json"));
+  const approval = readJSON(path.join(dir, "approval.json"));
+  return Boolean(sb && approval && approval.hash === storyboardHash(sb));
+}
+
+/**
+ * Serve the review page and open it. With `untilApproved`, return once the person approves (polling
+ * approval.json, which only the studio API writes), stopping the API if we started it.
+ */
+export async function openReview(
+  slug,
+  { log = console.log, untilApproved = false, pollMs = 2000 } = {},
+) {
+  loadProject(slug); // a missing project fails here, not in the browser
+  const dir = projectDir(slug);
+  // a plan project has no review page: its shots are read and approved on the approve page
+  const url = isPlanProject(dir) ? approveUrl(slug) : reviewUrl(slug);
+  const { api, exited } = await startApi({ log });
   log(`[review] Open ${url}`);
   openBrowser(url);
   if (!untilApproved) return exited ?? undefined;

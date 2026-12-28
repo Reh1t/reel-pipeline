@@ -3,6 +3,8 @@
  * studio — make a launch video, research and story first, visuals only after approval.
  *
  *   node scripts/studio.mjs doctor                            is this machine ready? (checks every local tool, says how to fix)
+ *   node scripts/studio.mjs make     "<prompt>" [--style doodle] [--aspect 9:16] [--seconds N] [--slug s] [--think]
+ *                                    (= write + a person approves on the page + build: one command, prompt to mp4)
  *   node scripts/studio.mjs start    --product <url> [--info "…"] [--idea "…"] [--reference <social url | file>] [--name slug]
  *                                    (= new + research + draft + review)
  *   node scripts/studio.mjs new      --product <url> [--info] [--idea] [--reference] [--name]
@@ -31,6 +33,7 @@ import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { briefArgs, styleArg, write } from "./studio/write.mjs";
+import { make } from "./studio/make.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -41,6 +44,7 @@ import {
   readJSON,
   research,
   ROOT,
+  slugify,
   status,
   writeJSON,
 } from "./studio/project.mjs";
@@ -61,6 +65,10 @@ import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
 
   node scripts/studio.mjs doctor                         is this machine ready?
+  node scripts/studio.mjs make "<prompt>" [--style doodle|stickman|silhouette|flat] [--aspect 9:16|16:9|1:1]
+                               [--seconds N] [--slug s] [--think] [--format story|explainer|…]
+                                                         a 2D video in one command: writes the plan, opens the
+                                                         approve page, waits for you, then builds the mp4
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
                                 [--reference <video file | url>] [--name slug] [--look metaphor] [--story-format launch|moment|tutorial|…] (formats/README.md) [--voice kokoro|chatterbox]
                                                          research + storyboard + stills + review page; opens it,
@@ -101,8 +109,13 @@ function parseArgs(argv) {
       continue;
     }
     const next = argv[i + 1];
-    // --no-* flags never take a value: `--no-think yawn` keeps "yawn" as the slug
-    if (next === undefined || next.startsWith("--") || a.startsWith("--no-"))
+    // --no-* flags and --think never take a value: `--no-think yawn` keeps "yawn" as the slug
+    if (
+      next === undefined ||
+      next.startsWith("--") ||
+      a.startsWith("--no-") ||
+      a === "--think"
+    )
       out[a.slice(2)] = true;
     else {
       out[a.slice(2)] = next;
@@ -633,6 +646,43 @@ async function main() {
         model: args.model || process.env.STUDIO_MODEL || "", // "": writer.models.json per step
         think: !args["no-think"], // --no-think: faster, but write/REPORT.md has no reasoning to review
       });
+      return;
+    }
+    case "make": {
+      const prompt = String(need(slugArg, '"<prompt>"'));
+      let slug = "";
+      if (args.slug && args.slug !== true) {
+        slug = slugify(args.slug);
+        if (fs.existsSync(projectDir(slug)))
+          throw new Error(
+            `project "${slug}" already exists: pick another --slug, or continue it with write / review / build ${slug}`,
+          );
+      }
+      const think = Boolean(args.think); // off by default: thinking takes minutes a step on an 8 GB GPU
+      const writeOpts = {
+        aspect: aspectArg(args.aspect) || "9:16",
+        seconds: secondsArg(args.seconds) || null,
+        style: styleArg(args.style ?? "doodle"),
+        v2: briefArgs(args),
+        model: args.model || process.env.STUDIO_MODEL || "",
+        think,
+      };
+      let step = null;
+      // build() and failures end with process.exit: say which step stopped and how to go on from there
+      process.on("exit", (code) => {
+        if (code && step)
+          console.error(
+            `\n[make] Stopped at the ${step.name} step. The project is kept. Resume with:\n  ${step.resume}`,
+          );
+      });
+      process.on("SIGINT", () => process.exit(130));
+      const r = await make(prompt, {
+        slug,
+        writeOpts,
+        at: (name, resume) => (step = { name, resume }),
+        steps: { build },
+      });
+      if (!r.built) process.exit(3);
       return;
     }
     case "script": {
