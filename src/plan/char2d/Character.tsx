@@ -5,8 +5,11 @@ import {
   charParams,
   DOODLE,
   hash01,
+  armOffset,
   NEUTRAL_BODY,
   poseAt,
+  thinkPose,
+  type PoseFix,
   robeHem,
   skeleton,
   type Body,
@@ -26,6 +29,15 @@ const LOOK: Record<
   // the doodle: a big round head (about a third of the figure), a filled bean body, short legs
   doodle: { ...DOODLE, line: 6, torso: 6, wobble: 1 },
   silhouette: { headR: 16, line: 14, torso: 0, wobble: 0, body: NEUTRAL_BODY },
+};
+
+/** Each look's think pose, fitted so the hand reaches its own chin. */
+const FIX: Record<CharStyle, PoseFix> = {
+  stickman: { think: thinkPose(LOOK.stickman.headR, LOOK.stickman.body) },
+  doodle: { think: thinkPose(LOOK.doodle.headR, LOOK.doodle.body) },
+  silhouette: {
+    think: thinkPose(LOOK.silhouette.headR, LOOK.silhouette.body),
+  },
 };
 
 const f = (n: number) => n.toFixed(1);
@@ -274,7 +286,7 @@ export const Figure: React.FC<{
 }> = ({ look, c, t, frame, seed = 0 }) => {
   const L = LOOK[look];
   const silhouette = look === "silhouette";
-  const { angles, pose } = poseAt(c.pose, c.poses, t);
+  const { angles, pose } = poseAt(c.pose, c.poses, t, FIX[look]);
   const s = skeleton(angles, L.headR, Math.sin(t * 1.8 + seed), L.body);
   const boil = L.wobble ? Math.floor(frame / 4) * 31 + seed * 101 : 0;
   const line = (pts: Pt[], k: number, w = L.line) => (
@@ -290,7 +302,10 @@ export const Figure: React.FC<{
   // silhouettes taper (upper limb wider than lower); line looks keep one stroke so the joints stay clean
   const n = across(s);
   // arms start at the edge of the body (the doodle's bean, the silhouette's shoulder), legs at the hip joints
-  const armOff = look === "doodle" ? 13 : silhouette ? 11 : 0;
+  // a folded arm (the think pose) comes in from the body's edge to the spine, smoothly as it folds
+  const bodyHalf = look === "doodle" ? 13 : silhouette ? 11 : 0;
+  const armF = armOffset(bodyHalf, angles[3]);
+  const armB = armOffset(bodyHalf, angles[5]);
   const legOff = silhouette ? 6 : 0;
   const robed = silhouette && c.outfit === "robe"; // the robe hides the legs, its hem sways instead
   const side = (p: Pt, off: number): Pt => ({
@@ -327,8 +342,8 @@ export const Figure: React.FC<{
   const blink = blinking(frame, seed);
   return (
     <g>
-      {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -armOff)}
-      {hand(s.handB, -armOff)}
+      {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -armB)}
+      {hand(s.handB, -armB)}
       {!robed && limb(s.hip, s.kneeB, s.footB, 2, 1.15, -legOff)}
       {!robed && limb(s.hip, s.kneeF, s.footF, 3, 1.15, legOff)}
       {silhouette ? (
@@ -349,8 +364,8 @@ export const Figure: React.FC<{
       ) : (
         line([s.hip, s.neck], 4, L.torso)
       )}
-      {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, armOff)}
-      {hand(s.handF, armOff)}
+      {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, armF)}
+      {hand(s.handF, armF)}
       <g transform={`translate(${f(s.head.x)},${f(s.head.y)})`}>
         {L.wobble ? (
           <path
