@@ -345,7 +345,18 @@ test("a run that stops still writes REPORT.md, saying why", async () => {
     );
     const report = fs.readFileSync(path.join(dir, "REPORT.md"), "utf8");
     assert.match(report, /Stopped: outline: 3 answers failed/);
+    assert.match(report, /outline, try 1: rejected/); // the stopped run's last answer was not kept
   } finally {
     fs.rmSync(projectDir(slug), { recursive: true, force: true });
   }
+});
+
+test("--no-* flags take no value: `status --no-think <slug>` still reads the slug", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const r = spawnSync(
+    process.execPath,
+    ["scripts/studio.mjs", "status", "--no-think", "zz-no-such-project"],
+    { cwd: path.resolve(import.meta.dirname, "../.."), encoding: "utf8" },
+  );
+  assert.match(r.stdout + r.stderr, /No project "zz-no-such-project"/);
 });

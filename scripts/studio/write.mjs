@@ -117,8 +117,12 @@ const readTrace = (dir) => {
  * it was given, how it reasoned, what it answered and whether the checks kept it. */
 export function writerReport(brief, trace, done) {
   const steps = [...new Set(trace.map((t) => t.step))];
+  // a try is rejected when the same step was asked again, or when it is the last call of a run that stopped
   const kept = (t, i) =>
-    !trace.slice(i + 1).some((u) => u.step === t.step) ? "kept" : "rejected";
+    trace.slice(i + 1).some((u) => u.step === t.step) ||
+    (done?.stopped && i === trace.length - 1)
+      ? "rejected"
+      : "kept";
   const block = (s) => {
     const text = String(s ?? "").trim();
     // a fence longer than any run of backticks inside, so text holding ``` can't close it early

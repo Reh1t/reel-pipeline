@@ -99,7 +99,9 @@ function parseArgs(argv) {
       continue;
     }
     const next = argv[i + 1];
-    if (next === undefined || next.startsWith("--")) out[a.slice(2)] = true;
+    // --no-* flags never take a value: `--no-think yawn` keeps "yawn" as the slug
+    if (next === undefined || next.startsWith("--") || a.startsWith("--no-"))
+      out[a.slice(2)] = true;
     else {
       out[a.slice(2)] = next;
       i++;
