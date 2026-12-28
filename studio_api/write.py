@@ -81,7 +81,7 @@ class Script(_Step):
 
 
 class Words(_Step):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=48)]  # on screen
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]  # on screen
 
     @model_validator(mode="after")
     def _six_words(self) -> Words:
@@ -124,7 +124,7 @@ TEXT_BLOCKS = {"type.kinetic"}  # slot blocks that show the writer's words as th
 def _not_the_layout(key: str, block: str, shows: str) -> str:
     """The answer, unless it mostly copies the block's own layout description (then ValueError: retried)."""
     layout = set(_norm(str(SCENES.get(block.removeprefix("legacy."), {}).get("shows", ""))).split())
-    mine = [w for w in _norm(shows).split() if len(w) > 3]
+    mine = [w for w in _norm(re.sub(r'"[^"]*"', " ", shows)).split() if len(w) > 3]  # quotes: on-screen words
     if len(mine) >= 3 and sum(w in layout for w in mine) >= 0.7 * len(mine):
         raise ValueError(f"{key} copies the layout description: say what this shot shows of its voice line")
     return shows

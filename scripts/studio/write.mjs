@@ -68,6 +68,17 @@ export function styleArg(v) {
   throw new Error(`--style must be one of ${styles.join(", ")} (got ${v})`);
 }
 
+/** Does the sequence library (sequences/*.json) have this style for the hook and the close? */
+export function styleHasSequences(style, dir = path.join(ROOT, "sequences")) {
+  const fits = new Set();
+  for (const f of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    const s = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+    if ((s.styles || ["product"]).includes(style))
+      (s.fits || []).forEach((r) => fits.add(r));
+  }
+  return fits.has("hook") && fits.has("close");
+}
+
 export async function write(
   slug,
   {
@@ -93,6 +104,11 @@ export async function write(
     aspect ||= project.format;
     seconds ||= project.seconds || null;
   } else if (brief) {
+    if (!styleHasSequences(style))
+      // before anything is written, so a fixed --style starts clean
+      throw new Error(
+        `no "${style}" sequences for the hook and close yet: add them to sequences/`,
+      );
     createProject({
       info: brief,
       idea: brief,

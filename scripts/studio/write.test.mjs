@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { projectDir, writeJSON } from "./project.mjs";
-import { styleArg, withRetries, write } from "./write.mjs";
+import { styleArg, styleHasSequences, withRetries, write } from "./write.mjs";
 
 test("write saves each answer where the next step reads it, retries a failed call and stops at done", async () => {
   const slug = `test-write-${process.pid}`;
@@ -143,4 +143,9 @@ test("--style takes a known look in any case and refuses others before anything 
   assert.equal(styleArg("Doodle"), "doodle");
   assert.throws(() => styleArg("comic"), /--style must be one of/);
   assert.throws(() => styleArg(true), /--style must be one of/);
+});
+
+test("a style without hook and close sequences is refused before a project exists", () => {
+  assert.equal(styleHasSequences("product"), true);
+  assert.equal(styleHasSequences("no-such-style"), false);
 });
