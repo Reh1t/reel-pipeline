@@ -12,6 +12,7 @@ import { bubbleTail, fitFont, type P } from "./bubble";
 import { Figure } from "./Character";
 import {
   charParams,
+  crowdFill,
   crowdInk,
   crowdSlots,
   hash01,
@@ -477,7 +478,7 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
             // bold figures are filled with the tone and outlined in near-black; the others are drawn in the tone
             ...(look === "bold"
               ? { color: "#1C1C1E", fill: tone }
-              : { color: tone, fill: ink.fill }),
+              : { color: tone, fill: crowdFill(ink.fill, tone) }),
             expression: hi ? "happy" : "neutral",
           });
           const gx = num(params.x, 0.5) * width + x * spread * depth;

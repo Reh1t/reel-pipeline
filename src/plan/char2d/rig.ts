@@ -291,7 +291,10 @@ export function charParams(p: Record<string, unknown>): CharParams {
     talking: p.talking === true,
     outfit: p.outfit === "robe" ? "robe" : "plain",
     headwear: oneOf(["none", "scarf", "cap"] as const, p.headwear, "none"),
-    look: p.look === "bold" ? "bold" : "plain",
+    look:
+      typeof p.look === "string" && p.look.trim().toLowerCase() === "bold"
+        ? "bold"
+        : "plain",
   };
 }
 
@@ -377,25 +380,40 @@ export const crowdInk = (
 };
 
 /**
- * True for a dark colour (a bold figure's face then turns white): #rgb, #rrggbb, rgb(r, g, b) or black/white;
- * anything else counts as light.
+ * A colour's luma (0-255) from #rgb(a), #rrggbb(aa), rgb()/rgba() with commas or spaces, or black/white; null for
+ * anything else (named colours beyond those two, hsl()). shortcut: no full CSS colour parser; add one if plans use
+ * named or hsl colours for figures.
  */
-export const isDark = (colour: string): boolean => {
+export const luma = (colour: string): number | null => {
   const c = colour.trim().toLowerCase();
-  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/.exec(c);
-  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/.exec(c);
-  const fn = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(c);
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(c)?.[1];
+  const fn = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(c);
   const rgb =
     c === "black"
       ? [0, 0, 0]
-      : short
-        ? short.slice(1).map((h) => parseInt(h + h, 16))
-        : long
-          ? long.slice(1).map((h) => parseInt(h, 16))
+      : c === "white"
+        ? [255, 255, 255]
+        : hex
+          ? hex.length <= 4
+            ? [...hex.slice(0, 3)].map((h) => parseInt(h + h, 16))
+            : [0, 2, 4].map((k) => parseInt(hex.slice(k, k + 2), 16))
           : fn
             ? fn.slice(1).map(Number)
             : null;
-  return !!rgb && rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 < 110;
+  return rgb ? rgb[0] * 0.299 + rgb[1] * 0.587 + rgb[2] * 0.114 : null;
+};
+
+/** True for a dark colour (a bold figure's face then turns white); an unreadable colour counts as light. */
+export const isDark = (colour: string): boolean => (luma(colour) ?? 255) < 110;
+
+/**
+ * The fill under a crowd figure's face: the background's fill, flipped when it is too close to the figure's tone
+ * (a white crowd on "light", a black one on "dark"), so the face always shows.
+ */
+export const crowdFill = (fill: string, tone: string): string => {
+  const [a, b] = [luma(fill), luma(tone)];
+  if (a === null || b === null || Math.abs(a - b) >= 60) return fill;
+  return a < 128 ? "#FFFFFF" : "#1C1C1E";
 };
 
 /** A stable 0..1 number for an integer seed (the doodle wobble, crowd variation). */

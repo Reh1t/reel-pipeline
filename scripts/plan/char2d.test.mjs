@@ -240,7 +240,8 @@ test("crowd: each back row stands high enough that its heads clear the row in fr
 });
 
 test("crowd ink follows the background: grays only, the highlight stands out by value on light and dark", async () => {
-  const { crowdInk, isDark } = await import("../../src/plan/char2d/rig.ts");
+  const { crowdInk, crowdFill, isDark } =
+    await import("../../src/plan/char2d/rig.ts");
   const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
   const p = blocks.find((b) => b.id === "char.crowd").params;
   assert.equal(p.on, "light");
@@ -281,7 +282,24 @@ test("crowd ink follows the background: grays only, the highlight stands out by 
     crowdInk("dark", "", ""),
     "case and spaces",
   );
-  for (const c of ["#000", "#111111", "black", "rgb(0, 0, 0)", " #1C1C1E "])
+  // a crowd colour close to the fill flips the fill, so faces never vanish; the defaults keep their fill
+  assert.equal(crowdFill("#FFFFFF", "#FFFFFF"), "#1C1C1E");
+  assert.equal(crowdFill("#1C1C1E", "#000000"), "#FFFFFF");
+  for (const on of ["light", "dark"]) {
+    const ink = crowdInk(on, "", "");
+    for (const t of [ink.color, ink.highlight])
+      assert.equal(crowdFill(ink.fill, t), ink.fill, `${on} ${t}`);
+  }
+  for (const c of [
+    "#000",
+    "#111111",
+    "black",
+    "rgb(0, 0, 0)",
+    " #1C1C1E ",
+    "#000000ff",
+    "#000f",
+    "rgb(0 0 0)",
+  ])
     assert.ok(isDark(c), c);
   for (const c of [
     "#FFF",
@@ -308,7 +326,8 @@ test("crowd: every look stands as tall as the stickman, so the doodle crowd is n
 
 test("stickman look: plain by default, bold on request", () => {
   assert.equal(charParams({}).look, "plain");
-  assert.equal(charParams({ look: "BOLD" }).look, "plain", "exact values only");
+  assert.equal(charParams({ look: " Bold " }).look, "bold", "case and spaces");
+  assert.equal(charParams({ look: "heavy" }).look, "plain");
   assert.equal(charParams({ look: "bold" }).look, "bold");
 });
 
