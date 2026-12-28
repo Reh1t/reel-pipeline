@@ -318,6 +318,12 @@ def _open(s: SeqShot) -> list[tuple[int, str, str]]:
     return out
 
 
+def _look(picks: dict[str, str]) -> str:
+    """A shot's picture as the writer picked it (pose, expression, icon); fixed layers such as crowds don't
+    count, as the writer can't change them."""
+    return " ".join(picks.values())
+
+
 def _slot_schema(s: SeqShot) -> Any:
     """The slot's answer schema: its words, steps or scene, plus its open params as the kit's choices."""
     schema = json.loads(json.dumps(SCHEMA.get(_kind(s.block), SHOWS)))
@@ -647,7 +653,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             else:
                 out[k] = _not_the_layout(k, s.block, Slot.model_validate(given).shows, last_try)
             # each on-screen fact and picture once in the video
-            look = " ".join(picks[k].values())
+            look = _look(picks[k])
             keys = [_norm(out[k])] if kind == "text" else []
             for n in keys + [f"picture:{look}"] * bool(look):
                 if n in seen:
@@ -747,10 +753,12 @@ def _assemble(
     shots: list[dict[str, Any]] = []
     beat_of: list[int] = []  # each shot's beat index (two beats may share a role)
     answers: list[tuple[str, Any]] = []  # each shot's slot kind and answer
+    looks: list[str] = []  # each shot's picture, as the writer picked it
     for i, (seq, var) in enumerate(variants):
         title = SEQUENCES[seq].title
         mine = [s for v in SEQUENCES[seq].variants if v.id == var for s in v.shots]
         answers += [(s.block, shows[f"{i + 1}.{s.slot}"]) for s in mine]  # in shot order, as expand
+        looks += [_look((picks or {}).get(f"{i + 1}.{s.slot}", {})) for s in mine]
         slots: dict[str, dict[str, JsonValue]] = {
             s.slot: {_kind(s.block): shows[f"{i + 1}.{s.slot}"]}
             if _kind(s.block) != "shows"
@@ -806,8 +814,8 @@ def _assemble(
     on_screen: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
     shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
-    pictures: set[str] = set()  # the characters and props of each shot: no picture twice in the video
-    for s, b, (block, answer) in zip(shots, beat_of, answers, strict=True):
+    pictures: set[str] = set()  # the writer's picks of each shot, as check_slots: no picture twice
+    for s, b, (block, answer), look in zip(shots, beat_of, answers, looks, strict=True):
         kind = _kind(block)
         key = _norm(str(answer))
         if kind == "text" and key in shown:
@@ -818,9 +826,7 @@ def _assemble(
             problems.append(
                 f"shot {s['id']}: it copies its layout description; say what it shows of the line"
             )
-        drawn = [x.get("params", {}) for x in s["layers"] if str(x["block"]).startswith(("char.", "prop."))]
-        look = json.dumps(drawn, sort_keys=True)
-        if drawn and look in pictures:
+        if look and look in pictures:
             problems.append(f"shot {s['id']}: it shows the same picture as another shot")
         pictures.add(look)
         if kind != "shows":  # words or steps, shown as written

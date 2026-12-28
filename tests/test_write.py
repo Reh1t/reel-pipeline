@@ -475,3 +475,9 @@ def test_no_layout_twice_a_beat_whose_pick_is_used_up_takes_another_that_fits(tm
     fits = [["doodle-explain"], ["doodle-explain"], ["doodle-explain", "doodle-question"]]
     got = w._variants(w._Run(d), picks, fits)
     assert len(set(got)) == 3 and got[2][0] == "doodle-question"
+
+
+def test_fixed_layers_such_as_crowds_are_not_a_repeated_picture(tmp_path: Path) -> None:
+    import studio_api.write as w
+
+    assert w._look({}) == "" and w._look({"pose_1": "wave", "icon_1": "sun"}) == "wave sun"
