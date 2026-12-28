@@ -176,6 +176,15 @@ def _research(project: Path) -> str:
         raise ValueError(f"research/ is unreadable: {type(e).__name__}: {e}") from e
 
 
+def _models_used(folder: Path) -> str:
+    """The models that answered the steps (models.json, saved by `studio write`) when no model was set."""
+    try:
+        used = json.loads((folder / "models.json").read_text("utf8"))
+        return ", ".join(sorted(set(used.values())))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return "writer.models.json"
+
+
 def _recent(project: Path) -> list[str]:
     """Sequence variants in the other projects' newest plans (no history file: the plans are the history)."""
     plans = [p for p in project.parent.glob("*/plan.json") if p.parent != project]
@@ -449,7 +458,7 @@ def _assemble(
     plan = {
         "schemaVersion": 1,
         "project": run.dir.parent.name,
-        "draftedBy": run.brief.model,
+        "draftedBy": run.brief.model or _models_used(run.dir),
         "format": {"aspect": run.brief.aspect if run.brief.aspect in ASPECTS else "9:16"},
         "music": {"bpm": bpm},
         "findings": {

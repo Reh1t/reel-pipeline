@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { generate } from "./ollama.mjs";
+import { modelPicker } from "./writer-models.mjs";
 import {
   createProject,
   projectDir,
@@ -194,6 +195,7 @@ export async function write(
     timeoutMin = 10,
     think = true, // the model reasons before each answer; the trace keeps its reasoning for review
     ask = generate,
+    gpu = {}, // modelPicker's health, freeVram and unload (tests)
     next = nextStep,
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     log = (m) => console.error(m),
@@ -229,7 +231,7 @@ export async function write(
     log(
       `[write] resuming with ${briefFile} (its brief, model and length; other flags are ignored)`,
     );
-    model = saved.model || model;
+    model = saved.model ?? ""; // "": writer.models.json, as it started
   } else if (!brief) {
     throw new Error(`no brief yet: run studio write ${slug} --brief "…"`);
   } else
@@ -242,53 +244,20 @@ export async function write(
       style,
     });
   const t0 = Date.now();
+  const pick = modelPicker({ override: model, log, ...gpu }); // "" model: writer.models.json per step
   let result = null;
   try {
-    for (let i = 0; i < STEPS_MAX; i++) {
-      const req = next(dir);
-      if (req.error) throw new Error(req.error);
-      if (req.done) {
-        result = req;
-        log(
-          `[write] ${req.plan} in ${((Date.now() - t0) / 1000).toFixed(0)} s`,
-        );
-        for (const p of req.problems) log(`[write]   still open: ${p}`);
-        return req;
-      }
-      const t = Date.now();
-      const record = {};
-      const call = () =>
-        withRetries(
-          () =>
-            ask(model, req.system, req.prompt, {
-              json: req.schema,
-              timeoutMin,
-              think,
-              record,
-            }),
-          { sleep, log },
-        );
-      let out;
-      try {
-        out = await call();
-      } catch (err) {
-        if (!think || !/does not support thinking/i.test(err.message))
-          throw err;
-        think = false; // for the rest of the run: this model can't reason first
-        log(
-          `[write] ${model} has no thinking: thinking off for this run (pass --no-think to skip this try)`,
-        );
-        out = await call();
-      }
-      traceCall(dir, req, { model, think, record, answer: out });
-      const file = path.join(dir, req.file);
-      fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
-      fs.renameSync(`${file}.tmp`, file);
-      log(
-        `[write] ${req.step} (try ${req.attempt}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
-      );
-    }
-    throw new Error(`write: no plan after ${STEPS_MAX} steps`);
+    result = await steps(dir, {
+      pick,
+      ask,
+      next,
+      timeoutMin,
+      think,
+      sleep,
+      log,
+      t0,
+    });
+    return result;
   } catch (err) {
     result = { stopped: err.message, problems: [] };
     throw err;
@@ -299,5 +268,61 @@ export async function write(
         path.join(dir, "REPORT.md"),
         writerReport(readJSON(briefFile), readTrace(dir), result),
       );
+    await pick.done();
   }
+}
+
+async function steps(
+  dir,
+  { pick, ask, next, timeoutMin, think, sleep, log, t0 },
+) {
+  const noThinking = new Set(); // models that said they can't think
+  for (let i = 0; i < STEPS_MAX; i++) {
+    const req = next(dir);
+    if (req.error) throw new Error(req.error);
+    if (req.done) {
+      log(`[write] ${req.plan} in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+      for (const p of req.problems) log(`[write]   still open: ${p}`);
+      return req;
+    }
+    const t = Date.now();
+    const { model, numCtx } = await pick(req.step);
+    const record = {};
+    const call = (thinking) =>
+      withRetries(
+        () =>
+          ask(model, req.system, req.prompt, {
+            json: req.schema,
+            timeoutMin,
+            numCtx,
+            think: thinking,
+            record,
+          }),
+        { sleep, log },
+      );
+    let thinking = think && !noThinking.has(model);
+    let out;
+    try {
+      out = await call(thinking);
+    } catch (err) {
+      if (!thinking || !/does not support thinking/i.test(err.message))
+        throw err;
+      noThinking.add(model);
+      thinking = false;
+      log(
+        `[write] ${model} has no thinking: thinking off for it this run (pass --no-think to skip this try)`,
+      );
+      out = await call(false);
+    }
+    traceCall(dir, req, { model, think: thinking, record, answer: out });
+    const file = path.join(dir, req.file);
+    fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
+    fs.renameSync(`${file}.tmp`, file);
+    const used = path.join(dir, "models.json"); // which model answered each step, for draftedBy
+    writeJSON(used, { ...readJSON(used), [req.step]: model });
+    log(
+      `[write] ${req.step} (try ${req.attempt}, ${model}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
+    );
+  }
+  throw new Error(`write: no plan after ${STEPS_MAX} steps`);
 }

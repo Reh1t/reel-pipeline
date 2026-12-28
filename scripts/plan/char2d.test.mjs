@@ -345,3 +345,46 @@ test("bubble text: long text shrinks to fit, short text keeps its size", async (
       0.8 * 300 + 1e-9,
   );
 });
+
+test("bg.sky glow: preset by default, none on a day sky, off words turn it off, a bad colour falls back", async () => {
+  const { SKIES, skyGlow } = await import("../../src/plan/char2d/sky.ts");
+  const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
+  const p = blocks.find((b) => b.id === "bg.sky").params;
+  assert.equal(p.glow, "", "empty: the preset's glow");
+  for (const k of ["glowX", "glowY"]) assert.equal(typeof p[k], "number");
+  for (const preset of ["dusk", "night", "dawn"])
+    assert.match(skyGlow("", SKIES[preset][4]), /^#[0-9a-f]{6}$/i, preset);
+  assert.equal(skyGlow("", SKIES.day[4]), "none");
+  for (const off of ["none", "OFF", "false", "no", "0"])
+    assert.equal(skyGlow(off, "#6470B8"), "none", off);
+  assert.equal(skyGlow("#FFAA00", "#6470B8"), "#ffaa00");
+  assert.equal(
+    skyGlow("warm", "#6470B8"),
+    "#6470B8",
+    "unknown word: the preset",
+  );
+});
+
+test("think per look: the front hand lands on the chin, elbow low, the folded arm comes in to the body", async () => {
+  const { thinkPose, armOffset, chinOf } =
+    await import("../../src/plan/char2d/rig.ts");
+  for (const [r, body, off] of [
+    [25, undefined, 0],
+    [DOODLE.headR, DOODLE.body, 13],
+    [16, undefined, 11],
+  ]) {
+    const a = thinkPose(r, body);
+    const s = skeleton(a, r, 0, body);
+    const chin = chinOf(s.head, r);
+    const d = Math.hypot(s.handF.x - chin.x, s.handF.y - chin.y);
+    assert.ok(d < 1, `r ${r}: hand ${d.toFixed(1)} from the chin`);
+    assert.ok(
+      s.elbowF.y > s.shoulder.y + 5,
+      `r ${r}: elbow below the shoulder`,
+    );
+    assert.equal(armOffset(off, a[3]), 0, `r ${r}: folded arm at the spine`);
+  }
+  // a hanging, pointing or waving arm keeps its full offset
+  for (const fold of [4, -4, 55 + 28, -72])
+    assert.equal(armOffset(11, fold), 11);
+});
