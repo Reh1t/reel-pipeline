@@ -96,7 +96,7 @@ def _unwrap(v: Any, numbered: bool = False) -> Any:
     empty), then, for steps, a leading "1." or "1)". An apostrophe between letters is not a quote."""
     if not isinstance(v, str):
         return v
-    v = v.strip()
+    v = re.sub(r"^\d+[.)]\s+", "", v.strip().rstrip(".")) if numbered else v.strip()  # 1. "Sign up".
     inner = re.sub(r"(?<=\w)['\u2019](?=\w)", "", v[1:-1])
     if len(v) >= 2 and v[0] + v[-1] in PAIRS and not {v[0], v[-1]} & set(inner):
         v = v[1:-1].strip()
