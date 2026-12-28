@@ -138,7 +138,11 @@ export const KaraokeCaption: React.FC<{
             gap: fontSize * (nastaliq ? 0.45 : 0.12),
             padding: p.box ? `${fontSize * 0.3}px ${width * 0.03}px` : 0,
             borderRadius: fontSize * 0.35,
-            backgroundColor: p.box ? "rgba(28, 28, 30, 0.82)" : "transparent",
+            // with revealed words, no empty box before the first is spoken
+            backgroundColor:
+              p.box && (lit || !look.reveal)
+                ? "rgba(28, 28, 30, 0.82)"
+                : "transparent",
             fontFamily,
             fontWeight: look.weight,
             fontSize,

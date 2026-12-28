@@ -169,11 +169,28 @@ test("a param the plan sets wins over its style; a wrong type falls back to the 
 });
 
 test("emphasis matches whole words, any case, around punctuation and curly quotes", () => {
-  const hit = emphasized(["New room", "DON'T", "", 5, "  memories "]);
-  for (const w of ["NEW", "room,", "“Room”", "don’t", "Memories...", "(new)"])
+  const hit = emphasized([
+    "New room",
+    "DON'T",
+    "",
+    2024,
+    "  memories ",
+    "को",
+    {},
+  ]);
+  for (const w of [
+    "NEW",
+    "room,",
+    "“Room”",
+    "don’t",
+    "Memories...",
+    "(new)",
+    "2024.",
+    "को",
+  ])
     assert.ok(hit(w), w);
-  for (const w of ["newer", "rooms", "don", "5", "", "—"])
-    assert.ok(!hit(w), w);
+  for (const w of ["newer", "rooms", "don", "5", "", "—", "की", "के"])
+    assert.ok(!hit(w), w); // a Hindi vowel sign is part of the word
   assert.ok(!emphasized([])("anything"));
   for (const bad of [{ a: 1 }, null, 7, "a"]) assert.ok(!emphasized(bad)("a")); // never throws
   assert.deepEqual(DEFAULTS.emphasis, []);

@@ -242,7 +242,7 @@ const bare = (w: string) =>
   w
     .toLowerCase()
     .replace(/[\u2018\u2019]/g, "'")
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+    .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, ""); // marks stay: "को" is not "की"
 
 /** A test for the plan's `emphasis` words: whole words, any case, punctuation ignored. */
 export function emphasized(list: unknown): (word: string) => boolean {
@@ -250,8 +250,11 @@ export function emphasized(list: unknown): (word: string) => boolean {
   const items: unknown[] = Array.isArray(list) ? list : [];
   const marked = new Set(
     items
-      .filter((e): e is string => typeof e === "string")
-      .flatMap((e) => e.split(/\s+/))
+      .flatMap((e) =>
+        typeof e === "string" || (typeof e === "number" && Number.isFinite(e))
+          ? String(e).split(/\s+/) // a model may write [2024] for "2024"
+          : [],
+      )
       .map(bare)
       .filter(Boolean),
   );
