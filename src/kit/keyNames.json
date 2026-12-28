@@ -1,0 +1,10 @@
+[
+  ["ctrl", "control", "⌃"],
+  ["cmd", "command", "⌘"],
+  ["alt", "option", "opt", "⌥"],
+  ["shift", "⇧"],
+  ["enter", "return", "⏎", "↵"],
+  ["esc", "escape"],
+  ["space", "spacebar"],
+  ["del", "delete"]
+]

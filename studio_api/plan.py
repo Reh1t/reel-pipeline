@@ -21,6 +21,7 @@ from typing import Any
 from studio_api.blocks import BLOCKS, NEEDS_ASSET
 from studio_api.models import Plan, to_json
 from studio_api.sequences import known
+from studio_api.typefaces import undrawable
 
 PLAN_VERSION = 1
 MIN_SHOT_SEC = 0.6
@@ -122,6 +123,9 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
             for x in s.layers
             if x.block in NEEDS_ASSET and x.asset.strip() and not _in_public(x.asset)
         ]
+        missing = undrawable(s)
+        if missing:  # the render would show a placeholder
+            problems.append((s.id, "no-glyph", f"{s.id}: no vendored font can draw {' '.join(missing)}"))
         problems += [  # a respectful quote always says who or what it quotes
             (s.id, "quote-source", f"{s.id}: a quote of a {_quote_of(x.params)} needs its source")
             for x in s.layers

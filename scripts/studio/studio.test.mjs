@@ -582,6 +582,42 @@ test("the storyboard is compared with the reference's style", () => {
 
 import { cleanText } from "./compose.mjs";
 
+test("a shortcut on screen must be one the research names", () => {
+  const problem = (keys, research) =>
+    factProblems({ line: "Open it", keys }, {}, research)[0] ?? "";
+  for (const docs of [
+    "Press Ctrl + K to search.",
+    "Press Ctrl/Cmd+K to search.",
+    "Press Control-K to search.",
+  ])
+    assert.equal(problem(["Ctrl", "K"], docs), "", docs);
+  assert.equal(problem(["Cmd", "Shift", "P"], "The palette: ⌘⇧P"), "");
+  for (const docs of [
+    "Search opens from the menu.",
+    "Press Ctrl + Kill to stop.", // K is a whole key, not a letter of a word
+    "Press K, or Ctrl + J.",
+  ])
+    assert.match(problem(["Ctrl", "K"], docs), /^the shortcut Ctrl \+ K is/);
+});
+
+test("the shortcut scene takes one to four short key names", async () => {
+  const { validate } = await import("./compose.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shortcut-"));
+  const file = path.join(dir, "video.json");
+  const errors = (keys) => {
+    const scenes = [{ ...sceneExamples().shortcut, keys, say: "Press it." }];
+    fs.writeFileSync(file, JSON.stringify({ scenes }));
+    return validate(file).errors.length;
+  };
+  try {
+    assert.equal(errors(["Ctrl", "Shift", "Alt", "Backspace"]), 0);
+    for (const bad of [[], ["A", "B", "C", "D", "E"], ["Ctrl + Shift"], "K"])
+      assert.equal(errors(bad), 1, JSON.stringify(bad));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("names from the example videos or their author are flagged unless the research has them", () => {
   // examples/cloud-os-demo.json: brand "Acme Cloud", aliases "Acme Studio" (its studio) and "Jordan" (its user).
   const scene = {
@@ -1732,6 +1768,34 @@ test("mobile apps: phone-screen must name a FOOTAGE id; the writer is told the l
   applyAppProject(plain, {}, { ink: "#000" });
   assert.equal(plain.scenes[0].stores, undefined);
   assert.equal(plain.scenes[0].tone, undefined);
+});
+
+test("the before-after scene takes two short lists, the second never longer than the first", async () => {
+  const { validate } = await import("./compose.mjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "before-after-"));
+  const file = path.join(dir, "video.json");
+  const errors = (change) => {
+    const sample = sceneExamples()["before-after"];
+    const scenes = [{ ...sample, say: "Two steps, not six.", ...change }];
+    fs.writeFileSync(file, JSON.stringify({ scenes }));
+    return validate(file).errors.length;
+  };
+  const steps = (n) => Array.from({ length: n }, (_, i) => `Step ${i + 1}`);
+  try {
+    assert.equal(errors({}), 0);
+    assert.equal(errors({ before: steps(12), after: steps(5) }), 0);
+    for (const bad of [
+      { before: steps(13) },
+      { before: ["Only one"], after: ["One"] },
+      { before: steps(2), after: steps(3) },
+      { after: ["An item far too long to fit its card"] },
+      { line: "One two three four five six seven eight" },
+      { afterLabel: "" },
+    ])
+      assert.equal(errors(bad), 1, JSON.stringify(bad));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("catalog: phone-screen is listed with an example", () => {
@@ -3742,6 +3806,28 @@ test("needsImages in the catalog matches the scene examples that generate an ima
   );
 });
 
+test("the scene gallery: small pictures, each one on the page, and a reason for every scene without one", async () => {
+  const { CATALOG, GALLERY, galleryPage, MAX_BYTES } =
+    await import("./gallery.mjs");
+  const page = fs.readFileSync(path.join(GALLERY, "README.md"), "utf8");
+  const pictures = fs.readdirSync(GALLERY).filter((f) => f.endsWith(".jpg"));
+  assert.ok(pictures.length > 0);
+  for (const f of pictures) {
+    assert.ok(fs.statSync(path.join(GALLERY, f)).size <= MAX_BYTES, f);
+    assert.ok(page.includes(`src="${f}"`), `${f} is not on the page`);
+  }
+  for (const [, f] of page.matchAll(/src="([^"]+)"/g))
+    assert.ok(pictures.includes(f), `the page shows ${f}, which is not there`);
+
+  const [first, second] = CATALOG;
+  const small = galleryPage([first, second], (id) => id === first.id, {});
+  assert.match(small, new RegExp(`src="${first.id}\\.jpg"`));
+  assert.match(
+    small,
+    new RegExp(`- \\*\\*${second.id}:.*\\(no sample content\\)`),
+  );
+});
+
 test("hardware profiles: each card and system gets the right profile and PyTorch build, without the hardware", async () => {
   const h = await import("./hardware.mjs");
   // Real output from the tested laptop (Ryzen built-in graphics + RTX 3070 Ti).
@@ -4211,4 +4297,64 @@ test("product-assemble clips render once through Blender, reuse the cache and ex
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+import { captionCues, toSrt, toVtt } from "../captions.mjs";
+
+/** Word timings as voice.py writes them: 0.3 s a word, and a 0.5 s silence after "|". */
+const timedScene = (line) => {
+  let t = 0;
+  const wordTimings = [];
+  for (const word of line.split(" ")) {
+    if (word === "|") t += 0.5;
+    else wordTimings.push({ word, start: t, end: (t += 0.3) });
+  }
+  const say = line.replaceAll(" |", "");
+  return { type: "hook", say, audio: "a.wav", seconds: 4, wordTimings };
+};
+
+test("captions follow the video: a new one at each scene and pause, late where the voice waits for a transition", () => {
+  const script = {
+    voiceLeadSec: 0.25, // the second scene has a transition, so its voice starts 0.25 s after the cut
+    scenes: [
+      timedScene("Meet Acme. | It sorts your files."),
+      timedScene("Try <it> now."),
+    ],
+  };
+  const cues = captionCues(script);
+  assert.equal(
+    toSrt(cues),
+    `1
+00:00:00,000 --> 00:00:01,000
+Meet Acme.
+
+2
+00:00:01,100 --> 00:00:02,300
+It sorts your files.
+
+3
+00:00:04,250 --> 00:00:05,250
+Try <it> now.
+`,
+  );
+  assert.match(toVtt(cues), /^WEBVTT\n\n00:00:00\.000 --> 00:00:01\.000\n/);
+  assert.match(toVtt(cues), /\nTry &lt;it> now\.\n$/);
+});
+
+test("a long line becomes captions of at most two lines of 42 characters, with every word once", () => {
+  const say =
+    "Your disk is full again, and you have no idea which of the forty folders in there is the one that ate all of it " +
+    "this week. https://acme.example/a-link-that-is-longer-than-one-line-of-a-caption";
+  const cues = captionCues({ scenes: [{ ...timedScene(say), seconds: 20 }] });
+  assert.equal(cues.flatMap((c) => c.lines).join(" "), say);
+  for (const [i, { start, end, lines }] of cues.entries()) {
+    assert.ok(lines.length <= 2, lines.join(" / "));
+    for (const l of lines) assert.ok(l.length <= 42 || !l.includes(" "), l);
+    assert.ok(start < end && end <= (cues[i + 1]?.start ?? 20), `${i}`);
+  }
+});
+
+test("a video built without word timings says so", () => {
+  const scenes = [timedScene("Meet Acme."), { say: "Hi.", seconds: 2 }];
+  assert.throws(() => captionCues({ scenes }), /scene 2 has no word timings/);
 });

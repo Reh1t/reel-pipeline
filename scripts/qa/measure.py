@@ -105,8 +105,14 @@ def speech_metrics(
     tr: dict, cuts: list[float], script_text: str | None, brand: str = ""
 ) -> dict:
     words = tr["words"]
+    said: dict = {}
+    if script_text:  # before the empty return: a script nobody hears must fail its checks, not skip them
+        said["script_word_match"], said["script_missing"] = script_match(script_text, tr["text"])
+        heard, times = name_heard(brand, script_text, tr["text"]) if brand else (0, 0)
+        if times:
+            said["brand_heard_share"] = round(heard / times, 2)
     if not words:
-        return {"word_count": 0}
+        return {"word_count": 0, **said}
     starts = np.array([w["start"] for w in words])
     span = words[-1]["end"] - words[0]["start"]
     pauses = [{"after": words[i]["w"], "t": round(words[i]["end"], 2),
@@ -129,12 +135,7 @@ def speech_metrics(
         # onset error (2026-12-06; a symmetric +-0.15 s window failed every led-in line).
         on = [bool(np.any((starts >= c - 0.15) & (starts <= c + 0.40))) for c in cuts]
         m["cuts_on_word_share"] = round(sum(on) / len(on), 2)
-    if script_text:
-        m["script_word_match"], m["script_missing"] = script_match(script_text, tr["text"])
-        heard, said = name_heard(brand, script_text, tr["text"]) if brand else (0, 0)
-        if said:
-            m["brand_heard_share"] = round(heard / said, 2)
-    return m
+    return {**m, **said}
 
 
 def sfx_vs_speech(sp: list[dict], words: list[dict]) -> dict:
@@ -301,6 +302,9 @@ def story_metrics(resolved: dict | None) -> dict:
 
 def check() -> None:
     assert WHISPER_PY.parent.name == ("Scripts" if sys.platform == "win32" else "bin"), WHISPER_PY
+    silent = speech_metrics({"words": [], "text": ""}, [], "Try Lumic now.", "Lumic")
+    assert silent["script_word_match"] == 0 and silent["brand_heard_share"] == 0, silent
+    assert speech_metrics({"words": [], "text": ""}, [], None) == {"word_count": 0}, "no script: nothing to check"
     res = {"scenes": [{"seconds": 3.0}, {"seconds": 2.0, "lands": "on-peak", "startAtSec": 16.4, "peakAtSec": 17.4}]}
     words = [{"start": 0.3}, {"start": 3.95}, {"start": 4.4}]
     assert peak_sync(res, words) == 0.05, peak_sync(res, words)  # peak at 3.0 + 1.0 = 4.0 s in the video

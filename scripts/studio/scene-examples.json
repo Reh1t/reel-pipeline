@@ -109,6 +109,25 @@
     "emotion": "crisp",
     "pauseAfterSec": 2.2
   },
+  "before-after": {
+    "type": "before-after",
+    "line": "Two steps instead of six",
+    "emphasis": ["Two"],
+    "beforeLabel": "By hand",
+    "before": [
+      "Export the list",
+      "Clean the names",
+      "Sort by date",
+      "Write each email",
+      "Attach the file",
+      "Send them all"
+    ],
+    "afterLabel": "With Acme",
+    "after": ["Pick a list", "Press send"],
+    "tone": "mist",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.6
+  },
   "tile-line": {
     "type": "tile-line",
     "line": "Everything in one place",
@@ -166,6 +185,15 @@
       "Support"
     ],
     "tone": "paper",
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
+  },
+  "shortcut": {
+    "type": "shortcut",
+    "line": "Acme opens from anywhere",
+    "emphasis": ["anywhere"],
+    "keys": ["Ctrl", "K"],
+    "tone": "sky",
     "emotion": "crisp",
     "pauseAfterSec": 0.4
   },

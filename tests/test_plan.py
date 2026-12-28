@@ -203,6 +203,22 @@ def test_a_block_that_shows_an_asset_needs_one() -> None:
         assert plan_problems(p) == ['s1: block "media.image" needs an asset']
 
 
+def test_text_no_vendored_font_can_draw_is_a_problem() -> None:
+    def problems(say: str, block: str, **params: Any) -> list[str]:
+        layer = {"block": block, "params": params}
+        return plan_problems(load_plan(plan(shots=[{**shot("s1", sec=6, layers=[layer]), "say": say}])))
+
+    # the same lines as scripts/plan/karaoke.test.mjs, so this check and the render never disagree
+    cases = json.loads((Path(__file__).parent / "fixtures/glyphs.json").read_text("utf8"))
+    for text in cases["drawn"]:
+        assert problems(text, "caption.karaoke") == problems("", "diagram.flow", steps=[text]) == [], text
+    for text, chars in cases["refused"].items():
+        expected = [f"s1: no vendored font can draw {' '.join(chars)}"]
+        assert problems(text, "caption.karaoke") == expected, text
+        assert problems("", "diagram.compare", left={"title": text}) == expected, text
+    assert problems("Ship it 🚀", "bg.solid") == []  # spoken, never drawn
+
+
 def test_a_quote_of_a_person_or_text_names_its_source() -> None:
     def quote(**params: Any) -> Any:
         return load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "type.quote", "params": params}])]))

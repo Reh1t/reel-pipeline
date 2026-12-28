@@ -2,8 +2,7 @@
  * Optional voice/SFX mix rules (recipe "sound" rules, checked by scripts/qa/measure.py).
  * Both are OFF by default so a script without them renders exactly like the gold master
  * (the approved gold render, verified with scripts/qa/compare.py):
- *  - script.voiceLeadSec: after an audible scene transition the voice starts this long after the
- *    cut, so the transition SFX lands in a gap instead of on the first word (qa: sfx_not_on_words).
+ *  - script.voiceLeadSec: the voice waits for the transition SFX (see timeline.ts).
  *  - script.sfxMix = "under-voice": every SFX (transition or in-scene) ducks to SFX_DUCK while
  *    someone speaks, from a few frames before each line (qa: sfx_under_voice).
  */
@@ -15,8 +14,6 @@ import {
   useCurrentFrame,
   type VolumeProp,
 } from "remotion";
-import { REEL_FPS } from "../../theme";
-import type { ResolvedScene, ResolvedVideoScript } from "../../types";
 import { duckFactor, footageWindows, type SpeechWindow } from "./duck";
 
 const SFX_DUCK = 0.2; // -14 dB under speech
@@ -25,48 +22,7 @@ export const UNDER_VOICE_SFX_TRIM = 0.56;
 
 export type { SpeechWindow };
 
-type LeadScene = ResolvedScene & { voiceLeadSec?: number };
-type LeadScript = ResolvedVideoScript & { _voiceLeadApplied?: boolean };
 export type SfxMixMode = "legacy" | "under-voice";
-
-export function hasAudibleTransition(
-  scene: ResolvedScene,
-  idx: number,
-  script: ResolvedVideoScript,
-): boolean {
-  const transition = scene.transition ?? script.transition ?? "pop";
-  const sfxOn = scene.sfx ?? script.sfx ?? true;
-  // A dissolve plays no transition SFX, so the voice needs no gap after it.
-  return idx > 0 && transition !== "none" && transition !== "dissolve" && sfxOn;
-}
-
-/** Delay each line after an audible transition (script.voiceLeadSec). Idempotent. */
-export function applyVoiceLead(
-  script: ResolvedVideoScript,
-): ResolvedVideoScript {
-  const s = script as LeadScript;
-  const lead = script.voiceLeadSec ?? 0;
-  if (s._voiceLeadApplied || !(lead > 0)) return script;
-  const scenes = (script.scenes ?? []).map((scene, idx) => {
-    if (!scene.audio || !hasAudibleTransition(scene, idx, script)) return scene;
-    const out: LeadScene = {
-      ...scene,
-      voiceLeadSec: lead,
-      seconds: (scene.seconds ?? 0) + lead,
-      wordTimings: scene.wordTimings?.map((w) => ({
-        ...w,
-        start: w.start + lead,
-        end: w.end + lead,
-      })),
-    };
-    return out;
-  });
-  return { ...script, scenes, _voiceLeadApplied: true } as LeadScript;
-}
-
-export function voiceLeadFrames(scene: ResolvedScene): number {
-  return Math.round(((scene as LeadScene).voiceLeadSec ?? 0) * REEL_FPS);
-}
 
 /** 1 = full SFX volume, SFX_DUCK = under speech, with short ramps around each line. */
 export const sfxDuckFactor = (

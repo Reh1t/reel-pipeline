@@ -2,7 +2,7 @@ import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { INTER_FONT } from "../fonts";
 import { EASE, prog } from "../kit/motion";
-import { emphasized, isRtl, scriptFont } from "./karaoke";
+import { emphasized, isRtl, scriptFonts } from "./karaoke";
 
 export type QuoteParams = {
   text: string;
@@ -22,6 +22,10 @@ const FONTS: Record<string, string> = {
   serif: "Fraunces",
 };
 
+// Nastaliq's slanted words need taller lines
+const leading = (text: string) =>
+  scriptFonts(text).includes("Noto Nastaliq Urdu") ? 1.9 : 1.35;
+
 /**
  * A short quote in a dark rounded box above the scene, with its source under it, easing in.
  * shortcut: long text wraps but never shrinks; measure and fit it if plans start quoting paragraphs.
@@ -30,13 +34,11 @@ export const QuoteBox: React.FC<{ p: QuoteParams }> = ({ p }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   if (!p.text.trim()) return null;
-  const script = scriptFont(p.text);
   const fontFamily = [
-    script,
+    ...scriptFonts(p.text),
     FONTS[p.font.trim().toLowerCase()] ?? FONTS.mono,
     INTER_FONT,
   ]
-    .filter(Boolean)
     .map((f) => `"${f}"`)
     .join(", ");
   const fontSize = (Math.max(8, p.size) * Math.min(width, height)) / 1080;
@@ -61,7 +63,7 @@ export const QuoteBox: React.FC<{ p: QuoteParams }> = ({ p }) => {
           color: p.color,
           fontFamily,
           fontSize,
-          lineHeight: script === "Noto Nastaliq Urdu" ? 1.9 : 1.35,
+          lineHeight: leading(p.text),
           textAlign: "center",
         }}
       >
@@ -91,13 +93,11 @@ export const QuoteBox: React.FC<{ p: QuoteParams }> = ({ p }) => {
           <div
             style={{
               marginTop: fontSize * 0.45,
-              lineHeight:
-                scriptFont(p.source) === "Noto Nastaliq Urdu" ? 1.9 : 1.35,
+              lineHeight: leading(p.source),
               fontSize: fontSize * 0.72,
               opacity: 0.7,
-              // an Urdu or Arabic name needs its script font too
-              fontFamily: [scriptFont(p.source), INTER_FONT]
-                .filter(Boolean)
+              // a name in Urdu, Arabic or Hebrew needs its script font too
+              fontFamily: [...scriptFonts(p.source), INTER_FONT]
                 .map((f) => `"${f}"`)
                 .join(", "),
               fontWeight: 600,

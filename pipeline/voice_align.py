@@ -26,7 +26,7 @@ _TENS_WORDS = ("", "", "TWENTY", "THIRTY", "FORTY", "FIFTY", "SIXTY", "SEVENTY",
 
 
 def _int_to_asr_words(n: int) -> str:
-    """Convert small integers (0..9999) into uppercase English words for CTC alignment."""
+    """An integer below a million as uppercase English words, for CTC alignment; larger ones digit by digit."""
     if n < 0:
         return ""
     if n < 20:
@@ -38,16 +38,16 @@ def _int_to_asr_words(n: int) -> str:
         hun, rem = divmod(n, 100)
         head = f"{_ONES_WORDS[hun]} HUNDRED"
         return head if rem == 0 else f"{head} {_int_to_asr_words(rem)}"
-    if n < 10000:
+    if n < 1_000_000:
         thou, rem = divmod(n, 1000)
-        head = f"{_ONES_WORDS[thou]} THOUSAND"
+        head = f"{_int_to_asr_words(thou)} THOUSAND"
         return head if rem == 0 else f"{head} {_int_to_asr_words(rem)}"
     return " ".join(_ONES_WORDS[int(d)] for d in str(n))
 
 
 def _word_to_asr_chars(raw_word: str) -> str:
     """Normalize a raw word (including digits/symbols like $0, 14, 100%) to A-Z/' tokens."""
-    expanded = raw_word.upper()
+    expanded = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", raw_word.upper())  # "1,000" is one number
     expanded = expanded.replace("%", " PERCENT ")
     expanded = expanded.replace("$", " DOLLAR ")
     expanded = re.sub(

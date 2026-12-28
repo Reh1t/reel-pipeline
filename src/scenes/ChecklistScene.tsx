@@ -8,11 +8,11 @@ import {
   useVideoConfig,
 } from "remotion";
 import { Sfx } from "../kit/audio/mix";
-import { DISPLAY_FONT, INTER_FONT } from "../fonts";
+import { INTER_FONT } from "../fonts";
 import { useSceneDurationInFrames } from "../sceneContext";
 import { needsDarkText, type ResolvedPalette } from "../theme";
 import type { ChecklistSceneData } from "../types";
-import { wordRevealFrames } from "../kit/utils/wordReveal";
+import { TypedLine } from "../kit/components/TypedLine";
 import { useBrand } from "../brand";
 import { toneFor } from "./ObjectLineScene";
 
@@ -30,13 +30,6 @@ export const ChecklistScene: React.FC<{
   const stage = Math.min(width / 1920, height / 1080);
   const tone = toneFor(scene.tone, useBrand(), "paper");
   const rows = (scene.rows ?? []).slice(0, 5);
-  const words = scene.line.split(/\s+/).filter(Boolean);
-  const reveal = wordRevealFrames(words, scene.wordTimings, fps, D);
-  const em = new Set(
-    (scene.emphasis ?? []).map((e) =>
-      e.toLowerCase().replace(/[^a-z0-9]/g, ""),
-    ),
-  );
   const cardIn = spring({
     frame,
     fps,
@@ -85,47 +78,19 @@ export const ChecklistScene: React.FC<{
             background: `radial-gradient(circle, ${tone.glow} 0%, rgba(255,255,255,0) 66%)`,
           }}
         />
-        <div
+        <TypedLine
+          text={scene.line}
+          emphasis={scene.emphasis}
+          wordTimings={scene.wordTimings}
+          tone={tone}
           style={{
             position: "absolute",
             left: 1000,
             top: 0,
             bottom: 0,
             width: 820,
-            display: "flex",
-            flexWrap: "wrap",
-            alignContent: "center",
-            columnGap: "0.26em",
-            fontFamily: DISPLAY_FONT,
-            fontSize: 104,
-            lineHeight: 1.06,
-            letterSpacing: "-0.03em",
-            color: tone.ink,
           }}
-        >
-          {words.map((w, i) => {
-            const p = interpolate(frame, [reveal[i], reveal[i] + 9], [0, 1], {
-              easing: Easing.out(Easing.cubic),
-              ...clamp,
-            });
-            const isEm = em.has(w.toLowerCase().replace(/[^a-z0-9]/g, ""));
-            return (
-              <span
-                key={i}
-                style={{
-                  display: "inline-block",
-                  opacity: p,
-                  transform: `translateY(${(1 - p) * 20}px)`,
-                  filter: `blur(${(1 - p) * 7}px)`,
-                  color: isEm ? tone.accent : tone.ink,
-                  fontWeight: isEm ? 700 : 600,
-                }}
-              >
-                {w}
-              </span>
-            );
-          })}
-        </div>
+        />
         <div
           style={{
             position: "absolute",

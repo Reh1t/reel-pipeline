@@ -11,15 +11,16 @@ import {
   chunkPages,
   emphasized,
   isRtl,
+  noFallback,
   pageAt,
-  scriptFont,
+  scriptFonts,
   timedWords,
   uncoveredChars,
 } from "./karaoke";
 import type { ShotWord } from "./types";
 
 export type KaraokeParams = {
-  font: string; // "" = the script's font (Inter, Noto Nastaliq Urdu, Noto Naskh Arabic)
+  font: string; // "" = the script's font (Inter, Noto Nastaliq Urdu, Noto Naskh Arabic, Noto Sans Hebrew)
   size: number; // px when the frame's short side is 1080 px
   color: string;
   highlight: string; // the word being spoken
@@ -44,7 +45,7 @@ const PLAIN = {
   shadow: true,
 };
 
-/** The shot's voice line as captions, two lines at most, the spoken word lit; Urdu and Arabic read right to left. */
+/** The shot's voice line as captions, two lines at most, the spoken word lit; Urdu, Arabic and Hebrew read right to left. */
 export const KaraokeCaption: React.FC<{
   p: KaraokeParams;
   say: string;
@@ -55,19 +56,14 @@ export const KaraokeCaption: React.FC<{
   const { fps, width, height } = useVideoConfig();
   const text = words?.length ? words.map((w) => w.text).join(" ") : say;
   const rtl = isRtl(text);
-  const script = scriptFont(text);
   const named = p.font
     .split(",")
     .map((f) => f.trim().replace(/^["']|["']$/g, ""))
     .filter(Boolean);
-  const families = [
-    ...new Set([...named, ...(script ? [script] : []), INTER_FONT]),
-  ];
-  // Inter last (digits in an Urdu line); Latin letters and symbols (→ Ł ₹) may fall back, other scripts and emoji throw (a placeholder)
+  // Inter last (digits in an Urdu line)
+  const families = [...new Set([...named, ...scriptFonts(text), INTER_FONT])];
   const missing = uncoveredChars(text, families, FONT_FACES);
-  const fatal = missing.filter((c) =>
-    /\p{Extended_Pictographic}|[^\P{L}\p{Script=Latin}]/u.test(c),
-  );
+  const fatal = missing.filter(noFallback); // throws (a placeholder)
   if (frame === 0 && missing.length > fatal.length)
     console.warn(`caption.karaoke: a system font draws ${missing.join(" ")}`);
   if (fatal.length)

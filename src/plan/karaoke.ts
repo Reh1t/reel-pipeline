@@ -38,6 +38,16 @@ const SENTENCE_END = new RegExp(`[.!?؟۔]${CLOSERS}`);
 const NOT_AN_END =
   /^(?:(?:\p{L}\.){2,}|(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co|No|Fig|vs|etc|approx)\.)$/u;
 
+// Words that open a sentence and are no surname: "Plan A. Then" is two sentences, "J. Smith" one name
+const OPENER =
+  /^["'([“‘«]*(?:The|An?|This|That|These|Those|It|It['’]s|He|She|We|You|They|I|My|Your|Our|His|Her|Their|And|But|Or|So|If|When|While|Then|Now|Here|There|What|Why|How|Who|Where|Which|In|On|At|For|From|With|To|No|Not|Yes|Just|All|Every|Each|One)[,:]?$/;
+
+/** Does the sentence end at `word` ("A." or "No."), going by the next word? A number after "No." means "number". */
+const opensNext = (word: string, next: string) =>
+  word === "No."
+    ? /^["'([“‘«]*\p{Lu}/u.test(next)
+    : /^\p{Lu}\.$/u.test(word) && OPENER.test(next);
+
 /**
  * Lines of at most `perLine` words (a clause or sentence end closes a line early), pages of at most `maxLines`
  * lines (a sentence end closes a page early). A page shows from its first word until the next page's first word.
@@ -60,12 +70,12 @@ export function chunkPages(
     if (page.length) pages.push(page);
     page = [];
   };
-  for (const w of words) {
+  for (const [i, w] of words.entries()) {
     line.push(w);
     if (
       SENTENCE_END.test(w.text) &&
       !CLAUSE_END.test(w.text) &&
-      !NOT_AN_END.test(w.text)
+      (!NOT_AN_END.test(w.text) || opensNext(w.text, words[i + 1]?.text ?? ""))
     )
       closePage();
     else if (line.length >= perLine || CLAUSE_END.test(w.text)) {
@@ -95,10 +105,10 @@ export function activeWord(
   return lit;
 }
 
-// Arabic script only: Hebrew also reads right to left, but no Hebrew font is vendored yet
-const RTL_CHAR = /[\u0600-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+const HEBREW = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
+const RTL_CHAR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
-/** True when most letters are Arabic script (Urdu, Arabic, Persian), so "Acme ایک آسان ایپ" reads right to left. */
+/** True when most letters are Arabic script (Urdu, Arabic, Persian) or Hebrew, so "Acme ایک آسان ایپ" reads right to left. */
 export function isRtl(text: string): boolean {
   const letters = [...text].filter((c) => /\p{L}/u.test(c));
   return letters.filter((c) => RTL_CHAR.test(c)).length * 2 > letters.length;
@@ -110,13 +120,16 @@ const ARABIC_SCRIPT =
   /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
 /**
- * The vendored font for the text's script: Noto Nastaliq Urdu when an Urdu-only letter appears, Noto Naskh Arabic for
- * other Arabic script, else null. A short Urdu line may have no Urdu-only letter: set the block's `font` for the film.
+ * The vendored fonts for the text's scripts: Noto Nastaliq Urdu when an Urdu-only letter appears, Noto Naskh Arabic for
+ * other Arabic script, Noto Sans Hebrew for Hebrew; none for Latin. A short Urdu line may have no Urdu-only letter:
+ * set the block's `font` for the film.
  */
-export function scriptFont(text: string): string | null {
-  if (URDU_ONLY.test(text)) return "Noto Nastaliq Urdu";
-  if (ARABIC_SCRIPT.test(text)) return "Noto Naskh Arabic";
-  return null;
+export function scriptFonts(text: string): string[] {
+  const fonts: string[] = [];
+  if (URDU_ONLY.test(text)) fonts.push("Noto Nastaliq Urdu");
+  else if (ARABIC_SCRIPT.test(text)) fonts.push("Noto Naskh Arabic");
+  if (HEBREW.test(text)) fonts.push("Noto Sans Hebrew");
+  return fonts;
 }
 
 type Face = { family: string; unicodeRange: string };
@@ -144,6 +157,14 @@ export function uncoveredChars(
     (c) => !ranges.some((r) => inRange(c.codePointAt(0) ?? 0, r)),
   );
 }
+
+/**
+ * True for an uncovered character that fails the render: emoji, picture symbols and letters of other scripts. Latin
+ * letters (Vietnamese) and maths signs may fall back to a system font. A plan's check finds them first, by the same
+ * rule: undrawable() in studio_api/typefaces.py.
+ */
+export const noFallback = (char: string) =>
+  /\p{So}|[^\P{L}\p{Script=Latin}]/u.test(char);
 
 /**
  * Shorts caption looks. Each sets params (a param the plan sets still wins) and how words are drawn: `stroke` (outline

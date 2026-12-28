@@ -146,6 +146,7 @@ def prepare_media_ref(
     out_ext = ext if ext in IMAGE_EXTS else ".mp4"
     dest_name = f"{_sanitize_stem(src_path.stem)}-{fingerprint}{out_ext}"
     dest_path = CLIPS_DIR / dest_name
+    public_ref = dest_path.relative_to(PUBLIC_DIR).as_posix()  # what staticFile() opens: "build/clips/..."
 
     local_cache = cache if cache is not None else _load_cache()
     cached = local_cache.get(str(src_path))
@@ -154,7 +155,7 @@ def prepare_media_ref(
         and cached.get("fingerprint") == fingerprint
         and dest_path.is_file()
     ):
-        return f"clips/{dest_name}"
+        return public_ref
 
     CLIPS_DIR.mkdir(parents=True, exist_ok=True)
     if ext in IMAGE_EXTS:
@@ -211,10 +212,10 @@ def prepare_media_ref(
                 check=True,
             )
 
-    local_cache[str(src_path)] = {"fingerprint": fingerprint, "dest": f"clips/{dest_name}"}
+    local_cache[str(src_path)] = {"fingerprint": fingerprint, "dest": public_ref}
     if cache is None:
         _save_cache(local_cache)
-    return f"clips/{dest_name}"
+    return public_ref
 
 
 MEDIA_KEYS = (

@@ -11,7 +11,7 @@ import {
   staggerStarts,
   strings,
 } from "./diagramMath";
-import { isRtl, scriptFont, uncoveredChars } from "./karaoke";
+import { isRtl, noFallback, scriptFonts, uncoveredChars } from "./karaoke";
 
 /**
  * Explainer diagrams (dynamic studio plan point 17): flat strokes that draw on and parts that appear in turn,
@@ -24,20 +24,14 @@ export type DiagramProps = {
   durationInFrames: number;
 };
 
-/** The font stack for a label: the vendored script font first for Urdu or Arabic, Inter for the rest. */
-const fontsFor = (text: string) => {
-  const script = scriptFont(text);
-  return script ? [script, INTER_FONT] : [INTER_FONT];
-};
+/** The font stack for a label: the vendored font of its script first (Urdu, Arabic, Hebrew), Inter for the rest. */
+const fontsFor = (text: string) => [...scriptFonts(text), INTER_FONT];
 
 /** A label's width in Inter (or its script font) at `size`; a letter of a script no vendored font has fails loudly. */
 export function textWidth(text: string, size: number, weight: number) {
   const fonts = fontsFor(text);
   const missing = uncoveredChars(text, fonts, FONT_FACES);
-  // as caption.karaoke: Latin letters and symbols may fall back to a system font, other scripts and emoji fail
-  const fatal = missing.filter((c) =>
-    /\p{Extended_Pictographic}|[^\P{L}\p{Script=Latin}]/u.test(c),
-  );
+  const fatal = missing.filter(noFallback); // as caption.karaoke
   if (fatal.length)
     throw new Error(`diagram label: no vendored font has ${fatal.join(" ")}`);
   return measureText({

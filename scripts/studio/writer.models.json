@@ -7,6 +7,7 @@
     "outline": "write",
     "script": "write",
     "choose": "classify",
+    "claims": "classify",
     "slots": "write",
     "fix": "write"
   },

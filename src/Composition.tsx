@@ -10,13 +10,16 @@ import {
   useCurrentFrame,
 } from "remotion";
 import {
-  applyVoiceLead,
   MixProvider,
   SfxDelay,
   sfxDuckFactor,
   UNDER_VOICE_SFX_TRIM,
-  voiceLeadFrames,
 } from "./kit/audio/mix";
+import {
+  applyVoiceLead,
+  secondsToFrames,
+  voiceLeadFrames,
+} from "./kit/audio/timeline";
 import { BrandProvider, uiAccentVars } from "./brand";
 import { BrandingHeader } from "./kit/components/BrandingHeader";
 import { CameraRig } from "./kit/components/CameraRig";
@@ -47,10 +50,12 @@ import { EndCardScene } from "./scenes/EndCardScene";
 import { Object3DScene } from "./scenes/Object3DScene";
 import { ProductAssembleScene } from "./scenes/ProductAssembleScene";
 import { TileLineScene } from "./scenes/TileLineScene";
+import { BeforeAfterScene } from "./scenes/BeforeAfterScene";
 import { TypeSkyScene } from "./scenes/TypeSkyScene";
 import { FileMeterScene } from "./scenes/FileMeterScene";
 import { OrbAgentsScene } from "./scenes/OrbAgentsScene";
 import { ChecklistScene } from "./scenes/ChecklistScene";
+import { ShortcutScene } from "./scenes/ShortcutScene";
 import { WordSwapScene } from "./scenes/WordSwapScene";
 import { RepoScene } from "./scenes/RepoScene";
 import { SkyOpenerScene } from "./scenes/SkyOpenerScene";
@@ -141,11 +146,6 @@ function computeDuckedMusicVolume(
     vol *= Math.max(0, (totalFrames - frame) / 10);
   }
   return Math.max(0, Math.min(1, vol));
-}
-
-function secondsToFrames(seconds: number): number {
-  const safeSeconds = Number.isFinite(seconds) && seconds > 0 ? seconds : 3;
-  return Math.max(1, Math.round(safeSeconds * REEL_FPS));
 }
 
 export const calculateReelMetadata: CalculateMetadataFunction<
@@ -391,6 +391,14 @@ const SceneVisual: React.FC<{
           sfxEnabled={sfxEnabled}
         />
       );
+    case "shortcut":
+      return (
+        <ShortcutScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
+      );
     case "word-swap":
       return (
         <WordSwapScene
@@ -410,6 +418,14 @@ const SceneVisual: React.FC<{
     case "type-sky":
       return (
         <TypeSkyScene scene={scene} palette={palette} sfxEnabled={sfxEnabled} />
+      );
+    case "before-after":
+      return (
+        <BeforeAfterScene
+          scene={scene}
+          palette={palette}
+          sfxEnabled={sfxEnabled}
+        />
       );
     case "tile-line":
       return (

@@ -328,6 +328,23 @@ export function sceneResearch(research, s, footage = []) {
   return item ? `${research}\n${item.shows}` : research;
 }
 
+/** Names of the same key, as docs write it and the voice says it ("Ctrl" is "control"). */
+const KEY_NAMES = readJSON(path.join(ROOT, "src", "kit", "keyNames.json"));
+
+/** Does the research name this shortcut: its keys together and in order ("Ctrl + K", "⌘K", "Ctrl/Cmd-K")? */
+export function shortcutInResearch(keys, research) {
+  const either = (names) =>
+    `(?:${names.map((n) => n.replace(/[^a-z0-9]/g, "\\$&")).join("|")})`;
+  const parts = keys.map((key) => {
+    const k = key.trim().toLowerCase();
+    return either(KEY_NAMES.find((names) => names.includes(k)) ?? [k]);
+  });
+  const other = `(?:${either([...KEY_NAMES[0], ...KEY_NAMES[1]])}[^a-z0-9]*)?`; // the "/Cmd" of "Ctrl/Cmd+K"
+  return new RegExp(
+    `(?<![a-z0-9])${parts.join(`[^a-z0-9]*${other}`)}(?![a-z0-9])`,
+  ).test(research.toLowerCase());
+}
+
 /**
  * Fact checks the schema can't do: on-screen text copied from the example (another product's
  * content), numbers that aren't in the research, and shell commands that aren't in the research.
@@ -354,6 +371,13 @@ export function factProblems(scene, example, researchText) {
     onScreenText(example).map(([, t]) => t.trim().toLowerCase()),
   );
   const problems = [];
+  if (
+    Array.isArray(scene.keys) &&
+    !shortcutInResearch(scene.keys.map(String), researchText)
+  )
+    problems.push(
+      `the shortcut ${scene.keys.join(" + ")} is not in the research (use one the docs name)`,
+    );
   for (const [key, text] of onScreenText(scene)) {
     const t = text.trim();
     if (
@@ -1292,8 +1316,10 @@ export function polish(
       [
         "object-line",
         "tile-line",
+        "before-after",
         "orb-agents",
         "checklist",
+        "shortcut",
         "word-swap",
         "end-card",
         "file-meter",

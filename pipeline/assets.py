@@ -679,7 +679,7 @@ def prepare_script_assets(
     images_only: bool = False,
 ) -> dict[str, int]:
     """Generate/cache AI images & videos referenced in script_data and populate target paths."""
-    aspect = str(script_data.get("aspect", "16:9"))
+    aspect = str(script_data.get("aspect") or "9:16")  # as getCanvasDimensions in src/theme.ts
     image_tasks: dict[str, tuple[dict[str, Any], Path]] = {}
     video_tasks: dict[str, tuple[dict[str, Any], Path]] = {}
     bindings: list[tuple[dict[str, Any], str, str, Path]] = []

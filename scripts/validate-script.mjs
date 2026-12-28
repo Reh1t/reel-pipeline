@@ -76,10 +76,12 @@ const SCENE_TYPES = new Set([
   "object-line",
   "end-card",
   "tile-line",
+  "before-after",
   "type-sky",
   "file-meter",
   "orb-agents",
   "checklist",
+  "shortcut",
   "word-swap",
   "customizer-split",
   "sky-rail",
@@ -589,6 +591,29 @@ function validateScriptFile(filePath) {
             `${label} (checklist) 'rows' must be 2 to 5 non-empty strings.`,
           );
         break;
+      case "shortcut":
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper", "brand"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (shortcut) 'tone' must be mist, sky, paper or brand.`,
+          );
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.trim().split(/\s+/).length > 7
+        )
+          errors.push(`${label} (shortcut) requires 'line': at most 7 words.`);
+        if (
+          !isStringArray(scene.keys) ||
+          scene.keys.length > 4 ||
+          scene.keys.some((k) => k.length > 10)
+        )
+          errors.push(
+            `${label} (shortcut) 'keys' must be 1 to 4 key names of at most 10 characters, one per item: ["Ctrl", "K"].`,
+          );
+        break;
       case "word-swap":
         if (
           scene.tone !== undefined &&
@@ -651,6 +676,51 @@ function validateScriptFile(filePath) {
             `${label} (type-sky) uses {chip} but has no 'chip' text.`,
           );
         break;
+      case "before-after": {
+        if (
+          scene.tone !== undefined &&
+          !["mist", "sky", "paper", "brand"].includes(scene.tone)
+        )
+          errors.push(
+            `${label} (before-after) 'tone' must be mist, sky, paper or brand.`,
+          );
+        if (
+          typeof scene.line !== "string" ||
+          !scene.line.trim() ||
+          scene.line.trim().split(/\s+/).length > 7
+        )
+          errors.push(
+            `${label} (before-after) requires 'line': at most 7 words.`,
+          );
+        for (const [key, min, max] of [
+          ["before", 2, 12],
+          ["after", 1, 5],
+        ])
+          if (
+            !isStringArray(scene[key]) ||
+            scene[key].length < min ||
+            scene[key].length > max ||
+            scene[key].some((x) => x.length > 24)
+          )
+            errors.push(
+              `${label} (before-after) '${key}' must be ${min} to ${max} short items (max 24 characters).`,
+            );
+        if (scene.after?.length > scene.before?.length)
+          errors.push(
+            `${label} (before-after) 'after' must not have more items than 'before'.`,
+          );
+        for (const key of ["beforeLabel", "afterLabel"])
+          if (
+            scene[key] !== undefined &&
+            (typeof scene[key] !== "string" ||
+              !scene[key].trim() ||
+              scene[key].length > 20)
+          )
+            errors.push(
+              `${label} (before-after) '${key}' must be at most 20 characters.`,
+            );
+        break;
+      }
       case "tile-line":
         if (
           scene.tone !== undefined &&

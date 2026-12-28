@@ -98,6 +98,8 @@ A new scene needs all of these (the same checklist as [AGENTS.md](./AGENTS.md)):
 6. **A neutral example in `scripts/studio/scene-examples.json`** using the fictional "Acme" product, so a
    fresh clone can compose and preview every catalog scene.
 
+`npm run gallery -- <scene>` then adds its picture to the [scene gallery](./.github/media/scenes/README.md).
+
 Scene rules:
 
 - **Every scene proves its line.** A visual that only decorates proves nothing; the catalog entry should

@@ -232,6 +232,23 @@
       ]
     },
     {
+      "id": "before-after",
+      "family": "metaphor",
+      "minSec": 3.6,
+      "shows": "Two lists side by side: 2-12 short items for the old way and 1-5 for the new one, with their counts when they differ. Then the long list folds into the short one, which takes the middle with the claim under it.",
+      "proves": "The product replaces a longer way of doing something with a shorter one (e.g. \"3 steps instead of 12\"): the items are the real steps, tools or files from the sources, so the viewer can count them.",
+      "cannotShow": "Speed, price or quality, a number without its items, a comparison with a named competitor, or steps the sources don't list.",
+      "slots": [
+        "line (max 7 words)",
+        "before (2-12 items, max 24 characters each)",
+        "after (1-5 items, max 24 characters each)",
+        "beforeLabel",
+        "afterLabel",
+        "emphasis",
+        "tone"
+      ]
+    },
+    {
       "id": "tile-line",
       "family": "metaphor",
       "minSec": 2.4,
@@ -271,6 +288,20 @@
         "line (max 7 words)",
         "title",
         "rows (2-5)",
+        "emphasis",
+        "tone"
+      ]
+    },
+    {
+      "id": "shortcut",
+      "family": "metaphor",
+      "minSec": 2.4,
+      "shows": "One to four big keycaps that press down in order and are held together (e.g. Ctrl, K), with a typed line beside them.",
+      "proves": "The product opens or does something with one keyboard shortcut. Use it only when the sources name that exact shortcut.",
+      "cannotShow": "What happens after the keys are pressed, mouse or touch actions, typed text, phone keyboards, or a shortcut the sources don't give.",
+      "slots": [
+        "line (max 7 words)",
+        "keys (1-4 key names in order, one per item, max 10 characters)",
         "emphasis",
         "tone"
       ]

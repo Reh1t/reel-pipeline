@@ -126,6 +126,50 @@ export function freshPreviews(slug, sb) {
   return out;
 }
 
+/**
+ * Renders single scenes as stills: `await still(script, scene, output, { at, ...options })`. `script` gives the
+ * look (theme, brand, format), `at` how far into the scene (0-1); the other options go to renderStill.
+ */
+export async function stillRenderer(branding, log) {
+  const url = await serveUrl(log);
+  return async (script, scene, output, { at = 0.72, ...options } = {}) => {
+    // The same length the real render will have, so a scene that is too short fails here, not in the build.
+    const seconds = Math.round(sceneSeconds(scene, {}).seconds * 10) / 10;
+    const inputProps = {
+      branding: {
+        name: branding.name,
+        title: branding.title,
+        handle: branding.handle,
+      },
+      script: {
+        ...script,
+        scenes: [previewScene(scene, seconds)],
+      },
+    };
+    const gl = glFor(inputProps.script);
+    const chromiumOptions = gl ? { gl } : {};
+    const composition = await selectComposition({
+      serveUrl: url,
+      id: "Reel",
+      inputProps,
+      chromiumOptions,
+    });
+    await renderStill({
+      composition,
+      serveUrl: url,
+      frame: Math.min(
+        composition.durationInFrames - 1,
+        Math.round(seconds * FPS * at),
+      ),
+      output,
+      inputProps,
+      chromiumOptions,
+      scale: 0.5,
+      ...options,
+    });
+  };
+}
+
 export async function renderPreviews(
   slug,
   { only = null, log = (m) => process.stderr.write(`${m}\n`) } = {},
@@ -152,7 +196,7 @@ export async function renderPreviews(
     ...readJSON(path.join(ROOT, "branding.json"), {}),
     ...readJSON(path.join(ROOT, "branding.local.json"), {}),
   };
-  const url = await serveUrl(log);
+  const still = await stillRenderer(branding, log);
   const outDir = path.join(dir, "previews");
   fs.mkdirSync(outDir, { recursive: true });
   // Stills of scenes that no longer exist (the storyboard got shorter) would show on the review page.
@@ -164,42 +208,10 @@ export async function renderPreviews(
   const errors = readJSON(path.join(outDir, "errors.json"), {});
   const done = [];
   for (const { scene, i } of todo) {
-    // The same length the real render will have, so a scene that is too short fails here, not in the build.
-    const seconds = Math.round(sceneSeconds(scene, {}).seconds * 10) / 10;
-    const inputProps = {
-      branding: {
-        name: branding.name,
-        title: branding.title,
-        handle: branding.handle,
-      },
-      script: {
-        ...script,
-        scenes: [previewScene(scene, seconds)],
-      },
-    };
-    const gl = glFor(inputProps.script);
-    const chromiumOptions = gl ? { gl } : {};
     log(`[preview] scene ${i + 1}/${sb.scenes.length} ${scene.type} …`);
     try {
-      const composition = await selectComposition({
-        serveUrl: url,
-        id: "Reel",
-        inputProps,
-        chromiumOptions,
-      });
-      const frame = Math.min(
-        composition.durationInFrames - 1,
-        Math.round(seconds * FPS * 0.72),
-      );
-      await renderStill({
-        composition,
-        serveUrl: url,
-        frame,
-        output: path.join(outDir, `scene-${i + 1}.png`),
+      await still(script, scene, path.join(outDir, `scene-${i + 1}.png`), {
         imageFormat: "png",
-        inputProps,
-        chromiumOptions,
-        scale: 0.5,
       });
       index[i + 1] = previewKey(sb.scenes[i]);
       delete errors[i + 1];

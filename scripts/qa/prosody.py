@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from itertools import pairwise, product
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -37,12 +37,21 @@ def _sound(word: str) -> str:
 
 
 def name_heard(name: str, script_text: str, heard_text: str) -> tuple[int, int]:
-    """(times the name was heard, times the script says it), by sound. Two heard words may form it ("loo mick")."""
-    key = _sound("".join(norm_words(name)))
-    said = sum(1 for w in norm_words(script_text) if _sound(w) == key)
-    hyp = [_sound(w) for w in norm_words(heard_text)]
-    heard = sum(1 for w in hyp if w == key) + sum(1 for a, b in pairwise(hyp) if a + b == key)
-    return min(heard, said), said
+    """(times the name was heard, times the script says it), by sound. A name of several words counts written apart or
+    together, and one more heard word may form it ("loo mick" for "Lumic")."""
+    parts = norm_words(name)
+    key = _sound("".join(parts))
+
+    def count(words: list[str], most: int) -> int:
+        i = found = 0
+        while key and i < len(words):
+            n = next((n for n in range(1, most + 1) if _sound("".join(words[i:i + n])) == key), 0)
+            found += n > 0
+            i += n or 1
+        return found
+
+    said = count(norm_words(script_text), len(parts))
+    return min(count(norm_words(heard_text), len(parts) + 1), said), said
 
 
 _ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen \
@@ -227,6 +236,10 @@ def _check() -> None:
     assert name_heard("Lumic", script, "Play lu mick now. Lumic is free.") == (2, 2), "split in two"
     assert name_heard("Lumic", script, "Play Lumen now. Lumik is free.") == (1, 2), "another word"
     assert name_heard("Lumic", "No name here.", "No name here.") == (0, 0)
+    script = "Meet Acme Cloud. Acme Cloud is free."
+    assert name_heard("Acme Cloud", script, "Meet Acme Cloud. AcmeCloud is free.") == (2, 2), "apart or together"
+    assert name_heard("Acme Cloud", script, "Meet Acne Cow. Akme Cloud is free.") == (1, 2), "another word"
+    assert name_heard("Acme Cloud", "Acme and Cloud.", "Acme and Cloud.") == (0, 0), "only as one name"
     print("prosody self-check ok")
 
 

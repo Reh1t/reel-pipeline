@@ -46,6 +46,8 @@ def answer(req: dict[str, Any]) -> Any:
         return STUB[req["step"]]
     if req["step"] == "choose":
         return {k: v["enum"][0] for k, v in req["schema"]["properties"].items()}
+    if req["step"] == "claims":  # every line holds to the facts
+        return {"verdicts": []}
     if req["step"] == "slots":
         return {k: {"shows": f"doodle for {k.split('.')[1]}"} for k in req["schema"]["properties"]}
     return {"lines": SCRIPT["lines"], "shots": answer({**req, "step": "slots", "schema": shots_schema(req)})}

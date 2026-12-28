@@ -76,6 +76,16 @@ class Brief(_Step):
     cta: str = ""
     sources: list[str] = Field(default_factory=list)  # links, files or pasted text the facts come from
     assumptions: list[str] = Field(default_factory=list)
+    beats: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = (
+        Field(default_factory=list, max_length=8)
+    )  # the person's story beats, in order: none, or 3-8 (an outline has at least 3)
+
+    @field_validator("beats")
+    @classmethod
+    def _three_or_more(cls, v: list[str]) -> list[str]:
+        if 0 < len(v) < 3:
+            raise ValueError("give at least 3 story beats (a start, a middle and an end), or none")
+        return v
 
 
 class Guess(_Step):
@@ -126,7 +136,22 @@ def _outline_schema(roles: set[Role], n: int = 0) -> Any:
     return schema
 
 
-def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
+def _link_or_file(s: str) -> bool:
+    """A place to read, not a fact: a URL (scheme, www. or domain/path) or a path (~/, ./, /dir/, a drive
+    letter, or one token ending in a file extension). "~10 years", "24/7" and 12.50 are text."""
+    if re.match(r"\w+://|www\.|~$|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:\\|/[^/\s]+/", s):  # even with spaces
+        return True
+    return not re.search(r"\s", s) and bool(re.search(r"\w\.[A-Za-z][A-Za-z0-9]{1,9}([/\\]|$)", s))
+
+
+def _given_facts(brief: Brief) -> str:
+    """The facts pasted into the brief's sources (a link or a file name alone is not a fact yet), one a line;
+    one marked "disputed" is said as disputed."""
+    pasted = [s.strip() for s in brief.sources if s.strip() and not _link_or_file(s.strip())]
+    return "\n".join(f"- {s}" for s in pasted)
+
+
+def _intake(brief: Brief, guess: Guess | None, research: str, read: str = "") -> list[str]:
     """The brief's open questions (at most 3, only what changes the video) and the defaults used meanwhile."""
     if brief.format is None:
         return []
@@ -138,7 +163,9 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
             out.append(
                 f"question: is this {' or '.join(', '.join(get_args(Format)).rsplit(', ', 1))}? ({fmt}?)"
             )
-    if brief.sources and not research.strip():  # shortcut: sources are read by writer plan P-2 (Lane C)
+    if (
+        any(_link_or_file(s.strip()) for s in brief.sources) and not read.strip()
+    ):  # shortcut: sources are read by writer plan P-2 (Lane C)
         out.append("assumption: the sources given are not read yet: the facts come from the brief alone")
     if not research.strip():
         if fmt in ("launch", "app-promo"):
@@ -217,6 +244,29 @@ def beats_for(fmt: Format, seconds: float) -> list[Beat]:
             callback=b.callback,
         )
         for b in keep
+    ]
+
+
+def given_beats(given: list[str], grammar: list[Beat], seconds: float) -> list[Beat]:
+    """Beats from the person's own story beats: the format's kinds and budgets when the counts match, else
+    a hook, proof beats, a payoff and a close sharing the time evenly."""
+    if len(grammar) == len(given):
+        return [g.model_copy(update={"idea": x[:200]}) for g, x in zip(grammar, given, strict=True)]
+    n = len(given)
+    proof: list[Role] = ["proof"] * max(0, n - 3)
+    roles: list[Role] = ["hook", "proof", "close"] if n == 3 else ["hook", *proof, "payoff", "close"]
+    per = seconds / n
+    return [
+        Beat(
+            role=r,
+            idea=x[:200],
+            kind=f"beat {i + 1}",
+            job="tell this beat of the person's story, following from the one before",
+            words_min=max(1, math.floor(per * 2.2)),
+            words_max=max(1, math.floor(per * WORDS_PER_SEC * 1.15)),
+            callback=i == n - 1 and n > 2,
+        )
+        for i, (r, x) in enumerate(zip(roles, given, strict=True))
     ]
 
 
@@ -640,9 +690,15 @@ class _Run:
     def __init__(self, folder: Path) -> None:
         self.dir = folder
         self.brief = Brief.model_validate_json((folder / "brief.json").read_text("utf8"))
-        self.research = _research(folder.parent)
+        given = _given_facts(self.brief)  # pasted facts lead: only these, and research, may be said
+        self.from_sources = _research(folder.parent)  # what the sources gave once read
+        self.research = (f"Facts given:\n{given}\n" if given else "") + self.from_sources
         cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
-        self.facts = f"{self.brief.brief}\n{self.research[:FACTS_MAX]}{cut}"
+        beats = "".join(f"\n- {b}" for b in self.brief.beats)
+        beats = f"\nStory beats:{beats}" if beats else ""  # the person's beats are facts too
+        self.facts = f"{self.brief.brief}{beats}\n{self.research[:FACTS_MAX]}{cut}"
+        # the numbers a line may say: the brief, the beats and the whole research (not the prompt's cut)
+        self.known = _numbers(f"{self.brief.brief} {' '.join(self.brief.beats)} {self.research}")
         self.sensitive = _sensitive(self.brief.brief)  # the topic; research footers say "legal", "terms"
         self.system = _rules(self.sensitive, self.brief.language)
         self.notes: list[str] = []  # the brief's questions and assumptions, for the plan's openQuestions
@@ -707,7 +763,7 @@ def next_step(folder: Path) -> dict[str, Any]:
                 "sure: false if the brief could be two kinds.",
                 schema_of(Guess),
             )
-    run.notes = _intake(run.brief, guess, run.research)
+    run.notes = _intake(run.brief, guess, run.research, run.from_sources)
     b = run.brief
     fmt = b.format or (guess.format if guess else "")
     wants = "".join(
@@ -721,6 +777,8 @@ def next_step(folder: Path) -> dict[str, Any]:
     )
 
     grammar = beats_for(fmt, seconds or FORMAT_SEC) if b.format is not None and fmt else []
+    if b.beats:  # the person's beats drive the outline: in their order, none invented
+        grammar = given_beats(b.beats, grammar, seconds or FORMAT_SEC)
     if lack := sorted({g.role for g in grammar} - roles):  # before the outline call
         return {"error": f'no "{b.style}" sequence fits the {", ".join(lack)} beat of a {fmt}: add one'}
 
@@ -733,7 +791,8 @@ def next_step(folder: Path) -> dict[str, Any]:
                 update={
                     "target_sec": float(seconds or FORMAT_SEC),  # the length the budgets were built for
                     "beats": [
-                        g.model_copy(update={"idea": x.idea}) for g, x in zip(grammar, o.beats, strict=True)
+                        g.model_copy(update={"idea": g.idea or x.idea})
+                        for g, x in zip(grammar, o.beats, strict=True)
                     ],
                 }
             )
@@ -757,7 +816,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             "thing the viewer must remember, at most 12 words. "
             + (
                 f"beats: exactly {len(grammar)}, in this order, each idea doing its job:\n"
-                + "\n".join(f"{i + 1}. {g.kind}: {g.job}" for i, g in enumerate(grammar))
+                + "\n".join(f"{i + 1}. {g.kind}: {g.idea or g.job}" for i, g in enumerate(grammar))
                 if grammar
                 else "beats: 3-6 story beats in order, the first a hook, the last a close that repeats the "
                 "promise; proof beats show why it is true, payoff what one gains."
@@ -773,9 +832,10 @@ def next_step(folder: Path) -> dict[str, Any]:
             raise ValueError(f"give exactly {n} lines, one per beat (got {len(s.lines)})")
         return s
 
+    claim_notes: list[str] = []  # claims the facts don't hold that a reword couldn't remove
     if outline.beats[0].kind:  # a format: one beat at a time (writer plan P-8)
         written: list[str] = []
-        known = _numbers(f"{run.brief.brief} {run.research}")
+        known = run.known
         for i in range(len(outline.beats)):
             step = f"script.b{i + 1}"
             last_try = len(list(run.dir.glob(f"{step}.bad-*.json"))) >= TRIES - 1
@@ -805,6 +865,10 @@ def next_step(folder: Path) -> dict[str, Any]:
                     step, retry, _beat_prompt(run, outline, i, written, wants), schema_of(Line)
                 )
             written.append(line)
+        got = _grounded(run, outline, written, known, wants)
+        if isinstance(got, dict):
+            return got
+        written, claim_notes = got
         script = Script(lines=written)
         retry = None
     else:
@@ -957,7 +1021,100 @@ def next_step(folder: Path) -> dict[str, Any]:
             )
         if fix is not None:
             plan, problems = _assemble(run, outline, fix[0], variants, fix[1][0], target, fix[1][1])
-    return _publish_plan(folder, plan, problems)
+    return _publish_plan(folder, plan, (problems[0], problems[1] + claim_notes))
+
+
+class Verdict(_Step):
+    line: int = Field(ge=1)
+    ok: bool  # every factual or causal claim in the line is in the facts (a disputed one said as disputed)
+    claim: str = ""  # the first claim that is not, when ok is false
+
+
+class Verdicts(_Step):
+    verdicts: list[Verdict]
+
+
+def _grounded(
+    run: _Run, outline: Outline, lines: list[str], known: set[str], wants: str
+) -> dict[str, Any] | tuple[list[str], list[str]]:
+    """With facts given (pasted or researched), each line may only claim what they say: the claims step
+    (a small model as judge) finds claims they don't hold; the reword step rewrites those lines from the
+    facts, its last try going on flagged. A request to make, or the lines and the notes left. Shortcut: for
+    format briefs only (their lines are written one by one), until the whole-script path gets it too."""
+    if not run.research.strip():
+        return lines, []
+    numbered = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(lines))
+    verdicts, retry = run.read("claims", lambda d: Verdicts.model_validate(d).verdicts)
+    if retry is not None and "error" in retry:  # the judge is advice: the written lines go on, noted
+        return lines, ["the claims check could not run: lines were not checked against the facts"]
+    if retry is not None:
+        return run.request(
+            "claims",
+            retry,
+            f"Facts:\n{run.facts.strip()}\n\nScript:\n{numbered}\n\n"
+            "For each line: ok is true when every number and every factual or causal claim in it is stated "
+            "in the facts (a fact marked disputed must be said as uncertain: may, might, one idea). "
+            "Feelings, questions and the story's own events are not claims. When ok is false, claim is "
+            "the first claim the facts don't hold.",
+            schema_of(Verdicts),
+        )
+    bad = {v.line: v.claim for v in verdicts if not v.ok and v.line <= len(lines)}
+    if not bad:
+        return lines, []
+    last_try = len(list(run.dir.glob("reword.bad-*.json"))) >= TRIES - 1
+    flagged: set[int] = set()  # lines the reword's last try still got wrong
+
+    def check_reword(data: Any) -> list[str]:
+        new = list(lines)
+        for k in bad:
+            new[k - 1] = Line.model_validate(data[str(k)]).text
+        mine = {str(k) for k in bad}
+        wrong = [  # the reworded lines' problems, and a callback that lost its opening's key word
+            p
+            for p in line_problems(outline.beats, new, outline.core_promise)
+            if p.split(":")[0].split()[1] in mine or ("1" in mine and "answer the opening" in p)
+        ]
+        promise = _norm(outline.core_promise)
+        if promise in _norm(" ".join(lines)) and promise not in _norm(" ".join(new)):
+            wrong.append(f'keep the core promise word for word: "{outline.core_promise}"')
+        for k in bad:
+            text = new[k - 1]
+            if _norm(text) == _norm(lines[k - 1]):
+                wrong.append(f"line {k}: it is unchanged: say only what the facts say")
+            wrong += [f'line {k}: "{d}" is not in the facts' for d in _numbers(text) - known]
+            wrong += [f'line {k}: never say "{p}"' for p in run.brief.must_not_say if _norm(p) in _norm(text)]
+        said, was = _norm(" ".join(new)), _norm(" ".join(lines))
+        wrong += [  # only a phrase the reword itself dropped
+            f'the script must say "{p}"'
+            for p in run.brief.must_say
+            if _norm(p) in was and _norm(p) not in said
+        ]
+        if wrong and not last_try:
+            raise ValueError("; ".join(wrong))
+        named = {p.split(":")[0].split()[1] for p in wrong if p.startswith("line ")}
+        # a kept problem of another line (a lost callback) or of the whole script flags every reworded line
+        everyone = bool(named - {str(k) for k in bad}) or any(not p.startswith("line ") for p in wrong)
+        flagged.update(k for k in bad if everyone or str(k) in named)
+        return new
+
+    new, retry = run.read("reword", check_reword)
+    if retry is not None and "error" in retry:  # advice too: the lines go on as written, noted
+        return lines, [f"line {k}: a claim may not be in the facts: {c}" for k, c in bad.items()]
+    if retry is not None:
+        asks = "\n".join(
+            f"line {k} ({outline.beats[k - 1].words_min}-{outline.beats[k - 1].words_max} words): the facts "
+            f"don't say: {c}"
+            for k, c in sorted(bad.items())
+        )
+        return run.request(
+            "reword",
+            retry,
+            f"Facts:\n{run.facts.strip()}{wants}\n\nScript:\n{numbered}\n\n"
+            f"These lines claim what the facts don't say:\n{asks}\nRewrite only those lines, same job and "
+            "length, saying only what the facts say (a disputed fact as uncertain).",
+            _obj({str(k): schema_of(Line) for k in bad}),
+        )
+    return new, [f"line {k}: a claim may not be in the facts: {c}" for k, c in bad.items() if k in flagged]
 
 
 def _variants(run: _Run, picks: list[str], fits: list[list[str]]) -> list[tuple[str, str]]:
@@ -1066,7 +1223,7 @@ def _assemble(
     }
     problems: list[str] = []
     on_screen: list[str] = []
-    known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
+    known = run.known
     shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
     pictures: set[str] = set()  # the writer's picks of each shot, as check_slots: no picture twice
     for s, b, (block, answer), look in zip(shots, beat_of, answers, looks, strict=True):

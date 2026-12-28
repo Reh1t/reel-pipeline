@@ -83,15 +83,15 @@ def hue_name(hex_: str) -> str | None:
     return "brown" if name == "orange" and light < 0.35 else name
 
 
-def _strings(value: JsonValue) -> Iterator[str]:
+def strings(value: JsonValue) -> Iterator[str]:
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
         for v in value.values():
-            yield from _strings(v)
+            yield from strings(v)
     elif isinstance(value, list):
         for v in value:
-            yield from _strings(v)
+            yield from strings(v)
 
 
 # Each rule: (rule, storyboard, brand, check facts) -> [(scene or None, detail)] for every breach.
@@ -109,7 +109,7 @@ def _forbidden(rule: Rule, sb: Storyboard, brand: str, check: CheckResult) -> li
             word = re.compile(rf"\b{re.escape(phrase)}\b", re.IGNORECASE)
             if word.search(s.say):
                 found.append((s.id, f'"{phrase}" in the voice line'))
-            elif any(word.search(t) for t in _strings(s.screen)):
+            elif any(word.search(t) for t in strings(s.screen)):
                 found.append((s.id, f'"{phrase}" on screen'))
     return found
 
@@ -119,7 +119,7 @@ def _palette(rule: Rule, sb: Storyboard, brand: str, check: CheckResult) -> list
     return [
         (s.id, f"{c} is {hue_name(c)}")
         for s in sb.scenes
-        for t in _strings(s.screen)
+        for t in strings(s.screen)
         for c in HEX.findall(t)
         if hue_name(c) in banned
     ]

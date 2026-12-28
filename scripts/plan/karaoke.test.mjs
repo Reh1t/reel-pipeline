@@ -12,7 +12,8 @@ import {
   emphasized,
   isRtl,
   pageAt,
-  scriptFont,
+  noFallback,
+  scriptFonts,
   timedWords,
   uncoveredChars,
 } from "../../src/plan/karaoke.ts";
@@ -79,6 +80,24 @@ test("Dr., U.S. and ... don't end a page; a quote after a stop does; Urdu ۔ and
   ]);
 });
 
+test("a single capital or No. ends a sentence when the next word opens a new one", () => {
+  const pages = (say) =>
+    chunkPages(timedWords(say, undefined, 30, 300), 4, 2, 300).map((p) =>
+      texts(p).join(" "),
+    );
+  assert.deepEqual(pages("Pick plan A. Then ship."), [
+    "Pick plan A.",
+    "Then ship.",
+  ]);
+  assert.deepEqual(pages("Too slow? No. It is instant."), [
+    "Too slow?",
+    "No.",
+    "It is instant.",
+  ]);
+  for (const name of ["Ask J. Smith today", "Ask J. A. Smith", "Pick No. 5"])
+    assert.deepEqual(pages(name), [name]); // an initial, a number
+});
+
 test("the lit word is the last one started, and stays lit through a pause", () => {
   const words = [
     { text: "a", start: 0, end: 5 },
@@ -97,11 +116,31 @@ test("the lit word is the last one started, and stays lit through a pause", () =
 test("RTL and script fonts: most letters decide; Urdu letters pick Nastaliq, other Arabic Naskh", () => {
   assert.equal(isRtl("Acme ایک آسان ایپ ہے"), true); // most letters decide
   assert.equal(isRtl("«۲» هذا سهل"), true); // punctuation and digits are skipped
-  assert.equal(isRtl("שלום"), false); // no Hebrew font vendored yet
+  assert.equal(isRtl("שלום Acme"), false); // four letters each: a tie reads left to right
+  assert.equal(isRtl("זה קל עם Acme"), true);
   assert.equal(isRtl("Get Acme ایک"), false);
-  assert.equal(scriptFont("یہ بہت آسان ہے"), "Noto Nastaliq Urdu");
-  assert.equal(scriptFont("هذا سهل جدا"), "Noto Naskh Arabic");
-  assert.equal(scriptFont("Fast and safe"), null);
+  assert.deepEqual(scriptFonts("یہ بہت آسان ہے"), ["Noto Nastaliq Urdu"]);
+  assert.deepEqual(scriptFonts("هذا سهل جدا"), ["Noto Naskh Arabic"]);
+  assert.deepEqual(scriptFonts("سهل שלום"), [
+    "Noto Naskh Arabic",
+    "Noto Sans Hebrew",
+  ]); // every script in the line gets its font
+  assert.deepEqual(scriptFonts("Fast and safe"), []);
+});
+
+test("the render refuses the same characters as the plan check (tests/fixtures/glyphs.json, also in test_plan.py)", () => {
+  const { drawn, refused } = JSON.parse(
+    readFileSync("tests/fixtures/glyphs.json", "utf8"),
+  );
+  const fails = (text) =>
+    uncoveredChars(text, [...scriptFonts(text), "Inter"], FONT_FACES).filter(
+      noFallback,
+    );
+  for (const text of drawn) assert.deepEqual(fails(text), [], text);
+  for (const [text, chars] of Object.entries(refused))
+    assert.deepEqual(fails(text), chars, text);
+  // vendored now, so no system font draws them
+  assert.deepEqual(uncoveredChars("Łİğ₹→✓", ["Inter"], FONT_FACES), []);
 });
 
 test("a character no vendored face covers is reported, so the block shows a placeholder instead of tofu", () => {
