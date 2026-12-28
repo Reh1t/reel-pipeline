@@ -179,16 +179,32 @@ def _kind(block: str) -> str:
     return KIND.get(block, "shows")
 
 
-def _not_the_layout(key: str, block: str, shows: str) -> str:
-    """The answer, unless it mostly copies the block's own layout description (then ValueError: retried)."""
+def _copies_layout(block: str, shows: str) -> bool:
+    """Does the answer mostly repeat the block's own layout description instead of this video's things?"""
     layout = set(_norm(str(SCENES.get(block.removeprefix("legacy."), {}).get("shows", ""))).split())
     mine = [w for w in _norm(re.sub(r'"[^"]*"', " ", shows)).split() if len(w) > 3]  # quotes: on-screen words
-    if len(mine) >= 3 and sum(w in layout for w in mine) >= 0.7 * len(mine):
-        raise ValueError(f"{key} copies the layout description: say what this shot shows of its voice line")
+    return len(mine) >= 3 and sum(w in layout for w in mine) >= 0.7 * len(mine)
+
+
+def _not_the_layout(key: str, block: str, shows: str, last_try: bool = False) -> str:
+    """The answer, unless it copies its layout (ValueError: asked again). The last try goes on, flagged by
+    the plan's checks: one slot with nothing of its own to show must not stop the whole plan."""
+    if _copies_layout(block, shows) and not last_try:
+        raise ValueError(
+            f"{key} copies the layout description: name what THIS video shows there (its people, things, "
+            "actions), not how the shot moves"
+        )
     return shows
 
 
 FACTS_MAX = 6000  # research characters in a prompt: a long text would push the instructions out of context
+
+
+def _outline_schema(roles: set[Role]) -> Any:
+    """The outline's schema, its beat roles limited to those the style has sequences for."""
+    schema = schema_of(Outline)
+    schema["properties"]["beats"]["items"]["properties"]["role"]["enum"] = sorted(roles)
+    return schema
 
 
 def _sensitive(text: str) -> list[str]:
@@ -329,6 +345,10 @@ def next_step(folder: Path) -> dict[str, Any]:
 
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
+        if lack := sorted({b.role for b in o.beats} - roles):
+            raise ValueError(
+                f'no "{run.brief.style}" sequence fits a {", ".join(lack)} beat; use only {sorted(roles)}'
+            )
         if (o.beats[0].role, o.beats[-1].role) != ("hook", "close"):
             raise ValueError("the first beat must be the hook and the last the close")
         return o
@@ -342,7 +362,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             f"Brief: {run.facts.strip()}\n\nPlan the video ({length}). core_promise: the ONE thing the "
             "viewer must remember, at most 12 words. beats: 3-6 story beats in order, the first a hook, the "
             "last a close that repeats the promise; proof beats show why it is true, payoff what one gains.",
-            schema_of(Outline),
+            _outline_schema(roles),
         )
     target = float(seconds or outline.target_sec)
     n = len(outline.beats)
@@ -405,6 +425,8 @@ def next_step(folder: Path) -> dict[str, Any]:
         for s in v.shots
     ]
 
+    last_try = len(list(run.dir.glob("slots.bad-*.json"))) >= TRIES - 1
+
     def check_slots(data: Any) -> dict[str, Any]:
         def one(k: str, block: str) -> Any:
             kind = _kind(block)
@@ -412,7 +434,7 @@ def next_step(folder: Path) -> dict[str, Any]:
                 return Words.model_validate(data[k]).text
             if kind == "steps":
                 return Steps.model_validate(data[k]).steps
-            return _not_the_layout(k, block, Slot.model_validate(data[k]).shows)
+            return _not_the_layout(k, block, Slot.model_validate(data[k]).shows, last_try)
 
         out = {k: one(k, s.block) for k, _, s in slots}
         seen: dict[str, str] = {}
@@ -504,7 +526,7 @@ def _assemble(
     for i, (seq, var) in enumerate(variants):
         title = SEQUENCES[seq].title
         mine = [s for v in SEQUENCES[seq].variants if v.id == var for s in v.shots]
-        answers += [(_kind(s.block), shows[f"{i + 1}.{s.slot}"]) for s in mine]  # in shot order, as expand
+        answers += [(s.block, shows[f"{i + 1}.{s.slot}"]) for s in mine]  # in shot order, as expand
         slots: dict[str, dict[str, JsonValue]] = {
             s.slot: {_kind(s.block): shows[f"{i + 1}.{s.slot}"]}
             if _kind(s.block) != "shows"
@@ -553,7 +575,12 @@ def _assemble(
     }
     problems: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
-    for s, b, (kind, answer) in zip(shots, beat_of, answers, strict=True):
+    for s, b, (block, answer) in zip(shots, beat_of, answers, strict=True):
+        kind = _kind(block)
+        if kind == "shows" and _copies_layout(block, str(answer)):
+            problems.append(
+                f"shot {s['id']}: it copies its layout description; say what it shows of the line"
+            )
         if kind != "shows":  # words or steps, shown as written
             quoted = " ".join(answer) if isinstance(answer, list) else str(answer)
             screen = f'"{quoted}"'  # compared as a quote, so a short line repeated on screen is caught

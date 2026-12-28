@@ -332,3 +332,42 @@ def test_drafted_by_names_the_models_each_step_used(tmp_path: Path) -> None:
     (d / "models.json").write_text(json.dumps({"outline": "qwen3.5:9b", "choose": "qwen2.5:3b"}), "utf8")
     run(d)
     assert json.loads((d.parent / "plan.json").read_text("utf8"))["draftedBy"] == "qwen2.5:3b, qwen3.5:9b"
+
+
+def test_a_slot_that_keeps_copying_its_layout_goes_on_flagged(tmp_path: Path) -> None:
+    from studio_api.blocks import SCENES
+
+    d = brief(tmp_path)
+
+    fixes: list[str] = []
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] == "fix":
+            fixes.append(req["prompt"])
+        if req["step"] != "slots":
+            return answer(req)
+        props = req["schema"]["properties"]
+        seq, var = json.loads((d / "variants.json").read_text("utf8"))["variants"][0]
+        shot = next(
+            x for v in SEQUENCES[seq].variants if v.id == var for x in v.shots if x.block != "legacy.end-card"
+        )
+        first, block = (
+            f"1.{shot.slot}",
+            shot.block,
+        )  # this slot copies its layout every time; the rest are fine
+        layout = str(SCENES[block.removeprefix("legacy.")]["shows"])[:200]
+        return {k: {"shows": layout if k == first else f"doodle for {k.split('.')[1]}"} for k in props}
+
+    done, steps = run(d, model)
+    assert steps.count("slots") == 3 and done.get("done"), (steps, done)  # asked twice more, then written
+    assert (d / "slots.bad-2.json").exists() and "copies its layout" in fixes[0]  # the fix step sees it
+
+
+def test_the_outline_may_only_use_roles_the_style_has(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    req = next_step(d)
+    role = req["schema"]["properties"]["beats"]["items"]["properties"]["role"]
+    assert set(role["enum"]) <= {"hook", "proof", "payoff", "close"}
+    bad = {**OUTLINE, "beats": [*OUTLINE["beats"][:-1], {"role": "nope", "idea": "x"}]}
+    (d / "outline.json").write_text(json.dumps(bad), "utf8")
+    assert next_step(d)["step"] == "outline"  # refused and asked again

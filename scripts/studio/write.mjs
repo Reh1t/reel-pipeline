@@ -207,6 +207,14 @@ export async function write(
 ) {
   brief = brief.trim();
   slug = slugify(slug); // "Why We Yawn" finds the same project every time
+  // before anything is written (project or brief.json), so a fixed --style starts clean
+  if (
+    !readJSON(path.join(projectDir(slug), "write", "brief.json")) &&
+    !styleHasSequences(style)
+  )
+    throw new Error(
+      `no "${style}" sequences for the hook and close yet: add them to sequences/`,
+    );
   // A project made by `new` gives its idea and facts; a bare brief makes the project.
   const project = readJSON(path.join(projectDir(slug), "project.json"));
   if (project) {
@@ -214,11 +222,6 @@ export async function write(
     aspect ||= project.format;
     seconds ||= project.seconds || null;
   } else if (brief) {
-    if (!styleHasSequences(style))
-      // before anything is written, so a fixed --style starts clean
-      throw new Error(
-        `no "${style}" sequences for the hook and close yet: add them to sequences/`,
-      );
     createProject({
       info: brief,
       idea: brief,

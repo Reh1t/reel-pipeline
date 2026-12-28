@@ -174,6 +174,22 @@ test("a style without hook and close sequences is refused before a project exist
   assert.equal(styleHasSequences("no-such-style"), false);
 });
 
+test("a project made by new is checked for its style before brief.json is written", async () => {
+  const slug = `test-write-style-${process.pid}`;
+  try {
+    writeJSON(path.join(projectDir(slug), "project.json"), { idea: "why?" });
+    await assert.rejects(
+      write(slug, { style: "no-such-style", log: () => {} }),
+      /no "no-such-style" sequences/,
+    );
+    assert.ok(
+      !fs.existsSync(path.join(projectDir(slug), "write", "brief.json")),
+    );
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true }); // the test's own scratch project
+  }
+});
+
 test("each step gets its kind's model and context; --model overrides every step", () => {
   assert.deepEqual(stepModel("choose"), {
     kind: "classify",
