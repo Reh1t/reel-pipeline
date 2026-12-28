@@ -76,7 +76,9 @@ class Brief(_Step):
     cta: str = ""
     sources: list[str] = Field(default_factory=list)  # links, files or pasted text the facts come from
     assumptions: list[str] = Field(default_factory=list)
-    beats: list[str] = Field(default_factory=list, max_length=8)  # the person's story beats, in order
+    beats: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = (
+        Field(default_factory=list, max_length=8)
+    )  # the person's story beats, in order
 
 
 class Guess(_Step):
@@ -130,9 +132,8 @@ def _outline_schema(roles: set[Role], n: int = 0) -> Any:
 def _given_facts(brief: Brief) -> str:
     """The facts pasted into the brief's sources (a link or a file name alone is not a fact yet), one a line;
     one marked "disputed" is said as disputed."""
-    pasted = [
-        s.strip() for s in brief.sources if len(s.split()) >= 4 and not re.fullmatch(r"https?://\S+", s)
-    ]
+    link_or_file = r"https?://\S+|[\w./\\-]+\.\w{2,5}"  # a URL, or a path with an extension and no spaces
+    pasted = [s.strip() for s in brief.sources if s.strip() and not re.fullmatch(link_or_file, s.strip())]
     return "\n".join(f"- {s}" for s in pasted)
 
 
@@ -1018,16 +1019,19 @@ def _grounded(
 ) -> dict[str, Any] | tuple[list[str], list[str]]:
     """With facts given (pasted or researched), each line may only claim what they say: the claims step
     (a small model as judge) finds claims they don't hold; the reword step rewrites those lines from the
-    facts, its last try going on flagged. A request to make, or the lines and the notes left."""
+    facts, its last try going on flagged. A request to make, or the lines and the notes left. Shortcut: for
+    format briefs only (their lines are written one by one), until the whole-script path gets it too."""
     if not run.research.strip():
         return lines, []
     numbered = "\n".join(f"{i + 1}. {x}" for i, x in enumerate(lines))
     verdicts, retry = run.read("claims", lambda d: Verdicts.model_validate(d).verdicts)
+    if retry is not None and "error" in retry:  # the judge is advice: the written lines go on, noted
+        return lines, ["the claims check could not run: lines were not checked against the facts"]
     if retry is not None:
         return run.request(
             "claims",
             retry,
-            f"Facts:\n{run.research[:FACTS_MAX]}\n\nScript:\n{numbered}\n\n"
+            f"Facts:\n{run.facts.strip()}\n\nScript:\n{numbered}\n\n"
             "For each line: ok is true when every number and every factual or causal claim in it is stated "
             "in the facts (a fact marked disputed must be said as uncertain: may, might, one idea). "
             "Feelings, questions and the story's own events are not claims. When ok is false, claim is "
@@ -1038,21 +1042,27 @@ def _grounded(
     if not bad:
         return lines, []
     last_try = len(list(run.dir.glob("reword.bad-*.json"))) >= TRIES - 1
-    flagged: list[str] = []  # what the reword's last try still got wrong
+    flagged: set[int] = set()  # lines the reword's last try still got wrong
 
     def check_reword(data: Any) -> list[str]:
         new = list(lines)
         for k in bad:
             new[k - 1] = Line.model_validate(data[str(k)]).text
-        wrong = [
+        mine = {str(k) for k in bad}
+        wrong = [  # the reworded lines' problems, and a callback that lost its opening's key word
             p
             for p in line_problems(outline.beats, new, outline.core_promise)
-            if p.split(":")[0].split()[1] in map(str, bad)
+            if p.split(":")[0].split()[1] in mine or ("1" in mine and "answer the opening" in p)
         ]
-        wrong += [f'"{d}" is not in the facts' for k in bad for d in _numbers(new[k - 1]) - known]
+        for k in bad:
+            text = new[k - 1]
+            wrong += [f'line {k}: "{d}" is not in the facts' for d in _numbers(text) - known]
+            wrong += [f'line {k}: never say "{p}"' for p in run.brief.must_not_say if _norm(p) in _norm(text)]
+        said = _norm(" ".join(new))
+        wrong += [f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said]
         if wrong and not last_try:
             raise ValueError("; ".join(wrong))
-        flagged.extend(wrong)
+        flagged.update(k for k in bad if any(p.startswith(f"line {k}:") for p in wrong))
         return new
 
     new, retry = run.read("reword", check_reword)
@@ -1065,12 +1075,12 @@ def _grounded(
         return run.request(
             "reword",
             retry,
-            f"Facts:\n{run.research[:FACTS_MAX]}{wants}\n\nScript:\n{numbered}\n\n"
+            f"Facts:\n{run.facts.strip()}{wants}\n\nScript:\n{numbered}\n\n"
             f"These lines claim what the facts don't say:\n{asks}\nRewrite only those lines, same job and "
             "length, saying only what the facts say (a disputed fact as uncertain).",
             _obj({str(k): schema_of(Line) for k in bad}),
         )
-    return new, [f"line {k}: a claim may not be in the facts: {c}" for k, c in bad.items()] if flagged else []
+    return new, [f"line {k}: a claim may not be in the facts: {c}" for k, c in bad.items() if k in flagged]
 
 
 def _variants(run: _Run, picks: list[str], fits: list[list[str]]) -> list[tuple[str, str]]:

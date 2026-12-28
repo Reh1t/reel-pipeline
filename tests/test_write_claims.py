@@ -49,3 +49,20 @@ def test_pasted_facts_are_the_facts_and_a_claim_they_dont_hold_is_reworded(tmp_p
     assert not [q for q in notes(d) if "not read yet" in q]  # pasted facts are read: nothing to ask
     assert len(asked["reword"]) == 3
     assert "writer check: line 2: a claim may not be in the facts: pumps never break" in notes(d)
+
+
+def test_short_pasted_facts_count_and_links_or_files_do_not() -> None:
+    from studio_api.write import Brief, _given_facts
+
+    b = Brief(brief="x", sources=["Panels cost $200", "https://example.com/a", "notes.txt", "Q3 notes.pdf"])
+    assert _given_facts(b) == "- Panels cost $200\n- Q3 notes.pdf"  # a name with a space reads as text
+
+
+def test_a_judge_that_fails_three_times_leaves_the_lines_with_a_note(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", sources=FACTS, seconds=30)
+
+    def model(r: dict[str, Any]) -> Any:
+        return {"verdicts": "not a list"} if r["step"] == "claims" else answer(r)
+
+    run(d, model, limit=40)
+    assert any("claims check could not run" in q for q in notes(d))
