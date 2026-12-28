@@ -76,7 +76,7 @@ def test_script_checks_budgets_both_ways_banned_phrases_the_promise_and_the_call
     assert any(p.startswith("line 1:") and "words" in p for p in got)  # too short
     assert any('"have you ever wondered"' in p for p in got)
     assert any("core promise" in p for p in got)
-    assert any("call back" in p for p in got)
+    assert any("answer the opening" in p for p in got)
     assert any("must ask a question" in p for p in got)
     fine = [" ".join([f"sleepy{'abcdefgh'[i]}"] + ["yawn"] * (b.words_min - 1)) for i, b in enumerate(beats)]
     fine[2] = " ".join([promise] + ["yawn"] * (beats[2].words_min - 4))
@@ -129,3 +129,40 @@ def test_story_and_how_to_follow_their_arcs() -> None:
     assert [b.kind for b in beats_for("how-to", 30) if b.callback] == [
         "result"
     ]  # it solves the opening problem
+
+
+def test_line_checks_read_punctuation_curly_quotes_other_question_marks_and_skip_common_words() -> None:
+    beats = beats_for("explainer", 30)[:2]
+    q = beats[0]
+    pad = " yawn" * q.words_min
+    assert any(
+        p.startswith('line 1 says "did you know"') for p in line_problems([q], [f"Did you know?{pad}"], "x")
+    )
+    assert any(
+        "in today's world" in p for p in line_problems([q], [f"In today\u2019s world, why{pad}?"], "x")
+    )
+    assert not [
+        p
+        for p in line_problems([q], [f"\u0645\u0627 \u0627\u0644\u0630\u064a{pad}\u061f"], "x")
+        if "ask" in p
+    ]
+    opening, close = "Why do you yawn" + pad + "?", "That is what it means for your brain" + pad
+    answer = beats[1].model_copy(update={"callback": True})
+    got = line_problems([q, answer], [opening, close.replace("yawn", "word")], "Cool brains")
+    assert any(p.startswith("line 2: it must answer the opening line") for p in got)
+    assert not [p for p in line_problems(beats, [opening, close], "Cool brains") if "opening" in p]
+
+
+def test_a_beat_line_is_asked_again_for_the_brief_rules_too(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", sources=["notes.txt"], seconds=30, must_not_say=["bored"])
+    asks: list[str] = []
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"] == "script.b2":
+            asks.append(r["prompt"])
+            if len(asks) == 1:
+                return {"text": " ".join([*answer(r)["text"].split()[:-2], "bored", "99"])}
+        return answer(r)
+
+    run(d, model, limit=40)
+    assert len(asks) == 2 and 'never say "bored"' in asks[1] and '"99" is not in the brief' in asks[1]

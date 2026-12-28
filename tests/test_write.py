@@ -24,7 +24,9 @@ def brief(tmp: Path, text: str = STUB["brief"]["brief"]) -> Path:
 def beat_line(prompt: str) -> str:
     """A stub line for a format's beat: its word range, the promise or the callback when the prompt asks."""
     lo = int(re.search(r"(\d+)-\d+ words, spoken", prompt).group(1))  # type: ignore[union-attr]
-    words = re.findall(r"word for word: '([^']*)'", prompt) + re.findall(r"in new words: '(\w+)", prompt)
+    words = re.findall(r"word for word: '([^']*)'", prompt) + re.findall(
+        r"reusing its key word: '(\w+)", prompt
+    )
     n = int(re.search(r"Write line (\d+)", prompt).group(1))  # type: ignore[union-attr]
     have = [f"line{'abcdefgh'[n]}", *" ".join(words).split()]  # each line opens differently
     ask = "?" * ("as a question" in prompt)

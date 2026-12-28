@@ -90,16 +90,19 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
         if i == _promise_line(beats) and _norm(outline.core_promise) not in _norm(" ".join(lines))
         else ""
     )
-    if i == len(beats) - 1 and lines:
-        must += f"\nCall back the opening line's image, in new words: {lines[0]!r}."
+    if b.callback and lines:
+        must += f"\nAnswer the opening line, reusing its key word: {lines[0]!r}."
     nxt = f"\nThe next beat ({beats[i + 1].kind}) will: {beats[i + 1].job}." if i + 1 < len(beats) else ""
     so_far = "\n".join(f"{n + 1}. {x}" for n, x in enumerate(lines)) or "(none yet)"
+    if lines and (first := _norm(lines[-1]).split()[:1]):
+        must += f'\nDo not start with "{first[0]}": the line before starts with it.'
+
     return (
         f"Brief: {run.facts.strip()}{wants}\nCore promise: {outline.core_promise}\nThe script so far:\n"
         f"{so_far}\n\nWrite line {i + 1}, the {b.kind} beat: {b.job}. Idea: {b.idea}. It follows from "
         "the line before, as the next step of one story, not a new fact.\n"
         f"{b.words_min}-{b.words_max} words, spoken. Sentences of 6-10 words; talk to the viewer as you; "
-        "start with But or So (one, not both) only where it links to the line before; give an everyday "
+        "link to the line before with a word like But, So, That's why or Which means; give an everyday "
         f"comparison for anything abstract; numbers only from the facts.{must}{nxt}"
     )
 
@@ -236,7 +239,6 @@ BANNED = (  # openers and filler the references never use (writer plan P-8)
     "let's dive",
     "game changer",
     "game-changer",
-    "unlock",
     "imagine a world",
     "buckle up",
     "in a nutshell",
@@ -254,6 +256,72 @@ def _promise_line(beats: list[Beat]) -> int:
     return len(beats) - 1
 
 
+STOP = set(
+    [
+        "about",
+        "after",
+        "also",
+        "because",
+        "something",
+        "sometimes",
+        "people",
+        "been",
+        "come",
+        "could",
+        "does",
+        "done",
+        "each",
+        "ever",
+        "from",
+        "have",
+        "here",
+        "into",
+        "just",
+        "like",
+        "make",
+        "more",
+        "most",
+        "much",
+        "only",
+        "other",
+        "over",
+        "really",
+        "right",
+        "same",
+        "some",
+        "such",
+        "than",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "very",
+        "want",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "will",
+        "with",
+        "would",
+        "your",
+        "yours",
+    ]
+)
+
+
+def _content(line: str) -> set[str]:
+    """A line's content words as 4-letter stems ("yawns" and "yawned" are "yawn"); common words left out."""
+    return {w[:4] for w in _norm(line).split() if len(w) > 3 and w not in STOP}
+
+
 def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str]:
     """A format's script checks for the lines so far: budget both ways, banned phrases, promise, callback."""
     out: list[str] = []
@@ -261,21 +329,20 @@ def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str
         n = word_count(line)
         if not b.words_min <= n <= b.words_max:
             out.append(f"line {i + 1}: {n} words; the {b.kind} beat needs {b.words_min}-{b.words_max}")
-        out += [f'line {i + 1} says "{p}": never use it' for p in BANNED if f" {p} " in f" {line.lower()} "]
-        if b.kind == "question" and "?" not in line:
+        out += [f'line {i + 1} says "{p}": never use it' for p in BANNED if _norm(p) in _norm(line)]
+        if b.kind == "question" and not any(c in line for c in "?\u061f\uff1f"):  # Latin, Arabic, full-width
             out.append(f"line {i + 1}: the question beat must ask a question")
         first = _norm(line).split()[:1]
         if i and first and first == _norm(lines[i - 1]).split()[:1]:  # "So ... So ...": a list, not a story
             out.append(f'line {i + 1} starts with "{first[0]}" like the line before: start it differently')
     by = _promise_line(beats)
     if len(lines) > by and _norm(promise) not in _norm(" ".join(lines[: by + 1])):
-        out.append(f'say the core promise word for word by line {by + 1}: "{promise}"')
-    if len(lines) == len(beats) > 1:
-        close, opening = _norm(lines[-1]), {w[:4] for w in _norm(lines[0]).split() if len(w) > 3}
-        if close.strip() == _norm(promise).strip():
-            out.append("the close repeats the promise word for word: call back the opening instead")
-        elif not opening & {w[:4] for w in close.split() if len(w) > 3}:  # "yawns" calls back "yawn"
-            out.append(f"the close must call back the opening line's image: {lines[0]!r}")
+        out.append(f'line {by + 1}: say the core promise word for word by this line: "{promise}"')
+    if len(lines) == len(beats) > 1 and _norm(lines[-1]).strip() == _norm(promise).strip():
+        out.append(f"line {len(lines)}: the close repeats the promise word for word: say something new")
+    for i, (b, line) in enumerate(zip(beats, lines, strict=False)):  # "yawns" answers "yawn"
+        if i and b.callback and not _content(lines[0]) & _content(line):
+            out.append(f"line {i + 1}: it must answer the opening line, reusing its key word: {lines[0]!r}")
     return out
 
 
@@ -662,6 +729,7 @@ def next_step(folder: Path) -> dict[str, Any]:
 
     if outline.beats[0].kind:  # a format: one beat at a time (writer plan P-8)
         written: list[str] = []
+        known = _numbers(f"{run.brief.brief} {run.research}")
         for i in range(len(outline.beats)):
             step = f"script.b{i + 1}"
             last_try = len(list(run.dir.glob(f"{step}.bad-*.json"))) >= TRIES - 1
@@ -671,8 +739,16 @@ def next_step(folder: Path) -> dict[str, Any]:
                 wrong = [
                     p
                     for p in line_problems(outline.beats, [*written, text], outline.core_promise)
-                    if p.startswith(f"line {i + 1}") or not p.startswith("line ")
+                    if p.split(":")[0].split()[:2] == ["line", str(i + 1)]  # this line's own problems
                 ]
+                # the brief's rules, which the fix step checks for briefs without a format
+                wrong += [f'never say "{p}"' for p in run.brief.must_not_say if _norm(p) in _norm(text)]
+                wrong += [f'"{d}" is not in the brief or facts' for d in _numbers(text) - known]
+                if i == len(outline.beats) - 1:
+                    said = _norm(" ".join([*written, text]))
+                    wrong += [
+                        f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said
+                    ]
                 if wrong and not last_try:  # the last try goes on, flagged by the plan's checks
                     raise ValueError("; ".join(wrong))
                 return text
