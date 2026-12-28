@@ -37,9 +37,18 @@ def test_no_format_is_guessed_and_an_unsure_guess_is_asked(tmp_path: Path) -> No
 
 
 def test_a_complete_brief_asks_nothing_and_old_briefs_skip_the_intake(tmp_path: Path) -> None:
-    d = v2(tmp_path / "a", format="launch", sources=["https://example.com/app"])
+    d = v2(tmp_path / "a", format="launch", sources=["app.txt"])
+    research = d.parent / "research"
+    research.mkdir()
+    (research / "app.txt").write_text("The app turns notes into reminders.", "utf8")
+    (research / "index.json").write_text(
+        json.dumps({"sources": [{"kind": "user", "file": "app.txt"}]}), "utf8"
+    )
     _, steps = run(d)
     assert steps[0] == "outline" and not [q for q in notes(d) if q.startswith(("question:", "assumption:"))]
+    d = v2(tmp_path / "c", format="launch", sources=["https://example.com/app"])  # named but not read yet
+    run(d)
+    assert any("not read yet" in q for q in notes(d)) and any(q.startswith("question:") for q in notes(d))
     d = brief(tmp_path / "b")  # a brief.json from before v2 has no format: no guess step, no notes
     _, steps = run(d)
     assert steps[0] == "outline" and not [q for q in notes(d) if q.startswith(("question:", "assumption:"))]
@@ -51,13 +60,18 @@ def test_must_say_cta_and_language_reach_the_prompts_and_the_checks(tmp_path: Pa
         format="explainer",
         sources=["notes.txt"],
         must_say=["contagious"],
-        must_not_say=["cool down your brain"],
+        must_not_say=["cools your brain"],
         cta="Follow for one why a day",
         language="en",
     )
     req = next_step(d)
     assert "contagious" in req["prompt"] and "Follow for one why a day" in req["prompt"]
     assert "English" in req["system"]
-    done, _ = run(d)
-    said = " ".join(STUB["script"]["lines"]).lower()
-    assert ("contagious" in said) or any('must say "contagious"' in p for p in done["problems"])
+    run(d, limit=16)  # the stub's script misses the must-say and says the banned phrase
+    got = [q for q in notes(d) if q.startswith("writer check")]
+    assert 'writer check: the script must say "contagious"' in got
+    assert 'writer check: the video must not say or show "cools your brain"' in got
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert plan["story"]["cta"] == "Follow for one why a day"
+    d = v2(tmp_path / "ur", format="explainer", language="ur")
+    assert "Urdu" in next_step(d)["system"]

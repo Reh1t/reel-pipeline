@@ -94,7 +94,9 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
             out.append(
                 f"question: is this an explainer, story, launch, app-promo, reminder or how-made? ({fmt}?)"
             )
-    if not (brief.sources or research.strip()):
+    if brief.sources and not research.strip():  # shortcut: sources are read by writer plan P-2 (Lane C)
+        out.append("assumption: the sources given are not read yet: the facts come from the brief alone")
+    if not research.strip():
         if fmt in ("launch", "app-promo"):
             out += [
                 "question: which product page, store link or recordings show the product?",
@@ -549,7 +551,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             return run.request(
                 "fix",
                 retry,
-                f"Core promise: {outline.core_promise}\nVoice lines: {_dump(script.lines)}\n"
+                f"Core promise: {outline.core_promise}{wants}\nVoice lines: {_dump(script.lines)}\n"
                 f"Shots: {_dump(shows)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
                 f"{listing}\nReturn all lines and shots again with these problems fixed, nothing else "
                 "changed.",
@@ -647,6 +649,7 @@ def _assemble(
         "openQuestions": open_questions,
     }
     problems: list[str] = []
+    on_screen: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
     shown: set[str] = set()  # (beat, words) of on-screen words, as check_slots refuses before its last try
     for s, b, (block, answer) in zip(shots, beat_of, answers, strict=True):
@@ -669,14 +672,18 @@ def _assemble(
             screen = str(answer).replace("\u201c", '"').replace("\u201d", '"')
             quoted = " ".join(re.findall(r'"([^"]*)"', screen))  # the words on screen
         text = f"{s.get('say', '')} {quoted}"  # the words heard or read
+        on_screen.append(quoted)
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
         ]
         if _repeats(lines[b], screen):
             problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
     said = _norm(" ".join(lines))
+    heard_or_read = _norm(" ".join([*lines, *on_screen]))
     problems += [f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said]
-    problems += [f'the script must not say "{p}"' for p in run.brief.must_not_say if _norm(p) in said]
+    problems += [  # shortcut: whole words, so "cure" doesn't catch "cures"; list each form to ban it
+        f'the video must not say or show "{p}"' for p in run.brief.must_not_say if _norm(p) in heard_or_read
+    ]
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
     for i, line in enumerate(lines):

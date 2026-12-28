@@ -19,7 +19,7 @@ import {
   writeJSON,
 } from "./project.mjs";
 
-const STEPS_MAX = 16; // 5 steps (outline, script, choose, slots, fix) x 3 tries, then one more to finish
+const STEPS_MAX = 19; // 6 steps (format, outline, script, choose, slots, fix) x 3 tries, then one more
 
 /** The next request from studio_api.write (a JSON line), whatever its exit code. */
 export function nextStep(dir) {

@@ -3,6 +3,7 @@
   "vramShare": 0.85,
   "onTooBig": "warn",
   "steps": {
+    "format": "classify",
     "outline": "write",
     "script": "write",
     "choose": "classify",
@@ -10,10 +11,26 @@
     "fix": "write"
   },
   "kinds": {
-    "classify": { "model": "qwen2.5:3b", "fallback": "qwen2.5:3b", "numCtx": 8192 },
-    "extract": { "model": "qwen3.5:9b", "fallback": "qwen2.5:3b", "numCtx": 16384 },
-    "write": { "model": "qwen3.5:9b", "fallback": "qwen2.5:3b", "numCtx": 16384 },
-    "critic": { "model": "gemma2:9b", "fallback": "qwen3.5:9b", "numCtx": 16384 },
+    "classify": {
+      "model": "qwen2.5:3b",
+      "fallback": "qwen2.5:3b",
+      "numCtx": 8192
+    },
+    "extract": {
+      "model": "qwen3.5:9b",
+      "fallback": "qwen2.5:3b",
+      "numCtx": 16384
+    },
+    "write": {
+      "model": "qwen3.5:9b",
+      "fallback": "qwen2.5:3b",
+      "numCtx": 16384
+    },
+    "critic": {
+      "model": "gemma2:9b",
+      "fallback": "qwen3.5:9b",
+      "numCtx": 16384
+    },
     "embed": { "model": "nomic-embed-text", "fallback": "", "numCtx": 2048 }
   }
 }
