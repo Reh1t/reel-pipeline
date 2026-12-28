@@ -30,7 +30,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
-import { styleArg, write } from "./studio/write.mjs";
+import { briefArgs, styleArg, write } from "./studio/write.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -82,6 +82,8 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
   node scripts/studio.mjs write    <slug> --brief "..." [--aspect] [--seconds N] [--seed s] [--model m] [--style doodle|silhouette|stickman|flat] [--no-think]   (write/REPORT.md: each step's input, thinking, answer)
+        [--format explainer|story|launch|app-promo|reminder|how-made] [--language en|ur|ar] [--audience "..."]
+        [--must-say "a|b"] [--must-not-say "a|b"] [--cta "..."] [--sources "url|file|..."]
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
   node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
@@ -627,6 +629,7 @@ async function main() {
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
         style: styleArg(args.style),
+        v2: briefArgs(args),
         model: args.model || process.env.STUDIO_MODEL || "", // "": writer.models.json per step
         think: !args["no-think"], // --no-think: faster, but write/REPORT.md has no reasoning to review
       });

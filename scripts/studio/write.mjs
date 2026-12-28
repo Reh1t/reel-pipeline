@@ -69,6 +69,44 @@ export function styleArg(v) {
   throw new Error(`--style must be one of ${styles.join(", ")} (got ${v})`);
 }
 
+/** Brief v2 flags (Brief in studio_api/write.py), checked before anything is written. Lists split on "|". */
+export function briefArgs(args) {
+  const one = (flag, choices, dflt) => {
+    const v = args[flag];
+    if (v === undefined) return dflt;
+    const s = String(v).toLowerCase();
+    if (v !== true && choices.includes(s)) return s;
+    throw new Error(
+      `--${flag} must be one of ${choices.join(", ")} (got ${v})`,
+    );
+  };
+  const text = (flag) => (args[flag] === true ? "" : String(args[flag] || ""));
+  const list = (flag) =>
+    text(flag)
+      .split("|")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  return {
+    // "": the writer guesses the format and says so
+    format: one("format", FORMATS, ""),
+    language: one("language", ["en", "ur", "ar"], "en"),
+    audience: text("audience"),
+    must_say: list("must-say"),
+    must_not_say: list("must-not-say"),
+    cta: text("cta"),
+    sources: list("sources"),
+  };
+}
+
+const FORMATS = [
+  "explainer",
+  "story",
+  "launch",
+  "app-promo",
+  "reminder",
+  "how-made",
+];
+
 /** Does the sequence library (sequences/*.json) have this style for the hook and the close? */
 export function styleHasSequences(style, dir = path.join(ROOT, "sequences")) {
   const fits = new Set();
@@ -194,6 +232,7 @@ export async function write(
     aspect = "", // "": the project's format, else 9:16
     seconds = null,
     seed = "",
+    v2 = {}, // brief v2 fields from briefArgs
     style = "product", // the look: only sequences drawn in it are offered (doodle, silhouette, stickman, flat)
     model,
     timeoutMin = 10,
@@ -249,6 +288,7 @@ export async function write(
       seed,
       model,
       style,
+      ...v2,
     });
   const t0 = Date.now();
   const pick = modelPicker({ override: model, log, ...gpu }); // "" model: writer.models.json per step

@@ -55,6 +55,10 @@ class _Step(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made"]  # writer plan P-6
+LANGUAGES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}  # English first; the others are extras
+
+
 class Brief(_Step):
     brief: str = Field(min_length=1)
     aspect: Literal["9:16", "16:9", "1:1", "4:5"] = "9:16"
@@ -62,6 +66,46 @@ class Brief(_Step):
     seed: str = ""
     model: str = ""
     style: Style = "product"  # only sequences drawn in this style are offered
+    # v2 (P-1). None: a brief from before v2, written as it was; "": guess the format first
+    format: Format | Literal[""] | None = None
+    language: Literal["en", "ur", "ar"] = "en"
+    audience: str = ""
+    must_say: list[str] = Field(default_factory=list)
+    must_not_say: list[str] = Field(default_factory=list)
+    cta: str = ""
+    sources: list[str] = Field(default_factory=list)  # links, files or pasted text the facts come from
+    assumptions: list[str] = Field(default_factory=list)
+
+
+class Guess(_Step):
+    format: Format
+    sure: bool  # false: the person is asked
+
+
+def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
+    """The brief's open questions (at most 3, only what changes the video) and the defaults used meanwhile."""
+    if brief.format is None:
+        return []
+    out = [f"assumption: {a}" for a in brief.assumptions]
+    fmt = brief.format or (guess.format if guess else "explainer")
+    if guess and not brief.format:
+        out.append(f"assumption: format: {fmt} (guessed)")
+        if not guess.sure:
+            out.append(
+                f"question: is this an explainer, story, launch, app-promo, reminder or how-made? ({fmt}?)"
+            )
+    if not (brief.sources or research.strip()):
+        if fmt in ("launch", "app-promo"):
+            out += [
+                "question: which product page, store link or recordings show the product?",
+                "assumption: no product source: the plan shows only what the brief says",
+            ]
+        else:
+            out += [
+                "question: which 2-3 sources should the facts come from (links, files or pasted text)?",
+                "assumption: no sources: the facts come from the brief alone",
+            ]
+    return out
 
 
 class Beat(_Step):
@@ -271,10 +315,11 @@ def _recent(project: Path) -> list[str]:
     return [s for s in out if s]
 
 
-def _rules(sensitive: list[str]) -> str:
+def _rules(sensitive: list[str], language: str = "en") -> str:
     rules = (
-        "You write short social videos. Plain words, one idea per line. Never invent numbers, names or "
-        "facts: use only what the brief and facts say; with no facts given, stay qualitative."
+        f"You write short social videos in {LANGUAGES[language]}. Plain words, one idea per line. "
+        "Never invent numbers, names or facts: use only what the brief and facts say; "
+        "with no facts given, stay qualitative."
     )
     if sensitive:
         rules += (
@@ -295,7 +340,8 @@ class _Run:
         cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
         self.facts = f"{self.brief.brief}\n{self.research[:FACTS_MAX]}{cut}"
         self.sensitive = _sensitive(self.brief.brief)  # the topic; research footers say "legal", "terms"
-        self.system = _rules(self.sensitive)
+        self.system = _rules(self.sensitive, self.brief.language)
+        self.notes: list[str] = []  # the brief's questions and assumptions, for the plan's openQuestions
 
     def read(self, step: str, check: Any) -> tuple[Any, dict[str, Any] | None]:
         """(the step's checked answer or None, the request to make when there is none)."""
@@ -343,6 +389,32 @@ def next_step(folder: Path) -> dict[str, Any]:
             "error": f'no "{run.brief.style}" sequence fits the {", ".join(lack)} beat: add one to sequences/'
         }
 
+    guess = None
+    if run.brief.format == "":
+        guess, retry = run.read("format", Guess.model_validate)
+        if retry is not None:
+            return run.request(
+                "format",
+                retry,
+                f"Brief: {run.brief.brief}\n\nWhich kind of short video is this? explainer (why or how "
+                "something works), story (what happened to someone), launch (a new product), app-promo "
+                "(what an app lets you do), reminder (a value or practice, often faith or health), "
+                "how-made (how a thing was made). sure: false if the brief could be two kinds.",
+                schema_of(Guess),
+            )
+    run.notes = _intake(run.brief, guess, run.research)
+    b = run.brief
+    fmt = b.format or (guess.format if guess else "")
+    wants = "".join(
+        [
+            f"\nFormat: {fmt}." if fmt else "",
+            f"\nAudience: {b.audience}." if b.audience else "",
+            f"\nThe script must say: {'; '.join(b.must_say)}." if b.must_say else "",
+            f"\nNever say: {'; '.join(b.must_not_say)}." if b.must_not_say else "",
+            f'\nThe call to action is exactly: "{b.cta}".' if b.cta else "",
+        ]
+    )
+
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
         if lack := sorted({b.role for b in o.beats} - roles):
@@ -359,9 +431,10 @@ def next_step(folder: Path) -> dict[str, Any]:
         return run.request(
             "outline",
             retry,
-            f"Brief: {run.facts.strip()}\n\nPlan the video ({length}). core_promise: the ONE thing the "
-            "viewer must remember, at most 12 words. beats: 3-6 story beats in order, the first a hook, the "
-            "last a close that repeats the promise; proof beats show why it is true, payoff what one gains.",
+            f"Brief: {run.facts.strip()}{wants}\n\nPlan the video ({length}). core_promise: the ONE "
+            "thing the viewer must remember, at most 12 words. beats: 3-6 story beats in order, the first a "
+            "hook, the last a close that repeats the promise; proof beats show why it is true, payoff "
+            "what one gains.",
             _outline_schema(roles),
         )
     target = float(seconds or outline.target_sec)
@@ -381,7 +454,7 @@ def next_step(folder: Path) -> dict[str, Any]:
         return run.request(
             "script",
             retry,
-            f"Brief: {run.facts.strip()}\nCore promise: {outline.core_promise}\nBeats:\n{beats}\n\n"
+            f"Brief: {run.facts.strip()}{wants}\nCore promise: {outline.core_promise}\nBeats:\n{beats}\n\n"
             f"Write {n} spoken lines, one per beat, about {round(target * WORDS_PER_SEC)} words in all "
             f"({WORDS_PER_SEC} words a second for {target:g} s). The last line says the core promise "
             "word for word.",
@@ -545,7 +618,7 @@ def _assemble(
     bpm = round(beats * 60 / target, 2)  # timing is code: the sequences' beats fill the target exactly
     open_questions = [f"sensitive: true ({', '.join(run.sensitive)}): a person checks every quote"] * bool(
         run.sensitive
-    )
+    ) + run.notes
     plan = {
         "schemaVersion": 1,
         "project": run.dir.parent.name,
@@ -565,7 +638,7 @@ def _assemble(
             "message": outline.core_promise,
             "hook": outline.hook,
             "arc": [f"{b.role}: {b.idea}" for b in outline.beats],
-            "cta": outline.cta,
+            "cta": run.brief.cta or outline.cta,
             "format": run.brief.aspect,
             "targetSec": target,
             "styleNotes": run.brief.brief,
@@ -601,6 +674,9 @@ def _assemble(
         ]
         if _repeats(lines[b], screen):
             problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
+    said = _norm(" ".join(lines))
+    problems += [f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said]
+    problems += [f'the script must not say "{p}"' for p in run.brief.must_not_say if _norm(p) in said]
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
     for i, line in enumerate(lines):

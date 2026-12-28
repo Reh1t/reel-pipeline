@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { projectDir, writeJSON } from "./project.mjs";
 import {
+  briefArgs,
   styleArg,
   styleHasSequences,
   withRetries,
@@ -619,4 +620,22 @@ test("when the retry without thinking fails too, that failed call is in the repo
   } finally {
     fs.rmSync(projectDir(slug), { recursive: true, force: true });
   }
+});
+
+test("brief v2 flags: choices checked, lists split on |, the format guessed when not given", () => {
+  const got = briefArgs({
+    format: "Explainer",
+    "must-say": "contagious | yawn",
+    sources: "a.txt",
+  });
+  assert.deepEqual(
+    [got.format, got.language, got.must_say, got.sources],
+    ["explainer", "en", ["contagious", "yawn"], ["a.txt"]],
+  );
+  assert.equal(briefArgs({}).format, "");
+  assert.throws(() => briefArgs({ format: "vlog" }), /--format must be one of/);
+  assert.throws(
+    () => briefArgs({ language: "fr" }),
+    /--language must be one of/,
+  );
 });
