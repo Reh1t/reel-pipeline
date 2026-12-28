@@ -5,7 +5,12 @@ import test from "node:test";
 import { projectDir, writeJSON } from "./project.mjs";
 import { styleArg, styleHasSequences, withRetries, write } from "./write.mjs";
 import { freeVramGB } from "./ollama.mjs";
-import { modelPicker, stepModel, WRITER_MODELS } from "./writer-models.mjs";
+import {
+  healthCheck,
+  modelPicker,
+  stepModel,
+  WRITER_MODELS,
+} from "./writer-models.mjs";
 
 // No Ollama or GPU in tests: no health check, no VRAM reading, nothing to unload.
 const GPU = {
@@ -236,6 +241,36 @@ test("the picker checks each model once, reports a spill, falls back when asked 
     },
   });
   assert.equal((await missing("choose")).model, "old"); // not installed: the single model of before
+  const typo = modelPicker({
+    ...deps,
+    override: "typo",
+    defaultModel: "old",
+    health: async () => {
+      throw new Error("Ollama HTTP 404: model not found");
+    },
+  });
+  assert.equal((await typo("choose")).model, "typo"); // a model the person named: its 404 stops the run
+  const unlisted = modelPicker({
+    ...deps,
+    health: async () => ({ tokensPerSec: 9, sizeGB: null, vramGB: 0 }),
+  });
+  assert.equal((await unlisted("outline")).model, "big");
+  assert.match(logs.at(-1), /size is unchecked/);
+});
+
+test("the health check finds an untagged model under :latest", async () => {
+  const get = async (url) => ({
+    ok: true,
+    json: async () =>
+      url.endsWith("/api/ps")
+        ? { models: [{ name: "gemma2:latest", size: 6e9, size_vram: 5e9 }] }
+        : { eval_count: 10, eval_duration: 5e8 },
+  });
+  assert.deepEqual(await healthCheck("gemma2", 8192, get), {
+    tokensPerSec: 20,
+    sizeGB: 6,
+    vramGB: 5,
+  });
 });
 
 test("write asks each step's model with its context", async () => {
@@ -261,6 +296,11 @@ test("write asks each step's model with its context", async () => {
       [w.model, w.numCtx],
       [c.model, c.numCtx],
     ]);
+    const used = path.join(projectDir(slug), "write", "models.json");
+    assert.deepEqual(JSON.parse(fs.readFileSync(used, "utf8")), {
+      outline: w.model,
+      choose: c.model,
+    });
   } finally {
     fs.rmSync(projectDir(slug), { recursive: true, force: true }); // the test's own scratch project
   }

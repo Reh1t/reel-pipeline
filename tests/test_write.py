@@ -297,3 +297,11 @@ def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
     w._not_the_layout("1.x", "legacy.end-card", "A sleepy cat doodle yawns under a moon")
     with pytest.raises(ValueError, match="6 words"):
         w.Words.model_validate({"text": "a b c d e f g"})
+
+
+def test_drafted_by_names_the_models_each_step_used(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "model": ""}), "utf8")
+    (d / "models.json").write_text(json.dumps({"outline": "qwen3.5:9b", "choose": "qwen2.5:3b"}), "utf8")
+    run(d)
+    assert json.loads((d.parent / "plan.json").read_text("utf8"))["draftedBy"] == "qwen2.5:3b, qwen3.5:9b"

@@ -127,7 +127,7 @@ export async function write(
     log(
       `[write] resuming with ${briefFile} (its brief, model and length; other flags are ignored)`,
     );
-    model = saved.model || model;
+    model = saved.model ?? ""; // "": writer.models.json, as it started
   } else if (!brief) {
     throw new Error(`no brief yet: run studio write ${slug} --brief "…"`);
   } else
@@ -171,6 +171,8 @@ async function steps(dir, { pick, ask, next, timeoutMin, sleep, log, t0 }) {
     const file = path.join(dir, req.file);
     fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
     fs.renameSync(`${file}.tmp`, file);
+    const used = path.join(dir, "models.json"); // which model answered each step, for draftedBy
+    writeJSON(used, { ...readJSON(used), [req.step]: model });
     log(
       `[write] ${req.step} (try ${req.attempt}, ${model}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
     );

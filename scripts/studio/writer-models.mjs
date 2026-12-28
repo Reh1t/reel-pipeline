@@ -43,12 +43,13 @@ export async function healthCheck(model, numCtx, get = fetch) {
     throw new Error(`Ollama HTTP ${res.status}: ${await res.text()}`);
   const r = await res.json();
   const { models = [] } = await (await get(`${OLLAMA}/api/ps`)).json();
-  const m = models.find((x) => x.name === model || x.model === model) || {};
+  const names = [model, `${model}:latest`]; // "gemma2" is listed as gemma2:latest
+  const m = models.find((x) => names.includes(x.name)) || {};
   return {
     tokensPerSec: r.eval_duration
       ? r.eval_count / (r.eval_duration / 1e9)
       : null,
-    sizeGB: (m.size || 0) / 1e9,
+    sizeGB: m.size ? m.size / 1e9 : null, // null: not loaded, nothing to size
     vramGB: (m.size_vram || 0) / 1e9,
   };
 }
@@ -83,11 +84,19 @@ export function modelPicker({
       h = await health(model, numCtx);
     } catch (err) {
       log(`[write] health check of ${model} failed: ${err.message}`);
-      if (!/HTTP 404/.test(err.message) || model === defaultModel) return model; // the step's retries decide
+      // the step's retries decide; a model the person named stays, so its 404 stops the run
+      if (!/HTTP 404/.test(err.message) || override || model === defaultModel)
+        return model;
       log(
         `[write] ${model} is not installed (ollama pull ${model}); using ${defaultModel}`,
       );
       return defaultModel;
+    }
+    if (!h.sizeGB) {
+      log(
+        `[write] ${model} is not in Ollama's loaded models: its size is unchecked`,
+      );
+      return model;
     }
     const gb = (n) => n.toFixed(1);
     const speed = h.tokensPerSec
@@ -97,7 +106,7 @@ export function modelPicker({
       `[write] ${model} (context ${numCtx}): ${speed}${gb(h.vramGB)} of ${gb(h.sizeGB)} GB on the GPU`,
     );
     if (free == null || h.sizeGB <= config.vramShare * free) return model;
-    const cpu = h.sizeGB ? Math.round(100 * (1 - h.vramGB / h.sizeGB)) : 0;
+    const cpu = Math.round(100 * (1 - h.vramGB / h.sizeGB));
     log(
       `[write] ${model} needs ${gb(h.sizeGB)} GB, more than ${config.vramShare * 100}% of the ${gb(free)} GB ` +
         `free; ${cpu}% of it runs on the CPU`,
