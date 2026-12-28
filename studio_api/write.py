@@ -141,7 +141,7 @@ def _link_or_file(s: str) -> bool:
     letter, or one token ending in a file extension). "~10 years", "24/7" and 12.50 are text."""
     if re.match(r"\w+://|www\.|~$|~[/\\]|\.{1,2}[/\\]|[A-Za-z]:\\|/[^/\s]+/", s):  # even with spaces
         return True
-    return not re.search(r"\s", s) and bool(re.search(r"[A-Za-z]\.[A-Za-z]{2,5}([/\\]|$)", s))
+    return not re.search(r"\s", s) and bool(re.search(r"\w\.[A-Za-z][A-Za-z0-9]{1,9}([/\\]|$)", s))
 
 
 def _given_facts(brief: Brief) -> str:
@@ -164,7 +164,7 @@ def _intake(brief: Brief, guess: Guess | None, research: str, read: str = "") ->
                 f"question: is this {' or '.join(', '.join(get_args(Format)).rsplit(', ', 1))}? ({fmt}?)"
             )
     if (
-        any(_link_or_file(s) for s in brief.sources) and not read.strip()
+        any(_link_or_file(s.strip()) for s in brief.sources) and not read.strip()
     ):  # shortcut: sources are read by writer plan P-2 (Lane C)
         out.append("assumption: the sources given are not read yet: the facts come from the brief alone")
     if not research.strip():

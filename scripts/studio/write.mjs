@@ -93,7 +93,7 @@ export function briefArgs(args) {
   if (
     (beats.length && beats.length < 3) ||
     beats.length > 8 ||
-    beats.some((b) => b.length > 200)
+    beats.some((b) => [...b].length > 200)
   ) {
     throw new Error(
       `--beats takes 3 to 8 beats split on |, each up to 200 characters (got ${beats.length})`,

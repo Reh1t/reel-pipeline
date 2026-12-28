@@ -61,6 +61,9 @@ def test_short_pasted_facts_count_and_links_or_files_do_not() -> None:
         "~/a.pdf",
         "C:\\a.txt",
         "notes.txt",
+        "data2024.csv",
+        "Q3.pdf",
+        "notes.markdown",
         "/Users/me/My Notes.pdf",
         "C:\\Users\\Sam\\Q3 report.docx",
     ]
@@ -80,7 +83,9 @@ def test_short_pasted_facts_count_and_links_or_files_do_not() -> None:
 
 
 def test_a_link_next_to_a_pasted_fact_is_still_noted_as_not_read(tmp_path: Path) -> None:
-    d = v2(tmp_path, format="explainer", sources=["https://example.com/post", "Panels cost $200"], seconds=30)
+    d = v2(
+        tmp_path, format="explainer", sources=[" https://example.com/post", "Panels cost $200"], seconds=30
+    )
     run(d, answer, limit=46)
     assert "assumption: the sources given are not read yet: the facts come from the brief alone" in notes(d)
 
