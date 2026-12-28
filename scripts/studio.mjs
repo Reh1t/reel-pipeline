@@ -33,7 +33,7 @@ import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { briefArgs, styleArg, write } from "./studio/write.mjs";
-import { make } from "./studio/make.mjs";
+import { make, makeStyle } from "./studio/make.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -65,7 +65,7 @@ import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
 
   node scripts/studio.mjs doctor                         is this machine ready?
-  node scripts/studio.mjs make "<prompt>" [--style doodle|stickman|silhouette|flat] [--aspect 9:16|16:9|1:1]
+  node scripts/studio.mjs make "<prompt>" [--style doodle|stickman|silhouette] [--aspect 9:16|16:9|1:1]
                                [--seconds N] [--slug s] [--think] [--format story|explainer|…]
                                                          a 2D video in one command: writes the plan, opens the
                                                          approve page, waits for you, then builds the mp4
@@ -663,7 +663,7 @@ async function main() {
       const writeOpts = {
         aspect: aspectArg(args.aspect) || "9:16",
         seconds: secondsArg(args.seconds) || null,
-        style: styleArg(args.style ?? "doodle"),
+        style: makeStyle(args.style),
         v2: briefArgs(args),
         model: args.model || process.env.STUDIO_MODEL || "",
         think,

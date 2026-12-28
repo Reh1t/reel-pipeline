@@ -144,7 +144,7 @@ between. Edit the storyboard and the approval is void.
 
 ## Make a 2D video in one command
 
-A 2D story or explainer (doodle, stickman, silhouette or flat) from a prompt, with no product page, no coding
+A 2D story or explainer (doodle, stickman or silhouette) from a prompt, with no product page, no coding
 and no AI agent:
 
 ```bash
@@ -161,7 +161,7 @@ Needs: Node.js and `npm install`, [uv](https://docs.astral.sh/uv/), ffmpeg, the 
 (the Kokoro voice; see [Prerequisites](#prerequisites)), and [Ollama](https://ollama.com) with the writer's models
 (`scripts/studio/writer.models.json`): `ollama pull qwen3.5:9b` and `ollama pull qwen2.5:3b`. No ComfyUI needed.
 
-Flags: `--style doodle|stickman|silhouette|flat` (default doodle) · `--aspect 9:16|16:9|1:1` (default 9:16) ·
+Flags: `--style doodle|stickman|silhouette` (default doodle) · `--aspect 9:16|16:9|1:1` (default 9:16) ·
 `--seconds N` · `--slug name` (default: from the prompt plus the time, so no project is ever overwritten) ·
 `--format story|explainer|…` · `--think` (the model reasons first: better plans, far slower on an 8 GB GPU).
 Stopped or failed? It names the step and the command that resumes it (`write`, `review` or `build <slug>`).

@@ -3,10 +3,11 @@
  * in a row: the writer makes plan.json, a person approves it in the browser (this only waits), then it builds.
  */
 import fs from "node:fs";
+import path from "node:path";
 import { API_PORT, approveUrl } from "./config.mjs";
-import { projectDir, readJSON } from "./project.mjs";
+import { projectDir, readJSON, ROOT } from "./project.mjs";
 import { openBrowser, startApi, stopApi } from "./review.mjs";
-import { write } from "./write.mjs";
+import { styleArg, write } from "./write.mjs";
 
 const CLI = "node scripts/studio.mjs";
 
@@ -28,22 +29,25 @@ export function makeSlug(
   return slug;
 }
 
+/** --style for make: a 2D look some file in sequences/ is drawn in (default doodle), else an error naming them. */
+export function makeStyle(v = "doodle") {
+  const dir = path.join(ROOT, "sequences");
+  const drawn = fs
+    .readdirSync(dir)
+    .flatMap((f) => readJSON(path.join(dir, f)).styles ?? [])
+    .filter((s, i, all) => s !== "product" && all.indexOf(s) === i)
+    .sort();
+  const s = styleArg(v);
+  if (drawn.includes(s)) return s;
+  throw new Error(`--style must be one of ${drawn.join(", ")} (got ${v})`);
+}
+
 const HIDDEN = /^(bg|caption)\./; // the backdrop and the captions are on every shot
 // the params that carry what the viewer reads or sees (block props in src/plan): not sizes, colours or layout
-const WORDS = [
-  "text",
-  "leftTitle",
-  "rightTitle",
-  "quoteOf",
-  "unit",
-  "title",
-  "label",
-  "name",
-  "pose",
-  "expression",
-  "source",
-  "value",
-];
+const WORDS =
+  "text leftTitle rightTitle quoteOf unit title label name pose expression source value".split(
+    " ",
+  );
 const LISTS = ["steps", "labels", "values", "leftItems", "rightItems", "poses"];
 
 /** What a layer shows: its block, then its words and listed items (a diagram's steps, a chart's labels). */

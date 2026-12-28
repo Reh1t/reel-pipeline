@@ -6,7 +6,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import { API_PORT, approveUrl, reviewUrl } from "./config.mjs";
-
 import path from "node:path";
 import { checkRenderable, screenLeaves } from "./compose.mjs";
 import { freshPreviews, previewKey } from "./preview.mjs";
@@ -454,6 +453,23 @@ export function openBrowser(url) {
     .unref();
 }
 
+/** Stop the studio API we started, and its Python child (uv doesn't pass a kill on to it on Windows). */
+export function stopApi(api) {
+  if (api.exitCode !== null) return;
+  if (process.platform === "win32")
+    spawn("taskkill", ["/PID", String(api.pid), "/T", "/F"], {
+      stdio: "ignore",
+    });
+  else api.kill("SIGINT");
+}
+
+/** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
+export function approvedNow(dir) {
+  const sb = readJSON(path.join(dir, "storyboard.json"));
+  const approval = readJSON(path.join(dir, "approval.json"));
+  return Boolean(sb && approval && approval.hash === storyboardHash(sb));
+}
+
 /** Start the studio API unless it is already up; `exited` settles when the one we started stops (null if not ours). */
 export async function startApi({ log = console.log, quiet = false } = {}) {
   let api = null;
@@ -509,27 +525,10 @@ export async function startApi({ log = console.log, quiet = false } = {}) {
   return { api, exited };
 }
 
-/** Stop the studio API we started, and its Python child (uv doesn't pass a kill on to it on Windows). */
-export function stopApi(api) {
-  if (api.exitCode !== null) return;
-  if (process.platform === "win32")
-    spawn("taskkill", ["/PID", String(api.pid), "/T", "/F"], {
-      stdio: "ignore",
-    });
-  else api.kill("SIGINT");
-}
-
 /** The page a person reviews a project on: a plan project has no review page, its shots are read and approved
  * on the approve page. */
 export const pageFor = (slug, dir) =>
   isPlanProject(dir) ? approveUrl(slug) : reviewUrl(slug);
-
-/** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
-export function approvedNow(dir) {
-  const sb = readJSON(path.join(dir, "storyboard.json"));
-  const approval = readJSON(path.join(dir, "approval.json"));
-  return Boolean(sb && approval && approval.hash === storyboardHash(sb));
-}
 
 /**
  * Serve the review page and open it. With `untilApproved`, return once the person approves (polling

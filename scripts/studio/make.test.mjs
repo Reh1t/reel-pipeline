@@ -3,7 +3,13 @@ import test from "node:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { make, makeSlug, planSummary, waitForDecision } from "./make.mjs";
+import {
+  make,
+  makeSlug,
+  makeStyle,
+  planSummary,
+  waitForDecision,
+} from "./make.mjs";
 import { pageFor } from "./review.mjs";
 
 const NOW = new Date(2026, 11, 28, 15, 30); // local time, as the slug uses
@@ -151,4 +157,10 @@ test("review opens the approve page for a plan project, the review page for a st
   assert.match(pageFor("p", dir), /\/approve\/p$/);
   fs.writeFileSync(path.join(dir, "storyboard.json"), "{}");
   assert.match(pageFor("p", dir), /\/review\/p\/$/);
+});
+
+test("makeStyle: only the styles sequences/ draws; flat has none, so it is refused", () => {
+  assert.equal(makeStyle(undefined), "doodle");
+  assert.equal(makeStyle("Stickman"), "stickman");
+  assert.throws(() => makeStyle("flat"), /doodle, silhouette, stickman/);
 });
