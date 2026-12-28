@@ -77,11 +77,10 @@ export const KaraokeCaption: React.FC<{
   const fontFamily = families.map((f) => `"${f}"`).join(", ");
   const look = captionStyle(p.style)?.look ?? PLAIN;
   const hit = emphasized(p.emphasis);
-  const timed = timedWords(say, words, fps, durationInFrames);
+  // upper-cased only when drawn: chunking must still see "Dr." as an abbreviation, not "DR." as a sentence end
+  const shown = (text: string) => (look.upper ? text.toUpperCase() : text);
   const pages = chunkPages(
-    look.upper
-      ? timed.map((w) => ({ ...w, text: w.text.toUpperCase() }))
-      : timed,
+    timedWords(say, words, fps, durationInFrames),
     Math.max(1, Math.round(p.wordsPerLine)),
     Math.min(2, Math.max(1, Math.round(p.lines))),
     durationInFrames,
@@ -95,7 +94,7 @@ export const KaraokeCaption: React.FC<{
       pg.lines.map(
         (l) =>
           measureText({
-            text: l.map((w) => w.text).join(" "),
+            text: shown(l.map((w) => w.text).join(" ")),
             fontFamily,
             fontSize: wanted,
             fontWeight: look.weight,
@@ -193,7 +192,7 @@ export const KaraokeCaption: React.FC<{
                       textUnderlineOffset: "0.16em",
                     }}
                   >
-                    {w.text}
+                    {shown(w.text)}
                   </span>
                 );
               })}
