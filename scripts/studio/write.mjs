@@ -79,6 +79,96 @@ export function styleHasSequences(style, dir = path.join(ROOT, "sequences")) {
   return fits.has("hook") && fits.has("close");
 }
 
+/** One file per model call in <write>/trace/: what the step was given, the model's thinking and its answer. */
+function traceCall(dir, req, { model, think, record, answer }) {
+  const traceDir = path.join(dir, "trace");
+  fs.mkdirSync(traceDir, { recursive: true });
+  const n =
+    fs.readdirSync(traceDir).filter((f) => f.endsWith(".json")).length + 1;
+  const name = `${String(n).padStart(2, "0")}-${req.step}-try${req.attempt}.json`;
+  writeJSON(path.join(traceDir, name), {
+    n,
+    step: req.step,
+    attempt: req.attempt,
+    retryBecause: req.error_before ?? null, // why the step's previous answer was rejected
+    model,
+    think,
+    given: { system: req.system, prompt: req.prompt, schema: req.schema },
+    thinking: record.thinking ?? "",
+    answer,
+    ms: record.ms ?? null,
+    tokensIn: record.tokensIn ?? null,
+    tokensOut: record.tokensOut ?? null,
+    at: new Date().toISOString(),
+  });
+}
+
+const readTrace = (dir) => {
+  const traceDir = path.join(dir, "trace");
+  if (!fs.existsSync(traceDir)) return [];
+  return fs
+    .readdirSync(traceDir)
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .map((f) => readJSON(path.join(traceDir, f)));
+};
+
+/** A readable account of one writing run, for review: the brief, how the work was split, and per model call what
+ * it was given, how it reasoned, what it answered and whether the checks kept it. */
+export function writerReport(brief, trace, done) {
+  const steps = [...new Set(trace.map((t) => t.step))];
+  const kept = (t, i) =>
+    !trace.slice(i + 1).some((u) => u.step === t.step) ? "kept" : "rejected";
+  const block = (s) => "```\n" + String(s ?? "").trim() + "\n```";
+  const lines = [
+    "# Writer report",
+    "",
+    `Brief: ${brief?.brief ?? ""}`,
+    `Style: ${brief?.style ?? ""} · aspect: ${brief?.aspect ?? ""} · seconds: ${brief?.seconds ?? "auto"} · model: ${brief?.model ?? ""}`,
+    "",
+    `How the task was split: ${steps.join(" → ")} (${trace.length} model calls).`,
+    "",
+  ];
+  trace.forEach((t, i) => {
+    lines.push(
+      `## ${t.n}. ${t.step}, try ${t.attempt}: ${kept(t, i)}`,
+      "",
+      `${t.model} · thinking ${t.think ? "on" : "off"} · ${t.ms ? (t.ms / 1000).toFixed(1) + " s" : "?"} · ${t.tokensOut ?? "?"} tokens out`,
+      "",
+    );
+    if (t.retryBecause)
+      lines.push(
+        `Retried because the last answer failed: ${t.retryBecause}`,
+        "",
+      );
+    lines.push(
+      "### Given",
+      "",
+      block(`${t.given?.system ?? ""}\n\n${t.given?.prompt ?? ""}`),
+      "",
+      "### Thinking",
+      "",
+      block(t.thinking || "(none recorded)"),
+      "",
+      "### Answer",
+      "",
+      block(t.answer),
+      "",
+    );
+  });
+  lines.push(
+    "## Result",
+    "",
+    `Plan: ${done?.plan ?? ""}`,
+    "",
+    ...(done?.problems?.length
+      ? ["Still open:", ...done.problems.map((p) => `- ${p}`)]
+      : ["No open problems."]),
+    "",
+  );
+  return lines.join("\n");
+}
+
 export async function write(
   slug,
   {
@@ -89,6 +179,7 @@ export async function write(
     style = "product", // the look: only sequences drawn in it are offered (doodle, silhouette, stickman, flat)
     model,
     timeoutMin = 10,
+    think = true, // the model reasons before each answer; the trace keeps its reasoning for review
     ask = generate,
     next = nextStep,
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -142,16 +233,27 @@ export async function write(
     const req = next(dir);
     if (req.error) throw new Error(req.error);
     if (req.done) {
+      fs.writeFileSync(
+        path.join(dir, "REPORT.md"),
+        writerReport(readJSON(briefFile), readTrace(dir), req),
+      );
       log(`[write] ${req.plan} in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
       for (const p of req.problems) log(`[write]   still open: ${p}`);
       return req;
     }
     const t = Date.now();
+    const record = {};
     const out = await withRetries(
       () =>
-        ask(model, req.system, req.prompt, { json: req.schema, timeoutMin }),
+        ask(model, req.system, req.prompt, {
+          json: req.schema,
+          timeoutMin,
+          think,
+          record,
+        }),
       { sleep, log },
     );
+    traceCall(dir, req, { model, think, record, answer: out });
     const file = path.join(dir, req.file);
     fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
     fs.renameSync(`${file}.tmp`, file);

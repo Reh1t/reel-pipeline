@@ -149,3 +149,66 @@ test("a style without hook and close sequences is refused before a project exist
   assert.equal(styleHasSequences("product"), true);
   assert.equal(styleHasSequences("no-such-style"), false);
 });
+
+test("each model call is traced: what it was given, its thinking, its answer and why a retry happened; REPORT.md sums it up", async () => {
+  const slug = `test-write-trace-${process.pid}`;
+  const dir = path.join(projectDir(slug), "write");
+  const steps = [
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 1,
+      system: "sys",
+      prompt: "brief: yawns",
+      schema: { type: "object" },
+    },
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 2,
+      error_before: "hook missing",
+      system: "sys",
+      prompt: "brief: yawns",
+      schema: { type: "object" },
+    },
+    { done: true, plan: "plan.json", problems: ["shot 3: too short"] },
+  ];
+  const thinks = [];
+  try {
+    await write(slug, {
+      brief: "why do we yawn?",
+      model: "stub",
+      next: () => steps.shift(),
+      ask: async (model, system, prompt, opts) => {
+        thinks.push(opts.think);
+        opts.record.thinking = `thought ${thinks.length}`;
+        opts.record.tokensOut = 7;
+        return `{"try":${thinks.length}}`;
+      },
+      log: () => {},
+    });
+    assert.deepEqual(thinks, [true, true]); // the writer thinks by default, so its reasoning can be read
+    const files = fs.readdirSync(path.join(dir, "trace")).sort();
+    assert.deepEqual(files, ["01-outline-try1.json", "02-outline-try2.json"]);
+    const t2 = JSON.parse(
+      fs.readFileSync(path.join(dir, "trace", files[1]), "utf8"),
+    );
+    assert.equal(t2.retryBecause, "hook missing");
+    assert.equal(t2.given.prompt, "brief: yawns");
+    assert.equal(t2.thinking, "thought 2");
+    assert.equal(t2.answer, '{"try":2}');
+    const report = fs.readFileSync(path.join(dir, "REPORT.md"), "utf8");
+    for (const s of [
+      "why do we yawn?",
+      "outline",
+      "thought 1",
+      "hook missing",
+      '{"try":2}',
+      "shot 3: too short",
+    ])
+      assert.ok(report.includes(s), `report lacks ${s}`);
+    assert.match(report, /try 1[^\n]*rejected/);
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true });
+  }
+});
