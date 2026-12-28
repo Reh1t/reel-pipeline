@@ -423,7 +423,8 @@ def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) 
     done, steps = run(d, model, limit=16)
     assert steps.count("slots") == 3 and done.get("done"), (steps, done)
     assert "same words as another shot" in fixes[0]
-    assert '"pose_1"' in fixes[0] and "same picture" in fixes[0]  # the fix step sees the picks it must change
+    assert '"pose_1"' in fixes[0]  # the fix step sees the picks
+    assert "same picture" not in fixes[0]  # the last try gave the repeats unused picks
 
 
 def test_open_layer_params_are_picked_from_the_kit_per_shot(tmp_path: Path, monkeypatch: Any) -> None:
@@ -503,3 +504,26 @@ def test_fixed_layers_such_as_crowds_are_not_a_repeated_picture(tmp_path: Path) 
     import studio_api.write as w
 
     assert w._look({}) == "" and w._look({"pose_1": "wave", "icon_1": "sun"}) == "wave sun"
+
+
+def test_the_last_try_gives_a_repeated_picture_an_unused_pick_but_a_callback_may_repeat_the_opening() -> None:
+    import studio_api.write as w
+
+    shot = w.SeqShot.model_validate(
+        {
+            "slot": "s",
+            "block": "type.kinetic",
+            "durBeats": 6,
+            "layers": [
+                {"block": "char.doodle", "params": {"pose": "?", "expression": "?"}},
+                {"block": "prop.icon", "params": {"name": "?"}},
+            ],
+        }
+    )
+    same = {"pose_1": "wave", "expression_1": "happy", "icon_1": "heart"}
+    slots = [(f"{i + 1}.s", i, shot) for i in range(4)]
+    picks = {k: dict(same) for k, _, _ in slots}
+    w._distinct_looks(slots, picks, callbacks={3})
+    looks = [w._look(picks[k]) for k, _, _ in slots]
+    assert len(set(looks[:3])) == 3 and looks[3] == looks[0]  # beat 4 calls back the opening's picture
+    assert all(p["pose_1"] == "wave" for p in picks.values())  # the action the line names stays

@@ -566,6 +566,25 @@ def _look(picks: dict[str, str]) -> str:
     return " ".join(v.strip().lower() for v in picks.values())  # as the renderer reads a name
 
 
+def _distinct_looks(
+    slots: list[tuple[str, int, SeqShot]], picks: dict[str, dict[str, str]], callbacks: set[int]
+) -> None:
+    """The last try: a shot that repeats a picture gets the first unused kit pick, changing its last open
+    param first (an expression, an icon) and its first (the action the line names) last. A callback beat's
+    shot may repeat the opening beat's picture on purpose."""
+    seen: dict[str, int] = {}  # picture -> the beat that showed it first
+    for k, i, s in slots:
+        look = _look(picks[k])
+        if look in seen and not (i in callbacks and seen[look] == 0):
+            for _, p, f in reversed([o for o in _open(s) if o[1] not in FREE]):
+                new = next((v for v in OPEN[p] if _look({**picks[k], f: v}) not in seen), None)
+                if new is not None:
+                    picks[k][f] = new
+                    break
+        if look := _look(picks[k]):
+            seen.setdefault(look, i)
+
+
 def _fits(param: str, value: str) -> bool:
     """A pick the kit can draw: one from its list, or any plain name for a FREE param."""
     return bool(value.strip()) if param in FREE else value in OPEN[param]
@@ -929,6 +948,7 @@ def next_step(folder: Path) -> dict[str, Any]:
     ]
 
     last_try = len(list(run.dir.glob("slots.bad-*.json"))) >= TRIES - 1
+    callbacks = {i for i, b in enumerate(outline.beats) if b.callback}  # may show the opening's picture
 
     def check_slots(data: Any) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
         """Each slot's words, steps or scene, and its picks for the open params."""
@@ -948,11 +968,15 @@ def next_step(folder: Path) -> dict[str, Any]:
                 out[k] = Steps.model_validate(given).steps
             else:
                 out[k] = _not_the_layout(k, s.block, Slot.model_validate(given).shows, last_try)
-            # each on-screen fact and picture once in the video
+        if last_try:  # the model had its tries to pick new pictures: the repeats take unused picks
+            _distinct_looks(slots, picks, callbacks)
+        for k, i, s in slots:  # each on-screen fact and picture once in the video (a callback's picture may)
             look = _look(picks[k])
-            keys = [_norm(out[k])] if kind == "text" else []
+            keys = [_norm(out[k])] if _kind(s.block) == "text" else []
             for n in keys + [f"picture:{look}"] * bool(look):
-                if n in seen:
+                if n in seen and not (
+                    n.startswith("picture:") and i in callbacks and seen[n].startswith("1.")
+                ):
                     wrong.append(
                         f"{k} shows the same {'picture' if 'picture:' in n else 'words'} as {seen[n]}"
                     )
@@ -979,7 +1003,8 @@ def next_step(folder: Path) -> dict[str, Any]:
             "topic; a `shows` sentence puts its on-screen words in double quotes (at most 6). Never copy the "
             "layout's words, never repeat the voice line, and every shot's words differ. Pick each pose, "
             "expression and icon so the shot acts out its line: when the line names an action the list has "
-            "(a yawn, a wave), show that action; each icon is the object the line is about.\n" + lines,
+            "(a yawn, a wave), show that action; each icon is the object the line is about. No two shots "
+            "share the same pose, expression and icon.\n" + lines,
             _obj({k: _slot_schema(s) for k, _, s in slots}),
         )
     shows, picks = got
@@ -1225,7 +1250,7 @@ def _assemble(
     on_screen: list[str] = []
     known = run.known
     shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
-    pictures: set[str] = set()  # the writer's picks of each shot, as check_slots: no picture twice
+    pictures: dict[str, int] = {}  # the writer's picks of each shot, as check_slots: no picture twice
     for s, b, (block, answer), look in zip(shots, beat_of, answers, looks, strict=True):
         kind = _kind(block)
         key = _norm(str(answer))
@@ -1237,9 +1262,10 @@ def _assemble(
             problems.append(
                 f"shot {s['id']}: it copies its layout description; say what it shows of the line"
             )
-        if look and look in pictures:
+        if look in pictures and not (outline.beats[b].callback and pictures[look] == 0):  # a callback may
             problems.append(f"shot {s['id']}: it shows the same picture as another shot")
-        pictures.add(look)
+        if look:
+            pictures.setdefault(look, b)
         if kind != "shows":  # words or steps, shown as written
             quoted = " ".join(answer) if isinstance(answer, list) else str(answer)
             screen = f'"{quoted}"'  # compared as a quote, so a short line repeated on screen is caught
