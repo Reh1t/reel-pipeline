@@ -1,6 +1,7 @@
 """Formats as beat grammars (writer plan P-6): code owns the beat order and the word budgets."""
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -220,3 +221,17 @@ def test_word_forms_meet_and_short_common_words_dont_count_as_a_callback() -> No
     other = " thing" * q.words_min
     miss = line_problems([q, answer], [f"Why is the sky blue{pad}?", f"The air scatters light{other}"], "x")
     assert any("answer the opening" in p for p in miss)
+
+
+def test_a_short_beat_is_not_asked_for_longer_sentences_than_its_budget(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="reminder", sources=["notes.txt"], seconds=10)
+    prompts: list[str] = []
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"].startswith("script.b"):
+            prompts.append(r["prompt"])
+        return answer(r)
+
+    run(d, model, limit=40)
+    short = [p for p in prompts if int(re.search(r"-(\d+) words, spoken", p).group(1)) < 6]  # type: ignore[union-attr]
+    assert short and not [p for p in short if "of 6-" in p]

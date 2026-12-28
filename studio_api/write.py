@@ -96,6 +96,8 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
     nxt = f"\nThe next beat ({beats[i + 1].kind}) will: {beats[i + 1].job}." if i + 1 < len(beats) else ""
     k = max(1, round((b.words_min + b.words_max) / 2 / 8))  # a model writes one short sentence unless told
     sentences = "one sentence" if k == 1 else f"{k} sentences"
+    if b.words_max >= 6:  # a short beat's budget is its sentence: no length that can't hold
+        sentences += f" of 6-{min(10, b.words_max)} words"
     so_far = "\n".join(f"{n + 1}. {x}" for n, x in enumerate(lines)) or "(none yet)"
     if lines and (first := _norm(lines[-1]).split()[:1]):
         must += f'\nDo not start with "{first[0]}": the line before starts with it.'
@@ -104,7 +106,7 @@ def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: s
         f"Brief: {run.facts.strip()}{wants}\nCore promise: {outline.core_promise}\nThe script so far:\n"
         f"{so_far}\n\nWrite line {i + 1}, the {b.kind} beat: {b.job}. Idea: {b.idea}. It follows from "
         "the line before, as the next step of one story, not a new fact.\n"
-        f"{b.words_min}-{b.words_max} words, spoken: {sentences} of 6-10 words. Talk to the viewer as you; "
+        f"{b.words_min}-{b.words_max} words, spoken: {sentences}. Talk to the viewer as you; "
         "start with a link word (But, So, That's why) only where the line turns or follows, most lines start "
         f"with their subject; give an everyday comparison for anything abstract; numbers only from the facts."
         f"{must}{nxt}"
