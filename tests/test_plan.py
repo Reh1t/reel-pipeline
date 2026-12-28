@@ -212,6 +212,9 @@ def test_a_quote_of_a_person_or_text_names_its_source() -> None:
             p = quote(text="Be kind.", quoteOf=kind, **({} if source is None else {"source": source}))
             assert plan_problems(p) == [f"s1: a quote of a {kind} needs its source"], (kind, source)
         assert plan_problems(quote(text="Be kind.", quoteOf=kind, source="Ann Lee")) == []
+        assert plan_problems(quote(text="Be kind.", quoteOf=f" {kind.title()} ")) == [
+            f"s1: a quote of a {kind} needs its source"
+        ]
     assert plan_problems(quote(text="Drink water before you sleep.")) == []  # a reminder, not a quote
 
 

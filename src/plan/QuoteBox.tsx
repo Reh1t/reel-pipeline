@@ -31,7 +31,11 @@ export const QuoteBox: React.FC<{ p: QuoteParams }> = ({ p }) => {
   const { width, height } = useVideoConfig();
   if (!p.text.trim()) return null;
   const script = scriptFont(p.text);
-  const fontFamily = [script, FONTS[p.font] ?? FONTS.mono, INTER_FONT]
+  const fontFamily = [
+    script,
+    FONTS[p.font.trim().toLowerCase()] ?? FONTS.mono,
+    INTER_FONT,
+  ]
     .filter(Boolean)
     .map((f) => `"${f}"`)
     .join(", ");
@@ -87,9 +91,15 @@ export const QuoteBox: React.FC<{ p: QuoteParams }> = ({ p }) => {
           <div
             style={{
               marginTop: fontSize * 0.45,
+              lineHeight:
+                scriptFont(p.source) === "Noto Nastaliq Urdu" ? 1.9 : 1.35,
               fontSize: fontSize * 0.72,
               opacity: 0.7,
-              fontFamily: `"${INTER_FONT}"`,
+              // an Urdu or Arabic name needs its script font too
+              fontFamily: [scriptFont(p.source), INTER_FONT]
+                .filter(Boolean)
+                .map((f) => `"${f}"`)
+                .join(", "),
               fontWeight: 600,
             }}
           >
