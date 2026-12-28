@@ -32,8 +32,8 @@ terminal command and a prompt, local and $0.
   icons (#471).
 - **Karaoke captions:** word-lit, right to left for Urdu and Arabic (#364); Shorts caption styles and keyword
   emphasis (#415).
-- **Plan films play the voice and a music bed** ducked under it, with shot lengths from the voice and cuts on the
-  beat grid (#352, #358, #382, #387).
+- **Plan films play the voice,** with shot lengths from the voice and cuts on the beat grid, and a music bed ducked
+  under it when the plan names a track (#352, #358, #382, #387).
 - **Scenes** by @BurhanHussain1: `shortcut`, keycaps that press down in order (#496), and `before-after`, two lists
   that become one (#497).
 - **`npm run gallery`:** a picture of each scene, for `.github/media/scenes/` (@BurhanHussain1, #494).
@@ -51,8 +51,8 @@ terminal command and a prompt, local and $0.
 
 - **Plan builds use a stock voice** (Kokoro `af_kore`) and never clone by default; a speaker alone names its engine
   (#448, #455). Voice cloning stays opt-in.
-- **The writer:** the person's beats drive the outline, and with facts given each line may only claim what they say
-  (#492); no two shots show the same picture (#506); at most one line opens with So, But or And (#507); an outline
+- **The writer:** the person's beats drive the outline, and with facts given each line is told to claim only what they
+  say and is checked against them (#492); no two shots show the same picture (#506); at most one line opens with So, But or And (#507); an outline
   names each idea's beat in the format's order (#508); no copied layouts or repeated words (#406, #439, #444).
 - **Without an image generator** the studio drafts from the catalog and locks Approve (#316).
 - **Docs:** the site's install matches setup, the real cost and team price, a why-not-a-prompt FAQ (#318); prepared

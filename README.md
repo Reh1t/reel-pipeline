@@ -94,9 +94,10 @@ launch films.
 | Directed film | set per film (16:9 or 9:16) | a coding agent with the motion-director skill |
 | 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` (the developer-reel scenes) |
 
-Every format renders to an MP4 with mastered audio and gets the same measured QA report.
+Every format renders to an MP4 with mastered audio and gets the same measured QA report, except 2D videos: plan
+builds run no QA yet.
 
-Four looks ship today:
+These looks ship today:
 
 | Look | Feel | Scenes |
 | --- | --- | --- |
@@ -179,14 +180,14 @@ beats the writer follows in order; `node scripts/studio.mjs write <slug> --brief
 the same from the command line.
 Stopped or failed? It names the step and the command that resumes it (`write`, `review` or `build <slug>`).
 
-What the writer does: your beats drive the outline; when you give facts, a line may only claim what they say; no two
-shots show the same picture. Every step's input, thinking and answer go to `write/REPORT.md` in the project, so you
+What the writer does: your beats drive the outline; when you give facts, it is told to claim only what they say and
+flags lines that go further, so read the shot list before you approve; no two shots show the same picture. Every step's input, thinking and answer go to `write/REPORT.md` in the project, so you
 can see why it wrote what it wrote. The voice is the stock Kokoro voice `af_kore`; cloning a voice is opt-in, never
 the default. Objects come from our own drawn icons, then the open [Lucide](https://lucide.dev) set (ISC, see
 [CREDITS.md](./CREDITS.md)).
 
-Not in this release: Urdu and Arabic videos (captions already draw right to left), app screens, 3D and launch films
-made with `make`. They are next-update items ([#558](https://github.com/Reh1t/reel-pipeline/issues/558)).
+Not in this release: Urdu and Arabic videos (captions already draw right to left), app screens, 3D, and launch films
+with real app footage or 3D objects. `--format launch` is a 2D story shape only. They are next-update items ([#558](https://github.com/Reh1t/reel-pipeline/issues/558)).
 
 ## Quickstart
 
@@ -674,7 +675,7 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [x] Typed studio API (FastAPI + MCP) with a hash-chained audit log: agents drive everything except approval
 - [x] Guardrails as data (`policy.yaml`), versioned and audited; per-step build tracing (time, tokens, error codes)
 - [x] Any-topic 2D videos (doodle, stickman, silhouette; story, how-to, explainer) from one command and a prompt
-- [x] A writer that follows your beats, claims only your facts and shows its work (`write/REPORT.md`)
+- [x] A writer that follows your beats, checks its claims against your facts and shows its work (`write/REPORT.md`)
 - [ ] Directed films from data: one `film.json` per film and one renderer, written by a local model, no code per film
 - [x] Linux, macOS, AMD, Apple M-chip, Intel Arc and no-GPU computers detected, with the matching install
 - [ ] Linux, macOS, AMD and no-GPU computers verified end to end (a full video on each)
