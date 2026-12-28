@@ -366,7 +366,8 @@ test("bg.sky glow: preset by default, none on a day sky, off words turn it off, 
 });
 
 test("think per look: the front hand lands on the chin, elbow low, the folded arm comes in to the body", async () => {
-  const { thinkPose, armOffset } = await import("../../src/plan/char2d/rig.ts");
+  const { thinkPose, armOffset, chinOf } =
+    await import("../../src/plan/char2d/rig.ts");
   for (const [r, body, off] of [
     [25, undefined, 0],
     [DOODLE.headR, DOODLE.body, 13],
@@ -374,7 +375,7 @@ test("think per look: the front hand lands on the chin, elbow low, the folded ar
   ]) {
     const a = thinkPose(r, body);
     const s = skeleton(a, r, 0, body);
-    const chin = { x: s.head.x + r * 0.57, y: s.head.y + r * 0.82 };
+    const chin = chinOf(s.head, r);
     const d = Math.hypot(s.handF.x - chin.x, s.handF.y - chin.y);
     assert.ok(d < 1, `r ${r}: hand ${d.toFixed(1)} from the chin`);
     assert.ok(

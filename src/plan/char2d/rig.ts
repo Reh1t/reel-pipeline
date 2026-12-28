@@ -199,6 +199,12 @@ export function skeleton(
 export const armOffset = (off: number, fold: number): number =>
   off * Math.min(1, Math.max(0, (110 - Math.abs(fold)) / 20));
 
+/** Where a hand on the chin rests: the lower front of the head (facing +x). */
+export const chinOf = (head: Pt, headR: number): Pt => ({
+  x: head.x + headR * 0.57,
+  y: head.y + headR * 0.82,
+});
+
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
 /**
@@ -208,7 +214,7 @@ const deg = (rad: number) => (rad * 180) / Math.PI;
 export function thinkPose(headR: number, body: Body = NEUTRAL_BODY): number[] {
   const a = [...BASE.think];
   const s = skeleton(a, headR, 0, body);
-  const chin = { x: s.head.x + headR * 0.57, y: s.head.y + headR * 0.82 };
+  const chin = chinOf(s.head, headR);
   const up = LIMB.upperArm * body.arm;
   const fore = LIMB.foreArm * body.arm;
   const [dx, dy] = [chin.x - s.shoulder.x, chin.y - s.shoulder.y];
