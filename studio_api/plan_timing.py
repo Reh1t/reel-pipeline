@@ -38,7 +38,13 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 def voice_script(plan: Plan) -> dict[str, Any]:
     """A video script for pipeline/voice.py: one scene per spoken shot. Pauses are added here, not there."""
-    return {"scenes": [{"say": s.say, "pauseAfterSec": 0} for s in plan.shots if s.say.strip()]}
+    # a stock voice, named: voice.py's "auto" clones voices/my_voice (a real person).
+    # --tts / --speaker on the command line still win.
+    return {
+        "tts": "kokoro",
+        "voiceSpeaker": "af_kore",
+        "scenes": [{"say": s.say, "pauseAfterSec": 0} for s in plan.shots if s.say.strip()],
+    }
 
 
 def apply_voice(plan: Plan, resolved: dict[str, Any]) -> Plan:

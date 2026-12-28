@@ -42,6 +42,13 @@ def test_voice_script_holds_only_the_spoken_shots_with_no_pause() -> None:
     ]
 
 
+def test_voice_script_names_a_stock_voice_so_auto_never_clones_a_sample() -> None:
+    # voice.py's "auto" clones voices/my_voice: a plan build must not use a person's clone
+    script = voice_script(load_plan(spoken()))
+    assert script["tts"] == "kokoro"
+    assert script["voiceSpeaker"] == "af_kore"
+
+
 def test_spoken_shots_take_the_voice_length_and_silent_shots_keep_theirs() -> None:
     timed = to_json(apply_voice(load_plan(spoken()), resolved(1.2, 0.9)))
     s1, s2, s3 = timed["shots"]
