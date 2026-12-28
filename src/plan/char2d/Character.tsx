@@ -8,6 +8,8 @@ import {
   isDark,
   poseAt,
   thinkPose,
+  yawnOpen,
+  yawnPose,
   type PoseFix,
   robeHem,
   skeleton,
@@ -20,9 +22,10 @@ import {
 
 export type { CharStyle } from "./rig";
 
-/** Each look's think pose, fitted so the hand reaches its own chin. */
+/** Each look's think and yawn poses, fitted to its own head and arms. */
 const fixFor = (look: CharStyle): PoseFix => ({
   think: thinkPose(LOOK[look].headR, LOOK[look].body),
+  yawn: yawnPose(LOOK[look].headR, LOOK[look].body),
 });
 const FIX: Record<CharStyle, PoseFix> = {
   stickman: fixFor("stickman"),
@@ -77,16 +80,18 @@ const BROW: Record<Expression, [number, number]> = {
   sad: [0.16, 0],
   surprised: [0, 0.14],
   angry: [-0.18, -0.04],
+  yawn: [0.12, 0.1],
 };
 
 const Face: React.FC<{
   r: number;
   ink: string;
   expression: Expression;
-  open: number; // 0..1 while talking, else -1
+  open: number; // 0..1 while talking or yawning, else -1
   blink: boolean;
   brows: boolean;
 }> = ({ r, ink, expression, open, blink, brows }) => {
+  const yawn = expression === "yawn";
   const fx = r * 0.2; // features turn toward the facing side
   const eyeR = r * (expression === "surprised" ? 0.12 : 0.095);
   const w = r * 0.22;
@@ -107,16 +112,28 @@ const Face: React.FC<{
               : `M${-w * 0.8},${my} L${w * 0.8},${my}`;
   return (
     <g transform={`translate(${f(fx)},0)`} stroke={ink} fill={ink}>
-      {[-1, 1].map((side) => (
-        <ellipse
-          key={side}
-          cx={side * r * 0.34}
-          cy={-r * 0.08}
-          rx={eyeR}
-          ry={blink ? eyeR * 0.15 : eyeR}
-          stroke="none"
-        />
-      ))}
+      {yawn &&
+        [-1, 1].map((side) => (
+          // eyes squeezed shut: a thick downward arc each
+          <path
+            key={side}
+            d={`M${side * r * 0.34 - r * 0.15},${-r * 0.1} Q${side * r * 0.34},${r * 0.04} ${side * r * 0.34 + r * 0.15},${-r * 0.1}`}
+            fill="none"
+            strokeWidth={r * 0.09}
+            strokeLinecap="round"
+          />
+        ))}
+      {!yawn &&
+        [-1, 1].map((side) => (
+          <ellipse
+            key={side}
+            cx={side * r * 0.34}
+            cy={-r * 0.08}
+            rx={eyeR}
+            ry={blink ? eyeR * 0.15 : eyeR}
+            stroke="none"
+          />
+        ))}
       {showBrows &&
         [-1, 1].map((side) => {
           const y = -r * (0.42 + lift);
@@ -142,8 +159,17 @@ const Face: React.FC<{
           strokeLinecap="round"
         />
       )}
-      {open >= 0 && (
+      {open >= 0 && !yawn && (
         <ellipse cx={0} cy={my} rx={r * 0.17} ry={r * (0.04 + 0.15 * open)} />
+      )}
+      {open >= 0 && yawn && (
+        // a tall, filled oval that grows downward as the jaw drops
+        <ellipse
+          cx={0}
+          cy={my + r * 0.1 * open}
+          rx={r * (0.12 + 0.08 * open)}
+          ry={r * (0.05 + 0.3 * open)}
+        />
       )}
       {open < 0 && expression === "surprised" && (
         <ellipse
@@ -339,9 +365,13 @@ export const Figure: React.FC<{
     );
   const talking = c.talking || pose === "talk";
   // a mouth that opens and closes in an uneven rhythm, not a metronome
-  const open = talking
-    ? Math.max(0, Math.sin(t * 15) * 0.6 + Math.sin(t * 6.3 + seed) * 0.4)
-    : -1;
+  const yawning = c.expression === "yawn" ? yawnOpen(c, t) : -1;
+  const open =
+    yawning >= 0
+      ? yawning
+      : talking
+        ? Math.max(0, Math.sin(t * 15) * 0.6 + Math.sin(t * 6.3 + seed) * 0.4)
+        : -1;
   const blink = blinking(frame, seed);
   return (
     <g>
@@ -391,7 +421,12 @@ export const Figure: React.FC<{
             <Face
               r={L.headR}
               ink={bold && isDark(c.fill) ? "#FFFFFF" : c.color}
-              expression={c.expression}
+              // before a keyed yawn starts, the face waits as neutral
+              expression={
+                c.expression === "yawn" && yawning < 0
+                  ? "neutral"
+                  : c.expression
+              }
               open={open}
               blink={blink}
               brows={look === "doodle"}

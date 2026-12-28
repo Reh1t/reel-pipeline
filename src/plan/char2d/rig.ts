@@ -17,6 +17,7 @@ export const POSES = [
   "celebrate",
   "sad",
   "talk",
+  "yawn",
 ] as const;
 export type PoseName = (typeof POSES)[number];
 
@@ -26,6 +27,7 @@ export const EXPRESSIONS = [
   "sad",
   "surprised",
   "angry",
+  "yawn",
 ] as const;
 export type Expression = (typeof EXPRESSIONS)[number];
 
@@ -46,6 +48,7 @@ const BASE: Record<PoseName, Angles> = {
   celebrate: [0,  -8,  125,  10,-125, -10,  14,   0, -14,   0,  0],
   sad:       [6,  14,    5,   2,  -5,  -2,   5,   0,  -5,   0,  0],
   talk:      [2,   4,   34,  48, -14,  -4,   7,   0,  -7,   0,  0],
+  yawn:      [-3,-14,  150,  40,-150, -40,   7,   0,  -7,   0,  0],
 };
 
 const TAU = Math.PI * 2;
@@ -68,7 +71,7 @@ const CYCLE: Partial<Record<PoseName, (t: number) => Angles>> = {
   },
 };
 
-/** Per-look replacements for a pose's base angles (the think pose fitted to the look's head and arms). */
+/** Per-look replacements for a pose's base angles (think and yawn fitted to the look's head and arms). */
 export type PoseFix = Partial<Record<PoseName, Angles>>;
 
 const anglesOf = (pose: PoseName, t: number, fix: PoseFix = {}): number[] => {
@@ -208,24 +211,80 @@ export const chinOf = (head: Pt, headR: number): Pt => ({
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
 /**
- * The think pose fitted to a look: the front arm solved (two-bone, elbow low and forward) so the hand lands on the
- * lower front of the head, whatever the head size and arm length.
+ * Two-bone reach: sets arm j's angles (2 front, 4 back) so its hand lands on `target`, or points straight at it when
+ * the arm is too short; `side` -1 bends the elbow toward the front-low side, +1 the other way.
+ */
+function reach(
+  a: number[],
+  j: 2 | 4,
+  shoulder: Pt,
+  target: Pt,
+  body: Body,
+  side: -1 | 1,
+): void {
+  const up = LIMB.upperArm * body.arm;
+  const fore = LIMB.foreArm * body.arm;
+  const [dx, dy] = [target.x - shoulder.x, target.y - shoulder.y];
+  const d = Math.min(Math.hypot(dx, dy), up + fore - 1e-6);
+  const cos = (up * up + d * d - fore * fore) / (2 * up * d);
+  const bend = deg(Math.acos(Math.min(1, Math.max(-1, cos))));
+  a[j] = deg(Math.atan2(dx, dy)) + side * bend - a[0]; // rig angles: 0 down, + toward the front
+  const elbow = step(shoulder, a[0] + a[j], up);
+  const foreDir = deg(Math.atan2(target.x - elbow.x, target.y - elbow.y));
+  a[j + 1] = ((foreDir - a[0] - a[j] + 540) % 360) - 180;
+}
+
+/**
+ * The think pose fitted to a look: the front arm solved (elbow low and forward) so the hand lands on the lower front
+ * of the head, whatever the head size and arm length.
  */
 export function thinkPose(headR: number, body: Body = NEUTRAL_BODY): number[] {
   const a = [...BASE.think];
   const s = skeleton(a, headR, 0, body);
-  const chin = chinOf(s.head, headR);
-  const up = LIMB.upperArm * body.arm;
-  const fore = LIMB.foreArm * body.arm;
-  const [dx, dy] = [chin.x - s.shoulder.x, chin.y - s.shoulder.y];
-  const d = Math.min(Math.hypot(dx, dy), up + fore - 1e-6);
-  const cos = (up * up + d * d - fore * fore) / (2 * up * d);
-  const bend = deg(Math.acos(Math.min(1, Math.max(-1, cos))));
-  a[2] = deg(Math.atan2(dx, dy)) - bend - a[0]; // rig angles: 0 down, + toward the front
-  const elbow = step(s.shoulder, a[0] + a[2], up);
-  const foreDir = deg(Math.atan2(chin.x - elbow.x, chin.y - elbow.y));
-  a[3] = ((foreDir - a[0] - a[2] + 540) % 360) - 180;
+  reach(a, 2, s.shoulder, chinOf(s.head, headR), body, -1);
   return a;
+}
+
+/**
+ * The yawn pose fitted to a look: a stretch, elbows out. Arms long enough to reach well above the head (the
+ * silhouette) go up over it; shorter ones (the stickmen, the doodle, whose big heads would swallow raised hands) end
+ * in fists beside the ears.
+ */
+export function yawnPose(headR: number, body: Body = NEUTRAL_BODY): number[] {
+  const a = [...BASE.yawn];
+  const s = skeleton(a, headR, 0, body);
+  // at most 90% of the arm's length away, so the elbow stays bent out
+  const most = 0.9 * (LIMB.upperArm + LIMB.foreArm) * body.arm;
+  const over = (k: number) => ({
+    x: s.head.x + k * headR * 0.9 - s.shoulder.x,
+    y: s.head.y - headR * 2 - s.shoulder.y,
+  });
+  const high = Math.hypot(over(1).x, over(1).y) <= most;
+  for (const [j, k] of [
+    [2, 1],
+    [4, -1],
+  ] as const) {
+    const d = high
+      ? over(k)
+      : {
+          x: s.head.x + k * headR * 1.35 - s.shoulder.x,
+          y: s.head.y - headR * 0.4 - s.shoulder.y,
+        };
+    const m = Math.min(1, most / Math.hypot(d.x, d.y));
+    const target = { x: s.shoulder.x + d.x * m, y: s.shoulder.y + d.y * m };
+    reach(a, j, s.shoulder, target, body, k === 1 ? -1 : 1);
+  }
+  return a;
+}
+
+/** How far a yawning mouth is open (0..1, smooth over 0.6 s then held) from the last key into the yawn pose, else
+ * the shot start; -1 before a keyed yawn begins. */
+export function yawnOpen(c: CharParams, t: number): number {
+  const keys = c.poses.filter((k) => k.pose === "yawn");
+  const at = keys.filter((k) => k.at <= t).at(-1)?.at;
+  if (at === undefined && keys.length && c.pose !== "yawn") return -1;
+  const x = Math.min(1, (t - (at ?? 0)) / 0.6);
+  return x * x * (3 - 2 * x);
 }
 
 /**

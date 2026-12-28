@@ -484,13 +484,15 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
           const s = k * depth * jitter * (hi ? 1.08 : 1);
           const flip = hash01(i + 19) < 0.5 ? -1 : 1;
           const tone = hi ? ink.highlight : ink.color;
+          const fp = hi ? hiPose : pose;
           const c = charParams({
-            pose: hi ? hiPose : pose,
+            pose: fp,
             // bold figures are filled with the tone and outlined in near-black; the others are drawn in the tone
             ...(look === "bold"
               ? { color: "#1C1C1E", fill: tone }
               : { color: tone, fill: crowdFill(ink.fill, tone) }),
-            expression: hi ? "happy" : "neutral",
+            // a crowd figure in the yawn pose yawns; else the highlight smiles
+            expression: fp === "yawn" ? "yawn" : hi ? "happy" : "neutral",
           });
           const gx = num(params.x, 0.5) * width + x * spread * depth;
           const gy = num(params.y, 0.85) * height - rise * k;

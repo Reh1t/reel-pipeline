@@ -16,7 +16,7 @@ import {
   skeleton,
 } from "../../src/plan/char2d/rig.ts";
 
-test("the pose list holds the ten poses the plan blocks promise", () => {
+test("the pose list holds the poses the plan blocks promise", () => {
   for (const p of [
     "stand",
     "walk",
@@ -28,11 +28,12 @@ test("the pose list holds the ten poses the plan blocks promise", () => {
     "celebrate",
     "sad",
     "talk",
+    "yawn",
   ])
     assert.ok(POSES.includes(p), p);
   assert.deepEqual(
     [...EXPRESSIONS],
-    ["neutral", "happy", "sad", "surprised", "angry"],
+    ["neutral", "happy", "sad", "surprised", "angry", "yawn"],
   );
 });
 
@@ -504,4 +505,50 @@ test("bubble text: each newline starts a line, and a measured width can replace 
   const wide = fitFont("WWWW", 100, 300, 300, (s) => s.length);
   assert.ok(wide * 4 <= 0.8 * 300 + 1e-9, `${wide}`);
   assert.ok(wide < fitFont("WWWW", 100, 300, 300));
+});
+
+test("yawn per look: a stretch, hands up beside or over the head, elbows out, head tilted back", async () => {
+  const { yawnPose, LOOK } = await import("../../src/plan/char2d/rig.ts");
+  for (const [look, { headR: r, body }] of Object.entries(LOOK)) {
+    const s = skeleton(yawnPose(r, body), r, 0, body);
+    for (const [h, e, side] of [
+      [s.handF, s.elbowF, 1],
+      [s.handB, s.elbowB, -1],
+    ]) {
+      assert.ok(
+        h.y < s.head.y + r * 0.3,
+        `${look}: hand up by the head, not the chest`,
+      );
+      // clear of the head, so the head never hides a hand
+      assert.ok(
+        side * (h.x - s.head.x) > r * 0.6,
+        `${look}: hand beside the head`,
+      );
+      assert.ok(side * (e.x - s.shoulder.x) > r * 0.5, `${look}: elbow out`);
+      assert.ok(e.y < s.shoulder.y + 5, `${look}: elbow up`);
+    }
+    assert.ok(s.headTilt < -8, `${look}: head back (${s.headTilt})`);
+  }
+  // long arms (the silhouette) go over the head
+  const L = LOOK.silhouette;
+  const s = skeleton(yawnPose(L.headR, L.body), L.headR, 0, L.body);
+  assert.ok(
+    s.handF.y < s.head.y - L.headR * 1.5,
+    "silhouette hands over the head",
+  );
+});
+
+test("yawn mouth: opens over 0.6 s from the shot start or the key into yawn, then holds", async () => {
+  const { yawnOpen } = await import("../../src/plan/char2d/rig.ts");
+  const c = (pose, poses = []) =>
+    charParams({ pose, poses, expression: "yawn" });
+  assert.equal(yawnOpen(c("yawn"), 0), 0);
+  assert.ok(yawnOpen(c("yawn"), 0.3) > 0.4 && yawnOpen(c("yawn"), 0.3) < 1);
+  assert.equal(yawnOpen(c("yawn"), 0.6), 1);
+  assert.equal(yawnOpen(c("yawn"), 3), 1);
+  const late = c("stand", [{ at: 1, pose: "yawn" }]);
+  assert.equal(yawnOpen(late, 0.5), -1, "not yawning yet");
+  assert.equal(yawnOpen(late, 1), 0);
+  assert.equal(yawnOpen(late, 2), 1);
+  assert.equal(charParams({ expression: "yawn" }).expression, "yawn");
 });
