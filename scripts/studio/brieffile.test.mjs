@@ -105,3 +105,10 @@ test("a heading named like an Object property is just an unknown section", () =>
   );
   assert.deepEqual(unknown, ["__proto__", "constructor", "tostring"]);
 });
+
+test("comments are cut by their markers: nested, back to back, or left open", () => {
+  const { title } = briefFileArgs(
+    "## Idea\nA <!-- x <!-- y --> B <!--a--><!--b--> C <!-- open\n## Facts\n- gone",
+  );
+  assert.equal(title, "A  B  C");
+});

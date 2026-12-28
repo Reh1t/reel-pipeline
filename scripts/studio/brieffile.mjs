@@ -8,10 +8,12 @@
 function sections(text) {
   const out = new Map(); // not a plain object: a "## __proto__" or "## Constructor" heading is just a name
   let lines = null;
-  const plain = text
-    .replace(/^\uFEFF/, "") // a byte-order mark some Windows editors add
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!--[\s\S]*$/, "");
+  // cut each "<!--" to its "-->", or to the end when left open; a byte-order mark some Windows editors add goes too
+  const [first, ...rest] = text.replace(/^\uFEFF/, "").split("<!--");
+  const plain = [
+    first,
+    ...rest.map((p) => p.split("-->").slice(1).join("-->")),
+  ].join("");
   for (const raw of plain.split(/\r?\n/)) {
     const head = raw.match(/^##\s+(.+?)\s*#*\s*$/); // "## Idea ##" closes with hashes
     if (head) {
