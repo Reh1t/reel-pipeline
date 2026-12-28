@@ -155,7 +155,8 @@ export const KaraokeCaption: React.FC<{
                   : "0 3px 14px rgba(0, 0, 0, 0.65)",
             // the outline sits outside the letters (paint-order), dark under light words and light under dark ones
             WebkitTextStroke: look.stroke
-              ? `${look.stroke * fontSize}px ${light ? "#0B0B0C" : "#FFFFFF"}`
+              ? // a colour that is not hex ("white") reads as light: a dark edge shows on most backdrops
+                `${look.stroke * fontSize}px ${light || !p.color.trim().startsWith("#") ? "#0B0B0C" : "#FFFFFF"}`
               : undefined,
             paintOrder: "stroke fill",
           }}
