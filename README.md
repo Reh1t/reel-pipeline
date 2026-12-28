@@ -167,7 +167,7 @@ Flags: `--style doodle|stickman|silhouette|flat` (default doodle) · `--aspect 9
 Have a detailed idea (story beats, facts with their sources, what to show)? Copy
 [`docs/templates/brief-2d.md`](docs/templates/brief-2d.md), fill it in, and run
 `node scripts/studio.mjs make --brief-file my-brief.md`. Empty sections are left to the writer; a flag you type wins
-over the file.
+over the file, and a prompt you type is added before the file's text.
 Stopped or failed? It names the step and the command that resumes it (`write`, `review` or `build <slug>`).
 
 ## Quickstart

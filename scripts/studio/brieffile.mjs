@@ -24,7 +24,8 @@ function sections(text) {
       out[name] ||= [];
       continue;
     }
-    const line = raw.replace(/^\s*(?:[-*]|\d+\.)\s+/, "").trim();
+    // "- x", "+ x", "1. x", "1) x"; a bare marker left by an editor is an empty line
+    const line = raw.replace(/^\s*(?:[-*+]|\d+[.)])(?:\s+|$)/, "").trim();
     if (name && line) out[name].push(line);
   }
   return out;
@@ -33,16 +34,33 @@ function sections(text) {
 /** "How to." -> "how-to", "about 30 s" -> "30", "1 minute" -> "60", "vertical 9:16" -> "9:16": as the flag expects.
  * Anything else is passed on as written, so the flag's own check names it. */
 function tidy(key, v) {
-  if (key === "aspect") return v.match(/\d+:\d+/)?.[0] ?? v;
-  if (key === "seconds") {
-    const m = v.match(/(\d+)\s*(min|minutes?|m\b)?/i);
-    return m ? String(Number(m[1]) * (m[2] ? 60 : 1)) : v;
+  if (key === "aspect") {
+    const m = v.match(/(\d+)\s*[:x×/]\s*(\d+)/i); // 9:16, 16x9, 9/16
+    return m ? `${m[1]}:${m[2]}` : v;
   }
+  if (key === "seconds") return seconds(v);
   return v
     .toLowerCase()
     .replace(/[.!]+$/, "")
     .trim()
     .replace(/\s+/g, "-");
+}
+
+/** "1:30" -> 90, "1 min 30 sec" -> 90, "1.5 minutes" -> 90, "about 30" -> 30; any other shape as written. */
+function seconds(v) {
+  const clock = v.match(/^\D*(\d+):(\d{2})\b/);
+  if (clock) return String(Number(clock[1]) * 60 + Number(clock[2]));
+  const pairs = [
+    ...v.matchAll(
+      /(\d+(?:\.\d+)?)\s*(minutes?|mins?|m\b|seconds?|secs?|s\b)?/gi,
+    ),
+  ];
+  if (!pairs.length) return v;
+  const total = pairs.reduce(
+    (t, [, n, unit]) => t + Number(n) * (/^m/i.test(unit || "") ? 60 : 1),
+    0,
+  );
+  return String(Math.round(total));
 }
 
 /** The template's sections; a filled section under another heading is reported, not silently lost. */

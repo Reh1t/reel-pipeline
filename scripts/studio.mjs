@@ -696,7 +696,8 @@ async function main() {
           "the brief file has no Idea: fill in at least that section",
         );
       const prompt = need(
-        typed || fromFile.flags.brief,
+        // a typed prompt goes first; the file's story, facts and notes still follow it
+        [typed, fromFile.flags.brief].filter(Boolean).join("\n\n"),
         '"<prompt>" or --brief-file',
       );
       let slug = "";

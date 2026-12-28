@@ -86,3 +86,15 @@ test("headings and values as people write them: colons, hyphens, spaces, units",
   assert.deepEqual(lists.must_not_say, ["free"]);
   assert.deepEqual(unknown, ["notes"]); // reported, not silently lost
 });
+
+test("lengths and aspects in the shapes people write; a bare bullet is not an item", () => {
+  const len = (v) => briefFileArgs(`## Style\nseconds: ${v}`).flags.seconds;
+  assert.equal(len("1:30"), "90");
+  assert.equal(len("1 min 30 sec"), "90");
+  assert.equal(len("1.5 minutes"), "90");
+  assert.equal(len("about 30"), "30");
+  assert.equal(len("long"), "long"); // passed on: the --seconds check names it
+  assert.equal(briefFileArgs("## Style\naspect: 16x9").flags.aspect, "16:9");
+  const { lists } = briefFileArgs("## Must not say\n-\n+ free\n1) cheap");
+  assert.deepEqual(lists.must_not_say, ["free", "cheap"]);
+});
