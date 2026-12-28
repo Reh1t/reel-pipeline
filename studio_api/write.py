@@ -819,8 +819,13 @@ def next_step(folder: Path) -> dict[str, Any]:
         return {"error": f'no "{b.style}" sequence fits the {", ".join(lack)} beat of a {fmt}: add one'}
 
     def check_outline(data: Any) -> Outline:
-        if grammar and isinstance(data.get("beats"), dict):  # keyed by kind: each idea on its own beat
+        if grammar and isinstance(data, dict) and isinstance(data.get("beats"), dict):  # keyed by kind
             given = data["beats"]
+            if missing := [g.kind for g in grammar if g.kind not in given]:
+                raise ValueError(
+                    f"give one idea for each beat: {', '.join(g.kind for g in grammar)} (missing "
+                    f"{', '.join(missing)})"
+                )
             data = {
                 **data,
                 "beats": [{"kind": g.kind, "idea": given[g.kind]} for g in grammar if g.kind in given],

@@ -259,10 +259,22 @@ def test_a_format_outline_gives_one_idea_per_beat_keyed_by_its_kind(tmp_path: Pa
     beats = req["schema"]["properties"]["beats"]
     kinds = ["problem", "need", "steps", "result", "mistake"]  # the format's order
     assert list(beats["properties"]) == beats["required"] == kinds  # one idea per beat: "steps" can't split
-    three_steps = {k: f"idea {k}" for k in kinds if k not in ("result", "mistake")}
-    (d / "outline.json").write_text(json.dumps({**STUB["outline"], "beats": three_steps}), "utf8")
-    again = next_step(d)
-    assert again["step"] == "outline" and "problem, need, steps, result, mistake" in again["prompt"]
+    for n, beats in enumerate(
+        [
+            {k: f"idea {k}" for k in kinds if k not in ("result", "mistake")},
+            {"problem": "x", "need": "y"},  # under 3: still the beats' names, not a list length
+        ]
+    ):
+        e = v2(tmp_path / f"short{n}", format="how-to", seconds=35)
+        next_step(e)
+        (e / "outline.json").write_text(json.dumps({**STUB["outline"], "beats": beats}), "utf8")
+        again = next_step(e)
+        assert again["step"] == "outline" and "problem, need, steps, result, mistake" in again["prompt"]
+    for bad in ("[]", "null"):  # not an object: refused and asked again, never a crash
+        e = v2(tmp_path / f"bad{bad}", format="how-to", seconds=35)
+        next_step(e)
+        (e / "outline.json").write_text(bad, "utf8")
+        assert next_step(e)["step"] == "outline"
     shuffled = {k: f"idea {k}" for k in reversed(kinds)}  # keyed: each idea lands on its own beat
     (d / "outline.json").write_text(json.dumps({**STUB["outline"], "beats": shuffled}), "utf8")
     assert next_step(d)["step"] == "script.b1"
