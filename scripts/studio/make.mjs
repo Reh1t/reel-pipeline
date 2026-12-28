@@ -4,7 +4,7 @@
  */
 import fs from "node:fs";
 import { API_PORT, approveUrl } from "./config.mjs";
-import { projectDir, readJSON, slugify } from "./project.mjs";
+import { projectDir, readJSON } from "./project.mjs";
 import { openBrowser, startApi, stopApi } from "./review.mjs";
 import { write } from "./write.mjs";
 
@@ -15,12 +15,14 @@ export function makeSlug(
   prompt,
   { now = new Date(), exists = (s) => fs.existsSync(projectDir(s)) } = {},
 ) {
-  const base = slugify(String(prompt).split(/\s+/).slice(0, 6).join(" "));
-  const stamp = now
-    .toISOString()
-    .slice(0, 16)
-    .replace(/-|:/g, "")
-    .replace("T", "-");
+  // a plain slug, not slugify's URL rules ("CI/CD", "Node.js" keep their words); "video" if no a-z/0-9 is left
+  const words =
+    String(prompt)
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) || [];
+  const base = words.slice(0, 6).join("-") || "video";
+  const two = (n) => String(n).padStart(2, "0"); // the local time, as the person reads their clock
+  const stamp = `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}`;
   let slug = `${base}-${stamp}`;
   for (let i = 2; exists(slug); i++) slug = `${base}-${stamp}-${i}`;
   return slug;
@@ -30,6 +32,10 @@ const HIDDEN = /^(bg|caption)\./; // the backdrop and the captions are on every 
 // the params that carry what the viewer reads or sees (block props in src/plan): not sizes, colours or layout
 const WORDS = [
   "text",
+  "leftTitle",
+  "rightTitle",
+  "quoteOf",
+  "unit",
   "title",
   "label",
   "name",
@@ -38,7 +44,7 @@ const WORDS = [
   "source",
   "value",
 ];
-const LISTS = ["steps", "labels", "values", "leftItems", "rightItems"];
+const LISTS = ["steps", "labels", "values", "leftItems", "rightItems", "poses"];
 
 /** What a layer shows: its block, then its words and listed items (a diagram's steps, a chart's labels). */
 const describe = (layer) => {
@@ -73,15 +79,16 @@ export function planSummary(plan) {
   return lines.join("\n");
 }
 
-/** Poll the project's state until the person approves ("approved") or asks for changes (back to "drafting"). */
+/** Poll the project's state while it waits in review: back to "drafting" is "changes"; any later state (approved,
+ * or already building or built from another tab or agent) is "approved", and the build re-checks the approval. */
 export async function waitForDecision(
   status,
   { pollMs = 2000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {},
 ) {
   for (;;) {
     const state = await status();
-    if (state === "approved") return "approved";
     if (state === "drafting") return "changes";
+    if (state !== "in_review") return "approved";
     await sleep(pollMs);
   }
 }
@@ -90,6 +97,8 @@ export async function waitForDecision(
 export async function askApproval(slug, { log = console.log } = {}) {
   const { api, exited } = await startApi({ log, quiet: true });
   exited?.catch(() => {}); // a failure before the race below must not become an unhandled rejection
+  const stop = () => api && stopApi(api);
+  process.on("exit", stop); // Ctrl+C exits at once, past the finally below: the API we started stops too
   const base = `http://127.0.0.1:${API_PORT}/api/projects/${encodeURIComponent(slug)}`;
   const call = async (url, init) => {
     const r = await fetch(url, init);
@@ -119,7 +128,8 @@ export async function askApproval(slug, { log = console.log } = {}) {
     });
     return await Promise.race(stopped ? [decided, stopped] : [decided]);
   } finally {
-    if (api) stopApi(api);
+    process.off("exit", stop);
+    stop();
   }
 }
 

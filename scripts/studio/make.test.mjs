@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { make, makeSlug, planSummary, waitForDecision } from "./make.mjs";
+import { pageFor } from "./review.mjs";
 
-const NOW = new Date("2026-12-28T15:30:00Z");
+const NOW = new Date(2026, 11, 28, 15, 30); // local time, as the slug uses
 
 test("makeSlug: a short slug from the prompt with a time suffix, never an existing project", () => {
   const prompt =
@@ -15,6 +19,14 @@ test("makeSlug: a short slug from the prompt with a time suffix, never an existi
   assert.equal(
     makeSlug("Why we yawn", { now: NOW, exists: (s) => taken.has(s) }),
     "why-we-yawn-20261228-1530-2",
+  );
+  assert.equal(
+    makeSlug("How CI/CD works in Node.js", { now: NOW, exists: () => false }),
+    "how-ci-cd-works-in-node-20261228-1530",
+  );
+  assert.equal(
+    makeSlug("ہم جمائی کیوں لیتے ہیں", { now: NOW, exists: () => false }),
+    "video-20261228-1530",
   );
 });
 
@@ -76,6 +88,11 @@ test("waitForDecision polls until the person approves or asks for changes", asyn
     await waitForDecision(async () => "drafting", { sleep }),
     "changes",
   );
+  // approved and built in another tab: no endless wait, the build re-checks the approval
+  assert.equal(
+    await waitForDecision(async () => "built", { sleep }),
+    "approved",
+  );
 });
 
 const fakeSteps = (decision, calls) => ({
@@ -122,4 +139,12 @@ test("make writes, asks for approval, then builds; no build when changes are req
     assert.match(steps[0][1], /studio\.mjs write solar --no-think/);
     assert.match(steps[1][1], /studio\.mjs review solar/);
   }
+});
+
+test("review opens the approve page for a plan project, the review page for a storyboard", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "page-"));
+  fs.writeFileSync(path.join(dir, "plan.json"), "{}");
+  assert.match(pageFor("p", dir), /\/approve\/p$/);
+  fs.writeFileSync(path.join(dir, "storyboard.json"), "{}");
+  assert.match(pageFor("p", dir), /\/review\/p\/$/);
 });

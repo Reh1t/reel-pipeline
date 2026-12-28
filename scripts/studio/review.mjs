@@ -465,13 +465,14 @@ export async function startApi({ log = console.log, quiet = false } = {}) {
     if (quiet) {
       // its access log would bury what the terminal shows: it goes to a file, named in any error
       fs.mkdirSync(path.dirname(API_LOG), { recursive: true });
-      out = fs.openSync(API_LOG, "a");
+      out = fs.openSync(API_LOG, "w"); // this run's output only
       log(`[review] Studio API log: ${API_LOG}`);
     }
     api = spawn("uv", ["run", "python", "-m", "studio_api.app"], {
       cwd: ROOT,
       stdio: ["ignore", out, out],
     });
+    if (quiet) fs.closeSync(out); // the child holds its own copy of the file
   }
   const seeLog = quiet && api ? ` (see ${API_LOG})` : "";
   const exited = api
@@ -493,8 +494,10 @@ export async function startApi({ log = console.log, quiet = false } = {}) {
         );
       })
     : null;
-  for (let i = 0; i < 60 && !(await apiUp()); i++)
+  // an API that dies at once fails now, with its exit code, not after the whole wait
+  for (let i = 0; i < 60 && api?.exitCode == null && !(await apiUp()); i++)
     await new Promise((r) => setTimeout(r, 500));
+  if (quiet && api?.exitCode != null) await exited;
   if (quiet && !(await apiUp())) {
     if (api) stopApi(api);
     exited?.catch(() => {});
@@ -515,6 +518,11 @@ export function stopApi(api) {
   else api.kill("SIGINT");
 }
 
+/** The page a person reviews a project on: a plan project has no review page, its shots are read and approved
+ * on the approve page. */
+export const pageFor = (slug, dir) =>
+  isPlanProject(dir) ? approveUrl(slug) : reviewUrl(slug);
+
 /** True once the storyboard as it is now is approved, by a person or an agent under their delegation (the build re-checks the audit log). */
 export function approvedNow(dir) {
   const sb = readJSON(path.join(dir, "storyboard.json"));
@@ -532,8 +540,7 @@ export async function openReview(
 ) {
   loadProject(slug); // a missing project fails here, not in the browser
   const dir = projectDir(slug);
-  // a plan project has no review page: its shots are read and approved on the approve page
-  const url = isPlanProject(dir) ? approveUrl(slug) : reviewUrl(slug);
+  const url = pageFor(slug, dir);
   const { api, exited } = await startApi({ log });
   log(`[review] Open ${url}`);
   openBrowser(url);
