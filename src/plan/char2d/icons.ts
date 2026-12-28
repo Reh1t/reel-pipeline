@@ -44,11 +44,12 @@ export function resolveIcon(name: unknown, own: readonly string[]): IconPick {
     if (own.includes(key)) return { own: key };
   for (const key of [pascal(all), pascal([all.join("")])])
     if (Object.hasOwn(LUCIDE, key)) return mine(key, own);
-  const words = all.filter((w) => w.length > 2 && !/^\d+$/.test(w)); // "a", "to", "3" name nothing alone
-  // 2. an icon named by all the words, any order ("right arrow" -> ArrowRight); the shortest wins
+  const named = all.filter((w) => !/^\d+$/.test(w));
+  const words = named.filter((w) => w.length > 2); // "a", "to", "up" name nothing alone (but count in step 2)
+  // 2. an icon named by all the words, short ones too, any order ("up arrow" -> ArrowUp); the shortest wins
   const every = Object.keys(LUCIDE)
     .filter(
-      (k) => words.length > 1 && words.every((w) => wordsOf(k).includes(w)),
+      (k) => named.length > 1 && named.every((w) => wordsOf(k).includes(w)),
     )
     .sort((a, b) => a.length - b.length || a.localeCompare(b));
   if (every.length) return mine(every[0], own);

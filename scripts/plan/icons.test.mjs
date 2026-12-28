@@ -33,6 +33,9 @@ test("our own icons win; any Lucide icon resolves by a loose name", () => {
     ["droplet", "Droplet"],
     ["battery", "Battery"],
     ["right arrow", "ArrowRight"], // all the words, any order
+    ["up arrow", "ArrowUp"], // short words count when every word must match
+    ["up right arrow", "ArrowUpRight"],
+    ["up down arrow", "ArrowDownUp"], // Lucide's name for it
     ["rocket ship", "Rocket"], // no icon has both words: a one-word icon, the first word first
     ["Wi-Fi", "Wifi"], // the name with its separators removed
     ["clock 3", "Clock3"],
