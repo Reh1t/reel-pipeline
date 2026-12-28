@@ -3,7 +3,9 @@ written into a plan in a throwaway projects folder, with the case's source pack 
 is scored against the targets of writer plan 2.3. Real runs need local Ollama; `--fake` answers every step
 with a canned model, so CI tests the whole loop and the scoring without one.
 
-    uv run python -m studio_api.writer_evals [--fake] [--model qwen3.5:9b] [--case yawn]
+    uv run python -m studio_api.writer_evals [--fake] [--model qwen3.5:9b] [--case yawn] [--no-think] [--keep]
+        --no-think: the model answers without reasoning first (recorded as "think" in the result);
+        --keep: each case's project, with its write/REPORT.md, stays in out/evals/<run>/
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ PACE = (2.3, 3.2)  # spoken words a second (P-8)
 HOOK_WORDS = 12  # most words in the first sentence (P-7, R1)
 PLAN_SEC = 360  # most seconds to write a 30 s plan (P-18)
 STEPS = ("outline", "script", "choose", "slots", "fix")
+NOT_ANSWERS = {"brief", "done", "models", "variants"}  # write/ files that are not a model's answer
 
 
 class _Strict(BaseModel):
@@ -206,7 +209,8 @@ def score(case: Case, project: Path, seconds: float, trace: Path) -> Score:
     s = Score(case=case.slug, seconds=round(seconds, 1), llm_calls=totals.spans, gold_total=len(case.gold))
     s.tokens_in, s.tokens_out = totals.tokens_in, totals.tokens_out
     w = project / "write"
-    s.answers = sum((w / f"{st}.json").is_file() for st in STEPS) + len(list(w.glob("*.bad-*.json")))
+    saved = [f for f in w.glob("*.json") if ".bad-" not in f.name and f.stem not in NOT_ANSWERS]
+    s.answers = len(saved) + len(list(w.glob("*.bad-*.json")))  # every step's answer: format, script.b2 ...
     s.rejected = len(list(w.glob("*.bad-*.json")))
     try:
         plan = json.loads((project / "plan.json").read_text("utf8"))
@@ -315,7 +319,9 @@ def main(argv: list[str] | None = None) -> None:
         ap.error(f"no case named {args.case!r} in {CASES}")
     now = datetime.now(UTC)
     model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "per-step"
-    name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}"
+    name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}" + (
+        "-no-think" if args.no_think else ""
+    )
     RESULTS.mkdir(parents=True, exist_ok=True)
     while True:  # reserve the run's file: never overwrite another run's
         try:
@@ -324,7 +330,12 @@ def main(argv: list[str] | None = None) -> None:
         except FileExistsError:
             name += "-again"
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
-    meta = {"date": f"{now:%Y-%m-%d}", "model": model, "commit": commit.stdout.strip()}
+    meta = {
+        "date": f"{now:%Y-%m-%d}",
+        "model": model,
+        "commit": commit.stdout.strip(),
+        "think": "off" if args.no_think else "on",
+    }
     scores: list[Score] = []
     md = ""
     for c in cases:

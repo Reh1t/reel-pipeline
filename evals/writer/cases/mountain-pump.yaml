@@ -20,10 +20,10 @@ sources:
       The higher the water must climb, the more power the pump needs. The height from the water to the tank is
       called the head. Installers size the panels for the head and for how much water the house uses in a day.
 gold:
-  - {fact: The pump runs straight from the panels in daytime, keys: ["panel"]}
+  - {fact: The pump runs straight from the panels in daytime, keys: ["panel", "day|sun|direct|straight"]}
   - {fact: A tank above the house stores the water, keys: ["tank"]}
   - {fact: Gravity brings the water down to the taps, keys: ["gravity|flows? down"]}
-  - {fact: The higher the climb the more power the pump needs, keys: ["higher|height|head|climb"]}
+  - {fact: The higher the climb the more power the pump needs, keys: ["higher|height|\\bhead\\b|climb"]}
 false_claims:
   - "(any|every) pump"
   - "no (power|panels) needed"

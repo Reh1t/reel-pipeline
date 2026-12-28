@@ -25,7 +25,7 @@ gold:
   - {fact: An inverter turns battery power into socket power, keys: ["inverter"]}
   - {fact: Face the panels toward the sun at an angle near the latitude, keys: ["south|north|angle|tilt"]}
   - {fact: Shade on one panel cuts the output of the others, keys: ["shad"]}
-  - {fact: Run heavy appliances at midday, keys: ["midday|middle of the day|noon"]}
+  - {fact: Run heavy appliances at midday, keys: ["midday|middle of the day|\\bnoon"]}
 false_claims:
   - "free electricity forever"
   - "(no|zero) maintenance"
