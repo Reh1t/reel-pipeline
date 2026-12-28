@@ -583,3 +583,40 @@ test("a run stopped by a failed model call keeps the last good answer as kept an
     fs.rmSync(projectDir(slug), { recursive: true, force: true });
   }
 });
+
+test("when the retry without thinking fails too, that failed call is in the report", async () => {
+  const slug = `test-write-nothink-down-${process.pid}`;
+  const dir = path.join(projectDir(slug), "write");
+  const steps = [
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 1,
+      system: "s",
+      prompt: "p",
+      schema: {},
+    },
+  ];
+  try {
+    await assert.rejects(
+      write(slug, {
+        brief: "b",
+        model: "m",
+        next: () => steps.shift(),
+        ask: async (m, sys, p, opts) => {
+          if (opts.think)
+            throw new Error("Ollama HTTP 400: m does not support thinking");
+          throw new Error("Ollama HTTP 404: model not found");
+        },
+        log: () => {},
+        gpu: GPU,
+      }),
+      /404/,
+    );
+    const report = fs.readFileSync(path.join(dir, "REPORT.md"), "utf8");
+    assert.match(report, /outline, try 1: failed/);
+    assert.match(report, /The model call failed: Ollama HTTP 404/);
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true });
+  }
+});

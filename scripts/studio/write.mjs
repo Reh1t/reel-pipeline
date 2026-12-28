@@ -329,7 +329,19 @@ async function steps(
       log(
         `[write] ${model} has no thinking: thinking off for it this run (pass --no-think to skip this try)`,
       );
-      out = await call(false);
+      try {
+        out = await call(false);
+      } catch (err2) {
+        // the retry without thinking failed too: that call stopped the run, so it goes in the trace
+        traceCall(dir, req, {
+          model,
+          think: false,
+          record,
+          answer: null,
+          error: err2.message,
+        });
+        throw err2;
+      }
     }
     traceCall(dir, req, { model, think: thinking, record, answer: out });
     const file = path.join(dir, req.file);
