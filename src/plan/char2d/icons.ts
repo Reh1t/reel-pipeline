@@ -30,22 +30,29 @@ export function resolveIcon(name: unknown, own: readonly string[]): IconPick {
   const words =
     typeof name === "string"
       ? name
+          .replace(/([a-z0-9])([A-Z])/g, "$1 $2") // "SolarPanel", "solarPanel" keep their word breaks
           .toLowerCase()
           .split(/[^a-z0-9]+/)
-          .filter(Boolean)
+          .filter((w) => w && !/^\d+$/.test(w)) // a bare number names no object
       : [];
   if (!words.length) return { own: "lightbulb" };
   const joined = words.join("-");
   if (own.includes(joined)) return { own: joined };
-  if (Object.hasOwn(LUCIDE, pascal(words))) return { lucide: pascal(words) };
-  // one word at a time, the last first ("mountain house" -> house): the noun usually ends the name
+  if (Object.hasOwn(LUCIDE, pascal(words))) return mine(pascal(words), own);
+  // one word at a time, the last first ("mountain house" -> house, "rocket ship" -> ship): the noun ends it
   for (const w of [...words].reverse()) {
     if (own.includes(w)) return { own: w };
-    if (Object.hasOwn(LUCIDE, pascal([w]))) return { lucide: pascal([w]) };
+    if (Object.hasOwn(LUCIDE, pascal([w]))) return mine(pascal([w]), own);
   }
   // shortcut: no synonyms; the shortest icon with one of the words as a whole word ("water pump" -> GlassWater)
   const holding = Object.keys(LUCIDE)
     .filter((k) => wordsOf(k).some((w) => words.includes(w)))
     .sort((a, b) => a.length - b.length || a.localeCompare(b));
-  return holding.length ? { lucide: holding[0] } : { own: "lightbulb" };
+  return holding.length ? mine(holding[0], own) : { own: "lightbulb" };
+}
+
+// a Lucide alias of an icon we draw ourselves ("home" is Lucide's House) uses ours, so one film has one house style
+function mine(key: string, own: readonly string[]): IconPick {
+  const same = own.find((o) => LUCIDE[pascal(o.split("-"))] === LUCIDE[key]);
+  return same ? { own: same } : { lucide: key };
 }
