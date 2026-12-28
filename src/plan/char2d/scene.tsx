@@ -1,6 +1,5 @@
 import { measureText } from "@remotion/layout-utils";
-import { icons } from "lucide-react";
-import { resolveIcon } from "./icons";
+import { LUCIDE, resolveIcon } from "./icons";
 import React from "react";
 import {
   AbsoluteFill,
@@ -66,8 +65,8 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
-  const pick = resolveIcon(params.name, Object.keys(ICONS));
-  const name = pick.own ?? "";
+  const choice = resolveIcon(params.name, Object.keys(ICONS));
+  const name = choice.own ?? "";
   const size = num(params.size, 0.18) * width;
   const at = num(params.at, 0) * fps;
   const pop = spring({ frame: frame - at, fps, config: SPRING.pop });
@@ -81,8 +80,8 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
     transform: `scale(${pop})`,
     overflow: "visible",
   };
-  if (pick.lucide) {
-    const Lucide = icons[pick.lucide as keyof typeof icons];
+  if (choice.lucide) {
+    const Lucide = LUCIDE[choice.lucide];
     // Lucide draws on a 24 grid: the same line weight as ours (weight of 100) is weight * 0.24
     return (
       <Lucide
@@ -90,6 +89,7 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
         color={color}
         strokeWidth={num(params.weight, 6) * 0.24}
         absoluteStrokeWidth={false}
+        fill={params.solid === true ? color : "none"}
         style={box}
       />
     );

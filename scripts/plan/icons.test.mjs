@@ -39,8 +39,13 @@ test("our own icons win; any Lucide icon resolves by a loose name", () => {
       lucide === "House" ? "house" : lucide,
       name,
     );
-  // no "pump" icon: the shortest icon whose name holds a word ("water") beats the lightbulb
+  // no "pump" icon: the shortest icon with "water" as a whole word beats the lightbulb
   assert.match(resolveIcon("water pump").lucide ?? "", /Water/);
+  // aliases count ("home" is Lucide's alias of House; ours is "house") ...
+  assert.equal(resolveIcon("home").lucide, "Home");
+  // ... and a word only matches whole words: "gear" never finds PackageArrowBendUpLeft, "bank" never Banknote
+  for (const w of ["gear", "bank"])
+    assert.doesNotMatch(resolveIcon(w).lucide ?? "", /Package|Banknote/, w);
 });
 
 test("a name nothing matches falls back to the lightbulb, never a crash", () => {
