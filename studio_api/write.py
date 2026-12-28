@@ -78,7 +78,14 @@ class Brief(_Step):
     assumptions: list[str] = Field(default_factory=list)
     beats: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]] = (
         Field(default_factory=list, max_length=8)
-    )  # the person's story beats, in order
+    )  # the person's story beats, in order: none, or 3-8 (an outline has at least 3)
+
+    @field_validator("beats")
+    @classmethod
+    def _three_or_more(cls, v: list[str]) -> list[str]:
+        if 0 < len(v) < 3:
+            raise ValueError("give at least 3 story beats (a start, a middle and an end), or none")
+        return v
 
 
 class Guess(_Step):
@@ -247,8 +254,7 @@ def given_beats(given: list[str], grammar: list[Beat], seconds: float) -> list[B
         return [g.model_copy(update={"idea": x[:200]}) for g, x in zip(grammar, given, strict=True)]
     n = len(given)
     proof: list[Role] = ["proof"] * max(0, n - 3)
-    short: dict[int, list[Role]] = {1: ["hook"], 2: ["hook", "close"], 3: ["hook", "proof", "close"]}
-    roles: list[Role] = short.get(n) or ["hook", *proof, "payoff", "close"]
+    roles: list[Role] = ["hook", "proof", "close"] if n == 3 else ["hook", *proof, "payoff", "close"]
     per = seconds / n
     return [
         Beat(
@@ -687,7 +693,9 @@ class _Run:
         given = _given_facts(self.brief)  # pasted facts lead: only these, and research, may be said
         self.research = (f"Facts given:\n{given}\n" if given else "") + _research(folder.parent)
         cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
-        self.facts = f"{self.brief.brief}\n{self.research[:FACTS_MAX]}{cut}"
+        beats = "".join(f"\n- {b}" for b in self.brief.beats)
+        beats = f"\nStory beats:{beats}" if beats else ""  # the person's beats are facts too
+        self.facts = f"{self.brief.brief}{beats}\n{self.research[:FACTS_MAX]}{cut}"
         self.sensitive = _sensitive(self.brief.brief)  # the topic; research footers say "legal", "terms"
         self.system = _rules(self.sensitive, self.brief.language)
         self.notes: list[str] = []  # the brief's questions and assumptions, for the plan's openQuestions
@@ -824,7 +832,7 @@ def next_step(folder: Path) -> dict[str, Any]:
     claim_notes: list[str] = []  # claims the facts don't hold that a reword couldn't remove
     if outline.beats[0].kind:  # a format: one beat at a time (writer plan P-8)
         written: list[str] = []
-        known = _numbers(f"{run.brief.brief} {run.research}")
+        known = _numbers(f"{run.brief.brief} {' '.join(run.brief.beats)} {run.research}")
         for i in range(len(outline.beats)):
             step = f"script.b{i + 1}"
             last_try = len(list(run.dir.glob(f"{step}.bad-*.json"))) >= TRIES - 1
@@ -1067,8 +1075,12 @@ def _grounded(
             text = new[k - 1]
             wrong += [f'line {k}: "{d}" is not in the facts' for d in _numbers(text) - known]
             wrong += [f'line {k}: never say "{p}"' for p in run.brief.must_not_say if _norm(p) in _norm(text)]
-        said = _norm(" ".join(new))
-        wrong += [f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said]
+        said, was = _norm(" ".join(new)), _norm(" ".join(lines))
+        wrong += [  # only a phrase the reword itself dropped
+            f'the script must say "{p}"'
+            for p in run.brief.must_say
+            if _norm(p) in was and _norm(p) not in said
+        ]
         if wrong and not last_try:
             raise ValueError("; ".join(wrong))
         named = {p.split(":")[0].split()[1] for p in wrong if p.startswith("line ")}
@@ -1201,7 +1213,9 @@ def _assemble(
     }
     problems: list[str] = []
     on_screen: list[str] = []
-    known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
+    known = _numbers(
+        f"{run.brief.brief} {' '.join(run.brief.beats)} {run.research}"
+    )  # the whole research, not the prompt's cut
     shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
     pictures: set[str] = set()  # the writer's picks of each shot, as check_slots: no picture twice
     for s, b, (block, answer), look in zip(shots, beat_of, answers, looks, strict=True):

@@ -74,3 +74,25 @@ def test_a_judge_that_fails_three_times_leaves_the_lines_with_a_note(tmp_path: P
 
     run(d, model, limit=40)
     assert any("claims check could not run" in q for q in notes(d))
+
+
+def test_one_or_two_beats_are_refused_and_a_number_in_a_beat_is_a_fact(tmp_path: Path) -> None:
+    import pytest
+
+    from studio_api.write import Brief
+
+    with pytest.raises(ValueError, match="at least 3 story beats"):
+        Brief(brief="x", beats=["A dry house", "Water at night"])
+    beats = ["A dry house", "Panels cost 200 dollars", "Water at night"]
+    d = v2(tmp_path, format="explainer", sources=FACTS, beats=beats, seconds=30)
+    prompts: list[str] = []
+
+    def model(r: dict[str, Any]) -> Any:
+        if r["step"] == "script.b2":
+            prompts.append(r["prompt"])
+            a = answer(r)
+            return {"text": a["text"].rsplit(" ", 1)[0] + " 200"}
+        return answer(r)
+
+    run(d, model, limit=46)
+    assert len(prompts) == 1  # "200" is in a beat: a fact, not asked again

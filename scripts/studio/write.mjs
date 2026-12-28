@@ -19,8 +19,9 @@ import {
   writeJSON,
 } from "./project.mjs";
 
-// format, outline, up to 8 beat lines (or one script), choose, slots, fix: 13 steps x 3 tries, then one more
-const STEPS_MAX = 40;
+// format, outline, up to 8 beat lines (or one script), claims, reword, choose, slots, fix: 15 steps x 3
+// tries, then one more
+const STEPS_MAX = 46;
 
 /** The next request from studio_api.write (a JSON line), whatever its exit code. */
 export function nextStep(dir) {
