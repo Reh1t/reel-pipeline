@@ -34,7 +34,7 @@ import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { briefArgs, styleArg, write } from "./studio/write.mjs";
 import { make, makeSlug } from "./studio/make.mjs";
-import { briefFileArgs, briefTitle } from "./studio/brieffile.mjs";
+import { briefFileArgs } from "./studio/brieffile.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -128,13 +128,39 @@ function parseArgs(argv) {
 }
 
 const cliArgs = parseArgs(process.argv.slice(2));
-// --brief-file: the sections of a filled docs/templates/brief-2d.md as flags; a flag typed on the command line wins
-const briefFile = cliArgs["brief-file"];
-const fileFlags =
-  briefFile && briefFile !== true
-    ? briefFileArgs(fs.readFileSync(path.resolve(briefFile), "utf8"))
-    : {};
-const args = { ...fileFlags, ...cliArgs };
+let args = cliArgs;
+let fromFile = { flags: {}, lists: {}, title: "" };
+
+/** --brief-file: a filled docs/templates/brief-2d.md as flags; a flag typed on the command line wins. */
+function loadBriefFile() {
+  const file = cliArgs["brief-file"];
+  if (file === undefined) return;
+  if (file === true)
+    throw new Error("--brief-file needs a path: --brief-file my-brief.md");
+  let text;
+  try {
+    text = fs.readFileSync(path.resolve(file), "utf8");
+  } catch (err) {
+    throw new Error(
+      `--brief-file: cannot read ${file} (${err.code || err.message})`,
+    );
+  }
+  fromFile = briefFileArgs(text);
+  args = { ...fromFile.flags, ...cliArgs };
+}
+
+/** Brief v2 from the flags, with the brief file's lists where no flag was typed (kept whole, "|" and all). */
+function v2Args() {
+  const v2 = briefArgs(args);
+  for (const [key, flag] of [
+    ["must_say", "must-say"],
+    ["must_not_say", "must-not-say"],
+    ["sources", "sources"],
+  ])
+    if (cliArgs[flag] === undefined && fromFile.lists[key]?.length)
+      v2[key] = fromFile.lists[key];
+  return v2;
+}
 const [cmd, slugArg] = args._;
 const need = (v, what) => {
   if (!v) {
@@ -474,6 +500,7 @@ function storyFormatArg(v) {
 }
 
 async function main() {
+  loadBriefFile();
   switch (cmd) {
     case "new":
     case "start": {
@@ -651,7 +678,7 @@ async function main() {
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
         style: styleArg(args.style),
-        v2: briefArgs(args),
+        v2: v2Args(),
         model: args.model || process.env.STUDIO_MODEL || "", // "": writer.models.json per step
         think: !args["no-think"], // --no-think: faster, but write/REPORT.md has no reasoning to review
       });
@@ -659,8 +686,13 @@ async function main() {
     }
     case "make": {
       // all the words after make: an unquoted prompt is still the whole prompt
+      const typed = args._.slice(1).join(" ").trim();
+      if (!typed && cliArgs["brief-file"] && !fromFile.flags.brief)
+        throw new Error(
+          "the brief file has no filled sections: fill in at least the Idea",
+        );
       const prompt = need(
-        args._.slice(1).join(" ").trim() || fileFlags.brief,
+        typed || fromFile.flags.brief,
         '"<prompt>" or --brief-file',
       );
       let slug = "";
@@ -670,13 +702,13 @@ async function main() {
           throw new Error(
             `project "${slug}" already exists: pick another --slug, or continue it with write / review / build ${slug}`,
           );
-      } else if (fileFlags.brief) slug = makeSlug(briefTitle(fileFlags)); // named after the Idea line
+      } else if (!typed && fromFile.title) slug = makeSlug(fromFile.title); // named after the Idea line
       const think = Boolean(args.think); // off by default: thinking takes minutes a step on an 8 GB GPU
       const writeOpts = {
         aspect: aspectArg(args.aspect) || "9:16",
         seconds: secondsArg(args.seconds) || null,
         style: styleArg(args.style ?? "doodle"),
-        v2: briefArgs(args),
+        v2: v2Args(),
         model: args.model || process.env.STUDIO_MODEL || "",
         think,
       };

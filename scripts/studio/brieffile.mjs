@@ -1,17 +1,21 @@
 /**
- * --brief-file: a brief the person writes from docs/templates/brief-2d.md, read into the same command-line
- * flags `write` already takes (brief v2), so there is one brief format and one set of checks.
+ * --brief-file: a brief the person writes from docs/templates/brief-2d.md, read into the same brief v2 fields
+ * `write` already takes, so there is one brief format and one set of checks.
  */
 
-/** "## Facts" sections of a markdown brief -> { facts: ["line", …] }: comments, bullets and blank lines dropped. */
+/** "## Facts" sections of a markdown brief -> { facts: ["line", …] }: comments, bullets and blank lines dropped.
+ * A repeated heading adds to its section; an unclosed comment runs to the end, as in a markdown viewer. */
 function sections(text) {
   const out = {};
   let name = null;
-  for (const raw of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
+  const plain = text
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!--[\s\S]*$/, "");
+  for (const raw of plain.split(/\r?\n/)) {
     const head = raw.match(/^##\s+(.+?)\s*$/);
     if (head) {
       name = head[1].toLowerCase();
-      out[name] = [];
+      out[name] ||= [];
       continue;
     }
     const line = raw.replace(/^\s*(?:[-*]|\d+\.)\s+/, "").trim();
@@ -20,7 +24,16 @@ function sections(text) {
   return out;
 }
 
-/** A filled brief -> flags as `write` reads them (lists joined with "|"); an empty section gives no flag. */
+/** "Story." -> "story", "30 seconds" -> "30": the value as the flag expects it. */
+const tidy = (key, v) =>
+  key === "seconds"
+    ? (v.match(/^\d+/)?.[0] ?? v)
+    : key === "aspect"
+      ? v.split(/\s+/)[0]
+      : v.toLowerCase().replace(/[^a-z-].*$/, "");
+
+/** A filled brief -> `flags` as the command line gives them (brief, format, style, aspect, seconds), `lists` for
+ * brief v2 (kept whole, so a "|" inside a line stays) and the idea as `title`. An empty section gives nothing. */
 export function briefFileArgs(text) {
   const s = sections(text);
   const get = (k) => s[k] || [];
@@ -28,12 +41,13 @@ export function briefFileArgs(text) {
     get("style")
       .map((l) => l.match(/^(style|aspect|seconds)\s*:\s*(.*)$/i))
       .filter((m) => m && m[2].trim())
-      .map((m) => [m[1].toLowerCase(), m[2].trim()]),
+      .map((m) => [m[1].toLowerCase(), tidy(m[1].toLowerCase(), m[2].trim())]),
   );
-  const format = get("format")[0]?.toLowerCase();
+  const format = get("format")[0] && tidy("format", get("format")[0]);
+  const idea = get("idea").join(" "); // an idea written over two lines is one idea
   // the parts the writer reads as the brief; the Reference link is for the person and is left out
   const told = [
-    ["Idea", get("idea")],
+    ["Idea", idea ? [idea] : []],
     ["Story beats, in order", get("story beats")],
     ["Facts (only these may be said)", get("facts")],
     ["Objects and characters to show", get("objects and characters to show")],
@@ -45,16 +59,14 @@ export function briefFileArgs(text) {
       .join("\n\n"),
     format: format === "how-to" ? "explainer" : format, // brief v2 has no how-to: a how-to explains
     ...style,
-    "must-say": get("must say").join("|"),
-    "must-not-say": get("must not say").join("|"),
-    sources: get("facts").join("|"), // each fact with its link: where the facts come from
   };
-  return Object.fromEntries(Object.entries(flags).filter(([, v]) => v));
+  return {
+    flags: Object.fromEntries(Object.entries(flags).filter(([, v]) => v)),
+    lists: {
+      must_say: get("must say"),
+      must_not_say: get("must not say"),
+      sources: get("facts"), // each fact with its link: where the facts come from
+    },
+    title: idea,
+  };
 }
-
-/** The idea line (for the project's name), else the brief's first words. */
-export const briefTitle = (flags) =>
-  (flags.brief || "")
-    .split("\n")
-    .find((l) => l.startsWith("- "))
-    ?.slice(2) || "";
