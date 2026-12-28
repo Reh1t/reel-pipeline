@@ -81,7 +81,7 @@ export function styleHasSequences(style, dir = path.join(ROOT, "sequences")) {
 }
 
 /** One file per model call in <write>/trace/: what the step was given, the model's thinking and its answer. */
-function traceCall(dir, req, { model, think, record, answer }) {
+function traceCall(dir, req, { model, think, record, answer, error = null }) {
   const traceDir = path.join(dir, "trace");
   fs.mkdirSync(traceDir, { recursive: true });
   const n =
@@ -97,6 +97,7 @@ function traceCall(dir, req, { model, think, record, answer }) {
     given: { system: req.system, prompt: req.prompt, schema: req.schema },
     thinking: record.thinking ?? "",
     answer,
+    error, // the model call failed: no answer
     ms: record.ms ?? null,
     tokensIn: record.tokensIn ?? null,
     tokensOut: record.tokensOut ?? null,
@@ -120,10 +121,12 @@ export function writerReport(brief, trace, done) {
   const steps = [...new Set(trace.map((t) => t.step))];
   // a try is rejected when the same step was asked again, or when it is the last call of a run that stopped
   const kept = (t, i) =>
-    trace.slice(i + 1).some((u) => u.step === t.step) ||
-    (done?.stopped && i === trace.length - 1)
-      ? "rejected"
-      : "kept";
+    t.error
+      ? "failed"
+      : trace.slice(i + 1).some((u) => u.step === t.step) ||
+          (done?.byChecks && i === trace.length - 1)
+        ? "rejected"
+        : "kept";
   const block = (s) => {
     const text = String(s ?? "").trim();
     // a fence longer than any run of backticks inside, so text holding ``` can't close it early
@@ -150,6 +153,7 @@ export function writerReport(brief, trace, done) {
       `${t.model} · thinking ${t.think ? "on" : "off"} · ${t.ms ? (t.ms / 1000).toFixed(1) + " s" : "?"} · ${t.tokensOut ?? "?"} tokens out`,
       "",
     );
+    if (t.error) lines.push(`The model call failed: ${t.error}`, "");
     if (t.retryBecause)
       lines.push(
         `Retried because the last answer failed: ${t.retryBecause}`,
@@ -259,7 +263,8 @@ export async function write(
     });
     return result;
   } catch (err) {
-    result = { stopped: err.message, problems: [] };
+    // byChecks: the writer's checks refused the last answer; otherwise a model call or the tool failed
+    result = { stopped: err.message, byChecks: !!err.byChecks, problems: [] };
     throw err;
   } finally {
     // also when a step fails: the stopped run is the one most worth reading
@@ -279,7 +284,8 @@ async function steps(
   const noThinking = new Set(); // models that said they can't think
   for (let i = 0; i < STEPS_MAX; i++) {
     const req = next(dir);
-    if (req.error) throw new Error(req.error);
+    if (req.error)
+      throw Object.assign(new Error(req.error), { byChecks: true });
     if (req.done) {
       log(`[write] ${req.plan} in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
       for (const p of req.problems) log(`[write]   still open: ${p}`);
@@ -305,8 +311,16 @@ async function steps(
     try {
       out = await call(thinking);
     } catch (err) {
-      if (!thinking || !/does not support thinking/i.test(err.message))
+      if (!thinking || !/does not support thinking/i.test(err.message)) {
+        traceCall(dir, req, {
+          model,
+          think: thinking,
+          record,
+          answer: null,
+          error: err.message,
+        });
         throw err;
+      }
       noThinking.add(model);
       thinking = false;
       log(

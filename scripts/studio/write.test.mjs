@@ -521,3 +521,49 @@ test("--no-* flags take no value: `status --no-think <slug>` still reads the slu
   );
   assert.match(r.stdout + r.stderr, /No project "zz-no-such-project"/);
 });
+
+test("a run stopped by a failed model call keeps the last good answer as kept and traces the failure", async () => {
+  const slug = `test-write-down-${process.pid}`;
+  const dir = path.join(projectDir(slug), "write");
+  const steps = [
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 1,
+      system: "s",
+      prompt: "p",
+      schema: {},
+    },
+    {
+      step: "script",
+      file: "script.json",
+      attempt: 1,
+      system: "s",
+      prompt: "p",
+      schema: {},
+    },
+  ];
+  let n = 0;
+  try {
+    await assert.rejects(
+      write(slug, {
+        brief: "b",
+        model: "m",
+        next: () => steps.shift(),
+        ask: async () => {
+          if (n++ > 0) throw new Error("Ollama HTTP 404: model not found");
+          return "{}";
+        },
+        log: () => {},
+        gpu: GPU,
+      }),
+      /404/,
+    );
+    const report = fs.readFileSync(path.join(dir, "REPORT.md"), "utf8");
+    assert.match(report, /outline, try 1: kept/);
+    assert.match(report, /The model call failed: Ollama HTTP 404/);
+    assert.match(report, /script, try 1: failed/);
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true });
+  }
+});
