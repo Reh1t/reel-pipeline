@@ -247,9 +247,18 @@ const bare = (w: string) =>
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/^[^\p{L}\p{N}\p{M}]+|[^\p{L}\p{N}\p{M}]+$/gu, ""); // marks stay: "को" is not "की"
 
+// A word without its sentence punctuation only: "C++," -> "c++", "$5." -> "$5".
+const literal = (w: string) =>
+  w
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/^["'\u201C\u201D([]+|[.,!?;:"'\u201C\u201D)\]]+$/g, "");
+
 /**
  * A test for the plan's `emphasis` words: whole words, any case, punctuation ignored; "Maya" also marks "Maya's"
  * (a possessive; contractions like "let's" or "that's" are not forms of "let" or "that"), and "well" marks "well-known".
+ * Each word of an entry is marked on its own ("new room" marks every "new" and "room"). An entry holding symbols
+ * ("C++", ".NET", "$5", "5%") marks only that exact form, never the bare word.
  */
 // words whose "'s" is "is"/"us"/"has", not a possessive: "let's" is not a form of "let"
 const CONTRACTED = new Set(
@@ -259,17 +268,18 @@ const CONTRACTED = new Set(
 export function emphasized(list: unknown): (word: string) => boolean {
   // a non-list (an object passes the type check of withDefaults) marks nothing: never throw mid-render
   const items: unknown[] = Array.isArray(list) ? list : [];
-  const marked = new Set(
-    items
-      .flatMap((e) =>
-        typeof e === "string" || (typeof e === "number" && Number.isFinite(e))
-          ? String(e).split(/\s+/) // a model may write [2024] for "2024"
-          : [],
-      )
-      .map(bare)
-      .filter(Boolean),
-  );
+  const words = items
+    .flatMap((e) =>
+      typeof e === "string" || (typeof e === "number" && Number.isFinite(e))
+        ? String(e).split(/\s+/) // a model may write [2024] for "2024"
+        : [],
+    )
+    .filter((w) => bare(w));
+  const symbolic = (w: string) => literal(w) !== bare(w);
+  const exact = new Set(words.filter(symbolic).map(literal));
+  const marked = new Set(words.filter((w) => !symbolic(w)).map(bare));
   return (word) => {
+    if (exact.has(literal(word))) return true;
     const b = bare(word);
     // "Maya" marks "Maya's" (a possessive); "let" never marks the contraction "let's"
     const stem = b.replace(/'s$/, "");

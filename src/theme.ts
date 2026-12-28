@@ -168,9 +168,10 @@ export function hexToRgba(hex: string, alpha: number): string {
 
 function hexRgb(hex: string): [number, number, number] | null {
   // #RGBA and #RRGGBBAA: the alpha is dropped, only the colour is judged
+  const hashed = hex.trim().startsWith("#");
   const raw = hex.replace("#", "").trim();
   const cleaned =
-    raw.length === 4 || raw.length === 8
+    hashed && (raw.length === 4 || raw.length === 8) // "face" or "beef" is a word, not a colour
       ? raw.slice(0, raw.length * 0.75)
       : raw;
   const full =

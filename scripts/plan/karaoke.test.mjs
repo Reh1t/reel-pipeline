@@ -225,3 +225,11 @@ test("colours with alpha are read by their colour: #FFFFFFEE is light, #000A dar
   assert.equal(hexToRgba("#1C1C1EFF", 1), "rgba(28, 28, 30, 1)");
   assert.equal(hexToRgba("nope", 1), "rgba(56, 189, 248, 1)"); // unchanged fallback
 });
+
+test("emphasis with symbols marks only that form; bare 4/8-letter words are not colours", () => {
+  const m = emphasized(["C++", ".NET", "$5", "5%"]);
+  for (const w of ["C++,", ".NET", "$5.", "5%"]) assert.ok(m(w), w);
+  for (const w of ["C", "net", "5"]) assert.ok(!m(w), w);
+  assert.equal(hexToRgba("face", 1), "rgba(56, 189, 248, 1)"); // unchanged fallback, not #FFAACC
+  assert.ok(isLightHex("#FFFFFFEE"));
+});
