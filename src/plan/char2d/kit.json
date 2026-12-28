@@ -1,0 +1,36 @@
+{
+  "poses": [
+    "stand",
+    "walk",
+    "point",
+    "think",
+    "wave",
+    "sit",
+    "shrug",
+    "celebrate",
+    "sad",
+    "talk",
+    "yawn"
+  ],
+  "expressions": [
+    "neutral",
+    "happy",
+    "sad",
+    "surprised",
+    "angry",
+    "yawn"
+  ],
+  "icons": [
+    "phone",
+    "book",
+    "house",
+    "heart",
+    "clock",
+    "lightbulb",
+    "money",
+    "mosque",
+    "tree",
+    "sun",
+    "moon"
+  ]
+}

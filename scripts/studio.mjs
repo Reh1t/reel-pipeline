@@ -33,7 +33,7 @@ import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { briefArgs, styleArg, write } from "./studio/write.mjs";
-import { make, makeSlug } from "./studio/make.mjs";
+import { make, makeSlug, makeStyle } from "./studio/make.mjs";
 import { briefFileArgs } from "./studio/brieffile.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
@@ -66,7 +66,7 @@ import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
 
   node scripts/studio.mjs doctor                         is this machine ready?
-  node scripts/studio.mjs make "<prompt>" [--style doodle|stickman|silhouette|flat] [--aspect 9:16|16:9|1:1]
+  node scripts/studio.mjs make "<prompt>" [--style doodle|stickman|silhouette] [--aspect 9:16|16:9|1:1]
                                [--seconds N] [--slug s] [--think] [--format story|explainer|…]
                                [--brief-file my-brief.md]   a detailed brief (docs/templates/brief-2d.md) instead of a prompt
                                                          a 2D video in one command: writes the plan, opens the
@@ -92,7 +92,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
   node scripts/studio.mjs write    <slug> --brief "..." [--aspect] [--seconds N] [--seed s] [--model m] [--style doodle|silhouette|stickman|flat] [--no-think]   (write/REPORT.md: each step's input, thinking, answer)
-        [--format explainer|story|launch|app-promo|reminder|how-made] [--language en|ur|ar] [--audience "..."]
+        [--format explainer|story|launch|app-promo|reminder|how-made|how-to] [--language en|ur|ar] [--audience "..."]
         [--must-say "a|b"] [--must-not-say "a|b"] [--cta "..."] [--sources "url|file|..."] [--brief-file brief.md]
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
@@ -712,7 +712,7 @@ async function main() {
       const writeOpts = {
         aspect: aspectArg(args.aspect) || "9:16",
         seconds: secondsArg(args.seconds) || null,
-        style: styleArg(args.style ?? "doodle"),
+        style: makeStyle(args.style),
         v2: v2Args(),
         model: args.model || process.env.STUDIO_MODEL || "",
         think,
@@ -732,6 +732,7 @@ async function main() {
         at: (name, resume) => (step = { name, resume }),
         steps: { build },
       });
+      step = null; // a finished make (changes requested) needs no resume hint
       if (!r.built) process.exit(3);
       return;
     }

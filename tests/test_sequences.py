@@ -148,10 +148,8 @@ def test_each_2d_style_covers_every_beat_with_varied_sequences(style: str) -> No
         assert len(s.variants) >= 2
         for v in s.variants:  # a background under each slot, the words on top
             assert all(x.layers and x.layers[0].block.startswith("bg.") for x in v.shots), (s.id, v.id)
-            cap = [
-                x for x in v.shots[0].over if x.block == "caption.karaoke"
-            ]  # the first shot carries the line
-            assert cap and cap[0].params["wordsPerLine"] == 3, (s.id, v.id)
+            for x in v.shots:  # one text channel: slam words or karaoke captions, never both (#446)
+                assert not (x.block == "type.kinetic" and any(o.block == "caption.karaoke" for o in x.over))
 
 
 def test_when_every_variant_is_recent_the_least_recent_one_comes_back() -> None:

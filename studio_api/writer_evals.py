@@ -3,7 +3,9 @@ written into a plan in a throwaway projects folder, with the case's source pack 
 is scored against the targets of writer plan 2.3. Real runs need local Ollama; `--fake` answers every step
 with a canned model, so CI tests the whole loop and the scoring without one.
 
-    uv run python -m studio_api.writer_evals [--fake] [--model qwen3.5:9b] [--case yawn]
+    uv run python -m studio_api.writer_evals [--fake] [--model qwen3.5:9b] [--case yawn] [--no-think] [--keep]
+        --no-think: the model answers without reasoning first (recorded as "think" in the result);
+        --keep: each case's project, with its write/REPORT.md, stays in out/evals/<run>/
 """
 
 from __future__ import annotations
@@ -26,27 +28,19 @@ from studio_api.models import write_text
 from studio_api.plan_import import word_count
 from studio_api.service import ROOT, STUDIO
 from studio_api.trace import read_spans, summarize
-from studio_api.write import _norm, _numbers, next_step
+
+# BANNED: the writer's own list of openers and stock phrases (P-7, premortem 4a), so the eval scores what the
+# writer refuses. Since #453 it holds "let's dive" (not "let's dive in") and no "unlock": older runs differ.
+from studio_api.write import BANNED, PROMISE_BY, _norm, _numbers, next_step
 
 CASES = ROOT / "evals" / "writer" / "cases"
 RESULTS = ROOT / "evals" / "results"
 TIMEOUT = 1800  # seconds per case
 PACE = (2.3, 3.2)  # spoken words a second (P-8)
 HOOK_WORDS = 12  # most words in the first sentence (P-7, R1)
-PROMISE_BY = 0.35  # the promise is said by this share of the narration (P-8)
 PLAN_SEC = 360  # most seconds to write a 30 s plan (P-18)
 STEPS = ("outline", "script", "choose", "slots", "fix")
-# Openers from P-7 and stock phrases that mark a script as machine-written (premortem 4a).
-BANNED = [
-    "have you ever wondered",
-    "ever feel like",
-    "did you know",
-    "in today's video",
-    "let's dive in",
-    "game changer",
-    "unlock",
-    "delve",
-]
+NOT_ANSWERS = {"brief", "done", "models", "variants"}  # write/ files that are not a model's answer
 
 
 class _Strict(BaseModel):
@@ -68,6 +62,7 @@ class Case(_Strict):
     brief: str
     seconds: float = Field(ge=6, le=180)
     style: str = "product"  # the look whose sequences the writer may use
+    format: str | None = None  # brief v2: a format, "" to have the writer guess it; None: a pre-v2 brief
     sources: list[Source] = Field(min_length=1)
     gold: list[Gold] = Field(min_length=1)
     false_claims: list[str] = []  # regexes for known-wrong or unsourced wording
@@ -118,6 +113,7 @@ def setup(case: Case, root: Path, model: str) -> Path:
         "seed": "eval",
         "model": model,
         "style": case.style,
+        **({"format": case.format} if case.format is not None else {}),
     }
     (project / "write" / "brief.json").write_text(json.dumps(brief), "utf8")
     return project
@@ -129,8 +125,26 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     middle = " ".join(f"{g.fact}." for g in case.gold[1:3]) or "That is all."
     lines = [f"{promise}.", middle, f"Remember: {promise}."]
     props = req["schema"]["properties"]
+    if req["step"] == "format":
+        return {"format": props["format"]["enum"][0], "sure": True}
+    if req["step"].startswith("script.b"):  # a format's beat line: its least words, the promise when asked
+        least = int(re.search(r"(\d+)-\d+ words, spoken", req["prompt"]).group(1))  # type: ignore[union-attr]
+        n = int(req["step"][len("script.b") :])
+        have = [f"line{'abcdefghij'[n]}", *re.findall(r"word for word: '([^']*)'", req["prompt"])]
+        words = " ".join(have).split()
+        return {"text": " ".join(words + [case.slug] * max(0, least - len(words))) + "?" * (n == 1)}
     if req["step"] == "outline":
+        n = (
+            props["beats"].get("minItems", 0)
+            if props["beats"].get("minItems") == props["beats"].get("maxItems")
+            else 0
+        )
         beats = [{"role": r, "idea": r} for r in ("hook", "proof", "close")]
+        if n:  # a format: exactly its beats; code sets their roles
+            beats = [
+                {"role": props["beats"]["items"]["properties"]["role"]["enum"][0], "idea": f"idea {i}"}
+                for i in range(n)
+            ]
         text = {k: case.slug for k in ("audience", "problem", "hook", "tone", "cta")}
         return {"core_promise": promise, **text, "target_sec": case.seconds, "beats": beats}
     if req["step"] == "script":
@@ -140,25 +154,33 @@ def fake_answer(case: Case, req: dict[str, Any]) -> Any:
     shots = props["shots"]["properties"] if req["step"] == "fix" else props
 
     def slot(k: str, schema: Any) -> Any:  # by the slot's schema: on-screen words, steps or a scene
+        n = list(shots).index(k)
+        picks = {  # the open params: a listed pose or expression, an icon by name
+            f: p["enum"][n % len(p["enum"])] if "enum" in p else ["sun", "tree", "heart", "book"][n % 4]
+            for f, p in schema["properties"].items()
+            if "enum" in p or "pattern" in p
+        }
         if "text" in schema["properties"]:
-            return {"text": f"{case.slug} fact {'abcdefgh'[list(shots).index(k) % 8]}"}  # new words per shot
+            return {"text": f"{case.slug} fact {'abcdefgh'[n % 8]}{'abcdefgh'[n // 8]}", **picks}  # new words
         if "steps" in schema["properties"]:
-            return {"steps": ["Look", "Think"]}
-        return {"shows": f'a doodle of "{case.slug}"'}
+            return {"steps": ["Look", "Think"], **picks}
+        return {"shows": f'a doodle of "{case.slug}"', **picks}
 
     slots = {k: slot(k, v) for k, v in shots.items()}
     return {"lines": lines, "shots": slots} if req["step"] == "fix" else slots
 
 
-def run_case(case: Case, model: str, *, fake: bool = False, root: Path | None = None) -> Score:
+def run_case(
+    case: Case, model: str, *, fake: bool = False, root: Path | None = None, think: bool = True
+) -> Score:
     """Write the case's plan (fake model in-process, else `studio write` on Ollama) and score it."""
     with tempfile.TemporaryDirectory(prefix=f"writer-eval-{case.slug}-") as tmp:
         root = root or Path(tmp)
         project = setup(case, root, model or ("fake" if fake else ""))
-        trace = root / "trace.jsonl"
+        trace = root / f"{case.slug}.trace.jsonl"  # per case: a kept run holds several
         start, failed = time.monotonic(), ""
         if fake:
-            for _ in range(len(STEPS) * 3 + 1):
+            for _ in range(40):  # as STEPS_MAX in scripts/studio/write.mjs
                 req = next_step(project / "write")
                 if "step" not in req:
                     failed = req.get("error", "")
@@ -167,6 +189,7 @@ def run_case(case: Case, model: str, *, fake: bool = False, root: Path | None = 
         else:
             env = {**os.environ, "STUDIO_PROJECTS_DIR": str(root), "STUDIO_TRACE": str(trace)}
             args = ["node", str(STUDIO), "write", case.slug, *(["--model", model] if model else [])]
+            args += [] if think else ["--no-think"]
             try:
                 r = subprocess.run(
                     args, env=env, cwd=ROOT, capture_output=True, encoding="utf8", timeout=TIMEOUT
@@ -186,7 +209,8 @@ def score(case: Case, project: Path, seconds: float, trace: Path) -> Score:
     s = Score(case=case.slug, seconds=round(seconds, 1), llm_calls=totals.spans, gold_total=len(case.gold))
     s.tokens_in, s.tokens_out = totals.tokens_in, totals.tokens_out
     w = project / "write"
-    s.answers = sum((w / f"{st}.json").is_file() for st in STEPS) + len(list(w.glob("*.bad-*.json")))
+    saved = [f for f in w.glob("*.json") if ".bad-" not in f.name and f.stem not in NOT_ANSWERS]
+    s.answers = len(saved) + len(list(w.glob("*.bad-*.json")))  # every step's answer: format, script.b2 ...
     s.rejected = len(list(w.glob("*.bad-*.json")))
     try:
         plan = json.loads((project / "plan.json").read_text("utf8"))
@@ -285,13 +309,19 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--model", default="", help="Ollama model (default: the studio's, or STUDIO_MODEL)")
     ap.add_argument("--case", default="", help="run one case by slug")
     ap.add_argument("--fake", action="store_true", help="a canned model, no Ollama (tests the harness only)")
+    ap.add_argument("--no-think", action="store_true", help="the model answers without reasoning first")
+    ap.add_argument(
+        "--keep", action="store_true", help="keep each case's project (write/REPORT.md) in out/evals/<run>/"
+    )
     args = ap.parse_args(argv)
     cases = [c for c in load_cases() if not args.case or c.slug == args.case]
     if not cases:
         ap.error(f"no case named {args.case!r} in {CASES}")
     now = datetime.now(UTC)
     model = "fake" if args.fake else args.model or os.environ.get("STUDIO_MODEL") or "per-step"
-    name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}"
+    name = f"{now:%Y-%m-%d-%H%M%S}-writer-{re.sub(r'[:/]', '-', model)}" + (
+        "-no-think" if args.no_think else ""
+    )
     RESULTS.mkdir(parents=True, exist_ok=True)
     while True:  # reserve the run's file: never overwrite another run's
         try:
@@ -300,12 +330,20 @@ def main(argv: list[str] | None = None) -> None:
         except FileExistsError:
             name += "-again"
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, cwd=ROOT)
-    meta = {"date": f"{now:%Y-%m-%d}", "model": model, "commit": commit.stdout.strip()}
+    meta = {
+        "date": f"{now:%Y-%m-%d}",
+        "model": model,
+        "commit": commit.stdout.strip(),
+        "think": "off" if args.no_think else "on",
+    }
     scores: list[Score] = []
     md = ""
     for c in cases:
         print(f"[writer eval] {c.slug}...", flush=True)
-        scores.append(run_case(c, args.model, fake=args.fake))
+        keep = (
+            ROOT / "out" / "evals" / name if args.keep else None
+        )  # the run's own folder (out/ is not in git)
+        scores.append(run_case(c, args.model, fake=args.fake, root=keep, think=not args.no_think))
         # Saved after every case: a run stopped partway keeps what it finished.
         write_text(
             RESULTS / f"{name}.json",

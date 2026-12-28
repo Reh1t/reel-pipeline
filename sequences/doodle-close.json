@@ -5,14 +5,14 @@
   "styles": ["doodle"],
   "variants": [
     {"id": "wave", "shots": [
-      {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "push", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "talk", "expression": "happy", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
-      {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "pop", "camera": "float", "layers": [{"block": "bg.paper"}, {"block": "prop.icon", "params": {"name": "heart", "y": 0.32, "size": 0.16}}, {"block": "fx.doodle", "params": {"kind": "circle", "y": 0.32, "w": 0.32, "h": 0.2}}]},
-      {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "dissolve", "camera": "pull", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "wave", "expression": "happy", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
+      {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "push", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "?", "expression": "?", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]},
+      {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "pop", "camera": "float", "layers": [{"block": "bg.paper"}, {"block": "prop.icon", "params": {"name": "?", "y": 0.32, "size": 0.16}}, {"block": "fx.doodle", "params": {"kind": "circle", "y": 0.32, "w": 0.32, "h": 0.2}}]},
+      {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "dissolve", "camera": "pull", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "?", "expression": "?", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
     ]},
     {"id": "point", "shots": [
-      {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "float", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "point", "expression": "happy", "x": 0.3, "facing": "right", "y": 0.9, "scale": 0.85}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
+      {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "float", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "?", "expression": "?", "x": 0.3, "facing": "right", "y": 0.9, "scale": 0.85}}]},
       {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "whip-left", "camera": "pull", "layers": [{"block": "bg.paper"}, {"block": "char.crowd", "params": {"look": "doodle", "count": 9, "rows": 2, "y": 0.92, "highlight": [4]}}]},
-      {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "zoom", "camera": "push", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "celebrate", "expression": "happy", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
+      {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "zoom", "camera": "push", "layers": [{"block": "bg.paper"}, {"block": "char.doodle", "params": {"pose": "?", "expression": "?", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
     ]}
   ]
 }

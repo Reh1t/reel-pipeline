@@ -11,12 +11,13 @@ step (critique 2, C6). A caller (the `studio write` command) asks the model; thi
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -32,7 +33,7 @@ from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
 from studio_api.plan_import import ASPECTS, WORDS_PER_SEC, word_count
 from studio_api.plan_import import words as split_words
-from studio_api.sequences import SEQUENCES, Style, expand, pick_variant
+from studio_api.sequences import SEQUENCES, SeqShot, Style, expand, pick_variant
 
 TRIES = 3  # answers that fail their schema before the run stops
 HISTORY = 10  # other projects' newest plans whose variants are avoided (critique 2, C1)
@@ -55,7 +56,7 @@ class _Step(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made"]  # writer plan P-6
+Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to"]  # P-6
 LANGUAGES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}  # English first; the others are extras
 
 
@@ -82,6 +83,49 @@ class Guess(_Step):
     sure: bool  # false: the person is asked
 
 
+def _beat_prompt(run: _Run, outline: Outline, i: int, lines: list[str], wants: str) -> str:
+    b, beats = outline.beats[i], outline.beats
+    must = (
+        f"\nThis line must say the core promise word for word: {outline.core_promise!r}."
+        if i == _promise_line(beats, outline.core_promise)
+        and _norm(outline.core_promise) not in _norm(" ".join(lines))
+        else ""
+    )
+    if b.callback and lines:
+        must += f"\nAnswer the opening line, reusing its key word: {lines[0]!r}."
+    nxt = f"\nThe next beat ({beats[i + 1].kind}) will: {beats[i + 1].job}." if i + 1 < len(beats) else ""
+    k = max(1, round((b.words_min + b.words_max) / 2 / 8))  # a model writes one short sentence unless told
+    sentences = "one sentence" if k == 1 else f"{k} sentences"
+    if b.words_max >= 6:  # a short beat's budget is its sentence: no length that can't hold
+        sentences += f" of 6-{min(10, b.words_max)} words"
+    so_far = "\n".join(f"{n + 1}. {x}" for n, x in enumerate(lines)) or "(none yet)"
+    if lines and (first := _norm(lines[-1]).split()[:1]):
+        must += f'\nDo not start with "{first[0]}": the line before starts with it.'
+
+    return (
+        f"Brief: {run.facts.strip()}{wants}\nCore promise: {outline.core_promise}\nThe script so far:\n"
+        f"{so_far}\n\nWrite line {i + 1}, the {b.kind} beat: {b.job}. Idea: {b.idea}. It follows from "
+        "the line before, as the next step of one story, not a new fact.\n"
+        f"{b.words_min}-{b.words_max} words, spoken: {sentences}. Talk to the viewer as you; "
+        "start with a link word (But, So, That's why) only where the line turns or follows, most lines start "
+        f"with their subject; give an everyday comparison for anything abstract; numbers only from the facts."
+        f"{must}{nxt}"
+    )
+
+
+def _outline_schema(roles: set[Role], n: int = 0) -> Any:
+    """The outline's schema: beats of {role, idea}, roles limited to those the style has sequences for;
+    with a format, exactly n beats (their roles are then code's); without, 3-6."""
+    schema = schema_of(Outline)
+    beats = schema["properties"]["beats"]
+    beats |= {"minItems": n, "maxItems": n} if n else {"maxItems": 6}
+    item = beats["items"]
+    item["properties"] = {k: item["properties"][k] for k in ("role", "idea")}  # the rest is code's
+    item["properties"]["role"]["enum"] = sorted(roles)
+    item["required"] = ["role", "idea"]
+    return schema
+
+
 def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
     """The brief's open questions (at most 3, only what changes the video) and the defaults used meanwhile."""
     if brief.format is None:
@@ -92,7 +136,7 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
         out.append(f"assumption: format: {fmt} (guessed)")
         if not guess.sure:
             out.append(
-                f"question: is this an explainer, story, launch, app-promo, reminder or how-made? ({fmt}?)"
+                f"question: is this {' or '.join(', '.join(get_args(Format)).rsplit(', ', 1))}? ({fmt}?)"
             )
     if brief.sources and not research.strip():  # shortcut: sources are read by writer plan P-2 (Lane C)
         out.append("assumption: the sources given are not read yet: the facts come from the brief alone")
@@ -111,8 +155,69 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
 
 
 class Beat(_Step):
-    role: Role
+    role: Role  # the sequence role it fits
     idea: str = Field(max_length=200)
+    kind: str = ""  # with a format: the beat's place in its grammar (mechanism, tip, callback, ...)
+    job: str = ""
+    words_min: int = 0
+    words_max: int = 0
+    callback: bool = False  # it answers or calls back the opening line
+
+
+class GrammarBeat(_Step):
+    kind: str = Field(min_length=1)
+    fits: Role
+    job: str = Field(min_length=1)
+    share: float = Field(gt=0, lt=1)  # of the video's time
+    optional: bool = False  # dropped in short videos
+    callback: bool = False  # it answers the opening line: the per-beat script (#453) asks for and checks it
+
+
+class Grammar(_Step):
+    id: Format
+    fits: str
+    beats: list[GrammarBeat] = Field(min_length=3, max_length=8)
+
+    @model_validator(mode="after")
+    def _shape(self) -> Grammar:
+        if (self.beats[0].fits, self.beats[-1].fits) != ("hook", "close"):
+            raise ValueError(f"{self.id}: the first beat must fit the hook and the last the close")
+        if abs(sum(b.share for b in self.beats) - 1) > 0.01:
+            raise ValueError(f"{self.id}: the beats' shares must add up to 1")
+        return self
+
+
+GRAMMARS = {
+    g.id: g
+    for g in (
+        Grammar.model_validate_json(f.read_text("utf8"))
+        for f in sorted((Path(__file__).parents[1] / "formats" / "writer").glob("*.json"))
+    )
+}
+SHORT = 20  # seconds; at or under it, optional beats are dropped
+
+
+FORMAT_SEC = 30  # a format brief without seconds: its word budgets and length
+
+
+def beats_for(fmt: Format, seconds: float) -> list[Beat]:
+    """The format's beats for this length, each with its word range: 2.2 words a second of its share up to
+    the most the fit-to-time check allows for that share (WORDS_PER_SEC with 15% slack). Shortcut: the plan's
+    beat times still come from its sequences; the per-beat script (#453) sets them from these budgets."""
+    keep = [b for b in GRAMMARS[fmt].beats if seconds > SHORT or not b.optional]
+    total = sum(b.share for b in keep)
+    return [
+        Beat(
+            role=b.fits,
+            idea="",
+            kind=b.kind,
+            job=b.job,
+            words_min=max(1, math.floor(b.share / total * seconds * 2.2)),
+            words_max=max(1, math.floor(b.share / total * seconds * WORDS_PER_SEC * 1.15)),
+            callback=b.callback,
+        )
+        for b in keep
+    ]
 
 
 class Outline(_Step):
@@ -125,7 +230,166 @@ class Outline(_Step):
     tone: str
     cta: str
     target_sec: float = Field(ge=6, le=180)  # as Brief.seconds
-    beats: list[Beat] = Field(min_length=3, max_length=6)
+    beats: list[Beat] = Field(min_length=3, max_length=8)  # 3-6 without a format
+
+
+class Line(_Step):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+
+
+BANNED = (  # openers and filler the references never use (writer plan P-8)
+    "have you ever wondered",
+    "ever feel like",
+    "did you know",
+    "in today's world",
+    "in today's video",
+    "let's dive",
+    "delve",
+    "game changer",
+    "game-changer",
+    "imagine a world",
+    "buckle up",
+    "in a nutshell",
+)
+PROMISE_BY = 0.35  # the core promise is said by this share of the video (core-promise-first)
+
+
+def _promise_line(beats: list[Beat], promise: str = "") -> int:
+    """The index of the line that crosses PROMISE_BY of the words: the promise is said by then; later when
+    that line's budget is too small to hold the promise word for word."""
+    total, done, need = sum(b.words_min + b.words_max for b in beats), 0, word_count(promise)
+    for i, b in enumerate(beats):
+        done += b.words_min + b.words_max
+        if done >= PROMISE_BY * total and b.words_max >= need:
+            return i
+    return len(beats) - 1
+
+
+STOP = set(
+    [
+        "and",
+        "are",
+        "but",
+        "can",
+        "did",
+        "for",
+        "has",
+        "how",
+        "its",
+        "not",
+        "our",
+        "the",
+        "was",
+        "who",
+        "why",
+        "you",
+        "about",
+        "after",
+        "also",
+        "because",
+        "something",
+        "sometimes",
+        "people",
+        "been",
+        "come",
+        "could",
+        "does",
+        "done",
+        "each",
+        "ever",
+        "from",
+        "have",
+        "here",
+        "into",
+        "just",
+        "like",
+        "make",
+        "more",
+        "most",
+        "much",
+        "only",
+        "other",
+        "over",
+        "really",
+        "right",
+        "same",
+        "some",
+        "such",
+        "than",
+        "that",
+        "their",
+        "them",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "those",
+        "very",
+        "want",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "will",
+        "with",
+        "would",
+        "your",
+        "yours",
+    ]
+)
+
+
+LINKS = {"so", "but", "and", "then", "that's", "which", "because", "now", "plus", "also"}  # link words
+
+
+def _stem(w: str) -> str:
+    """A rough English stem, cut at 5 letters: "crying", "cries" and "cry" meet, as do "waking" and
+    "wake", "running" and "run"."""
+    for end in ("ing", "ed", "es", "s", "e"):
+        if w.endswith(end) and len(w) - len(end) >= 3:
+            w = w[: -len(end)]
+            break
+    if len(w) > 3 and w[-1] == w[-2]:
+        w = w[:-1]
+    return (w[:-1] + "y" if w.endswith("i") else w)[:5]  # "cries" and "cry"
+
+
+def _content(line: str) -> set[str]:
+    """A line's English content words, stemmed; common words left out. Shortcut: English only (Arabic and
+    Urdu give none) until a stemmer per language."""
+    return {_stem(w) for w in _norm(line).split() if len(w) > 2 and w.isascii() and w not in STOP}
+
+
+def line_problems(beats: list[Beat], lines: list[str], promise: str) -> list[str]:
+    """A format's script checks for the lines so far: budget both ways, banned phrases, promise, callback."""
+    out: list[str] = []
+    for i, (b, line) in enumerate(zip(beats, lines, strict=False)):
+        n = word_count(line)
+        if not b.words_min <= n <= b.words_max:
+            out.append(f"line {i + 1}: {n} words; the {b.kind} beat needs {b.words_min}-{b.words_max}")
+        out += [f'line {i + 1} says "{p}": never use it' for p in BANNED if _norm(p) in _norm(line)]
+        if b.kind == "question" and not any(c in line for c in "?\u061f\uff1f"):  # Latin, Arabic, full-width
+            out.append(f"line {i + 1}: the question beat must ask a question")
+        first = _norm(line).split()[:1]
+        # "So ... So ...": linked like a list, not a story; subjects ("Your ... Your ...") may repeat
+        if i and first and first[0] in LINKS and first == _norm(lines[i - 1]).split()[:1]:
+            out.append(f'line {i + 1} starts with "{first[0]}" like the line before: start it differently')
+    by = _promise_line(beats, promise)
+    if len(lines) > by and _norm(promise) not in _norm(" ".join(lines[: by + 1])):
+        out.append(f'line {by + 1}: say the core promise word for word by this line: "{promise}"')
+    if len(lines) == len(beats) > 1 and _norm(lines[-1]).strip() == _norm(promise).strip():
+        out.append(f"line {len(lines)}: the close repeats the promise word for word: say something new")
+    for i, (b, line) in enumerate(zip(beats, lines, strict=False)):  # "yawns" answers "yawn"
+        opening = _content(lines[0])  # under two (short, or mostly not English): nothing to check against
+        opening = opening if len(opening) >= 2 else set()
+        if i and b.callback and _norm(lines[0]).strip() in _norm(line):
+            out.append(f"line {i + 1}: it repeats the opening line: answer it in new words")
+        elif i and b.callback and opening and not opening & _content(line):
+            out.append(f"line {i + 1}: it must answer the opening line, reusing its key word: {lines[0]!r}")
+    return out
 
 
 class Script(_Step):
@@ -221,6 +485,51 @@ ASK = {
 SCHEMA = {"text": WORDS, "steps": STEPS}
 
 
+KIT = json.loads((Path(__file__).parents[1] / "src" / "plan" / "char2d" / "kit.json").read_text("utf8"))
+OPEN = {
+    "pose": KIT["poses"],
+    "expression": KIT["expressions"],
+    "name": KIT["icons"],
+}  # param -> the kit's list
+FIELD = {"name": "icon"}  # what the writer calls an open param
+# Params named, not picked. Shortcut: icons are picked from the drawn ones until the renderer maps any plain
+# name to an icon (#471); then add "name": {"type": "string", "description": "the object, 1-2 words"}.
+FREE: dict[str, dict[str, str]] = {}
+
+
+def _open(s: SeqShot) -> list[tuple[int, str, str]]:
+    """A sequence shot's open params ("?": the writer picks from the kit per shot): (layer, param, field)."""
+    out: list[tuple[int, str, str]] = []
+    count: dict[str, int] = {}
+    for n, layer in enumerate(s.layers):
+        for p, v in layer.params.items():
+            if v == "?" and p in OPEN:
+                f = FIELD.get(p, p)
+                count[f] = count.get(f, 0) + 1
+                out.append((n, p, f"{f}_{count[f]}"))
+    return out
+
+
+def _look(picks: dict[str, str]) -> str:
+    """A shot's picture as the writer picked it (pose, expression, icon); fixed layers such as crowds don't
+    count, as the writer can't change them."""
+    return " ".join(v.strip().lower() for v in picks.values())  # as the renderer reads a name
+
+
+def _fits(param: str, value: str) -> bool:
+    """A pick the kit can draw: one from its list, or any plain name for a FREE param."""
+    return bool(value.strip()) if param in FREE else value in OPEN[param]
+
+
+def _slot_schema(s: SeqShot) -> Any:
+    """The slot's answer schema: its words, steps or scene, plus its open params as the kit's choices."""
+    schema = json.loads(json.dumps(SCHEMA.get(_kind(s.block), SHOWS)))
+    for _, p, f in _open(s):
+        schema["properties"][f] = FREE.get(p) or {"type": "string", "enum": OPEN[p]}
+        schema["required"] = [*schema.get("required", []), f]
+    return schema
+
+
 def _kind(block: str) -> str:
     return KIND.get(block, "shows")
 
@@ -244,13 +553,6 @@ def _not_the_layout(key: str, block: str, shows: str, last_try: bool = False) ->
 
 
 FACTS_MAX = 6000  # research characters in a prompt: a long text would push the instructions out of context
-
-
-def _outline_schema(roles: set[Role]) -> Any:
-    """The outline's schema, its beat roles limited to those the style has sequences for."""
-    schema = schema_of(Outline)
-    schema["properties"]["beats"]["items"]["properties"]["role"]["enum"] = sorted(roles)
-    return schema
 
 
 def _sensitive(text: str) -> list[str]:
@@ -401,7 +703,8 @@ def next_step(folder: Path) -> dict[str, Any]:
                 f"Brief: {run.brief.brief}\n\nWhich kind of short video is this? explainer (why or how "
                 "something works), story (what happened to someone), launch (a new product), app-promo "
                 "(what an app lets you do), reminder (a value or practice, often faith or health), "
-                "how-made (how a thing was made). sure: false if the brief could be two kinds.",
+                "how-made (how a thing was made), how-to (steps the viewer follows to do something). "
+                "sure: false if the brief could be two kinds.",
                 schema_of(Guess),
             )
     run.notes = _intake(run.brief, guess, run.research)
@@ -417,27 +720,49 @@ def next_step(folder: Path) -> dict[str, Any]:
         ]
     )
 
+    grammar = beats_for(fmt, seconds or FORMAT_SEC) if b.format is not None and fmt else []
+    if lack := sorted({g.role for g in grammar} - roles):  # before the outline call
+        return {"error": f'no "{b.style}" sequence fits the {", ".join(lack)} beat of a {fmt}: add one'}
+
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
+        if grammar:  # the model wrote the ideas; the order, roles and budgets are the format's
+            if len(o.beats) != len(grammar):
+                raise ValueError(f"give exactly {len(grammar)} beats, in the order asked")
+            return o.model_copy(
+                update={
+                    "target_sec": float(seconds or FORMAT_SEC),  # the length the budgets were built for
+                    "beats": [
+                        g.model_copy(update={"idea": x.idea}) for g, x in zip(grammar, o.beats, strict=True)
+                    ],
+                }
+            )
         if lack := sorted({b.role for b in o.beats} - roles):
             raise ValueError(
                 f'no "{run.brief.style}" sequence fits a {", ".join(lack)} beat; use only {sorted(roles)}'
             )
+        if len(o.beats) > 6:
+            raise ValueError("give 3-6 beats")
         if (o.beats[0].role, o.beats[-1].role) != ("hook", "close"):
             raise ValueError("the first beat must be the hook and the last the close")
         return o
 
     outline, retry = run.read("outline", check_outline)
     if retry is not None:
-        length = f"{seconds:g} seconds" if seconds else "15-60 seconds"
+        length = f"{seconds or FORMAT_SEC:g} seconds" if seconds or grammar else "15-60 seconds"
         return run.request(
             "outline",
             retry,
             f"Brief: {run.facts.strip()}{wants}\n\nPlan the video ({length}). core_promise: the ONE "
-            "thing the viewer must remember, at most 12 words. beats: 3-6 story beats in order, the first a "
-            "hook, the last a close that repeats the promise; proof beats show why it is true, payoff "
-            "what one gains.",
-            _outline_schema(roles),
+            "thing the viewer must remember, at most 12 words. "
+            + (
+                f"beats: exactly {len(grammar)}, in this order, each idea doing its job:\n"
+                + "\n".join(f"{i + 1}. {g.kind}: {g.job}" for i, g in enumerate(grammar))
+                if grammar
+                else "beats: 3-6 story beats in order, the first a hook, the last a close that repeats the "
+                "promise; proof beats show why it is true, payoff what one gains."
+            ),
+            _outline_schema(roles, len(grammar)),
         )
     target = float(seconds or outline.target_sec)
     n = len(outline.beats)
@@ -448,9 +773,48 @@ def next_step(folder: Path) -> dict[str, Any]:
             raise ValueError(f"give exactly {n} lines, one per beat (got {len(s.lines)})")
         return s
 
-    script, retry = run.read("script", check_script)
+    if outline.beats[0].kind:  # a format: one beat at a time (writer plan P-8)
+        written: list[str] = []
+        known = _numbers(f"{run.brief.brief} {run.research}")
+        for i in range(len(outline.beats)):
+            step = f"script.b{i + 1}"
+            last_try = len(list(run.dir.glob(f"{step}.bad-*.json"))) >= TRIES - 1
+
+            def check_line(data: Any, i: int = i, last_try: bool = last_try) -> str:
+                text: str = Line.model_validate(data).text
+                wrong = [
+                    p
+                    for p in line_problems(outline.beats, [*written, text], outline.core_promise)
+                    if p.split(":")[0].split()[:2] == ["line", str(i + 1)]  # this line's own problems
+                ]
+                # the brief's rules, which the fix step checks for briefs without a format
+                wrong += [f'never say "{p}"' for p in run.brief.must_not_say if _norm(p) in _norm(text)]
+                wrong += [f'"{d}" is not in the brief or facts' for d in _numbers(text) - known]
+                if i == len(outline.beats) - 1:
+                    said = _norm(" ".join([*written, text]))
+                    wrong += [
+                        f'the script must say "{p}"' for p in run.brief.must_say if _norm(p) not in said
+                    ]
+                if wrong and not last_try:  # the last try goes on, flagged by the plan's checks
+                    raise ValueError("; ".join(wrong))
+                return text
+
+            line, retry = run.read(step, check_line)
+            if retry is not None:
+                return run.request(
+                    step, retry, _beat_prompt(run, outline, i, written, wants), schema_of(Line)
+                )
+            written.append(line)
+        script = Script(lines=written)
+        retry = None
+    else:
+        script, retry = run.read("script", check_script)
     if retry is not None:
-        beats = "\n".join(f"{i + 1}. {b.role}: {b.idea}" for i, b in enumerate(outline.beats))
+        beats = "\n".join(
+            f"{i + 1}. {b.kind or b.role}: {b.idea}"
+            + (f" (job: {b.job}; {b.words_min}-{b.words_max} words)" if b.kind else "")
+            for i, b in enumerate(outline.beats)
+        )
         schema = schema_of(Script)
         schema["properties"]["lines"] |= {"minItems": n, "maxItems": n}
         return run.request(
@@ -491,7 +855,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             _obj({f"beat{i + 1}": {"type": "string", "enum": fits[i]} for i in range(n)}),
         )
 
-    variants = _variants(run, picks)
+    variants = _variants(run, picks, fits)
     slots = [
         (f"{i + 1}.{s.slot}", i, s)
         for i, (seq, var) in enumerate(variants)
@@ -502,26 +866,38 @@ def next_step(folder: Path) -> dict[str, Any]:
 
     last_try = len(list(run.dir.glob("slots.bad-*.json"))) >= TRIES - 1
 
-    def check_slots(data: Any) -> dict[str, Any]:
-        def one(k: str, block: str) -> Any:
-            kind = _kind(block)
-            if kind == "text":
-                return Words.model_validate(data[k]).text
-            if kind == "steps":
-                return Steps.model_validate(data[k]).steps
-            return _not_the_layout(k, block, Slot.model_validate(data[k]).shows, last_try)
-
-        out = {k: one(k, s.block) for k, _, s in slots}
+    def check_slots(data: Any) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
+        """Each slot's words, steps or scene, and its picks for the open params."""
+        out: dict[str, Any] = {}
+        picks: dict[str, dict[str, str]] = {}
         seen: dict[str, str] = {}
-        for k, v in out.items():  # each fact once on screen (no repeated words across shots)
-            if isinstance(v, str) and _kind(next(s.block for x, _, s in slots if x == k)) == "text":
-                n = f"{k.split('.')[0]}:{_norm(v)}"  # within one beat: a close may show the promise again
-                if n in seen and not last_try:  # the last try goes on, flagged by the plan's checks
-                    raise ValueError(f"{k} shows the same words as {seen[n]}: each shot shows new words")
+        wrong: list[str] = []
+        for k, _, s in slots:
+            given = dict(data[k])
+            picks[k] = {f: str(given.pop(f, "")) for _, _, f in _open(s)}
+            if bad := [f for (_, p, f) in _open(s) if not _fits(p, picks[k][f])]:
+                raise ValueError(f"{k}: pick {', '.join(bad)} from the list given")
+            kind = _kind(s.block)
+            if kind == "text":
+                out[k] = Words.model_validate(given).text
+            elif kind == "steps":
+                out[k] = Steps.model_validate(given).steps
+            else:
+                out[k] = _not_the_layout(k, s.block, Slot.model_validate(given).shows, last_try)
+            # each on-screen fact and picture once in the video
+            look = _look(picks[k])
+            keys = [_norm(out[k])] if kind == "text" else []
+            for n in keys + [f"picture:{look}"] * bool(look):
+                if n in seen:
+                    wrong.append(
+                        f"{k} shows the same {'picture' if 'picture:' in n else 'words'} as {seen[n]}"
+                    )
                 seen[n] = k
-        return out
+        if wrong and not last_try:  # the last try goes on, flagged by the plan's checks
+            raise ValueError("; ".join(wrong) + ": each shot shows something new")
+        return out, picks
 
-    shows, retry = run.read("slots", check_slots)
+    got, retry = run.read("slots", check_slots)
     if retry is not None:
         lines = "\n".join(
             f"{k} ({s.slot} shot): voice line {script.lines[i]!r}. "
@@ -537,38 +913,59 @@ def next_step(folder: Path) -> dict[str, Any]:
             retry,
             f"Video: {run.facts.strip()}\nAnswer each shot in the field its line names, about THIS video's "
             "topic; a `shows` sentence puts its on-screen words in double quotes (at most 6). Never copy the "
-            "layout's words, never repeat the voice line, and every shot's words differ.\n" + lines,
-            _obj({k: SCHEMA.get(_kind(s.block), SHOWS) for k, _, s in slots}),
+            "layout's words, never repeat the voice line, and every shot's words differ. Pick each pose, "
+            "expression and icon so the shot acts out its line: when the line names an action the list has "
+            "(a yawn, a wave), show that action; each icon is the object the line is about.\n" + lines,
+            _obj({k: _slot_schema(s) for k, _, s in slots}),
         )
-
-    plan, problems = _assemble(run, outline, script.lines, variants, shows, target)
-    if problems[1]:  # only text problems: the model can't fix timing or ids by rewording
+    shows, picks = got
+    plan, problems = _assemble(run, outline, script.lines, variants, shows, target, picks)
+    # only text problems: the model can't fix timing or ids by rewording. A format's lines were already
+    # asked again one by one; shortcut: no whole-script fix for them, until the critic step (writer plan P-9)
+    beat_lines = bool(outline.beats[0].kind)  # a format's lines were checked one by one: only shots are fixed
+    on_screen = ("shot ", "the video must not say or show")  # what the shots-only fix can change
+    fixable = [p for p in problems[1] if p.startswith(on_screen)] if beat_lines else problems[1]
+    if fixable:  # a format's line problems were retried already: they are published as they are
         fix, retry = run.read(
-            "fix", lambda d: (check_script({"lines": d["lines"]}).lines, check_slots(d["shots"]))
+            "fix",
+            lambda d: (
+                script.lines if beat_lines else check_script({"lines": d["lines"]}).lines,
+                check_slots(d["shots"]),
+            ),
         )
         if retry is not None and "error" not in retry:
-            listing = "\n".join(f"- {p}" for p in problems[1])
+            listing = "\n".join(f"- {p}" for p in fixable)
+            given = {k: {"answer": v, **picks.get(k, {})} for k, v in shows.items()}  # with its picks
+            lines_field = (
+                {}
+                if beat_lines
+                else {"lines": {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n}}
+            )
             return run.request(
                 "fix",
                 retry,
                 f"Core promise: {outline.core_promise}{wants}\nVoice lines: {_dump(script.lines)}\n"
-                f"Shots: {_dump(shows)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
-                f"{listing}\nReturn all lines and shots again with these problems fixed, nothing else "
-                "changed.",
+                f"Shots: {_dump(given)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
+                f"{listing}\nReturn all {'shots' if beat_lines else 'lines and shots'} again with these "
+                "problems fixed, nothing else changed.",
                 _obj(
                     {
-                        "lines": {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n},
-                        "shots": _obj({k: SCHEMA.get(_kind(s.block), SHOWS) for k, _, s in slots}),
+                        **lines_field,
+                        "shots": _obj({k: _slot_schema(s) for k, _, s in slots}),
                     }
                 ),
             )
         if fix is not None:
-            plan, problems = _assemble(run, outline, fix[0], variants, fix[1], target)
+            plan, problems = _assemble(run, outline, fix[0], variants, fix[1][0], target, fix[1][1])
     return _publish_plan(folder, plan, problems)
 
 
-def _variants(run: _Run, picks: list[str]) -> list[tuple[str, str]]:
-    """variants.json: the code's pick per beat, saved so a resumed run keeps it whatever the history does."""
+def _variants(run: _Run, picks: list[str], fits: list[list[str]]) -> list[tuple[str, str]]:
+    """variants.json: the code's pick per beat, saved so a resumed run keeps it whatever the history does.
+
+    No layout twice in one video: a beat whose pick has no variant left takes another sequence that fits it
+    and has one; when none has, the least recent variant comes back.
+    """
     f = run.dir / "variants.json"
     try:  # only for the same picks: a redone choose step picks again
         saved = json.loads(f.read_text("utf8"))
@@ -578,8 +975,12 @@ def _variants(run: _Run, picks: list[str]) -> list[tuple[str, str]]:
         pass  # none yet, or unreadable: pick again
     recent = _recent(run.dir.parent)
     out: list[tuple[str, str]] = []
-    for seq in picks:
+    used: set[str] = set()
+    for seq, ok in zip(picks, fits, strict=True):
+        if all(f"{seq}/{v.id}" in used for v in SEQUENCES[seq].variants):
+            seq = next((k for k in ok if any(f"{k}/{v.id}" not in used for v in SEQUENCES[k].variants)), seq)
         var = pick_variant(SEQUENCES[seq], run.brief.seed or run.dir.parent.name, recent)
+        used.add(f"{seq}/{var}")
         recent.append(f"{seq}/{var}")  # the same sequence twice in one video gets another variant
         out.append((seq, var))
     f.write_text(json.dumps({"picks": picks, "variants": out}), "utf8")
@@ -593,15 +994,18 @@ def _assemble(
     variants: list[tuple[str, str]],
     shows: dict[str, Any],
     target: float,
+    picks: dict[str, dict[str, str]] | None = None,
 ) -> tuple[dict[str, Any], tuple[list[str], list[str]]]:
     """The plan, its plan_problems, and the writer's text problems (the ones a fix step can reword)."""
     shots: list[dict[str, Any]] = []
     beat_of: list[int] = []  # each shot's beat index (two beats may share a role)
     answers: list[tuple[str, Any]] = []  # each shot's slot kind and answer
+    looks: list[str] = []  # each shot's picture, as the writer picked it
     for i, (seq, var) in enumerate(variants):
         title = SEQUENCES[seq].title
         mine = [s for v in SEQUENCES[seq].variants if v.id == var for s in v.shots]
         answers += [(s.block, shows[f"{i + 1}.{s.slot}"]) for s in mine]  # in shot order, as expand
+        looks += [_look((picks or {}).get(f"{i + 1}.{s.slot}", {})) for s in mine]
         slots: dict[str, dict[str, JsonValue]] = {
             s.slot: {_kind(s.block): shows[f"{i + 1}.{s.slot}"]}
             if _kind(s.block) != "shows"
@@ -609,13 +1013,25 @@ def _assemble(
             for s in mine
         }
         part = expand(seq, var, slots)
+        for shot, sh in zip(part, mine, strict=True):  # the writer's picks for the open params
+            for n, p, f in _open(sh):
+                shot["layers"][n]["params"][p] = (
+                    (picks or {}).get(f"{i + 1}.{sh.slot}", {}).get(f, OPEN[p][0])
+                )
         part[0]["say"] = lines[i]
         for s in part:
-            s |= {"beat": outline.beats[i].role, "proves": outline.beats[i].idea}
+            s |= {"beat": outline.beats[i].kind or outline.beats[i].role, "proves": outline.beats[i].idea}
         shots += part
         beat_of += [i] * len(part)
     for n, s in enumerate(shots):
         s["id"] = str(n + 1)  # numeric, so the plan also exports to a storyboard
+    if outline.beats[0].kind:  # a format: each beat's time follows its word budget, not its shot count
+        mid = [b.words_min + b.words_max for b in outline.beats]
+        own = [
+            sum(s["durBeats"] for s, b in zip(shots, beat_of, strict=True) if b == i) for i in range(len(mid))
+        ]
+        for s, b in zip(shots, beat_of, strict=True):
+            s["durBeats"] = round(s["durBeats"] * mid[b] / sum(mid) * sum(own) / own[b], 3)
     beats = sum(s["durBeats"] for s in shots)
     bpm = round(beats * 60 / target, 2)  # timing is code: the sequences' beats fill the target exactly
     open_questions = [f"sensitive: true ({', '.join(run.sensitive)}): a person checks every quote"] * bool(
@@ -639,7 +1055,7 @@ def _assemble(
             "corePromise": outline.core_promise,
             "message": outline.core_promise,
             "hook": outline.hook,
-            "arc": [f"{b.role}: {b.idea}" for b in outline.beats],
+            "arc": [f"{b.kind or b.role}: {b.idea}" for b in outline.beats],
             "cta": run.brief.cta or outline.cta,
             "format": run.brief.aspect,
             "targetSec": target,
@@ -651,20 +1067,22 @@ def _assemble(
     problems: list[str] = []
     on_screen: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
-    shown: set[str] = set()  # (beat, words) of on-screen words, as check_slots refuses before its last try
-    for s, b, (block, answer) in zip(shots, beat_of, answers, strict=True):
+    shown: set[str] = set()  # on-screen words, as check_slots refuses before its last try: each once a video
+    pictures: set[str] = set()  # the writer's picks of each shot, as check_slots: no picture twice
+    for s, b, (block, answer), look in zip(shots, beat_of, answers, looks, strict=True):
         kind = _kind(block)
-        key = f"{b}:{_norm(str(answer))}"
+        key = _norm(str(answer))
         if kind == "text" and key in shown:
-            problems.append(
-                f"shot {s['id']}: it shows the same words as another shot of its beat; show new words"
-            )
+            problems.append(f"shot {s['id']}: it shows the same words as another shot; show new words")
         if kind == "text":
             shown.add(key)
         if kind == "shows" and _copies_layout(block, str(answer)):
             problems.append(
                 f"shot {s['id']}: it copies its layout description; say what it shows of the line"
             )
+        if look and look in pictures:
+            problems.append(f"shot {s['id']}: it shows the same picture as another shot")
+        pictures.add(look)
         if kind != "shows":  # words or steps, shown as written
             quoted = " ".join(answer) if isinstance(answer, list) else str(answer)
             screen = f'"{quoted}"'  # compared as a quote, so a short line repeated on screen is caught
@@ -684,14 +1102,17 @@ def _assemble(
     problems += [  # shortcut: whole words, so "cure" doesn't catch "cures"; list each form to ban it
         f'the video must not say or show "{p}"' for p in run.brief.must_not_say if _norm(p) in heard_or_read
     ]
-    if _norm(outline.core_promise) not in _norm(lines[-1]):
+
+    if outline.beats[0].kind:
+        problems += line_problems(outline.beats, lines, outline.core_promise)
+    elif _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
     for i, line in enumerate(lines):
         sec = sum(
             shot_seconds(None, s["durBeats"], bpm) or 0 for s, b in zip(shots, beat_of, strict=True) if b == i
         )
         words, most = word_count(line), int(WORDS_PER_SEC * sec * 1.15)
-        if words > most:
+        if words > most and not outline.beats[0].kind:  # a format's budgets are checked above
             problems.append(f"line {i + 1}: {words} words is too long for {sec:.1f} s (at most {most})")
     return plan, (plan_problems(load_plan(plan)), problems)
 

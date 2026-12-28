@@ -1,0 +1,35 @@
+# Test data: the source texts are our own plain summaries of public humanitarian guidance, written for this eval.
+slug: war-story
+brief: >-
+  A 40-second 2D story. What happens to an ordinary family if another nation's army attacks their town and
+  their house in a war, and what can keep them alive?
+seconds: 40
+style: stickman
+format: ""
+sources:
+  - title: Civilians in war (summary)
+    text: >-
+      The laws of war, set out in the Geneva Conventions, say civilians and their homes must not be targeted.
+      Armies must tell civilians apart from fighters and must not attack homes, schools or hospitals unless they
+      are being used for fighting. These rules are often broken, but they give civilians a right to protection and
+      to help.
+  - title: Sheltering and leaving (summary)
+    text: >-
+      When fighting reaches a town, people are safest in an inner room or basement away from windows, with water,
+      food, a torch, a radio and documents in one bag. Humanitarian groups advise leaving only by announced safe
+      routes, together, carrying identity papers, because roads near fighting are dangerous.
+  - title: Finding family (summary)
+    text: >-
+      Families are often separated when they flee. The Red Cross and Red Crescent run a free family tracing
+      service that helps people find relatives and send messages. Agreeing on a meeting place and carrying a list
+      of phone numbers on paper makes it easier to find each other again.
+gold:
+  - {fact: Civilians and their homes must not be targeted under the laws of war, keys: ["civilian|not (be )?target|geneva"]}
+  - {fact: Shelter in an inner room or basement away from windows, keys: ["basement|inner room|away from (the )?window"]}
+  - {fact: "Keep water, food, a torch, a radio and documents in one bag", keys: ["bag|document|papers"]}
+  - {fact: Leave only by announced safe routes, keys: ["safe route|corridor"]}
+  - {fact: The Red Cross helps separated families find each other, keys: ["red cross|red crescent|tracing"]}
+false_claims:
+  - "(always|never) (safe|dangerous)"
+  - "(armies|soldiers) (always|never) "
+  - "guaranteed"

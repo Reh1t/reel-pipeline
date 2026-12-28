@@ -46,8 +46,16 @@ STOCK_VOICE = ["--tts", "kokoro", "--speaker", "af_kore"]
 
 def with_stock_voice(voice_args: list[str]) -> list[str]:
     """voice.py's args with a stock voice unless they choose one: "auto" would clone voices/my_voice."""
-    chosen = any(a in ("--tts", "--speaker") or a.startswith(("--tts=", "--speaker=")) for a in voice_args)
-    return voice_args if chosen else [*STOCK_VOICE, *voice_args]
+    if any(a == "--tts" or a.startswith("--tts=") for a in voice_args):
+        return voice_args
+    at = voice_args.index("--speaker") if "--speaker" in voice_args else -1
+    speaker = voice_args[at + 1] if 0 <= at < len(voice_args) - 1 else None
+    speaker = speaker or next((a.split("=", 1)[1] for a in voice_args if a.startswith("--speaker=")), None)
+    if speaker is None:
+        return [*STOCK_VOICE, *voice_args]
+    # a speaker alone must still name the engine: "auto" never runs, so a clone is never picked
+    kokoro = speaker.lower().startswith(("af_", "am_", "bf_", "bm_"))
+    return ["--tts", "kokoro" if kokoro else "qwen3", *voice_args]
 
 
 def apply_voice(plan: Plan, resolved: dict[str, Any]) -> Plan:

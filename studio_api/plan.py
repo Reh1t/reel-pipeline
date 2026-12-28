@@ -106,6 +106,10 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
             for x in s.layers
             if x.block not in BLOCKS
         ]
+        if {"type.kinetic", "caption.karaoke"} <= {x.block for x in s.layers}:  # one text channel per shot
+            problems.append(
+                (s.id, "two-texts", f"{s.id}: slam text and karaoke captions on one shot; keep one")
+            )
         if s.sequence and not known(s.sequence):
             problems.append((s.id, "unknown-sequence", f'{s.id}: unknown sequence "{s.sequence}"'))
         problems += [
