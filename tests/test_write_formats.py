@@ -51,3 +51,12 @@ def test_with_a_format_the_outline_fills_ideas_and_code_keeps_the_order(tmp_path
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
     assert [a.split(":")[0] for a in plan["story"]["arc"]] == kinds
     assert [s["beat"] for s in plan["shots"] if s.get("say")] == kinds
+
+
+def test_a_format_brief_without_seconds_is_planned_at_the_length_its_budgets_use(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="explainer", sources=["notes.txt"])
+    req = next_step(d)
+    assert "(30 seconds)" in req["prompt"]
+    run(d)
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert plan["story"]["targetSec"] == 30

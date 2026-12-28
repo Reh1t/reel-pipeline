@@ -165,6 +165,9 @@ GRAMMARS = {
 SHORT = 20  # seconds; at or under it, optional beats are dropped
 
 
+FORMAT_SEC = 30  # a format brief without seconds: its word budgets and length
+
+
 def beats_for(fmt: Format, seconds: float) -> list[Beat]:
     """The format's beats for this length, each with its word range (2.5-3.0 words a second of its share)."""
     keep = [b for b in GRAMMARS[fmt].beats if seconds > SHORT or not b.optional]
@@ -477,7 +480,7 @@ def next_step(folder: Path) -> dict[str, Any]:
         ]
     )
 
-    grammar = beats_for(fmt, seconds or 30) if b.format is not None and fmt else []
+    grammar = beats_for(fmt, seconds or FORMAT_SEC) if b.format is not None and fmt else []
     if lack := sorted({g.role for g in grammar} - roles):  # before the outline call
         return {"error": f'no "{b.style}" sequence fits the {", ".join(lack)} beat of a {fmt}: add one'}
 
@@ -488,9 +491,10 @@ def next_step(folder: Path) -> dict[str, Any]:
                 raise ValueError(f"give exactly {len(grammar)} beats, in the order asked")
             return o.model_copy(
                 update={
+                    "target_sec": float(seconds or FORMAT_SEC),  # the length the budgets were built for
                     "beats": [
                         g.model_copy(update={"idea": x.idea}) for g, x in zip(grammar, o.beats, strict=True)
-                    ]
+                    ],
                 }
             )
         if lack := sorted({b.role for b in o.beats} - roles):
@@ -505,7 +509,7 @@ def next_step(folder: Path) -> dict[str, Any]:
 
     outline, retry = run.read("outline", check_outline)
     if retry is not None:
-        length = f"{seconds:g} seconds" if seconds else "15-60 seconds"
+        length = f"{seconds or FORMAT_SEC:g} seconds" if seconds or grammar else "15-60 seconds"
         return run.request(
             "outline",
             retry,
