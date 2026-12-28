@@ -1,0 +1,14 @@
+{
+  "id": "story",
+  "fits": "What happened to someone: stakes, an odd move, doubt, the turn and the lesson.",
+  "beats": [
+    {"kind": "stakes", "fits": "hook", "job": "who, and what they could lose", "share": 0.12},
+    {"kind": "odd-move", "fits": "proof", "job": "the surprising thing they did", "share": 0.12},
+    {"kind": "doubt", "fits": "proof", "job": "why people thought it would fail", "share": 0.1, "optional": true},
+    {"kind": "turn", "fits": "proof", "job": "but then: what changed", "share": 0.14},
+    {"kind": "how", "fits": "proof", "job": "how it worked", "share": 0.14},
+    {"kind": "problem", "fits": "proof", "job": "the one problem that remained", "share": 0.1, "optional": true},
+    {"kind": "result", "fits": "payoff", "job": "what came of it", "share": 0.14},
+    {"kind": "lesson", "fits": "close", "job": "the lesson, tied back to the stakes", "share": 0.14}
+  ]
+}

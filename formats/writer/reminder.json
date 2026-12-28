@@ -1,0 +1,13 @@
+{
+  "id": "reminder",
+  "fits": "A value or practice (often faith or health): question, myth, correction, a sourced quote, practice.",
+  "beats": [
+    {"kind": "question", "fits": "hook", "job": "a question the viewer asks themselves", "share": 0.12},
+    {"kind": "myth", "fits": "proof", "job": "what many people believe", "share": 0.12},
+    {"kind": "correction", "fits": "proof", "job": "what the sources actually say", "share": 0.14},
+    {"kind": "quote", "fits": "proof", "job": "a quote, word for word, with who said it", "share": 0.18},
+    {"kind": "meaning", "fits": "payoff", "job": "what it means for the viewer", "share": 0.14},
+    {"kind": "practice", "fits": "payoff", "job": "one practical thing to do", "share": 0.14, "optional": true},
+    {"kind": "reflect", "fits": "close", "job": "a line to reflect on or share", "share": 0.16}
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "explainer",
+  "fits": "Why or how something works, answered with its mechanism, an everyday example and a tip.",
+  "beats": [
+    {"kind": "situation", "fits": "hook", "job": "an everyday moment the viewer knows, in the present tense", "share": 0.12},
+    {"kind": "question", "fits": "hook", "job": "the open question that moment raises; do not answer it yet", "share": 0.12},
+    {"kind": "mechanism", "fits": "proof", "job": "why it happens: the cause, with an everyday comparison", "share": 0.28},
+    {"kind": "example", "fits": "proof", "job": "when it shows up: one concrete case", "share": 0.18, "optional": true},
+    {"kind": "tip", "fits": "payoff", "job": "what the viewer can do or notice now", "share": 0.14},
+    {"kind": "callback", "fits": "close", "job": "call back the opening moment with the new understanding", "share": 0.16}
+  ]
+}

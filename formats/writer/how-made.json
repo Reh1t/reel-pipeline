@@ -1,0 +1,11 @@
+{
+  "id": "how-made",
+  "fits": "How a thing was made: the finished thing, its steps, the finished thing again.",
+  "beats": [
+    {"kind": "finished", "fits": "hook", "job": "the finished thing, at its best", "share": 0.16},
+    {"kind": "step-1", "fits": "proof", "job": "the first step", "share": 0.2},
+    {"kind": "step-2", "fits": "proof", "job": "the next step", "share": 0.2},
+    {"kind": "step-3", "fits": "proof", "job": "the last step", "share": 0.2, "optional": true},
+    {"kind": "again", "fits": "close", "job": "the finished thing again, now that you know how", "share": 0.24}
+  ]
+}

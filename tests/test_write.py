@@ -22,6 +22,11 @@ def brief(tmp: Path, text: str = STUB["brief"]["brief"]) -> Path:
 
 def answer(req: dict[str, Any]) -> Any:
     """A stub model: valid output for each step's schema."""
+    n = req["schema"]["properties"].get("beats", req["schema"]["properties"].get("lines", {})).get("minItems")
+    if req["step"] in ("outline", "script") and n and n != 3:  # a format's beat count (writer plan P-6)
+        if req["step"] == "outline":
+            return {**OUTLINE, "beats": [{"role": "proof", "idea": f"idea {i}"} for i in range(n)]}
+        return {"lines": [f"Line {'abcdefgh'[i]} about yawning." for i in range(n - 1)] + [PROMISE]}
     if req["step"] in ("outline", "script"):
         return STUB[req["step"]]
     if req["step"] == "choose":

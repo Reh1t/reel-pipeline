@@ -11,6 +11,7 @@ step (critique 2, C6). A caller (the `studio write` command) asks the model; thi
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from datetime import UTC, datetime
@@ -82,6 +83,19 @@ class Guess(_Step):
     sure: bool  # false: the person is asked
 
 
+def _outline_schema(roles: set[Role], n: int = 0) -> Any:
+    """The outline's schema: beats of {role, idea}, roles limited to those the style has sequences for;
+    with a format, exactly n beats (their roles are then code's); without, 3-6."""
+    schema = schema_of(Outline)
+    beats = schema["properties"]["beats"]
+    beats |= {"minItems": n, "maxItems": n} if n else {"maxItems": 6}
+    item = beats["items"]
+    item["properties"] = {k: item["properties"][k] for k in ("role", "idea")}  # the rest is code's
+    item["properties"]["role"]["enum"] = sorted(roles)
+    item["required"] = ["role", "idea"]
+    return schema
+
+
 def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
     """The brief's open questions (at most 3, only what changes the video) and the defaults used meanwhile."""
     if brief.format is None:
@@ -111,8 +125,61 @@ def _intake(brief: Brief, guess: Guess | None, research: str) -> list[str]:
 
 
 class Beat(_Step):
-    role: Role
+    role: Role  # the sequence role it fits
     idea: str = Field(max_length=200)
+    kind: str = ""  # with a format: the beat's place in its grammar (mechanism, tip, callback, ...)
+    job: str = ""
+    words_min: int = 0
+    words_max: int = 0
+
+
+class GrammarBeat(_Step):
+    kind: str = Field(min_length=1)
+    fits: Role
+    job: str = Field(min_length=1)
+    share: float = Field(gt=0, lt=1)  # of the video's time
+    optional: bool = False  # dropped in short videos
+
+
+class Grammar(_Step):
+    id: Format
+    fits: str
+    beats: list[GrammarBeat] = Field(min_length=3, max_length=8)
+
+    @model_validator(mode="after")
+    def _shape(self) -> Grammar:
+        if (self.beats[0].fits, self.beats[-1].fits) != ("hook", "close"):
+            raise ValueError(f"{self.id}: the first beat must fit the hook and the last the close")
+        if abs(sum(b.share for b in self.beats) - 1) > 0.01:
+            raise ValueError(f"{self.id}: the beats' shares must add up to 1")
+        return self
+
+
+GRAMMARS = {
+    g.id: g
+    for g in (
+        Grammar.model_validate_json(f.read_text("utf8"))
+        for f in sorted((Path(__file__).parents[1] / "formats" / "writer").glob("*.json"))
+    )
+}
+SHORT = 20  # seconds; at or under it, optional beats are dropped
+
+
+def beats_for(fmt: Format, seconds: float) -> list[Beat]:
+    """The format's beats for this length, each with its word range (2.5-3.0 words a second of its share)."""
+    keep = [b for b in GRAMMARS[fmt].beats if seconds > SHORT or not b.optional]
+    total = sum(b.share for b in keep)
+    return [
+        Beat(
+            role=b.fits,
+            idea="",
+            kind=b.kind,
+            job=b.job,
+            words_min=max(1, math.floor(b.share / total * seconds * 2.5)),
+            words_max=math.ceil(b.share / total * seconds * 3.0),
+        )
+        for b in keep
+    ]
 
 
 class Outline(_Step):
@@ -125,7 +192,7 @@ class Outline(_Step):
     tone: str
     cta: str
     target_sec: float = Field(ge=6, le=180)  # as Brief.seconds
-    beats: list[Beat] = Field(min_length=3, max_length=6)
+    beats: list[Beat] = Field(min_length=3, max_length=8)  # 3-6 without a format
 
 
 class Script(_Step):
@@ -244,13 +311,6 @@ def _not_the_layout(key: str, block: str, shows: str, last_try: bool = False) ->
 
 
 FACTS_MAX = 6000  # research characters in a prompt: a long text would push the instructions out of context
-
-
-def _outline_schema(roles: set[Role]) -> Any:
-    """The outline's schema, its beat roles limited to those the style has sequences for."""
-    schema = schema_of(Outline)
-    schema["properties"]["beats"]["items"]["properties"]["role"]["enum"] = sorted(roles)
-    return schema
 
 
 def _sensitive(text: str) -> list[str]:
@@ -417,12 +477,28 @@ def next_step(folder: Path) -> dict[str, Any]:
         ]
     )
 
+    grammar = beats_for(fmt, seconds or 30) if b.format is not None and fmt else []
+    if lack := sorted({g.role for g in grammar} - roles):  # before the outline call
+        return {"error": f'no "{b.style}" sequence fits the {", ".join(lack)} beat of a {fmt}: add one'}
+
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
+        if grammar:  # the model wrote the ideas; the order, roles and budgets are the format's
+            if len(o.beats) != len(grammar):
+                raise ValueError(f"give exactly {len(grammar)} beats, in the order asked")
+            return o.model_copy(
+                update={
+                    "beats": [
+                        g.model_copy(update={"idea": x.idea}) for g, x in zip(grammar, o.beats, strict=True)
+                    ]
+                }
+            )
         if lack := sorted({b.role for b in o.beats} - roles):
             raise ValueError(
                 f'no "{run.brief.style}" sequence fits a {", ".join(lack)} beat; use only {sorted(roles)}'
             )
+        if len(o.beats) > 6:
+            raise ValueError("give 3-6 beats")
         if (o.beats[0].role, o.beats[-1].role) != ("hook", "close"):
             raise ValueError("the first beat must be the hook and the last the close")
         return o
@@ -434,10 +510,15 @@ def next_step(folder: Path) -> dict[str, Any]:
             "outline",
             retry,
             f"Brief: {run.facts.strip()}{wants}\n\nPlan the video ({length}). core_promise: the ONE "
-            "thing the viewer must remember, at most 12 words. beats: 3-6 story beats in order, the first a "
-            "hook, the last a close that repeats the promise; proof beats show why it is true, payoff "
-            "what one gains.",
-            _outline_schema(roles),
+            "thing the viewer must remember, at most 12 words. "
+            + (
+                f"beats: exactly {len(grammar)}, in this order, each idea doing its job:\n"
+                + "\n".join(f"{i + 1}. {g.kind}: {g.job}" for i, g in enumerate(grammar))
+                if grammar
+                else "beats: 3-6 story beats in order, the first a hook, the last a close that repeats the "
+                "promise; proof beats show why it is true, payoff what one gains."
+            ),
+            _outline_schema(roles, len(grammar)),
         )
     target = float(seconds or outline.target_sec)
     n = len(outline.beats)
@@ -450,7 +531,11 @@ def next_step(folder: Path) -> dict[str, Any]:
 
     script, retry = run.read("script", check_script)
     if retry is not None:
-        beats = "\n".join(f"{i + 1}. {b.role}: {b.idea}" for i, b in enumerate(outline.beats))
+        beats = "\n".join(
+            f"{i + 1}. {b.kind or b.role}: {b.idea}"
+            + (f" (job: {b.job}; {b.words_min}-{b.words_max} words)" if b.kind else "")
+            for i, b in enumerate(outline.beats)
+        )
         schema = schema_of(Script)
         schema["properties"]["lines"] |= {"minItems": n, "maxItems": n}
         return run.request(
@@ -611,7 +696,7 @@ def _assemble(
         part = expand(seq, var, slots)
         part[0]["say"] = lines[i]
         for s in part:
-            s |= {"beat": outline.beats[i].role, "proves": outline.beats[i].idea}
+            s |= {"beat": outline.beats[i].kind or outline.beats[i].role, "proves": outline.beats[i].idea}
         shots += part
         beat_of += [i] * len(part)
     for n, s in enumerate(shots):
@@ -639,7 +724,7 @@ def _assemble(
             "corePromise": outline.core_promise,
             "message": outline.core_promise,
             "hook": outline.hook,
-            "arc": [f"{b.role}: {b.idea}" for b in outline.beats],
+            "arc": [f"{b.kind or b.role}: {b.idea}" for b in outline.beats],
             "cta": run.brief.cta or outline.cta,
             "format": run.brief.aspect,
             "targetSec": target,
