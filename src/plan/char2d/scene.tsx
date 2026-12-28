@@ -1,3 +1,4 @@
+import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import {
   AbsoluteFill,
@@ -406,7 +407,15 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
             num(params.size, 0.05) * width,
             w * (thought ? 0.6 : 1),
             h * (thought ? 0.6 : 1),
+            (s) =>
+              measureText({
+                text: s,
+                fontFamily: theme.display,
+                fontSize: 100,
+                fontWeight: "700",
+              }).width / 100,
           ),
+          whiteSpace: "pre-line", // a newline in the text starts a line
           lineHeight: 1.15,
           color: ink,
           opacity: interpolate(pop, [0.6, 1], [0, 1], {

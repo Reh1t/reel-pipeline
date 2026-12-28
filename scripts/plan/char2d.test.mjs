@@ -484,3 +484,17 @@ test("bg.sky glow: false, 0 and null turn it off; any other colour is used as wr
   const src = readFileSync("src/plan/blocks.tsx", "utf8");
   assert.match(src, /skyParams\(paramsOf\("bg\.sky", params\), params\)/);
 });
+
+test("bubble text: each newline starts a line, and a measured width can replace the estimate", async () => {
+  const { fitFont } = await import("../../src/plan/char2d/bubble.ts");
+  const f = fitFont("One\nTwo\nThree\nFour", 80, 600, 200);
+  assert.ok(
+    f * 4 * 1.15 <= 0.8 * 200 + 1e-9,
+    `four lines at ${f} fit the height`,
+  );
+  assert.equal(fitFont("Hi", 40, 600, 200), 40, "short text keeps its size");
+  // a wide font (1 em per glyph) must shrink more than the 0.6 em estimate
+  const wide = fitFont("WWWW", 100, 300, 300, (s) => s.length);
+  assert.ok(wide * 4 <= 0.8 * 300 + 1e-9, `${wide}`);
+  assert.ok(wide < fitFont("WWWW", 100, 300, 300));
+});
