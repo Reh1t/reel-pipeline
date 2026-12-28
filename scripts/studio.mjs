@@ -625,7 +625,7 @@ async function main() {
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
         style: styleArg(args.style),
-        model: args.model || MODEL,
+        model: args.model || process.env.STUDIO_MODEL || "", // "": writer.models.json per step
       });
       return;
     }

@@ -1,0 +1,19 @@
+{
+  "about": "Which local model answers each studio write step (writer plan P-18). --model or STUDIO_MODEL overrides every step. A step not listed under steps is a write step.",
+  "vramShare": 0.85,
+  "onTooBig": "warn",
+  "steps": {
+    "outline": "write",
+    "script": "write",
+    "choose": "classify",
+    "slots": "write",
+    "fix": "write"
+  },
+  "kinds": {
+    "classify": { "model": "qwen2.5:3b", "fallback": "qwen2.5:3b", "numCtx": 8192 },
+    "extract": { "model": "qwen3.5:9b", "fallback": "qwen2.5:3b", "numCtx": 16384 },
+    "write": { "model": "qwen3.5:9b", "fallback": "qwen2.5:3b", "numCtx": 16384 },
+    "critic": { "model": "gemma2:9b", "fallback": "qwen3.5:9b", "numCtx": 16384 },
+    "embed": { "model": "nomic-embed-text", "fallback": "", "numCtx": 2048 }
+  }
+}

@@ -9,6 +9,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { generate } from "./ollama.mjs";
+import { modelPicker } from "./writer-models.mjs";
 import {
   createProject,
   projectDir,
@@ -90,6 +91,7 @@ export async function write(
     model,
     timeoutMin = 10,
     ask = generate,
+    gpu = {}, // modelPicker's health, freeVram and unload (tests)
     next = nextStep,
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     log = (m) => console.error(m),
@@ -138,6 +140,15 @@ export async function write(
       style,
     });
   const t0 = Date.now();
+  const pick = modelPicker({ override: model, log, ...gpu }); // "" model: writer.models.json per step
+  try {
+    return await steps(dir, { pick, ask, next, timeoutMin, sleep, log, t0 });
+  } finally {
+    await pick.done();
+  }
+}
+
+async function steps(dir, { pick, ask, next, timeoutMin, sleep, log, t0 }) {
   for (let i = 0; i < STEPS_MAX; i++) {
     const req = next(dir);
     if (req.error) throw new Error(req.error);
@@ -147,16 +158,21 @@ export async function write(
       return req;
     }
     const t = Date.now();
+    const { model, numCtx } = await pick(req.step);
     const out = await withRetries(
       () =>
-        ask(model, req.system, req.prompt, { json: req.schema, timeoutMin }),
+        ask(model, req.system, req.prompt, {
+          json: req.schema,
+          timeoutMin,
+          numCtx,
+        }),
       { sleep, log },
     );
     const file = path.join(dir, req.file);
     fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
     fs.renameSync(`${file}.tmp`, file);
     log(
-      `[write] ${req.step} (try ${req.attempt}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
+      `[write] ${req.step} (try ${req.attempt}, ${model}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
     );
   }
   throw new Error(`write: no plan after ${STEPS_MAX} steps`);

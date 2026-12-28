@@ -449,7 +449,7 @@ def _assemble(
     plan = {
         "schemaVersion": 1,
         "project": run.dir.parent.name,
-        "draftedBy": run.brief.model,
+        "draftedBy": run.brief.model or "writer.models.json",  # "": a model per step
         "format": {"aspect": run.brief.aspect if run.brief.aspect in ASPECTS else "9:16"},
         "music": {"bpm": bpm},
         "findings": {
