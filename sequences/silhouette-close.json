@@ -11,7 +11,7 @@
     ]},
     {"id": "point", "shots": [
       {"slot": "promise", "block": "type.kinetic", "durBeats": 6, "transitionIn": "cut", "camera": "float", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.silhouette", "params": {"pose": "point", "x": 0.3, "facing": "right", "y": 0.9, "scale": 0.85}}], "over": [{"block": "caption.karaoke", "params": {"size": 96, "wordsPerLine": 3, "position": "bottom"}}]},
-      {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "whip-left", "camera": "pull", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.crowd", "params": {"look": "silhouette", "count": 9, "rows": 2, "y": 0.92, "color": "#121214", "highlight": [4]}}]},
+      {"slot": "why", "block": "type.kinetic", "durBeats": 6, "transitionIn": "whip-left", "camera": "pull", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.crowd", "params": {"look": "silhouette", "count": 9, "rows": 2, "y": 0.92, "color": "#121214", "highlightColor": "#FFFFFF", "highlight": [4]}}]},
       {"slot": "follow", "block": "type.kinetic", "durBeats": 8, "transitionIn": "zoom", "camera": "push", "params": {"color": "#FFFFFF", "shadow": true}, "layers": [{"block": "bg.sky", "params": {"preset": "dusk"}}, {"block": "char.silhouette", "params": {"pose": "celebrate", "x": 0.5, "facing": "right", "y": 0.9, "scale": 0.85}}]}
     ]}
   ]

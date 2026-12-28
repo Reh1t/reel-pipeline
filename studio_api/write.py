@@ -88,13 +88,25 @@ class Script(_Step):
     ]  # one spoken line per beat; the count is set per run
 
 
+PAIRS = ('""', "''", "\u201c\u201d", "\u2018\u2019", "\u00ab\u00bb")
+
+
+def _unwrap(v: Any) -> Any:
+    """Models quote or number on-screen words: a pair wrapping it all and a "1." go ('""' becomes empty)."""
+    if not isinstance(v, str):
+        return v
+    v = re.sub(r"^\s*\d+[.)]\s+", "", v.strip())
+    wrapped = len(v) >= 2 and v[0] + v[-1] in PAIRS and not {v[0], v[-1]} & set(v[1:-1])
+    return v[1:-1].strip() if wrapped else v
+
+
 class Words(_Step):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]  # on screen
 
     @field_validator("text", mode="before")
     @classmethod
-    def _unquote(cls, v: Any) -> Any:  # models wrap on-screen words in quotes; '""' becomes empty, refused
-        return v.strip("\"'\u201c\u201d ") if isinstance(v, str) else v
+    def _unquote(cls, v: Any) -> Any:
+        return _unwrap(v)
 
     @model_validator(mode="after")
     def _six_words(self) -> Words:
@@ -137,6 +149,11 @@ class Steps(_Step):
     steps: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]] = (
         Field(min_length=2, max_length=4)
     )
+
+    @field_validator("steps", mode="before")
+    @classmethod
+    def _unquote(cls, v: Any) -> Any:
+        return [_unwrap(s) for s in v] if isinstance(v, list) else v
 
     @model_validator(mode="after")
     def _short(self) -> Steps:
@@ -389,7 +406,8 @@ def next_step(folder: Path) -> dict[str, Any]:
         seen: dict[str, str] = {}
         for k, v in out.items():  # each fact once on screen (no repeated words across shots)
             if isinstance(v, str) and _kind(next(s.block for x, _, s in slots if x == k)) == "text":
-                if (n := _norm(v)) in seen:
+                n = f"{k.split('.')[0]}:{_norm(v)}"  # within one beat: a close may show the promise again
+                if n in seen:
                     raise ValueError(f"{k} shows the same words as {seen[n]}: each shot shows new words")
                 seen[n] = k
         return out

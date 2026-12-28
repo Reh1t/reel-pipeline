@@ -75,7 +75,7 @@ def test_pick_variant_is_seeded_and_avoids_recent() -> None:
     assert {pick_variant(seq, 7, []) for _ in range(5)} == {pick_variant(seq, 7, [])}
     assert len({pick_variant(seq, n, []) for n in range(30)}) == 3  # the seed spreads the choice
     assert pick_variant(seq, 7, ["demo/a", "demo/b"]) == "c"
-    assert pick_variant(seq, 7, ["demo/a", "demo/b", "demo/c"]) == pick_variant(seq, 7, [])
+    assert pick_variant(seq, 7, ["demo/b", "demo/a", "demo/c", "demo/b"]) == "a"  # all recent: the least
 
 
 def plan(shots: list[dict[str, Any]]) -> dict[str, Any]:
