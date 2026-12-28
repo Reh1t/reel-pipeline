@@ -398,7 +398,7 @@ def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) 
             | {
                 f: p["enum"][0] if "enum" in p else "heart"
                 for f, p in v["properties"].items()
-                if f[-2:] == "_1"
+                if {"enum", "pattern"} & set(p)
             }
             for k, v in props
         }
@@ -406,6 +406,7 @@ def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) 
     done, steps = run(d, model, limit=16)
     assert steps.count("slots") == 3 and done.get("done"), (steps, done)
     assert "same words as another shot" in fixes[0]
+    assert '"pose_1"' in fixes[0] and "same picture" in fixes[0]  # the fix step sees the picks it must change
 
 
 def test_open_layer_params_are_picked_from_the_kit_per_shot(tmp_path: Path, monkeypatch: Any) -> None:

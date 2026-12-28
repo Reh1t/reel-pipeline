@@ -702,11 +702,12 @@ def next_step(folder: Path) -> dict[str, Any]:
         )
         if retry is not None and "error" not in retry:
             listing = "\n".join(f"- {p}" for p in problems[1])
+            given = {k: {"answer": v, **picks.get(k, {})} for k, v in shows.items()}  # with its picks
             return run.request(
                 "fix",
                 retry,
                 f"Core promise: {outline.core_promise}{wants}\nVoice lines: {_dump(script.lines)}\n"
-                f"Shots: {_dump(shows)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
+                f"Shots: {_dump(given)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
                 f"{listing}\nReturn all lines and shots again with these problems fixed, nothing else "
                 "changed.",
                 _obj(
