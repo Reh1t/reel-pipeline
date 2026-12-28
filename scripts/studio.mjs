@@ -33,7 +33,8 @@ import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
 import { briefArgs, styleArg, write } from "./studio/write.mjs";
-import { make } from "./studio/make.mjs";
+import { make, makeSlug } from "./studio/make.mjs";
+import { briefFileArgs, briefTitle } from "./studio/brieffile.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -67,6 +68,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs doctor                         is this machine ready?
   node scripts/studio.mjs make "<prompt>" [--style doodle|stickman|silhouette|flat] [--aspect 9:16|16:9|1:1]
                                [--seconds N] [--slug s] [--think] [--format story|explainer|…]
+                               [--brief-file my-brief.md]   a detailed brief (docs/templates/brief-2d.md) instead of a prompt
                                                          a 2D video in one command: writes the plan, opens the
                                                          approve page, waits for you, then builds the mp4
   node scripts/studio.mjs start --product <url> [--info "facts"] [--brand Name] [--idea "..."]
@@ -91,7 +93,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
   node scripts/studio.mjs write    <slug> --brief "..." [--aspect] [--seconds N] [--seed s] [--model m] [--style doodle|silhouette|stickman|flat] [--no-think]   (write/REPORT.md: each step's input, thinking, answer)
         [--format explainer|story|launch|app-promo|reminder|how-made] [--language en|ur|ar] [--audience "..."]
-        [--must-say "a|b"] [--must-not-say "a|b"] [--cta "..."] [--sources "url|file|..."]
+        [--must-say "a|b"] [--must-not-say "a|b"] [--cta "..."] [--sources "url|file|..."] [--brief-file brief.md]
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
   node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
@@ -125,7 +127,14 @@ function parseArgs(argv) {
   return out;
 }
 
-const args = parseArgs(process.argv.slice(2));
+const cliArgs = parseArgs(process.argv.slice(2));
+// --brief-file: the sections of a filled docs/templates/brief-2d.md as flags; a flag typed on the command line wins
+const briefFile = cliArgs["brief-file"];
+const fileFlags =
+  briefFile && briefFile !== true
+    ? briefFileArgs(fs.readFileSync(path.resolve(briefFile), "utf8"))
+    : {};
+const args = { ...fileFlags, ...cliArgs };
 const [cmd, slugArg] = args._;
 const need = (v, what) => {
   if (!v) {
@@ -650,7 +659,10 @@ async function main() {
     }
     case "make": {
       // all the words after make: an unquoted prompt is still the whole prompt
-      const prompt = need(args._.slice(1).join(" ").trim(), '"<prompt>"');
+      const prompt = need(
+        args._.slice(1).join(" ").trim() || fileFlags.brief,
+        '"<prompt>" or --brief-file',
+      );
       let slug = "";
       if (args.slug && args.slug !== true) {
         slug = slugify(args.slug);
@@ -658,7 +670,7 @@ async function main() {
           throw new Error(
             `project "${slug}" already exists: pick another --slug, or continue it with write / review / build ${slug}`,
           );
-      }
+      } else if (fileFlags.brief) slug = makeSlug(briefTitle(fileFlags)); // named after the Idea line
       const think = Boolean(args.think); // off by default: thinking takes minutes a step on an 8 GB GPU
       const writeOpts = {
         aspect: aspectArg(args.aspect) || "9:16",
