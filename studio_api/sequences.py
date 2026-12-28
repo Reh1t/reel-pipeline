@@ -27,11 +27,18 @@ Transition = Literal[
     "blur-swipe",
 ]  # fmt: skip
 Camera = Literal["none", "push", "push-fast", "pull", "float", "punch"]
+Style = Literal["product", "doodle", "silhouette", "stickman", "flat"]  # the look a sequence is drawn in
+
+
+class SeqLayer(_File):
+    block: str
+    params: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class SeqShot(_File):
     slot: str  # the name the writer fills, e.g. "headline", "product"
-    block: str  # a block id from the registry
+    block: str  # a block id from the registry: the layer the writer fills, drawn over `layers`
+    layers: list[SeqLayer] = Field(default_factory=list)  # fixed layers under it: background, character, prop
     dur_beats: Positive
     transition_in: Transition = "cut"
     camera: Camera = "none"  # the camera move inside the shot; with transition_in it carries the continuity
@@ -54,6 +61,7 @@ class Sequence(_File):
     id: str
     title: str
     fits: list[Literal["hook", "proof", "payoff", "close"]] = Field(min_length=1)  # story beats it can serve
+    styles: list[Style] = Field(default=["product"], min_length=1)  # briefs of these styles may use it
     variants: list[Variant] = Field(min_length=2)
 
     @model_validator(mode="after")
@@ -76,10 +84,11 @@ def load_library(folder: Path = LIBRARY) -> dict[str, Sequence]:
             problems.append(f'{path.name}: duplicate sequence id "{seq.id}"')
         out[seq.id] = seq
         problems += [
-            f'{path.name}: {seq.id}/{v.id}: unknown block "{s.block}"'
+            f'{path.name}: {seq.id}/{v.id}: unknown block "{b}"'
             for v in seq.variants
             for s in v.shots
-            if s.block not in BLOCKS
+            for b in [s.block, *(x.block for x in s.layers)]
+            if b not in BLOCKS
         ]
     if problems:
         raise ValueError("; ".join(problems))
@@ -113,7 +122,10 @@ def expand(sequence_id: str, variant_id: str, slots: dict[str, dict[str, JsonVal
             "durBeats": s.dur_beats,
             "transitionIn": s.transition_in,
             "camera": s.camera,
-            "layers": [{"block": s.block, "params": {**s.params, **slots.get(s.slot, {})}}],
+            "layers": [
+                *(x.model_dump(by_alias=True) for x in s.layers),
+                {"block": s.block, "params": {**s.params, **slots.get(s.slot, {})}},
+            ],
         }
         for s in variant.shots
     ]

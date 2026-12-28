@@ -75,10 +75,10 @@
         "y": 0.85,
         "w": 0.72,
         "scale": 0.45,
-        "color": "#1C1C1E",
+        "color": "#9A9AA0",
         "pose": "stand",
         "highlight": [],
-        "highlightColor": "#C2410C",
+        "highlightColor": "#1C1C1E",
         "highlightPose": "wave"
       }
     },
@@ -105,7 +105,10 @@
         "bodyX": 0.72,
         "bodyY": 0.2,
         "stars": -1,
-        "ground": "#0E0E12"
+        "ground": "#0E0E12",
+        "glow": "",
+        "glowX": 0.5,
+        "glowY": 0.72
       }
     },
     {
@@ -198,6 +201,24 @@
         "steps": ["Write the idea", "Approve the plan", "Render"],
         "ink": "#1C1C1E",
         "accent": "#8E8E93"
+      }
+    },
+    {
+      "id": "fx.bubble",
+      "params": {
+        "kind": "speech",
+        "text": "",
+        "x": 0.5,
+        "y": 0.4,
+        "w": 0.6,
+        "h": 0.12,
+        "tailX": 0.5,
+        "tailY": 0.55,
+        "at": 0,
+        "size": 0.05,
+        "color": "#1C1C1E",
+        "fill": "#FFFFFF",
+        "weight": 6
       }
     }
   ]

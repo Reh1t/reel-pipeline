@@ -118,3 +118,22 @@ def test_library_error_names_the_file(tmp_path: Path) -> None:
     (tmp_path / "typo.json").write_text(json.dumps({**SEQ, "fits": ["intro"]}), "utf8")
     with pytest.raises(ValueError, match=r"^typo\.json: "):
         load_library(tmp_path)
+
+
+def test_a_shot_can_carry_fixed_layers_under_its_slot_block(tmp_path: Path) -> None:
+    seq = {**SEQ, "styles": ["doodle"]}
+    seq["variants"] = [
+        {"id": v, "shots": [{**s, "layers": [{"block": "bg.paper"}]} for s in x["shots"]]}
+        for v, x in zip("abc", SEQ["variants"], strict=True)
+    ]
+    lib = load_library(write(tmp_path, seq))
+    assert lib["demo"].styles == ["doodle"] and lib["demo"].variants[0].shots[0].layers[0].block == "bg.paper"
+    bad = {
+        **seq,
+        "variants": [
+            {"id": v, "shots": [{**s, "layers": [{"block": "bg.nope"}]} for s in x["shots"]]}
+            for v, x in zip("abc", SEQ["variants"], strict=True)
+        ],
+    }
+    with pytest.raises(ValueError, match=r'unknown block "bg\.nope"'):
+        load_library(write(tmp_path, bad))

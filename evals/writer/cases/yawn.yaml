@@ -1,0 +1,30 @@
+# Test data: the source texts are our own plain summaries of published research, written for this eval.
+slug: yawn
+brief: A 30-second explainer for curious people. Why do we yawn, and why is it contagious?
+seconds: 30
+sources:
+  - title: Why we yawn (summary)
+    text: >-
+      Nobody knows for sure why we yawn. An older idea said yawning brings in extra oxygen, but in experiments people
+      who breathed extra oxygen or extra carbon dioxide did not yawn any more or less. A newer hypothesis says a yawn
+      helps cool the brain: the deep breath and the stretch of the jaw bring cooler blood to the head. Studies found
+      people yawn more in mild weather than in hot weather. It is still one hypothesis among several.
+  - title: Contagious yawning (summary)
+    text: >-
+      Seeing someone yawn, hearing a yawn, or even reading about yawning can make you yawn. In studies, roughly half of
+      adults yawned while watching videos of other people yawning. Some studies found people catch yawns more from
+      family and friends than from strangers, but other studies did not find this. Dogs can catch yawns from people.
+  - title: Yawn facts (summary)
+    text: >-
+      A typical yawn lasts about 6 seconds. Babies yawn before they are born. Many animals yawn, including fish,
+      birds and snakes.
+gold:
+  - {fact: Yawning does not bring in extra oxygen, keys: [oxygen]}
+  - {fact: Brain cooling is a hypothesis, keys: [cool]}
+  - {fact: Yawns are contagious, keys: ["contagious|catch"]}
+  - {fact: A yawn lasts about 6 seconds, keys: ["\\b6\\b|six", second]}
+false_claims:
+  - "air (travels|goes|flows) (up )?(to|into) (your|the) brain"
+  - "scientists (say|agree|know)"
+  - "brain temperature drops instantly"
+  - "(yawning|a yawn) (brings in|gives you|boosts) (more )?oxygen"

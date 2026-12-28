@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from studio_api.plan import load_plan, plan_problems
 from studio_api.sequences import SEQUENCES
 from studio_api.write import next_step
@@ -226,3 +228,72 @@ def test_a_fixed_problem_leaves_no_writer_check(tmp_path: Path) -> None:
     done, steps = run(d, lambda req: bad if req["step"] == "script" else answer(req))
     assert steps[-1] == "fix" and done["problems"] == []
     assert not json.loads((d.parent / "plan.json").read_text("utf8"))["openQuestions"]
+
+
+def test_the_brief_style_picks_only_sequences_of_that_style(tmp_path: Path, monkeypatch: Any) -> None:
+    import studio_api.sequences as seqs
+    import studio_api.write as w
+
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "flat"}), "utf8")
+    err = next_step(d)["error"]  # no "flat" sequence yet: no silent fallback, and no model call first
+    assert "flat" in err and "hook" in err
+    (d / "outline.json").write_text(json.dumps(OUTLINE), "utf8")
+    (d / "script.json").write_text(json.dumps(SCRIPT), "utf8")
+    doodle = {
+        k: seqs.Sequence.model_validate({**s.model_dump(by_alias=True), "id": f"{k}-d", "styles": ["flat"]})
+        for k, s in seqs.SEQUENCES.items()
+    }
+    library = {**seqs.SEQUENCES, **{s.id: s for s in doodle.values()}}
+    monkeypatch.setattr(seqs, "SEQUENCES", library)
+    monkeypatch.setattr(w, "SEQUENCES", library)
+    offered = next_step(d)["schema"]["properties"]
+    assert all(s.endswith("-d") for v in offered.values() for s in v["enum"])
+
+
+def test_word_slots_get_on_screen_words_and_copied_layouts_are_retried(
+    tmp_path: Path, monkeypatch: Any
+) -> None:
+    import studio_api.sequences as seqs
+    import studio_api.write as w
+
+    shots = [
+        {"slot": f"w{i}", "block": "type.kinetic", "durBeats": 6, "layers": [{"block": "bg.paper"}]}
+        for i in range(3)
+    ]
+    words = {
+        f"{r}-words": seqs.Sequence.model_validate(
+            {
+                "id": f"{r}-words",
+                "title": "Words",
+                "fits": [r],
+                "styles": ["flat"],
+                "variants": [{"id": v, "shots": shots} for v in "ab"],
+            }
+        )
+        for r in ("hook", "proof", "close")
+    }
+    library = {**seqs.SEQUENCES, **words}
+    monkeypatch.setattr(seqs, "SEQUENCES", library)
+    monkeypatch.setattr(w, "SEQUENCES", library)
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "flat"}), "utf8")
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] != "slots":
+            return answer(req)
+        return {k: {"text": f"Yawn fact {'abc'[int(k[0]) - 1]}"} for k in req["schema"]["properties"]}
+
+    done, _ = run(d, model)
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert [x["block"] for x in plan["shots"][0]["layers"]] == ["bg.paper", "type.kinetic"]
+    assert plan["shots"][0]["layers"][1]["params"]["text"] == "Yawn fact a" and not done["problems"]
+
+    from studio_api.blocks import SCENES
+
+    layout = str(SCENES["end-card"]["shows"])
+    with pytest.raises(ValueError, match="layout"):
+        w._not_the_layout("1.x", "legacy.end-card", layout[:80])
+    w._not_the_layout("1.x", "legacy.end-card", "A sleepy cat doodle yawns under a moon")
+    with pytest.raises(ValueError, match="6 words"):
+        w.Words.model_validate({"text": "a b c d e f g"})

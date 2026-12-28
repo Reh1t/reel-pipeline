@@ -7,8 +7,11 @@ import {
   useVideoConfig,
 } from "remotion";
 import { SPRING } from "../../kit/motion/tokens";
+import { useTheme } from "../../kit/motion/theme";
+import { bubbleTail, fitFont, type P } from "./bubble";
 import { Figure, type CharStyle } from "./Character";
 import { charParams, crowdSlots, hash01, POSES } from "./rig";
+import { SKIES, skyGlow } from "./sky";
 
 /**
  * Self-drawn icons in a 100×100 box (no third-party art), drawn as round-capped lines. SOLID ones are always filled;
@@ -86,21 +89,13 @@ export const IconLayer: React.FC<{ params: Record<string, unknown> }> = ({
   );
 };
 
-/** top, bottom, and what an unset `stars` (-1) and `body` ("") mean for the preset: no stars in daylight. */
-const SKIES: Record<string, [string, string, number, string]> = {
-  dusk: ["#1C1A3A", "#E59A63", 60, "moon"],
-  night: ["#05060F", "#252A4A", 120, "moon"],
-  dawn: ["#3B3F6B", "#F2C6A0", 12, "sun"],
-  day: ["#7FB2E5", "#E8F1F8", 0, "sun"],
-};
-
 /** bg.sky: a gradient sky, stars that twinkle, a sun or moon, and a dark ground for silhouettes to stand on. */
 export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   params,
 }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
-  const [top, bottom, presetStars, presetBody] = pick(
+  const [top, bottom, presetStars, presetBody, presetGlow] = pick(
     SKIES,
     params.preset,
     "dusk",
@@ -113,6 +108,7 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   const br = width * 0.06;
   const ground = str(params.ground, "#0E0E12");
   const gy = height * 0.86;
+  const glow = skyGlow(str(params.glow, ""), presetGlow);
   return (
     <AbsoluteFill
       style={{
@@ -128,6 +124,21 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
           <stop offset="0" stopColor="#FFF6E0" stopOpacity={0.35} />
           <stop offset="1" stopColor="#FFF6E0" stopOpacity={0} />
         </radialGradient>
+        <radialGradient id="plan-sky-backlight">
+          <stop offset="0" stopColor={glow} stopOpacity={0.6} />
+          <stop offset="0.55" stopColor={glow} stopOpacity={0.22} />
+          <stop offset="1" stopColor={glow} stopOpacity={0} />
+        </radialGradient>
+        {glow !== "none" && (
+          // a backlight on the horizon behind the figures (glowX/glowY place its centre)
+          <ellipse
+            cx={num(params.glowX, 0.5) * width}
+            cy={num(params.glowY, 0.72) * height}
+            rx={width * 0.8}
+            ry={height * 0.34}
+            fill="url(#plan-sky-backlight)"
+          />
+        )}
         {Array.from({ length: stars }, (_, i) => (
           <circle
             key={i}
@@ -267,6 +278,137 @@ export const DoodleLayer: React.FC<{ params: Record<string, unknown> }> = ({
   );
 };
 
+/** A thought cloud around an ellipse: `n` round bumps between points on it (clockwise, so each arc bulges out). */
+const cloudPath = (rx: number, ry: number, n = 11): string => {
+  const pts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return [Math.cos(a) * rx, Math.sin(a) * ry];
+  });
+  const bump = (Math.PI * (rx + ry)) / n / 1.6;
+  const arcs = pts.map((_, i) => {
+    const [x, y] = pts[(i + 1) % n];
+    return `A${bump.toFixed(1)},${bump.toFixed(1)} 0 0 1 ${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)} ${arcs.join(" ")} Z`;
+};
+
+/**
+ * fx.bubble: a speech or thought bubble with text that pops in at `at` from its tail; x/y its centre, w/h its size,
+ * tailX/tailY where the tail points (canvas fractions, usually the speaker's head). Long text shrinks to fit the box.
+ */
+export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
+  params,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const theme = useTheme();
+  const thought = low(params.kind) === "thought";
+  const w = num(params.w, 0.6) * width;
+  const h = num(params.h, 0.12) * height;
+  const cx = num(params.x, 0.5) * width;
+  const cy = num(params.y, 0.4) * height;
+  const tx = num(params.tailX, 0.5) * width - cx; // the tail tip, from the centre
+  const ty = num(params.tailY, 0.55) * height - cy;
+  const ink = str(params.color, "#1C1C1E");
+  const fill = str(params.fill, "#FFFFFF");
+  const stroke = num(params.weight, 6);
+  const pop = spring({
+    frame: frame - num(params.at, 0) * fps,
+    fps,
+    config: SPRING.pop,
+  });
+  // null: the tip is inside the bubble, no tail; the thought cloud is drawn at w/2.3, so its tail test uses that size
+  const shape = thought ? 1 / 1.15 : 1;
+  const tail = bubbleTail(w * shape, h * shape, tx, ty, stroke);
+  const pts = (ps: P[]) =>
+    ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`);
+  const text = str(params.text, ""); // a number is dropped upstream: paramsOf keeps only the default's type
+  const r = Math.min(w, h) * 0.38;
+  // the shape and the text share one move: out from the tail tip, scaling up around the bubble's centre
+  const move = `translate(${(tx * (1 - pop)).toFixed(1)}px,${(ty * (1 - pop)).toFixed(1)}px) scale(${pop.toFixed(4)})`;
+  return (
+    <AbsoluteFill>
+      <svg
+        width={width}
+        height={height}
+        style={{ position: "absolute", inset: 0, overflow: "visible" }}
+      >
+        <g transform={`translate(${cx.toFixed(1)},${cy.toFixed(1)})`}>
+          <g
+            style={{ transform: move }}
+            fill={fill}
+            stroke={ink}
+            strokeWidth={stroke}
+            strokeLinejoin="round"
+          >
+            {thought ? (
+              <>
+                {tail &&
+                  [0.55, 0.8].map((k, i) => (
+                    <circle
+                      key={i}
+                      cx={tail.tip[0] * k}
+                      cy={tail.tip[1] * k}
+                      r={Math.min(w, h) * (0.07 - i * 0.025)}
+                    />
+                  ))}
+                <path d={cloudPath(w / 2.3, h / 2.3)} />
+              </>
+            ) : (
+              <>
+                {tail && (
+                  <polygon
+                    points={pts([tail.root[0], tail.tip, tail.root[1]]).join(
+                      " ",
+                    )}
+                  />
+                )}
+                <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={r} />
+                {tail && (
+                  <polygon points={pts(tail.patch).join(" ")} stroke="none" />
+                )}
+              </>
+            )}
+          </g>
+        </g>
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          left: cx - w / 2,
+          top: cy - h / 2,
+          width: w,
+          height: h,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          padding: `0 ${w * 0.1}px`,
+          boxSizing: "border-box",
+          fontFamily: theme.display,
+          fontWeight: 700,
+          // a thought cloud's text fits the rectangle inside its ellipse (~0.6 of w and h), not the full box
+          fontSize: fitFont(
+            text,
+            num(params.size, 0.05) * width,
+            w * (thought ? 0.6 : 1),
+            h * (thought ? 0.6 : 1),
+          ),
+          lineHeight: 1.15,
+          color: ink,
+          opacity: interpolate(pop, [0.6, 1], [0, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          }),
+          transform: move,
+        }}
+      >
+        {text}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
 const LOOKS = ["stickman", "doodle", "silhouette"] as const;
 
 /** char.crowd: `count` figures in `rows` rows across `w` of the canvas; `highlight` indexes stand out. */
@@ -302,7 +444,7 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
       style={{ position: "absolute", inset: 0, overflow: "visible" }}
     >
       {crowdSlots(num(params.count, 12), num(params.rows, 2)).map(
-        ({ i, row, x, depth }) => {
+        ({ i, x, depth, rise }) => {
           const hi = highlight.has(i);
           const jitter = 1 + (hash01(i + 7) - 0.5) * 0.12; // no two figures the same height
           const s = k * depth * jitter * (hi ? 1.08 : 1);
@@ -310,12 +452,12 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
           const c = charParams({
             pose: hi ? hiPose : pose,
             color: hi
-              ? str(params.highlightColor, "#C2410C")
-              : str(params.color, "#1C1C1E"),
+              ? str(params.highlightColor, "#1C1C1E")
+              : str(params.color, "#9A9AA0"),
             expression: hi ? "happy" : "neutral",
           });
           const gx = num(params.x, 0.5) * width + x * spread * depth;
-          const gy = num(params.y, 0.85) * height - row * 55 * k;
+          const gy = num(params.y, 0.85) * height - rise * k;
           return (
             <g
               key={i}

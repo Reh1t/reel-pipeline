@@ -68,8 +68,11 @@ const CYCLE: Partial<Record<PoseName, (t: number) => Angles>> = {
   },
 };
 
-const anglesOf = (pose: PoseName, t: number): number[] => {
-  const base = BASE[pose];
+/** Per-look replacements for a pose's base angles (the think pose fitted to the look's head and arms). */
+export type PoseFix = Partial<Record<PoseName, Angles>>;
+
+const anglesOf = (pose: PoseName, t: number, fix: PoseFix = {}): number[] => {
+  const base = fix[pose] ?? BASE[pose];
   const cyc = CYCLE[pose]?.(t);
   return base.map((v, i) => v + (cyc ? cyc[i] : 0));
 };
@@ -92,16 +95,17 @@ export function poseAt(
   base: PoseName,
   keys: readonly PoseKey[],
   t: number,
+  fix: PoseFix = {},
 ): { angles: number[]; pose: PoseName; weight: number } {
   let j = -1;
   while (j + 1 < keys.length && keys[j + 1].at <= t) j++;
-  if (j < 0) return { angles: anglesOf(base, t), pose: base, weight: 1 };
+  if (j < 0) return { angles: anglesOf(base, t, fix), pose: base, weight: 1 };
   const to = keys[j].pose;
   const since = t - keys[j].at;
-  const b = anglesOf(to, t);
+  const b = anglesOf(to, t, fix);
   if (since >= TWEEN_SEC) return { angles: b, pose: to, weight: 1 };
   const w = easeOutBack(since / TWEEN_SEC);
-  const a = poseAt(base, keys.slice(0, j), t).angles; // the state before this key, still moving
+  const a = poseAt(base, keys.slice(0, j), t, fix).angles; // the state before this key, still moving
   return { angles: a.map((v, i) => v + (b[i] - v) * w), pose: to, weight: w };
 }
 
@@ -188,6 +192,56 @@ export function skeleton(
   };
 }
 
+/**
+ * How far an arm's root sits out from the spine (`off`, the body's half-width): all of it for a hanging, pointing or
+ * waving arm, none once the elbow folds past 110 degrees (a hand on the chin starts from the chest, not the side).
+ */
+export const armOffset = (off: number, fold: number): number =>
+  off * Math.min(1, Math.max(0, (110 - Math.abs(fold)) / 20));
+
+/** Where a hand on the chin rests: the lower front of the head (facing +x). */
+export const chinOf = (head: Pt, headR: number): Pt => ({
+  x: head.x + headR * 0.57,
+  y: head.y + headR * 0.82,
+});
+
+const deg = (rad: number) => (rad * 180) / Math.PI;
+
+/**
+ * The think pose fitted to a look: the front arm solved (two-bone, elbow low and forward) so the hand lands on the
+ * lower front of the head, whatever the head size and arm length.
+ */
+export function thinkPose(headR: number, body: Body = NEUTRAL_BODY): number[] {
+  const a = [...BASE.think];
+  const s = skeleton(a, headR, 0, body);
+  const chin = chinOf(s.head, headR);
+  const up = LIMB.upperArm * body.arm;
+  const fore = LIMB.foreArm * body.arm;
+  const [dx, dy] = [chin.x - s.shoulder.x, chin.y - s.shoulder.y];
+  const d = Math.min(Math.hypot(dx, dy), up + fore - 1e-6);
+  const cos = (up * up + d * d - fore * fore) / (2 * up * d);
+  const bend = deg(Math.acos(Math.min(1, Math.max(-1, cos))));
+  a[2] = deg(Math.atan2(dx, dy)) - bend - a[0]; // rig angles: 0 down, + toward the front
+  const elbow = step(s.shoulder, a[0] + a[2], up);
+  const foreDir = deg(Math.atan2(chin.x - elbow.x, chin.y - elbow.y));
+  a[3] = ((foreDir - a[0] - a[2] + 540) % 360) - 180;
+  return a;
+}
+
+/**
+ * Where a robe's hem falls (the robe hides the legs): between the feet, leaning toward the front foot so it sways
+ * with the stride, widening a little with it, never more than 34 each side so a stride is not a tent.
+ */
+export function robeHem(s: Skeleton): { x: number; w: number; y: number } {
+  const lo = Math.min(s.footF.x, s.footB.x);
+  const hi = Math.max(s.footF.x, s.footB.x);
+  return {
+    x: (lo + hi) / 2 + (s.footF.x - s.footB.x) * 0.08,
+    w: Math.min(34, (hi - lo) / 4 + 18),
+    y: Math.max(s.footF.y, s.footB.y),
+  };
+}
+
 export type CharParams = {
   pose: PoseName;
   poses: PoseKey[];
@@ -249,11 +303,20 @@ export const hash01 = (n: number): number => {
 export const blinking = (frame: number, seed: number): boolean =>
   (frame + 3 + ((Math.abs(Math.round(seed)) * 37) % 100)) % 110 < 3;
 
-export type CrowdSlot = { i: number; row: number; x: number; depth: number };
+export type CrowdSlot = {
+  i: number;
+  row: number;
+  x: number;
+  depth: number;
+  rise: number;
+};
+
+/** How far each row stands above the one in front, in figure units: enough that its heads clear the front heads. */
+const ROW_RISE = 64;
 
 /**
  * Where each crowd figure stands: `count` figures over `rows` rows (row 0 at the front), x from -0.5 to 0.5 across
- * the crowd's width. depth: 1 at the front, smaller behind.
+ * the crowd's width. depth: 1 at the front, smaller behind. rise: how far up the row stands, in figure units.
  * Back rows first, so the front row draws over them.
  */
 export function crowdSlots(count: number, rows: number): CrowdSlot[] {
@@ -271,7 +334,7 @@ export function crowdSlots(count: number, rows: number): CrowdSlot[] {
       row % 2 && inRow === perRow
         ? (col + 0.5) / perRow - 0.5
         : (col - (inRow - 1) / 2) / Math.max(1, perRow - 1);
-    slots.push({ i, row, x, depth: 0.85 ** row });
+    slots.push({ i, row, x, depth: 0.85 ** row, rise: row * ROW_RISE });
   }
   return slots.sort((a, b) => b.row - a.row || a.i - b.i);
 }

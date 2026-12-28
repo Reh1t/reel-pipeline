@@ -18,13 +18,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
 from studio_api.plan_import import ASPECTS, WORDS_PER_SEC, word_count
 from studio_api.plan_import import words as split_words
-from studio_api.sequences import SEQUENCES, expand, pick_variant
+from studio_api.sequences import SEQUENCES, Style, expand, pick_variant
 
 TRIES = 3  # answers that fail their schema before the run stops
 HISTORY = 10  # other projects' newest plans whose variants are avoided (critique 2, C1)
@@ -53,6 +53,7 @@ class Brief(_Step):
     seconds: float | None = Field(default=None, ge=6, le=180)  # as secondsArg in scripts/studio.mjs
     seed: str = ""
     model: str = ""
+    style: Style = "product"  # only sequences drawn in this style are offered
 
 
 class Beat(_Step):
@@ -77,6 +78,16 @@ class Script(_Step):
     lines: list[
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
     ]  # one spoken line per beat; the count is set per run
+
+
+class Words(_Step):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]  # on screen
+
+    @model_validator(mode="after")
+    def _six_words(self) -> Words:
+        if word_count(self.text) > 6:
+            raise ValueError(f"at most 6 words on screen (got {word_count(self.text)})")
+        return self
 
 
 class Slot(_Step):
@@ -106,6 +117,19 @@ def _obj(props: dict[str, Any]) -> dict[str, Any]:
 
 
 SHOWS = schema_of(Slot)
+WORDS = schema_of(Words)
+TEXT_BLOCKS = {"type.kinetic"}  # slot blocks that show the writer's words as they are, not a described scene
+
+
+def _not_the_layout(key: str, block: str, shows: str) -> str:
+    """The answer, unless it mostly copies the block's own layout description (then ValueError: retried)."""
+    layout = set(_norm(str(SCENES.get(block.removeprefix("legacy."), {}).get("shows", ""))).split())
+    mine = [w for w in _norm(re.sub(r'"[^"]*"', " ", shows)).split() if len(w) > 3]  # quotes: on-screen words
+    if len(mine) >= 3 and sum(w in layout for w in mine) >= 0.7 * len(mine):
+        raise ValueError(f"{key} copies the layout description: say what this shot shows of its voice line")
+    return shows
+
+
 FACTS_MAX = 6000  # research characters in a prompt: a long text would push the instructions out of context
 
 
@@ -230,6 +254,11 @@ def next_step(folder: Path) -> dict[str, Any]:
     except (OSError, ValueError, TypeError) as e:  # pydantic's ValidationError is a ValueError
         return {"error": f"cannot start from {folder}: {e}"}
     seconds = run.brief.seconds
+    roles = {r for s in SEQUENCES.values() if run.brief.style in s.styles for r in s.fits}
+    if lack := sorted({"hook", "close"} - roles):  # before any model call: no plan can end without them
+        return {
+            "error": f'no "{run.brief.style}" sequence fits the {", ".join(lack)} beat: add one to sequences/'
+        }
 
     def check_outline(data: Any) -> Outline:
         o = Outline.model_validate(data)
@@ -272,7 +301,12 @@ def next_step(folder: Path) -> dict[str, Any]:
             schema,
         )
 
-    fits = [[k for k, s in SEQUENCES.items() if b.role in s.fits] or list(SEQUENCES) for b in outline.beats]
+    style = run.brief.style
+    fits = [
+        [k for k, s in SEQUENCES.items() if b.role in s.fits and style in s.styles] for b in outline.beats
+    ]
+    if missing := sorted({b.role for b, ok in zip(outline.beats, fits, strict=True) if not ok}):
+        return {"error": f'no "{style}" sequence fits the {", ".join(missing)} beat: add one to sequences/'}
 
     def check_choice(data: Any) -> list[str]:
         picks = [data[f"beat{i + 1}"] for i in range(n)]
@@ -305,23 +339,32 @@ def next_step(folder: Path) -> dict[str, Any]:
     ]
 
     def check_slots(data: Any) -> dict[str, str]:
-        return {k: Slot.model_validate(data[k]).shows for k, _, _ in slots}
+        return {
+            k: Words.model_validate(data[k]).text
+            if s.block in TEXT_BLOCKS
+            else _not_the_layout(k, s.block, Slot.model_validate(data[k]).shows)
+            for k, _, s in slots
+        }
 
     shows, retry = run.read("slots", check_slots)
     if retry is not None:
         lines = "\n".join(
-            f"{k}: beat {i + 1} ({outline.beats[i].idea}), voice {script.lines[i]!r}. The shot's layout: "
-            f"{SCENES.get(s.block.removeprefix('legacy.'), {}).get('shows', '')}"
+            f"{k}: voice line {script.lines[i]!r}. "
+            + (
+                "`text`: the words on screen, at most 6, adding to the line."
+                if s.block in TEXT_BLOCKS
+                else "`shows`: what this shot shows of that line. Layout (how it moves, not what it shows): "
+                f"{SCENES.get(s.block.removeprefix('legacy.'), {}).get('shows', '')}"
+            )
             for k, i, s in slots
         )
         return run.request(
             "slots",
             retry,
-            f"Video: {run.facts.strip()}\nFor each shot, write `shows`: one sentence of what one sees, "
-            "about THIS video's topic. The layout says only how the shot moves; fill it with this topic's "
-            'things, never the layout\'s example words. Put the on-screen words in double quotes ("..."), '
-            "at most 6 words, adding to the voice line, never repeating it.\n" + lines,
-            _obj({k: SHOWS for k, _, _ in slots}),
+            f"Video: {run.facts.strip()}\nFor each shot: `shows` is one sentence about THIS video's topic,"
+            ' with the on-screen words in double quotes ("...", at most 6 words); never copy the layout\'s '
+            "words, never repeat the voice line.\n" + lines,
+            _obj({k: WORDS if s.block in TEXT_BLOCKS else SHOWS for k, _, s in slots}),
         )
 
     plan, problems = _assemble(run, outline, script.lines, variants, shows, target)
@@ -341,7 +384,7 @@ def next_step(folder: Path) -> dict[str, Any]:
                 _obj(
                     {
                         "lines": {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n},
-                        "shots": _obj({k: SHOWS for k, _, _ in slots}),
+                        "shots": _obj({k: WORDS if s.block in TEXT_BLOCKS else SHOWS for k, _, s in slots}),
                     }
                 ),
             )
@@ -383,11 +426,13 @@ def _assemble(
     for i, (seq, var) in enumerate(variants):
         title = SEQUENCES[seq].title
         slots: dict[str, dict[str, JsonValue]] = {
-            s.slot: {"shows": shows[f"{i + 1}.{s.slot}"], "fit": title, "newSceneNeed": ""}
+            s.slot: {"text": shows[f"{i + 1}.{s.slot}"]}
+            if s.block in TEXT_BLOCKS
+            else {"shows": shows[f"{i + 1}.{s.slot}"], "fit": title, "newSceneNeed": ""}
             for v in SEQUENCES[seq].variants
             if v.id == var
             for s in v.shots
-        }  # shortcut: legacy-block params only; new blocks (type.kinetic, ...) need their own slot fields
+        }
         part = expand(seq, var, slots)
         part[0]["say"] = lines[i]
         for s in part:
@@ -431,8 +476,10 @@ def _assemble(
     problems: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
     for s, b in zip(shots, beat_of, strict=True):
-        screen = str(s["layers"][0]["params"]["shows"]).replace("\u201c", '"').replace("\u201d", '"')
-        quoted = " ".join(re.findall(r'"([^"]*)"', screen))  # the words on screen
+        top = s["layers"][-1]["params"]  # the slot layer, over the sequence's fixed layers
+        screen = str(top.get("shows", "")).replace("\u201c", '"').replace("\u201d", '"')
+        quoted = " ".join(re.findall(r'"([^"]*)"', screen)) if "text" not in top else str(top["text"])
+        screen = screen or f'"{quoted}"'  # the described scene, or the words on screen as a quote
         text = f"{s.get('say', '')} {quoted}"  # the words heard or read
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
