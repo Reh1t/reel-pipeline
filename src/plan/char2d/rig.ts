@@ -188,6 +188,20 @@ export function skeleton(
   };
 }
 
+/**
+ * Where a robe's hem falls (the robe hides the legs): between the feet, leaning toward the front foot so it sways
+ * with the stride, widening a little with it, never more than 34 each side so a stride is not a tent.
+ */
+export function robeHem(s: Skeleton): { x: number; w: number; y: number } {
+  const lo = Math.min(s.footF.x, s.footB.x);
+  const hi = Math.max(s.footF.x, s.footB.x);
+  return {
+    x: (lo + hi) / 2 + (s.footF.x - s.footB.x) * 0.08,
+    w: Math.min(34, (hi - lo) / 4 + 18),
+    y: Math.max(s.footF.y, s.footB.y),
+  };
+}
+
 export type CharParams = {
   pose: PoseName;
   poses: PoseKey[];

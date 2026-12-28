@@ -12,6 +12,7 @@ import {
   crowdSlots,
   easeOutBack,
   poseAt,
+  robeHem,
   skeleton,
 } from "../../src/plan/char2d/rig.ts";
 
@@ -207,6 +208,23 @@ test("skeleton body proportions: shorter limbs and torso give a big-headed figur
   const near = (v, want) => Math.abs(v - want) < 1e-6;
   assert.ok(near(plain.hip.y, -91.314246) && near(plain.neck.y, -149.314246));
   assert.ok(near(plain.head.y, -177.314246) && near(plain.handF.x, 19.215766));
+});
+
+test("robe hem: on the ground, between the feet, swaying with the stride but never a tent", () => {
+  const xs = [];
+  for (let t = 0; t < 1.2; t += 0.05) {
+    const s = skeleton(poseAt("walk", [], t).angles, 16);
+    const hem = robeHem(s);
+    xs.push(hem.x);
+    const lo = Math.min(s.footF.x, s.footB.x);
+    const hi = Math.max(s.footF.x, s.footB.x);
+    assert.ok(hem.x >= lo - 1e-9 && hem.x <= hi + 1e-9, `t ${t} centre`);
+    assert.ok(hem.w >= 16 && hem.w <= 34, `t ${t} width ${hem.w}`);
+    assert.ok(Math.abs(hem.y - Math.max(s.footF.y, s.footB.y)) < 1e-9);
+  }
+  assert.ok(Math.max(...xs) - Math.min(...xs) > 4, "the hem sways");
+  const still = robeHem(skeleton(poseAt("stand", [], 0).angles, 16));
+  assert.ok(still.w < 24, "standing, the robe falls straight");
 });
 
 test("keys closer than TWEEN_SEC: no jump, the new tween starts from where the limbs are", () => {

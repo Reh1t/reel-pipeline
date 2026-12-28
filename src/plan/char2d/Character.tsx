@@ -7,6 +7,7 @@ import {
   hash01,
   NEUTRAL_BODY,
   poseAt,
+  robeHem,
   skeleton,
   type Body,
   type CharParams,
@@ -163,17 +164,19 @@ const across = (s: ReturnType<typeof skeleton>): Pt => {
   return { x: -uy / len, y: ux / len };
 };
 
-/** A silhouette torso: shoulders, a narrower waist, then the hips, along the spine. */
+/** A silhouette torso: a short neck, round shoulders, a narrower waist, then the hips, along the spine. */
 const torsoShape = (s: ReturnType<typeof skeleton>): string => {
   const n = across(s);
-  const at = (k: number) => ({
-    x: s.hip.x + (s.neck.x - s.hip.x) * k,
-    y: s.hip.y + (s.neck.y - s.hip.y) * k,
-  });
-  const p = (o: Pt, w: number) => `${f(o.x + n.x * w)},${f(o.y + n.y * w)}`;
-  const top = at(0.95);
-  const waist = at(0.45);
-  return `M${p(top, 16)} L${p(waist, 11)} L${p(s.hip, 13)} L${p(s.hip, -13)} L${p(waist, -11)} L${p(top, -16)} Z`;
+  const p = (k: number, w: number) => {
+    const x = s.hip.x + (s.neck.x - s.hip.x) * k + n.x * w;
+    const y = s.hip.y + (s.neck.y - s.hip.y) * k + n.y * w;
+    return `${f(x)},${f(y)}`;
+  };
+  const half = (side: number) =>
+    side > 0
+      ? `L${p(0.93, 7)} Q${p(0.93, 21)} ${p(0.8, 21)} L${p(0.45, 14)} L${p(0, 15)}`
+      : `L${p(0, -15)} L${p(0.45, -14)} L${p(0.8, -21)} Q${p(0.93, -21)} ${p(0.93, -7)}`;
+  return `M${p(1.02, 6)} ${half(1)} ${half(-1)} L${p(1.02, -6)} Z`;
 };
 
 /** The doodle's body: a filled oval along the spine, from the hip to just under the head. */
@@ -207,28 +210,29 @@ const Garments: React.FC<{
   r: number;
   c: CharParams;
 }> = ({ s, r, c }) => {
-  // the hem follows the feet but never wider than 30 each side, so a stride is not a tent
-  const hemX = (s.footF.x + s.footB.x) / 2;
-  const hemW = Math.min(30, Math.abs(s.footF.x - s.footB.x) / 2 + 12);
-  const hemY = Math.max(s.footF.y, s.footB.y) - 4;
+  const hem = robeHem(s);
+  const n = across(s);
+  const sh = (w: number) =>
+    `${f(s.shoulder.x + n.x * w)},${f(s.shoulder.y + n.y * w)}`;
+  const midY = (s.shoulder.y + hem.y) / 2;
+  const { x: hx, y: hy } = s.head;
   return (
     <g fill={c.color} stroke="none">
       {c.outfit === "robe" && (
+        // shoulders to the ground, the sides bowing out a little, the hem bowing up so it never dips below the feet
         <path
-          d={`M${f(s.shoulder.x - 19)},${f(s.shoulder.y)} L${f(s.shoulder.x + 19)},${f(s.shoulder.y)} L${f(hemX + hemW)},${f(hemY)} L${f(hemX - hemW)},${f(hemY)} Z`}
+          d={`M${sh(-22)} L${sh(22)} Q${f(hem.x + hem.w + 4)},${f(midY)} ${f(hem.x + hem.w)},${f(hem.y)} Q${f(hem.x)},${f(hem.y - 2)} ${f(hem.x - hem.w)},${f(hem.y)} Q${f(hem.x - hem.w - 4)},${f(midY)} ${sh(-22)} Z`}
         />
       )}
       {c.headwear === "scarf" && (
         <path
-          d={`M${f(s.head.x - r * 1.2)},${f(s.head.y)} A${r * 1.2},${r * 1.25} 0 0 1 ${f(s.head.x + r * 1.2)},${f(s.head.y)} Q${f(s.head.x + r * 1.15)},${f(s.head.y + r)} ${f(s.head.x + r * 0.8)},${f(s.head.y + r * 1.2)} Q${f(s.shoulder.x + 20)},${f(s.shoulder.y - 2)} ${f(s.shoulder.x + 23)},${f(s.shoulder.y + 14)} L${f(s.shoulder.x - 23)},${f(s.shoulder.y + 14)} Q${f(s.shoulder.x - 20)},${f(s.shoulder.y - 2)} ${f(s.head.x - r * 0.8)},${f(s.head.y + r * 1.2)} Q${f(s.head.x - r * 1.15)},${f(s.head.y + r)} ${f(s.head.x - r * 1.2)},${f(s.head.y)} Z`}
+          d={`M${f(hx - r * 1.2)},${f(hy)} A${r * 1.2},${r * 1.25} 0 0 1 ${f(hx + r * 1.2)},${f(hy)} Q${f(hx + r * 1.15)},${f(hy + r)} ${f(hx + r * 0.8)},${f(hy + r * 1.2)} Q${f(s.shoulder.x + 20)},${f(s.shoulder.y - 2)} ${f(s.shoulder.x + 23)},${f(s.shoulder.y + 14)} L${f(s.shoulder.x - 23)},${f(s.shoulder.y + 14)} Q${f(s.shoulder.x - 20)},${f(s.shoulder.y - 2)} ${f(hx - r * 0.8)},${f(hy + r * 1.2)} Q${f(hx - r * 1.15)},${f(hy + r)} ${f(hx - r * 1.2)},${f(hy)} Z`}
         />
       )}
       {c.headwear === "cap" && (
-        <ellipse
-          cx={s.head.x}
-          cy={s.head.y - r * 0.55}
-          rx={r * 0.85}
-          ry={r * 0.55}
+        // a kufi: a low flat-topped cap that squares off the head's outline, readable in profile
+        <path
+          d={`M${f(hx - r)},${f(hy - r * 0.35)} L${f(hx - r * 0.94)},${f(hy - r * 1.12)} Q${f(hx)},${f(hy - r * 1.3)} ${f(hx + r * 0.94)},${f(hy - r * 1.12)} L${f(hx + r)},${f(hy - r * 0.35)} Q${f(hx)},${f(hy - r * 0.5)} ${f(hx - r)},${f(hy - r * 0.35)} Z`}
         />
       )}
     </g>
@@ -260,14 +264,14 @@ export const Figure: React.FC<{
   );
   // silhouettes taper (upper limb wider than lower); line looks keep one stroke so the joints stay clean
   const n = across(s);
-  // the doodle's arms start at the edge of its bean body, not on the spine
-  const armOff = look === "doodle" ? 13 : 0;
+  // arms start at the edge of the body (the doodle's bean, the silhouette's shoulder), legs at the hip joints
+  const armOff = look === "doodle" ? 13 : silhouette ? 11 : 0;
+  const legOff = silhouette ? 6 : 0;
+  const robed = silhouette && c.outfit === "robe"; // the robe hides the legs, its hem sways instead
   const side = (p: Pt, off: number): Pt => ({
     x: p.x + n.x * off,
     y: p.y + n.y * off,
   });
-  const limbOff = silhouette ? 11 : armOff; // silhouette arms hang from the shoulder joint
-  const legOff = silhouette ? 6 : 0; // silhouette legs from the hip joints
   const limb = (a: Pt, b: Pt, e: Pt, k: number, w: number, off: number) => {
     const [a2, b2, e2] = [a, b, e].map((p) => side(p, off));
     if (!silhouette) return line([a2, b2, e2], k);
@@ -296,10 +300,10 @@ export const Figure: React.FC<{
   const blink = blinking(frame, seed);
   return (
     <g>
-      {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -limbOff)}
+      {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -armOff)}
       {hand(s.handB, -armOff)}
-      {limb(s.hip, s.kneeB, s.footB, 2, 1.15, -legOff)}
-      {limb(s.hip, s.kneeF, s.footF, 3, 1.15, legOff)}
+      {!robed && limb(s.hip, s.kneeB, s.footB, 2, 1.15, -legOff)}
+      {!robed && limb(s.hip, s.kneeF, s.footF, 3, 1.15, legOff)}
       {silhouette ? (
         <>
           <path
@@ -309,7 +313,6 @@ export const Figure: React.FC<{
             strokeWidth={8}
             strokeLinejoin="round"
           />
-          {line([s.neck, s.head], 6, 12)}
           <Garments s={s} r={L.headR} c={c} />
         </>
       ) : look === "doodle" ? (
@@ -317,7 +320,7 @@ export const Figure: React.FC<{
       ) : (
         line([s.hip, s.neck], 4, L.torso)
       )}
-      {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, limbOff)}
+      {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, armOff)}
       {hand(s.handF, armOff)}
       <g transform={`translate(${f(s.head.x)},${f(s.head.y)})`}>
         {L.wobble ? (
@@ -328,8 +331,9 @@ export const Figure: React.FC<{
             strokeWidth={L.line}
           />
         ) : (
-          <circle
-            r={L.headR}
+          <ellipse
+            rx={L.headR * (silhouette ? 0.92 : 1)}
+            ry={L.headR * (silhouette ? 1.08 : 1)}
             fill={silhouette ? c.color : c.fill}
             stroke={c.color}
             strokeWidth={silhouette ? 0 : L.line}
