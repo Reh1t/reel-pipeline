@@ -13,9 +13,13 @@ export const SKIES: Record<string, [string, string, number, string, string]> = {
 
 const OFF = new Set(["none", "off", "false", "no", "0"]);
 
-/** The glow colour, or "none": a hex colour as given, an off word turns it off, anything else the preset's glow. */
-export const skyGlow = (glow: string, preset: string): string => {
-  const g = glow.trim().toLowerCase();
-  if (OFF.has(g)) return "none";
-  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(g) ? g : preset;
+/**
+ * The glow colour, or "none": false, 0, null or an off word turns it off; unset or blank is the preset's glow; any
+ * other string is a CSS colour used as written (as `top`, `bottom` and `ground` are).
+ */
+export const skyGlow = (glow: unknown, preset: string): string => {
+  if (glow === false || glow === 0 || glow === null) return "none";
+  const g = typeof glow === "string" ? glow.trim() : "";
+  if (OFF.has(g.toLowerCase())) return "none";
+  return g || preset;
 };

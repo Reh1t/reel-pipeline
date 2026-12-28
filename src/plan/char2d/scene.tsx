@@ -108,7 +108,7 @@ export const SkyLayer: React.FC<{ params: Record<string, unknown> }> = ({
   const br = width * 0.06;
   const ground = str(params.ground, "#0E0E12");
   const gy = height * 0.86;
-  const glow = skyGlow(str(params.glow, ""), presetGlow);
+  const glow = skyGlow(params.glow, presetGlow);
   return (
     <AbsoluteFill
       style={{
