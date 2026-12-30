@@ -19,11 +19,20 @@ import {
   voiceCues,
 } from "./timing";
 import type { Plan, PlanFilmProps } from "./types";
+import { resolveWorlds } from "./world/world";
 
 /** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order
  * (a legacy layer is opaque: it hides the layers under it). */
-export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
+export const PlanFilm: React.FC<PlanFilmProps> = (props) => {
   const { width, height, fps } = useVideoConfig();
+  // world.cutaway layers state only their changes: made whole here, so each shot draws the full world
+  const { plan, problems } = React.useMemo(
+    () => resolveWorlds(props.plan),
+    [props.plan],
+  );
+  React.useEffect(() => {
+    for (const p of problems) console.warn(`PlanFilm: ${p}`);
+  }, [problems]);
   const timing = planTiming(plan);
   const voice = voiceCues(plan);
   const music = musicTrack(plan);

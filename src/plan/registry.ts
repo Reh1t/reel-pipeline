@@ -32,3 +32,11 @@ export const withDefaults = <T extends Record<string, unknown>>(
       typeof params[k] === typeof d && params[k] !== null ? params[k] : d,
     ]),
   ) as T;
+
+const warned = new Set<string>();
+/** console.warn a message once, so a frame loop does not repeat it. */
+export const warnOnce = (message: string) => {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(message);
+};

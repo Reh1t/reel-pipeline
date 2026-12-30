@@ -31,7 +31,14 @@ import { Callout, Chart, Compare, Gauge } from "./diagramsData";
 import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
 import { captionParams } from "./karaoke";
 import { QuoteBox, type QuoteParams } from "./QuoteBox";
-import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
+import { CutawayLayer } from "./world/Cutaway";
+import {
+  legacyBlockIds,
+  lookupBlock,
+  sameIds,
+  warnOnce as warnPlan,
+  withDefaults,
+} from "./registry";
 import type { PlanAspect, ShotWord } from "./types";
 
 /** What every block gets: its layer's params and asset, the shot's voice line, and the shot's size. */
@@ -63,12 +70,7 @@ const STUDIO_LOOK = {
   sfx: false, // a plan asks for its sound itself
 } as const;
 
-const warned = new Set<string>();
-const warnOnce = (message: string) => {
-  if (warned.has(message)) return;
-  warned.add(message);
-  console.warn(`PlanFilm: ${message}`);
-};
+const warnOnce = (message: string) => warnPlan(`PlanFilm: ${message}`);
 
 /**
  * A storyboard scene (an imported `legacy.<scene>` layer: params hold the scene's fields, `screen` its content),
@@ -284,6 +286,12 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "diagram.gauge": diagram("diagram.gauge", Gauge),
   "diagram.callout": diagram("diagram.callout", Callout),
   "diagram.chart": diagram("diagram.chart", Chart),
+  "world.cutaway": ({ params, durationInFrames }) => (
+    <CutawayLayer
+      params={paramsOf("world.cutaway", params)}
+      durationInFrames={durationInFrames}
+    />
+  ),
   "fx.bubble": ParamsBlock("fx.bubble", BubbleLayer),
   "fx.sound": Sound,
 };

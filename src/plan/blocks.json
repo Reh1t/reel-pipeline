@@ -228,6 +228,33 @@
       "assetNote": "a sound under public/, e.g. library/sfx/steel-clang.wav"
     },
     {
+      "id": "world.cutaway",
+      "about": "Every piece takes at (seconds: when it pops in) and tweenSec (how long a change takes); units are world units, y down, ground at 0.",
+      "kinds": {
+        "person": "x, y (feet), h (height), pose, poses [{at, pose}] (this shot only), facing, expression, color, fill"
+      },
+      "params": {
+        "add": [],
+        "change": {},
+        "remove": [],
+        "pieces": [],
+        "camera": {},
+        "moves": [],
+        "cameraFrom": {},
+        "moveSec": 0.6,
+        "drift": 0.04,
+        "house": true,
+        "houseX": 0,
+        "houseW": 700,
+        "wall": "",
+        "skyTop": "",
+        "skyBottom": "",
+        "lawn": "",
+        "soil": "",
+        "soilDeep": ""
+      }
+    },
+    {
       "id": "fx.bubble",
       "params": {
         "kind": "speech",
