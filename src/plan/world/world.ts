@@ -1,6 +1,5 @@
 /**
  * world.cutaway's pure parts, free of Remotion so `node --test` runs them (scripts/plan/world.test.mjs).
- *
  * One world lasts across shots: each shot's world layer states only its changes (a ledger), and resolveWorlds()
  * folds them into every shot's full state before the render. World units: x right, y down, the ground line at y = 0.
  */
@@ -12,8 +11,7 @@ export type Piece = { id: string; kind: string; [key: string]: unknown };
 
 /** What the camera frames: the centre (x, y) and the width (w) in world units; the height follows the aspect. */
 export type Camera = { x: number; y: number; w: number };
-/** A new framing `at` seconds into the shot. */
-export type Move = Camera & { at: number };
+export type Move = Camera & { at: number }; // a new framing `at` seconds into the shot
 
 export const DEFAULT_CAMERA: Camera = { x: 0, y: 0, w: 1000 };
 export const MOVE_SEC = 0.6; // how long a change of framing takes
@@ -23,7 +21,6 @@ export const DRIFT = 0.04; // how far the camera pushes in over a shot, as a sha
 const LEDGER = new Set(
   "add change remove pieces cameraFrom moves camera".split(" "),
 );
-
 const MARKS = ["_new", "_from", "_at"] as const;
 
 type Layer = { block: string; params?: Record<string, unknown> };
@@ -36,7 +33,6 @@ type Shot = {
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-
 const finite = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v);
 
@@ -275,7 +271,3 @@ export function tweened(piece: Piece, t: number, sec: number): Piece {
 /** A number param of a piece, or its default. */
 export const num = (piece: Record<string, unknown>, key: string, d: number) =>
   finite(piece[key]) ? (piece[key] as number) : d;
-
-/** A string param of a piece, or its default ("" counts as unset). */
-export const str = (piece: Record<string, unknown>, key: string, d: string) =>
-  typeof piece[key] === "string" && piece[key] ? (piece[key] as string) : d;
