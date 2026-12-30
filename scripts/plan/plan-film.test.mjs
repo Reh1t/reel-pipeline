@@ -156,6 +156,7 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
     "prop.icon",
     "type.kinetic",
     "type.quote",
+    "world.cutaway",
   ]);
   assert.ok(ids.every((id) => !id.startsWith("legacy.")));
   assert.doesNotThrow(() => sameIds(ids, [...ids].reverse()));

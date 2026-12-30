@@ -28,6 +28,7 @@ import { Callout, Chart, Compare, Gauge } from "./diagramsData";
 import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
 import { captionParams } from "./karaoke";
 import { QuoteBox, type QuoteParams } from "./QuoteBox";
+import { CutawayLayer } from "./world/Cutaway";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
 import type { PlanAspect, ShotWord } from "./types";
 
@@ -262,6 +263,12 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "diagram.gauge": diagram("diagram.gauge", Gauge),
   "diagram.callout": diagram("diagram.callout", Callout),
   "diagram.chart": diagram("diagram.chart", Chart),
+  "world.cutaway": ({ params, durationInFrames }) => (
+    <CutawayLayer
+      params={paramsOf("world.cutaway", params)}
+      durationInFrames={durationInFrames}
+    />
+  ),
   "fx.bubble": ParamsBlock("fx.bubble", BubbleLayer),
 };
 sameIds(

@@ -221,6 +221,30 @@
       }
     },
     {
+      "id": "world.cutaway",
+      "kinds": ["person"],
+      "params": {
+        "add": [],
+        "change": {},
+        "remove": [],
+        "pieces": [],
+        "camera": {},
+        "moves": [],
+        "cameraFrom": {},
+        "moveSec": 0.6,
+        "drift": 0.04,
+        "house": true,
+        "houseX": 0,
+        "houseW": 700,
+        "wall": "",
+        "skyTop": "",
+        "skyBottom": "",
+        "lawn": "",
+        "soil": "",
+        "soilDeep": ""
+      }
+    },
+    {
       "id": "fx.bubble",
       "params": {
         "kind": "speech",

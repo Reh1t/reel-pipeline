@@ -271,3 +271,7 @@ export function tweened(piece: Piece, t: number, sec: number): Piece {
 /** A number param of a piece, or its default. */
 export const num = (piece: Record<string, unknown>, key: string, d: number) =>
   finite(piece[key]) ? (piece[key] as number) : d;
+
+/** A string param of a piece, or its default ("" counts as unset). */
+export const str = (piece: Record<string, unknown>, key: string, d: string) =>
+  typeof piece[key] === "string" && piece[key] ? (piece[key] as string) : d;
