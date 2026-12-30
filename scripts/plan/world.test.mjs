@@ -175,6 +175,50 @@ test("wrong-shaped ledger entries and padded ids are named", () => {
     ],
   });
   assert.equal(problems.length, 3);
+  const more = resolveWorlds({
+    shots: [
+      shot("1", {
+        add: { id: "a", kind: "hole" },
+        pieces: "x",
+        camera: { x: 0, y: 0 },
+        moves: [{ at: 1, x: 5, y: 0 }],
+        drift: 1.5,
+      }),
+    ],
+  });
+  assert.equal(more.problems.length, 5);
+  assert.equal(
+    more.plan.shots[0].layers[0].params.drift,
+    0.04,
+    "a bad drift falls back to the default",
+  );
+});
+
+test("a shot timed in beats hands over its real last camera", () => {
+  const { plan } = resolveWorlds({
+    music: { bpm: 120 },
+    shots: [
+      {
+        ...shot("1", {
+          camera: { x: 0, y: 0, w: 1000 },
+          moves: [{ at: 1.8, x: 500, y: 0, w: 500 }],
+        }),
+        durBeats: 4,
+      },
+      shot("2", {}),
+    ],
+  });
+  const end = cameraAt(
+    null,
+    { x: 0, y: 0, w: 1000 },
+    movesOf([{ at: 1.8, x: 500, y: 0, w: 500 }]),
+    2,
+    2,
+    0.6,
+    0.04,
+  );
+  assert.deepEqual(worldOf(plan, 1).cameraFrom, end);
+  assert.ok(end.x < 200);
 });
 
 test("tweened moves a changed number from its old value after _at", () => {

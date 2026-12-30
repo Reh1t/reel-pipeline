@@ -33,7 +33,12 @@ const LEDGER = new Set([
 const MARKS = ["_new", "_from", "_at"] as const;
 
 type Layer = { block: string; params?: Record<string, unknown> };
-type Shot = { id: string; layers: Layer[]; durSec?: number | null };
+type Shot = {
+  id: string;
+  layers: Layer[];
+  durSec?: number | null;
+  durBeats?: number | null;
+};
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -77,9 +82,9 @@ const pieceOf = (v: unknown): Piece | null =>
  * `cameraFrom` is where the camera was when the world's last shot ended (its last move). `pieces` given as a list
  * starts the world afresh.
  */
-export function resolveWorlds<P extends { shots: Shot[] }>(
-  plan: P,
-): { plan: P; problems: string[] } {
+export function resolveWorlds<
+  P extends { shots: Shot[]; music?: { bpm?: number | null } | null },
+>(plan: P): { plan: P; problems: string[] } {
   const problems: string[] = [];
   let settings: Record<string, unknown> = {};
   let pieces: Piece[] = [];
@@ -90,6 +95,9 @@ export function resolveWorlds<P extends { shots: Shot[] }>(
       if (layer.block !== WORLD_BLOCK) return layer;
       const p = layer.params ?? {};
       const note = (m: string) => problems.push(`shot ${shot.id}: ${m}`);
+      for (const key of ["pieces", "add", "moves"])
+        if (p[key] !== undefined && !Array.isArray(p[key]))
+          note(`${key} must be a list`);
       if (Array.isArray(p.pieces)) pieces = listOf(p.pieces, note, "pieces");
       if (p.remove !== undefined && !Array.isArray(p.remove))
         note("remove must be a list of piece ids");
@@ -148,10 +156,27 @@ export function resolveWorlds<P extends { shots: Shot[] }>(
       };
       const before = camera;
       // no camera given: the shot holds the framing the last one ended on
+      if (p.camera !== undefined && !cameraOf(p.camera))
+        note("camera needs numbers x, y and w (w above 0)");
       const start = cameraOf(p.camera) ?? camera ?? DEFAULT_CAMERA;
       const moves = movesOf(p.moves);
-      const drift = finite(settings.drift) ? settings.drift : DRIFT;
-      const sec = finite(shot.durSec) ? shot.durSec : null;
+      const rejected =
+        (Array.isArray(p.moves) ? p.moves.length : 0) - moves.length;
+      if (rejected > 0)
+        note(`${rejected} move(s) need numbers at (0 or more), x, y and w`);
+      const okDrift =
+        finite(settings.drift) && settings.drift >= 0 && settings.drift < 1;
+      if (settings.drift !== undefined && !okDrift)
+        note("drift must be a number from 0 to below 1");
+      const drift = okDrift ? (settings.drift as number) : DRIFT;
+      settings.drift = drift; // the render draws what was checked here
+      const bpm = plan.music?.bpm;
+      // as planTiming: durSec, else beats at the music's tempo; unknown only when neither is given
+      const sec = finite(shot.durSec)
+        ? shot.durSec
+        : finite(shot.durBeats) && finite(bpm) && bpm > 0
+          ? (shot.durBeats * 60) / bpm
+          : null;
       const last = cameraOf(moves.at(-1)) ?? start;
       camera =
         sec === null
