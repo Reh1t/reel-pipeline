@@ -476,7 +476,7 @@ Films are separate compositions in `src/motion/films/`; `MotionKitSampler` shows
 
 | Folder | What | Made by |
 | --- | --- | --- |
-| `sfx/` | 16 sound effects: whoosh, pop, click, key, chime, stamp… | synthesized in code (`pipeline/sfx.py`) |
+| `sfx/` | 20 sound effects: whoosh, pop, click, key, chime, stamp, blast rumble, steel clang… | synthesized in code (`pipeline/sfx.py`) |
 | `music/` | 3 music beds (120 BPM launch, open "space", minimal pulse) | synthesized in code |
 | `backgrounds/` | skies, painted landscapes, studio backdrops, silk waves | FLUX.2 klein, prompts recorded |
 | `objects/` | 3D objects cut out on transparency: box, folder, padlock, shield, hourglass… | FLUX.2 klein, prompts recorded |

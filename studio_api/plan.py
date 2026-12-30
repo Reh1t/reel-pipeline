@@ -18,7 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from studio_api.blocks import BLOCKS, NEEDS_ASSET
+from studio_api.blocks import ASSET_TYPES, BLOCKS, NEEDS_ASSET
 from studio_api.models import Plan, to_json
 from studio_api.sequences import known
 from studio_api.typefaces import undrawable
@@ -41,6 +41,11 @@ def _in_public(asset: str) -> bool:
         return False
     path = (PUBLIC / asset).resolve()
     return path.is_relative_to(PUBLIC.resolve()) and path.is_file()
+
+
+def _one_of(types: tuple[str, ...]) -> str:
+    """ ".wav, .mp3 or .ogg": a list as a person writes it."""
+    return types[0] if len(types) == 1 else f"{', '.join(types[:-1])} or {types[-1]}"
 
 
 def _quote_of(params: dict[str, Any]) -> str:
@@ -122,6 +127,13 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
             (s.id, "asset-path", f'{s.id}: asset "{x.asset}" is not a file under public/')
             for x in s.layers
             if x.block in NEEDS_ASSET and x.asset.strip() and not _in_public(x.asset)
+        ]
+        problems += [  # an image in a sound layer would fail only at render time
+            (s.id, "asset-type", f'{s.id}: asset "{x.asset}" is not a {_one_of(ASSET_TYPES[x.block])} file')
+            for x in s.layers
+            if x.block in ASSET_TYPES
+            and x.asset.strip()
+            and not x.asset.lower().endswith(ASSET_TYPES[x.block])
         ]
         missing = undrawable(s)
         if missing:  # the render would show a placeholder
