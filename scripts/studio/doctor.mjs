@@ -89,6 +89,9 @@ export function nodeSupported(version) {
   return major >= 24 || (major === 22 && minor >= 18);
 }
 
+/** The voice packages in requirements.txt are pinned for Python 3.11. */
+export const pythonSupported = (version) => /^3\.11\./.test(version);
+
 /** Free GB on the disk that holds `dir` (renders, voice takes and model caches all land under the repo). */
 export function freeGB(dir) {
   const st = fs.statfsSync(dir);
@@ -241,12 +244,17 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
   );
 
   const venv = fs.existsSync(PY);
+  const python = venv
+    ? run(PY, ["-c", "import platform; print(platform.python_version())"])
+    : { ok: false, out: "missing" };
   add(
     "required",
-    "Python venv (.venv)",
-    venv,
-    venv ? PY : "missing",
-    "npm run setup (it makes the venv and asks before the voice packages), or README.md, Prerequisites",
+    "Python 3.11 venv (.venv)",
+    python.ok && pythonSupported(python.out),
+    python.ok ? `Python ${python.out}, ${PY}` : python.out.slice(0, 90),
+    venv
+      ? "Delete the .venv folder, then npm run setup makes it again with Python 3.11 (or README.md, Prerequisites)"
+      : "npm run setup (it makes the venv and asks before the voice packages), or README.md, Prerequisites",
   );
   if (venv) {
     const mods = run(PY, [
