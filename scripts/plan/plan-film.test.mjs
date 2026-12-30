@@ -152,6 +152,7 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
     "diagram.process",
     "fx.bubble",
     "fx.doodle",
+    "fx.sound",
     "media.image",
     "prop.icon",
     "type.kinetic",
