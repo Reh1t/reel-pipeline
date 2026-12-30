@@ -294,6 +294,14 @@ export function loadSources(slug) {
   return out;
 }
 
+/** The person's brief for `studio write`, as a source: what they wrote is theirs to say. */
+export function loadBrief(slug) {
+  const b = readJSON(path.join(projectDir(slug), "write", "brief.json"));
+  if (!b) return {};
+  const pasted = (b.sources || []).filter((s) => /\s/.test(s.trim())); // not a link or a file name
+  return { B1: [b.brief, b.cta, ...(b.must_say || []), ...pasted].join("\n") };
+}
+
 /**
  * The project's own footage of the product (screen recordings, screenshots), listed in a JSON file
  * named by project.json "footage": { "items": [{ "id": "F1", "file": "out/…/home.png", "shows": "…", "session"?: "…",

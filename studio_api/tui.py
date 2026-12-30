@@ -83,7 +83,7 @@ class Inbox(App[None]):
     def describe(self, slug: str) -> str:
         try:
             state = self.service.store.state(slug)
-            policy = None if self.service.kind(slug) != "storyboard" else self.service.explain_policy(slug)
+            policy = None if self.service.is_sheet(slug) else self.service.explain_policy(slug)
             log = self.service.get_events(slug)
         except (Refused, ValueError) as exc:  # e.g. a storyboard that no longer parses: say so, stay open
             return f"{slug}: {studio_error(exc)}"
@@ -98,11 +98,7 @@ class Inbox(App[None]):
                 f"  {v.verdict:5} {v.rule_id}  {v.subject}  {v.detail}".rstrip() for v in policy.verdicts
             ]
         else:
-            kind = self.service.kind(slug)
-            what = (
-                "plan: the policy does not check its say lines yet" if kind == "plan" else "image storyboard"
-            )
-            lines += ["", f"{what}: no policy checks, look at it yourself"]
+            lines += ["", "image storyboard: no policy checks, look at it yourself"]
         lines += ["", f"recent events ({'chain ok' if log.chain_ok else 'CHAIN BROKEN'})"]
         if not log.events:
             lines.append("  none yet")

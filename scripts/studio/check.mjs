@@ -1,14 +1,16 @@
 /**
  * The storyboard checks, for callers in other languages (studio_api): one rule, one place.
- *   node scripts/studio/check.mjs <slug> [--renderable] < storyboard.json
+ *   node scripts/studio/check.mjs <slug> [--renderable] [--on-screen] < storyboard.json
+ * --on-screen also looks up the numbers in each scene's screen.words (a plan's shots, studio_api/plan.py).
  * Prints {errors, warnings, gaps, unsourced: [{scene, text}], blockers, est_sec, words: [{scene, n}]} as JSON.
  */
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
-import { checkRenderable } from "./compose.mjs";
+import { checkRenderable, onScreenText } from "./compose.mjs";
 import { narrationSec, words } from "./copy.mjs";
 import { projectFormat } from "./formats.mjs";
 import {
+  loadBrief,
   loadReference,
   loadSources,
   projectDir,
@@ -21,8 +23,12 @@ import {
   unsourcedNumbers,
 } from "./storyboard.mjs";
 
-export function checkAll(slug, sb, { renderable = false } = {}) {
-  const sources = loadSources(slug);
+export function checkAll(
+  slug,
+  sb,
+  { renderable = false, onScreen = false } = {},
+) {
+  const sources = { ...loadSources(slug), ...loadBrief(slug) };
   const { errors, warnings, gaps } = checkStoryboard(
     sb,
     sources,
@@ -31,12 +37,16 @@ export function checkAll(slug, sb, { renderable = false } = {}) {
   );
   // Spoken numbers the research doesn't contain (the same test checkStoryboard warns about).
   const research = researchText(sources);
-  const unsourced = (sb.scenes || []).flatMap((s) =>
-    unsourcedNumbers(s.say, research).map((n) => ({
-      scene: s.id,
-      text: n.text,
-    })),
-  );
+  const unsourced = (sb.scenes || []).flatMap((s) => {
+    const said = unsourcedNumbers(s.say, research);
+    const shown = onScreen
+      ? onScreenText(s.screen?.words)
+          .flatMap(([, t]) => unsourcedNumbers(t, research))
+          .filter((n) => /\d/.test(n.text)) // digits, as on a storyboard's screens (factProblems)
+      : [];
+    const texts = new Set([...said, ...shown].map((n) => n.text));
+    return [...texts].map((text) => ({ scene: s.id, text }));
+  });
   const blockers = renderable
     ? checkRenderable(slug, sb, { sources }).blockers
     : [];
@@ -65,7 +75,10 @@ if (
   const sb = JSON.parse(fs.readFileSync(0, "utf8"));
   process.stdout.write(
     JSON.stringify(
-      checkAll(slug, sb, { renderable: process.argv.includes("--renderable") }),
+      checkAll(slug, sb, {
+        renderable: process.argv.includes("--renderable"),
+        onScreen: process.argv.includes("--on-screen"),
+      }),
     ),
   );
 }

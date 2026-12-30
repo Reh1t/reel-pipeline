@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from test_plan import plan  # pytest puts tests/ on sys.path
+from test_plan import plan, shot  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
 from studio_api.cli_build import begin, end
@@ -87,7 +87,7 @@ def test_the_delegation_cli_approves_a_plan(service: Service, monkeypatch: pytes
 def test_the_inbox_describes_a_plan(service: Service) -> None:
     service.request_approval(P, "agent", "mcp")
     text = Inbox(service).describe(P)
-    assert "in_review" in text and "plan: the policy" in text and "image storyboard" not in text
+    assert "in_review" in text and "pass  claims.must_cite_research  plan" in text
 
 
 def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None:
@@ -99,7 +99,7 @@ def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None
         and "<td>s1</td>" in page
         and "legacy." in page
         and ">Approve plan</button>" in page
-        and "read them yourself" in page
+        and "Its numbers are checked" in page
     )
     assert '<button id="ok" onclick="approve()" >' in page
     assert client.post(f"/api/projects/{P}/request-approval", headers=PAGE).status_code == 200
@@ -114,6 +114,100 @@ def test_the_approve_page_lists_the_writers_notes(service: Service) -> None:
     page = client.get(f"/approve/{P}").text
     assert "Warnings (1)" in page and "sensitive: true (health)" in page
     assert 'onclick="approve()" >' in page  # a warning, not a block (#395 decides what blocks)
+
+
+def with_facts(root: Path, brief: str, **over: Any) -> Service:
+    """A plan written from `brief` by `studio write`, whose first shot has the fields in `over`."""
+    (root / P / "write").mkdir()
+    (root / P / "write" / "brief.json").write_text(json.dumps({"brief": brief}), "utf8")
+    write(root, plan(project=P, shots=[{**shot("hook"), **over}, shot("s2"), shot("s3")]))
+    return Service(root)
+
+
+def text(block: str, **params: Any) -> dict[str, Any]:
+    return {"layers": [{"block": block, "params": params}]}
+
+
+@pytest.mark.parametrize(
+    ("over", "number"),
+    [
+        ({"say": "It lasts 72 hours."}, "72"),
+        ({"say": "\u06f7\u06f2 \u06af\u06be\u0646\u0679\u06d2"}, "72"),  # Urdu digits
+        (text("type.kinetic", text="72 hours"), "72"),
+        (text("diagram.gauge", value=72, label="Charged"), "72"),
+        (text("diagram.chart", values=[48, 72], labels=["Old", "New"]), "72"),
+        (text("diagram.flow", steps=["Charge", "Use it 72 hours"]), "72"),
+        (text("legacy.end-card", screen={"tagline": "72 hours"}), "72"),
+    ],
+)
+def test_a_number_the_facts_do_not_have_blocks_a_plan(
+    service: Service, over: dict[str, Any], number: str
+) -> None:
+    service = with_facts(service.root, "A phone that lasts 48 hours.", **over)
+    with pytest.raises(StudioError, match=f"shot hook: {number} is not in the research") as e:
+        service.request_approval(P, "agent", "mcp")
+    assert e.value.code == "UNSOURCED_CLAIM" and service.store.state(P) == ProjectState.DRAFTING
+    page = TestClient(create_app(service, TOKEN), base_url=BASE).get(f"/approve/{P}").text
+    assert f"shot hook: {number} is not in the research" in page and 'onclick="approve()" disabled' in page
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"say": "It lasts 48 hours, two whole days."},  # the brief has both
+        {"say": "\u0664\u0668"},  # 48 in Arabic digits
+        text("prop.icon", name="lightbulb", x=0.72, size=0.3),  # a position is not a claim
+        text("legacy.end-card", screen={"tagline": "48 hours", "accent": "#3B82F6"}),
+    ],
+)
+def test_numbers_from_the_brief_and_layout_values_pass(service: Service, over: dict[str, Any]) -> None:
+    service = with_facts(service.root, "Lasts 48 hours. That is two days.", **over)
+    service.request_approval(P, "agent", "mcp")
+    assert service.approve(P, service.get_plan(P).hash, "", "human", "http").hash
+
+
+def test_the_research_counts_as_facts(service: Service) -> None:
+    service = with_facts(service.root, "A phone.", say="It lasts 72 hours.")
+    research = service.root / P / "research"
+    research.mkdir()
+    (research / "user-info.txt").write_text("Battery: 72 hours.", "utf8")
+    sources = [{"id": "U1", "kind": "user", "file": "user-info.txt"}]
+    (research / "index.json").write_text(json.dumps({"sources": sources}), "utf8")
+    assert service.request_approval(P, "agent", "mcp").state == ProjectState.IN_REVIEW
+
+
+def test_a_number_put_in_after_the_request_cannot_be_approved_or_built(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    h = service.get_plan(P).hash
+    new = {"op": "set", "shot": "s1", "field": "say", "value": "It lasts 72 hours."}
+    edited = service.edit_plan(P, [new], h, "agent", "mcp")
+    with pytest.raises(StudioError) as e:
+        service.approve(P, edited.hash, "", "human", "http")
+    assert e.value.code == "UNSOURCED_CLAIM" and not (service.root / P / "approval.json").exists()
+    assert service.store.events(P)[-1].payload["policy"]
+
+
+def test_the_brands_rules_and_a_policy_changed_after_the_approval_hold_for_a_plan(tmp_path: Path) -> None:
+    (tmp_path / P).mkdir()
+    write(tmp_path, plan(project=P, brand="Glow", shots=[{**shot("s1", 6.0), "say": "Clear skin, daily."}]))
+    policy = tmp_path / "policy.yaml"
+    rule = {"id": "claims.forbidden_phrases", "severity": "block", "message": "Not for this brand."}
+    words = {"id": "scene.max_words", "severity": "warn", "message": "Long.", "max": 2}
+
+    def allow_all_but(*phrases: str) -> None:
+        rules = [{**rule, "brands": {"glow": list(phrases)}}, words]
+        policy.write_text(json.dumps({"policy_version": 1, "rules": rules}), "utf8")  # JSON is YAML
+
+    allow_all_but("guaranteed")
+    service = Service(tmp_path, policy_path=policy)
+    service.request_approval(P, "agent", "mcp")
+    noted: Any = service.store.events(P)[-1].payload["policy"]
+    assert [(v["verdict"], v["subject"]) for v in noted["verdicts"]] == [("warn", "shot s1")]
+    service.approve(P, service.get_plan(P).hash, "", "human", "http")
+    allow_all_but("clear skin")
+    with pytest.raises(StudioError, match='shot s1: "clear skin" in the voice line') as e:
+        service.check_buildable(P, {})
+    assert e.value.code == "POLICY_BLOCK"
 
 
 def test_storyboard_only_calls_say_it_is_a_plan_project(service: Service) -> None:

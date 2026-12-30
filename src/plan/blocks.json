@@ -1,5 +1,5 @@
 {
-  "_about": "The plan blocks beyond legacy.<scene>: read by src/plan/blocks.tsx (components) and studio_api/blocks.py (BLOCKS). params: what a layer may set, with its default.",
+  "_about": "The plan blocks beyond legacy.<scene>: read by src/plan/blocks.tsx (components) and studio_api/blocks.py (BLOCKS). params: what a layer may set, with its default; words: the ones the viewer reads.",
   "blocks": [
     { "id": "bg.solid", "params": { "color": "#FFFFFF" } },
     {
@@ -8,6 +8,7 @@
     },
     {
       "id": "type.kinetic",
+      "words": ["text"],
       "params": {
         "text": "",
         "size": "display",
@@ -149,6 +150,7 @@
     },
     {
       "id": "type.quote",
+      "words": ["text", "source"],
       "params": {
         "text": "",
         "source": "",
@@ -164,6 +166,7 @@
     },
     {
       "id": "diagram.flow",
+      "words": ["steps"],
       "params": {
         "steps": ["Idea", "Plan", "Video"],
         "ink": "#1C1C1E",
@@ -172,6 +175,7 @@
     },
     {
       "id": "diagram.compare",
+      "words": ["leftTitle", "rightTitle", "leftItems", "rightItems"],
       "params": {
         "leftTitle": "Before",
         "rightTitle": "After",
@@ -184,6 +188,7 @@
     },
     {
       "id": "diagram.gauge",
+      "words": ["value", "label"],
       "params": {
         "value": 60,
         "label": "Done",
@@ -194,6 +199,7 @@
     },
     {
       "id": "diagram.callout",
+      "words": ["label"],
       "params": {
         "label": "Here",
         "x": 0.5,
@@ -204,6 +210,7 @@
     },
     {
       "id": "diagram.chart",
+      "words": ["values", "labels"],
       "params": {
         "values": [40, 70, 100],
         "labels": ["A", "B", "C"],
@@ -214,6 +221,7 @@
     },
     {
       "id": "diagram.process",
+      "words": ["steps"],
       "params": {
         "steps": ["Write the idea", "Approve the plan", "Render"],
         "ink": "#1C1C1E",
@@ -222,6 +230,7 @@
     },
     {
       "id": "fx.bubble",
+      "words": ["text"],
       "params": {
         "kind": "speech",
         "text": "",

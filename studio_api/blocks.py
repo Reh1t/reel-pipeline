@@ -18,6 +18,7 @@ _NEW = json.loads(SHARED.read_text("utf8"))["blocks"]
 NEW_BLOCKS: tuple[str, ...] = tuple(b["id"] for b in _NEW)
 # blocks that show a layer's asset (media.image): plan_problems wants one
 NEEDS_ASSET: frozenset[str] = frozenset(b["id"] for b in _NEW if b.get("needsAsset"))
+WORDS: dict[str, list[str]] = {b["id"]: b.get("words", []) for b in _NEW}  # the params the viewer reads
 BLOCKS: frozenset[str] = frozenset({f"legacy.{s['id']}" for s in _SCENES} | {"legacy.new"} | set(NEW_BLOCKS))
 SCENE_MIN_SEC = 3.0  # as scripts/studio/copy.mjs: a scene's shortest render when the catalog gives none
 MIN_SEC: dict[str, float] = {s["id"]: s["minSec"] for s in _SCENES if "minSec" in s}

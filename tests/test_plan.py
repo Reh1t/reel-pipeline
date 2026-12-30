@@ -197,6 +197,14 @@ def test_the_new_blocks_come_from_the_shared_list() -> None:
     assert not any(b.startswith("legacy.") for b in NEW_BLOCKS)
 
 
+def test_the_words_a_block_shows_are_params_it_has() -> None:
+    shared = json.loads((Path(__file__).parents[1] / "src/plan/blocks.json").read_text("utf8"))
+    for b in shared["blocks"]:
+        assert set(b.get("words", [])) <= set(b["params"]), b["id"]
+        text = {k for k, v in b["params"].items() if k in ("text", "label", "steps", "values", "source")}
+        assert text <= set(b.get("words", [])), f"{b['id']}: a text param is not in words"
+
+
 def test_a_block_that_shows_an_asset_needs_one() -> None:
     for layer in ({"block": "media.image"}, {"block": "media.image", "asset": "  "}):
         p = load_plan(plan(shots=[shot("s1", sec=6, layers=[layer])]))

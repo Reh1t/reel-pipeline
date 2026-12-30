@@ -246,10 +246,19 @@ export function numberSourced({ digits, unit = "", parts }, research) {
   });
 }
 
+/** Arabic and Urdu digits and separators as 0-9, "." and ",". */
+const plainDigits = (text) =>
+  String(text || "")
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => d.charCodeAt(0) & 15)
+    .replace(/\u066b/g, ".")
+    .replace(/\u066c/g, ",");
+
 /** All research text, normalised for number lookup (lower case, no thousands commas). */
 export const researchText = (sources) =>
-  Object.values(sources).join("\n").toLowerCase().replace(/,/g, "");
+  plainDigits(Object.values(sources).join("\n"))
+    .toLowerCase()
+    .replace(/,/g, "");
 
 /** Numbers in a voice line that the research doesn't contain. */
 export const unsourcedNumbers = (say, research) =>
-  findNumbers(say).filter((n) => !numberSourced(n, research));
+  findNumbers(plainDigits(say)).filter((n) => !numberSourced(n, research));

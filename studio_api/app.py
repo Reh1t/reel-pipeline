@@ -224,10 +224,14 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 <p>The automatic checks below don't run on an image storyboard: look at it yourself.</p>"""
         elif service.kind(slug) == "plan":  # the plan's shots, readably; plan_problems are what must be fixed
             pv = service.get_plan(slug)
-            # the writer's notes (sensitive topic, checks it could not fix) are shown; blocking them is #395
+            # the writer's notes (a sensitive topic, checks it could not fix) are warnings
             loaded = load_plan(pv.plan)
-            state, h, warnings = pv.state.value, pv.hash, list(loaded.open_questions)
-            must_fix = plan_problems(loaded)
+            verdicts = service.explain_policy(slug).verdicts
+            told = {
+                k: [f"{v.subject}: {v.detail}" for v in verdicts if v.verdict == k] for k in ("block", "warn")
+            }
+            state, h, warnings = pv.state.value, pv.hash, [*loaded.open_questions, *told["warn"]]
+            must_fix = [*plan_problems(loaded), *told["block"]]
             blocked = bool(must_fix)
             rows = "".join(
                 "<tr>"
@@ -246,7 +250,7 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
             what = f"""<p>Plan <code>{h}</code> · state <b>{state}</b>.</p>
 <table border="1" cellpadding="4" style="border-collapse:collapse">
 <tr><th>shot</th><th>say</th><th>blocks</th><th>length</th></tr>{rows}</table>
-<p>The policy and fact checks don't run on a plan's say lines yet: read them yourself.</p>"""  # until #390
+<p>Its numbers are checked against the brief and the research. Read every other claim yourself.</p>"""
         else:
             sb = service.get_storyboard(slug)
             c = service.check(slug)

@@ -18,8 +18,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from studio_api.blocks import BLOCKS, NEEDS_ASSET
-from studio_api.models import Plan, to_json
+from pydantic import JsonValue
+
+from studio_api.blocks import BLOCKS, NEEDS_ASSET, WORDS
+from studio_api.models import Layer, Plan, Scene, Storyboard, to_json
 from studio_api.sequences import known
 from studio_api.typefaces import undrawable
 
@@ -153,6 +155,33 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
     elif length and not problems and not 0.85 * target - EPS <= total <= 1.15 * target + EPS:
         problems.append(("", "total", f"total {total:.1f} s is outside 85-115% of {plan.story.target_sec} s"))
     return problems
+
+
+def shown_words(layer: Layer) -> list[JsonValue]:
+    """What the viewer reads in a layer: its block's `words` params, or an imported scene's screen content."""
+    if layer.block not in WORDS:
+        return [layer.params.get("screen")]
+    values = [layer.params.get(name) for name in WORDS[layer.block]]  # unset: the block draws nothing there
+    flat = [x for v in values for x in (v if isinstance(v, list) else [v])]
+    return [str(x) for x in flat if isinstance(x, str | int | float) and not isinstance(x, bool)]
+
+
+def as_storyboard(plan: Plan) -> Storyboard:
+    """The plan as the policy reads it: each shot is a scene, numbered from 1, with all its layers show."""
+    scenes = [
+        Scene(
+            id=i, say=s.say, shows="", proves=s.proves, scene="", fit="", new_scene_need="",
+            screen={
+                "words": [w for x in s.layers for w in shown_words(x)],
+                "layers": [x.params for x in s.layers],
+            },
+        )
+        for i, s in enumerate(plan.shots, 1)
+    ]  # fmt: skip
+    return Storyboard(
+        project=plan.project, drafted_by=plan.drafted_by, findings=plan.findings, story=plan.story,
+        scenes=scenes, open_questions=[],
+    )  # fmt: skip
 
 
 def _aspect_of(sb: dict[str, Any]) -> str:

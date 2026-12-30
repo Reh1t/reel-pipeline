@@ -68,7 +68,8 @@ runs/<run_id>.json  one build: stages, state, error;  runs/<run_id>.trace.jsonl:
 1. `draft`: the local model writes `storyboard.json` from the research. State: `drafting`.
 2. Edits (`edit_scene` over MCP, saves from the review page) go through the service. The policy runs on each one;
    a spoken number with no source in `research/` is refused with `UNSOURCED_CLAIM`, and the refusal is logged.
-3. `request_approval` moves the project to `in_review` and returns the approve page's URL.
+3. `request_approval` moves the project to `in_review` and returns the approve page's URL. A plan's shots are judged
+   here, at `approve` and before a build (not on each `edit_plan`): what they say, and the numbers they show.
 4. A person opens `/approve/<slug>` and clicks Approve. The page sends the hash of the storyboard it showed and a
    per-run token; the store refuses anyone but a human. The approval covers that hash only. State: `approved`.
 5. `start_build` checks the approval against the current storyboard, then runs `node scripts/studio.mjs build` as a

@@ -27,6 +27,7 @@ from studio_api.models import (
     BuildRun,
     ErrorCode,
     Gap,
+    Plan,
     ProjectState,
     Sheet,
     Storyboard,
@@ -36,7 +37,7 @@ from studio_api.models import (
     to_json,
     write_text,
 )  # fmt: skip
-from studio_api.plan import load_plan, plan_problems
+from studio_api.plan import as_storyboard, load_plan, plan_problems
 from studio_api.plan_ops import PlanConflict, PlanOpError, apply_ops, plan_hash
 from studio_api.policy import Verdict, evaluate, load_policy
 from studio_api.store import SLUG, Actor, AuditEvent, IllegalTransition, Refused, Store, Surface
@@ -229,16 +230,25 @@ class Service:
         self.jobs = Jobs(self.store, build, timeout)
         self.policy_path = policy_path
 
-    def _judge(self, slug: str, sb: Storyboard) -> tuple[int, list[Verdict]]:
-        """The policy's verdicts on a storyboard. policy.yaml is read each call: edits apply at once."""
+    def _judge(self, slug: str, doc: Storyboard | Plan) -> tuple[int, list[Verdict]]:
+        """The policy's verdicts on a storyboard, or on a plan (each shot judged as a scene, by what it says
+        and shows). policy.yaml is read each call: edits apply at once."""
         policy = load_policy(self.policy_path)
-        project = self._storyboard_path(slug).parent / "project.json"
+        project = self._folder(slug) / "project.json"
         brand = str(json.loads(project.read_text("utf8")).get("brand", "")) if project.exists() else ""
-        check = self._run_check(slug, to_json(sb), renderable=False)
-        return policy.policy_version, evaluate(policy, sb, brand, check)
+        if isinstance(doc, Storyboard):
+            check = self._run_check(slug, to_json(doc), renderable=False)
+            return policy.policy_version, evaluate(policy, doc, brand, check)
+        sb = as_storyboard(doc)
+        check = self._run_check(slug, to_json(sb), renderable=False, on_screen=True)
+        verdicts = evaluate(policy, sb, doc.brand or brand, check)
+        for v in verdicts:  # in the plan's own words: its shots have ids, not scene numbers
+            v.subject = "plan" if v.scene is None else f"shot {doc.shots[v.scene - 1].id}"
+            v.scene = None
+        return policy.policy_version, verdicts
 
     def _enforce(
-        self, slug: str, sb: Storyboard, payload: dict[str, JsonValue], scene: int | None = None
+        self, slug: str, sb: Storyboard | Plan, payload: dict[str, JsonValue], scene: int | None = None
     ) -> None:
         """Log every warning and block on the event (with the policy version), then refuse on a block.
         With `scene`, only that scene and whole-storyboard rules count (an edit answers for its own scene)."""
@@ -277,6 +287,12 @@ class Service:
             raise StudioError("INVALID", 400, f"{slug}/plan.json is not a valid plan", str(e)[-2000:]) from e
         return data, plan_hash(data)
 
+    def _document(self, slug: str) -> Storyboard | Plan:
+        """What the policy judges and a build renders: the project's plan, else its storyboard."""
+        if self.kind(slug) == "plan":
+            return load_plan(self._plan(slug)[0])
+        return load(Storyboard, self._storyboard_path(slug))
+
     def _sheet(self, slug: str) -> tuple[Sheet, str, bytes]:
         folder = self._folder(slug)
         sheet = load(Sheet, folder / "sheet.json")
@@ -305,9 +321,12 @@ class Service:
             raise StudioError("NOT_FOUND", 404, f"no storyboard for project {slug!r}")
         return path
 
-    def _run_check(self, slug: str, data: dict[str, Any], renderable: bool) -> CheckResult:
+    def _run_check(
+        self, slug: str, data: dict[str, Any], renderable: bool, on_screen: bool = False
+    ) -> CheckResult:
+        flags = [*(["--renderable"] if renderable else []), *(["--on-screen"] if on_screen else [])]
         r = subprocess.run(
-            [self.node, str(CHECK), slug, *(["--renderable"] if renderable else [])],
+            [self.node, str(CHECK), slug, *flags],
             input=json.dumps(data),
             capture_output=True,
             text=True,
@@ -686,15 +705,16 @@ class Service:
             return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
         if self.kind(slug) == "plan":
             self._sync(slug)
+            judged: dict[str, JsonValue] = {}
 
             def renderable() -> None:
-                problems: list[JsonValue] = [*plan_problems(load_plan(self._plan(slug)[0]))]
+                plan = load_plan(self._plan(slug)[0])
+                problems: list[JsonValue] = [*plan_problems(plan)]
                 if problems:
                     raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
+                self._enforce(slug, plan, judged)
 
-            # shortcut: the policy judges storyboards only; a plan's say lines are not policy-checked yet
-            plan_payload: dict[str, JsonValue] = {"policy_skipped": "plan"}
-            self.store.apply(slug, "submit_for_review", actor, surface, plan_payload, effect=renderable)
+            self.store.apply(slug, "submit_for_review", actor, surface, judged, effect=renderable)
             return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
         path = self._storyboard_path(slug)
         self._sync(slug)
@@ -773,6 +793,7 @@ class Service:
             problems: list[JsonValue] = [*plan_problems(load_plan(data))]
             if problems:
                 raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
+            self._enforce(slug, load_plan(data), payload)  # edit_plan and hand edits are not judged
             now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
             by: Literal["human", "agent"] = "agent" if command == "approve_delegated" else "human"
             approval = Approval(approved_at=now, hash=h, notes=notes, warnings=0, gaps=[], approved_by=by)
@@ -819,20 +840,19 @@ class Service:
         agent's under a delegation (approve_delegated)."""
         folder = self._folder(slug)
         approval = folder / "approval.json"
-        sb = None if self.kind(slug) == "plan" else load(Storyboard, self._storyboard_path(slug))
-        current = self._plan(slug)[1] if sb is None else storyboard_hash(sb)
+        doc = self._document(slug)
+        current = storyboard_hash(doc) if isinstance(doc, Storyboard) else self._plan(slug)[1]
         # _read: this runs under the store lock already (events() would wait on it)
         approves = [
             e for e in self.store._read(slug) if e.command in ("approve", "approve_delegated") and e.accepted
         ]
         logged = approves[-1].payload.get("hash") if approves else None
         if not approval.exists() or load(Approval, approval).hash != current or logged != current:
-            what = "storyboard" if sb is not None else "plan"
+            what = "storyboard" if isinstance(doc, Storyboard) else "plan"
             raise StudioError("NOT_APPROVED", 409, f"approve the current {what} first", approve_url(slug))
         if _stage_running(folder):
             raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
-        if sb is not None:  # shortcut: the policy judges storyboards only (as at a plan's request_approval)
-            self._enforce(slug, sb, payload)  # the policy may have changed since the approval
+        self._enforce(slug, doc, payload)  # the policy may have changed since the approval
 
     def get_build_status(self, slug: str, run_id: str | None = None) -> BuildStatus:
         """The project's state and one run (the latest if no run_id): stages so far, result, last output."""
@@ -854,8 +874,8 @@ class Service:
         return RunTrace(run_id=run_id, spans=spans, bad_lines=bad, summary=summarize(spans))
 
     def explain_policy(self, slug: str) -> PolicyReport:
-        """Every rule's verdict on the current storyboard, passes included, and the policy version."""
-        version, verdicts = self._judge(slug, load(Storyboard, self._storyboard_path(slug)))
+        """Every rule's verdict on the current storyboard or plan, passes included, and the policy version."""
+        version, verdicts = self._judge(slug, self._document(slug))
         return PolicyReport(policy_version=version, verdicts=verdicts)
 
     def get_qa_report(self, slug: str) -> QaReport:
