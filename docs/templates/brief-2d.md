@@ -13,7 +13,7 @@ markers are ignored. A flag on the command line (for example --seconds 30) wins 
 
 ## Format
 
-<!-- One word: story, how-to or explainer. -->
+<!-- One word: story, how-to, explainer, build-chain (one thing built fix by fix, each against a new danger) or twist (a paradox, rivals and a twist). -->
 
 ## Style
 

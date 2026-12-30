@@ -56,7 +56,9 @@ class _Step(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to"]  # P-6
+Format = Literal[
+    "explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to", "build-chain", "twist"
+]  # P-6; the last two: write_chain
 LANGUAGES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}  # English first; the others are extras
 
 
@@ -795,7 +797,9 @@ def next_step(folder: Path) -> dict[str, Any]:
                 f"Brief: {run.brief.brief}\n\nWhich kind of short video is this? explainer (why or how "
                 "something works), story (what happened to someone), launch (a new product), app-promo "
                 "(what an app lets you do), reminder (a value or practice, often faith or health), "
-                "how-made (how a thing was made), how-to (steps the viewer follows to do something). "
+                "how-made (how a thing was made), how-to (steps the viewer follows to do something), "
+                "build-chain (one thing built step by step, each fix answering a new danger), "
+                "twist (a story with a paradox, rivals and a twist). "
                 "sure: false if the brief could be two kinds.",
                 schema_of(Guess),
             )
@@ -812,6 +816,10 @@ def next_step(folder: Path) -> dict[str, Any]:
         ]
     )
 
+    from studio_api.write_chain import CHAIN_FORMATS, chain_step  # it imports this module
+
+    if fmt in CHAIN_FORMATS:  # many small calls, each with a tiny context (#582)
+        return chain_step(run, fmt, wants)
     grammar = beats_for(fmt, seconds or FORMAT_SEC) if b.format is not None and fmt else []
     if b.beats:  # the person's beats drive the outline: in their order, none invented
         grammar = given_beats(b.beats, grammar, seconds or FORMAT_SEC)
