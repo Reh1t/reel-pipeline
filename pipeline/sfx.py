@@ -517,6 +517,57 @@ def _make_launch_120bpm_bed(bars_spec=None, seed: int = 2027, stems: bool = Fals
         mix[:fade] = mix[:fade] * alpha + mix[-fade:] * (1.0 - alpha)
     return mix.astype(np.float32)
 
+def _make_rumble() -> np.ndarray:
+    """A far blast: a dull crack, then a long low rumble that rolls away (1.8 s)."""
+    rng = np.random.default_rng(7)
+    dur = 1.8
+    n = int(SR * dur)
+    t = np.linspace(0.0, dur, n, endpoint=False)
+    rumble = _butter_lp(rng.normal(0.0, 1.0, n), 140.0) * 6.0
+    env = (1.0 - np.exp(-t * 40.0)) * np.exp(-t * 1.9)
+    crack = _butter_bp(rng.normal(0.0, 1.0, n), 300.0, 2500.0) * np.exp(-t * 30.0) * 0.6
+    sub = 0.7 * np.sin(2.0 * np.pi * (38.0 + 30.0 * np.exp(-t * 4.0)) * t) * np.exp(-t * 2.4)
+    return _stereoize(rumble * env + crack + sub, spread_ms=14.0)
+
+
+def _make_crack() -> np.ndarray:
+    """Concrete snapping: a sharp split, a burst of crackle and a heavy drop (0.9 s)."""
+    rng = np.random.default_rng(11)
+    dur = 0.9
+    n = int(SR * dur)
+    t = np.linspace(0.0, dur, n, endpoint=False)
+    snap = _butter_bp(rng.normal(0.0, 1.0, n), 900.0, 6000.0) * np.exp(-t * 60.0)
+    grains = (rng.random(n) < 0.004) * rng.normal(0.0, 1.0, n) * np.exp(-t * 5.0)
+    crackle = _butter_bp(grains, 1500.0, 7000.0) * 9.0
+    late = (t - 0.12).clip(0)
+    drop = np.sin(2.0 * np.pi * (55.0 + 70.0 * np.exp(-late * 18.0)) * t) * (t > 0.12) * np.exp(-late * 7.0) * 0.8
+    return _stereoize(snap + crackle + drop, spread_ms=6.0)
+
+
+def _make_clang() -> np.ndarray:
+    """A heavy steel door or valve slamming: a thud and a metallic ring with uneven partials (1.4 s)."""
+    dur = 1.4
+    n = int(SR * dur)
+    t = np.linspace(0.0, dur, n, endpoint=False)
+    partials = ((182.0, 0.8, 3.2), (471.0, 0.55, 4.5), (893.0, 0.4, 6.0), (1377.0, 0.25, 8.0), (2210.0, 0.15, 11.0))
+    ring = np.zeros(n)
+    for f, a, d in partials:
+        ring += a * np.sin(2.0 * np.pi * f * t) * np.exp(-t * d)
+    thud = np.sin(2.0 * np.pi * (60.0 + 90.0 * np.exp(-t * 30.0)) * t) * np.exp(-t * 14.0)
+    return _stereo_room_reverb(_stereoize(ring * 0.6 + thud, spread_ms=5.0), wet=0.2)
+
+
+def _make_thud() -> np.ndarray:
+    """Earth falling in: a soft low thump and a slide of loose dirt (1.1 s)."""
+    rng = np.random.default_rng(23)
+    dur = 1.1
+    n = int(SR * dur)
+    t = np.linspace(0.0, dur, n, endpoint=False)
+    thump = np.sin(2.0 * np.pi * (50.0 + 60.0 * np.exp(-t * 20.0)) * t) * np.exp(-t * 6.0)
+    slide = _butter_bp(rng.normal(0.0, 1.0, n), 200.0, 1800.0) * np.sin(np.pi * t / dur) ** 2 * 0.5
+    return _stereoize(thump + slide, spread_ms=9.0)
+
+
 
 # Wide sweeps whose 1–4 kHz density collides with vocal formants; apply -4 dB notch.
 _MID_NOTCH_SFX = frozenset({"whoosh.wav", "blur-swipe.wav", "lens-swell.wav", "macro-pull.wav", "marker-zip.wav"})
@@ -553,6 +604,10 @@ def ensure_sfx_pack(force: bool = False) -> list[Path]:
         "ui-tick.wav": _make_ui_tick,
         "sky-chime.wav": _make_sky_chime,
         "lockup-chime.wav": _make_lockup_chime,
+        "blast-rumble.wav": _make_rumble,
+        "concrete-crack.wav": _make_crack,
+        "steel-clang.wav": _make_clang,
+        "earth-thud.wav": _make_thud,
     }
     written: list[Path] = []
     for filename, fn in builders.items():

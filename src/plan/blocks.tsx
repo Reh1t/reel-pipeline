@@ -1,10 +1,13 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Audio,
   Img,
   interpolate,
+  Sequence,
   staticFile,
   useCurrentFrame,
+  useVideoConfig,
 } from "remotion";
 import catalog from "../../scripts/studio/scene-catalog.json";
 import { BRANDING } from "../branding";
@@ -243,6 +246,25 @@ const diagram =
     />
   );
 
+/**
+ * fx.sound: the layer's asset (a sound under public/) played `at` seconds into the shot.
+ * shortcut: the shot's end cuts it off; give a long sound to the shot where it should ring out.
+ */
+const Sound: React.FC<BlockProps> = ({ params, asset, durationInFrames }) => {
+  const { fps } = useVideoConfig();
+  const p = paramsOf<{ at: number; volume: number }>("fx.sound", params);
+  const from = Math.max(0, Math.round(p.at * fps));
+  if (!asset || from >= durationInFrames) return null;
+  return (
+    <Sequence from={from} layout="none">
+      <Audio
+        src={staticFile(asset)}
+        volume={Math.min(1, Math.max(0, p.volume))}
+      />
+    </Sequence>
+  );
+};
+
 const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.solid": SolidBg,
   "bg.gradient": GradientBg,
@@ -271,6 +293,7 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
     />
   ),
   "fx.bubble": ParamsBlock("fx.bubble", BubbleLayer),
+  "fx.sound": Sound,
 };
 sameIds(
   shared.blocks.map((b) => b.id),

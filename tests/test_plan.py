@@ -242,6 +242,18 @@ def test_an_asset_must_be_a_file_under_public() -> None:
     assert plan_problems(load_plan(plan(shots=[shot("s1", sec=6, layers=[ok])]))) == []
 
 
+def test_a_sound_layer_plays_a_sound_file() -> None:
+    def problems(**layer: Any) -> list[str]:
+        return plan_problems(
+            load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "fx.sound", **layer}])]))
+        )
+
+    assert problems() == ['s1: block "fx.sound" needs an asset']
+    image = "library/backgrounds/coastal-road.jpg"
+    assert problems(asset=image) == [f's1: asset "{image}" is not a .wav, .mp3, .m4a or .ogg file']
+    assert problems(asset="library/sfx/steel-clang.wav") == []
+
+
 def test_unknown_blocks_are_reported() -> None:
     p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "legacy.nope"}])]))
     assert plan_problems(p) == ['s1: unknown block "legacy.nope"']

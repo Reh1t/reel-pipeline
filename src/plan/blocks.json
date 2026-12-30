@@ -221,6 +221,13 @@
       }
     },
     {
+      "id": "fx.sound",
+      "params": { "at": 0, "volume": 0.7 },
+      "needsAsset": true,
+      "assetTypes": [".wav", ".mp3", ".m4a", ".ogg"],
+      "assetNote": "a sound under public/, e.g. library/sfx/steel-clang.wav"
+    },
+    {
       "id": "world.cutaway",
       "about": "Every piece takes at (seconds: when it pops in) and tweenSec (how long a change takes); units are world units, y down, ground at 0.",
       "kinds": {

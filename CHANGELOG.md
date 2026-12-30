@@ -11,6 +11,8 @@ terminal command and a prompt, local and $0.
 
 ### Added
 
+- **`fx.sound` plan block:** a sound under public/ played `at` seconds into its shot; four new code-made sounds
+  (blast-rumble, concrete-crack, steel-clang, earth-thud) in `public/library/sfx/` (#580).
 - **`studio make "<prompt>"`:** the local writer writes a plan, the terminal prints every shot, a person approves on
   the approve page, then it voices and renders the MP4. No product page, coding or agent needed (#460).
 - **`--brief-file brief.md`** for `make` and `write`, from the template

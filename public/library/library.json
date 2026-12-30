@@ -767,6 +767,50 @@
       "license": "MIT, same as this repo (made locally by this project)"
     },
     {
+      "id": "blast-rumble",
+      "kind": "sfx",
+      "file": "library/sfx/blast-rumble.wav",
+      "tags": ["blast", "explosion", "rumble"],
+      "about": "A far blast: a dull crack, then a long low rumble.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "concrete-crack",
+      "kind": "sfx",
+      "file": "library/sfx/concrete-crack.wav",
+      "tags": ["crack", "snap", "break"],
+      "about": "Concrete or a beam snapping, crackle and a heavy drop.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "steel-clang",
+      "kind": "sfx",
+      "file": "library/sfx/steel-clang.wav",
+      "tags": ["metal", "door", "slam"],
+      "about": "A heavy steel door or valve slamming shut, with a metal ring.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
+      "id": "earth-thud",
+      "kind": "sfx",
+      "file": "library/sfx/earth-thud.wav",
+      "tags": ["dirt", "thud", "fall"],
+      "about": "Earth falling in: a low thump and sliding dirt.",
+      "made": {
+        "by": "pipeline/sfx.py (synthesized in code, no samples)"
+      },
+      "license": "MIT, same as this repo (made locally by this project)"
+    },
+    {
       "id": "launch-120bpm",
       "kind": "music",
       "file": "library/music/launch-120bpm.wav",
