@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from test_plan import plan  # pytest puts tests/ on sys.path
+from test_plan import plan, shot  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
 from studio_api.cli_build import begin, end
@@ -223,3 +223,46 @@ def test_an_approved_plan_build_is_logged(service: Service) -> None:
     assert service.store.state(P) == ProjectState.BUILDING
     end(service, P, run_id, 0)
     assert service.store.state(P) == ProjectState.BUILT
+
+
+SOUND = "library/sfx/steel-clang.wav"
+
+
+def sound_plan(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, list[list[str]]]:
+    """A plan naming a code-made library sound that this public/ lacks; sfx.py runs are recorded, not run."""
+    public = tmp_path / "public"
+    (public / "library" / "sfx").mkdir(parents=True)
+    monkeypatch.setattr("studio_api.plan.PUBLIC", public)
+    monkeypatch.setattr("studio_api.assets.PUBLIC", public)
+    layers = [{"block": "fx.sound", "asset": SOUND}, {"block": "legacy.end-card"}]
+    write(service.root, plan(project=P, shots=[shot("s1", layers=layers), shot("s2"), shot("s3")]))
+    runs: list[list[str]] = []
+    return public, runs
+
+
+def test_a_missing_code_made_sound_is_made_before_the_plan_is_handed_in(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    public, runs = sound_plan(service, tmp_path, monkeypatch)
+
+    def run(cmd: list[str], **_: Any) -> None:
+        runs.append(cmd)
+        (public / SOUND).write_bytes(b"RIFF")
+
+    monkeypatch.setattr("studio_api.assets.subprocess.run", run)
+    service.request_approval(P, "agent", "mcp")
+    assert len(runs) == 1 and runs[0][-1] == "--missing"
+    assert service.store.state(P) == ProjectState.IN_REVIEW
+
+
+def test_a_sound_that_cannot_be_made_keeps_the_plan_out_of_review(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, runs = sound_plan(service, tmp_path, monkeypatch)
+    monkeypatch.setattr("studio_api.assets.subprocess.run", lambda cmd, **_: runs.append(cmd))
+    with pytest.raises(StudioError) as e:
+        service.request_approval(P, "agent", "mcp")
+    assert e.value.code == "CHECKS_FAILED" and SOUND in json.dumps(e.value.detail)
+    assert len(runs) == 1 and service.store.state(P) == ProjectState.DRAFTING

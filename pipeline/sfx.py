@@ -642,8 +642,15 @@ if __name__ == "__main__":
     import sys
 
     # Regenerating overwrites the published library (the noise-based sounds come out different), so ask for it.
+    if sys.argv[1:] == ["--missing"]:  # only the files that are not there yet: the published ones stay as they are
+        made = [*ensure_sfx_pack(force=False), *ensure_music_pack(force=False)]
+        print(f"Made {len(made)} missing file(s): {', '.join(p.name for p in made) or 'none'}")
+        sys.exit(0)
     if sys.argv[1:] != ["--write"]:
-        sys.exit("usage: python pipeline/sfx.py --write   (rebuilds every SFX and music bed in public/library/)")
+        sys.exit(
+            "usage: python pipeline/sfx.py --write | --missing   (rebuild every SFX and music bed in public/library/,"
+            " or make only the missing ones)"
+        )
     created = ensure_sfx_pack(force=True)
     music = ensure_music_pack(force=True)
     print(f"Generated {len(created)} SFX files in {SFX_DIR} and {len(music)} music bed(s) in {MUSIC_DIR}")

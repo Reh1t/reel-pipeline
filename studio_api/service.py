@@ -20,6 +20,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from studio_api.assets import make_missing_sounds
 from studio_api.delegation import active_grant
 from studio_api.jobs import Command, Jobs
 from studio_api.models import (
@@ -688,7 +689,10 @@ class Service:
             self._sync(slug)
 
             def renderable() -> None:
-                problems: list[JsonValue] = [*plan_problems(load_plan(self._plan(slug)[0]))]
+                plan = load_plan(self._plan(slug)[0])
+                # code-made library sounds are made here, not left for the person to find on the page
+                make_missing_sounds(plan)
+                problems: list[JsonValue] = [*plan_problems(plan)]
                 if problems:
                     raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
 
