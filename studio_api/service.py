@@ -826,11 +826,11 @@ class Service:
             e for e in self.store._read(slug) if e.command in ("approve", "approve_delegated") and e.accepted
         ]
         logged = approves[-1].payload.get("hash") if approves else None
+        what = "storyboard" if sb is not None else "plan"
         if not approval.exists() or load(Approval, approval).hash != current or logged != current:
-            what = "storyboard" if sb is not None else "plan"
             raise StudioError("NOT_APPROVED", 409, f"approve the current {what} first", approve_url(slug))
         if _stage_running(folder):
-            raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
+            raise StudioError("STALE", 409, f"a stage is rewriting the {what}; build when it finishes")
         if sb is not None:  # shortcut: the policy judges storyboards only (as at a plan's request_approval)
             self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 

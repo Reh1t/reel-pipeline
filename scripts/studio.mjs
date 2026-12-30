@@ -56,11 +56,7 @@ import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 import { loadFormat } from "./studio/formats.mjs";
 import { acquire } from "./studio/buildlock.mjs";
-import {
-  isPlanProject,
-  planRender,
-  timedPlanPath,
-} from "./studio/planbuild.mjs";
+import { isPlanProject, planRender, timePlan } from "./studio/planbuild.mjs";
 import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
@@ -302,14 +298,8 @@ async function buildPlan(slug, dir) {
     const planFile = path.join(dir, "plan.json");
     let plan = readJSON(planFile);
     if (plan.shots.some((s) => s.say?.trim())) {
-      const t = spawnSync(
-        "uv",
-        ["run", "python", "-m", "studio_api.plan_timing", planFile],
-        { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-      );
-      process.stdout.write(t.stdout ?? "");
-      const timed = t.status === 0 && timedPlanPath(t.stdout);
-      if (!timed) finish(t.status || 1);
+      const { status, timed } = await timePlan(planFile);
+      if (!timed) finish(status || 1);
       plan = readJSON(timed);
     }
     const { out, args: render } = planRender(dir, slug, plan, new Date(), {

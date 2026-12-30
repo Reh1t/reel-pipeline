@@ -2,6 +2,8 @@
  * Building a plan project (plan.json, no storyboard.json): the approved plan is voiced and timed by
  * studio_api.plan_timing, then rendered by the PlanFilm composition. `studio build` runs it.
  */
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT } from "./project.mjs";
@@ -15,6 +17,26 @@ export function timedPlanPath(stdout) {
   const last = stdout.trim().split("\n").pop() ?? "";
   const m = last.match(/^(.*) \([\d.]+ s in durSec shots\)$/);
   return m ? m[1].trim() : null;
+}
+
+/** Voices and times the plan, plan_timing's output shown as it comes: its exit code and the file it wrote (or null). */
+export async function timePlan(planFile) {
+  const child = spawn(
+    "uv",
+    ["run", "python", "-m", "studio_api.plan_timing", planFile],
+    {
+      cwd: ROOT,
+      stdio: ["ignore", "pipe", "inherit"],
+      env: { ...process.env, PYTHONUNBUFFERED: "1" }, // else Python holds its lines back until it ends
+    },
+  );
+  let stdout = "";
+  child.stdout.setEncoding("utf8").on("data", (text) => {
+    stdout += text;
+    process.stdout.write(text);
+  });
+  const [status] = await once(child, "close");
+  return { status, timed: status === 0 ? timedPlanPath(stdout) : null };
 }
 
 /** renders/<slug>-<time>.mp4 (never overwritten; -270p for a quarter-size --quick check), its props file

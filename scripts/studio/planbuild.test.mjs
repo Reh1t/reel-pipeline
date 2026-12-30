@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { isPlanProject, planRender, timedPlanPath } from "./planbuild.mjs";
+import { ROOT } from "./project.mjs";
 
 test("a folder with plan.json and no storyboard.json is a plan project", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plan-"));
@@ -19,6 +22,66 @@ test("the timed plan's path is read from plan_timing's last line", () => {
   assert.equal(timedPlanPath(out), "D:\\p q\\plan.timed.json");
   assert.equal(timedPlanPath("cannot time x\n"), null);
 });
+
+/** Stands in for uv: plan_timing says a line, then ends well only once the test has seen that line. As Python does, it
+ * keeps its lines back until it ends, unless it is told not to. */
+const UV = `#!/usr/bin/env node
+const fs = require("node:fs");
+if (!process.argv.includes("studio_api.plan_timing")) process.exit(0);
+const { SEEN, TIMED, PYTHONUNBUFFERED } = process.env;
+if (PYTHONUNBUFFERED) console.log("voice: line 1");
+const end = Date.now() + 5000;
+const wait = setInterval(() => {
+  if (!fs.existsSync(SEEN) && Date.now() < end) return;
+  clearInterval(wait);
+  if (!PYTHONUNBUFFERED) console.log("voice: line 1");
+  if (!fs.existsSync(SEEN)) process.exit(3);
+  console.log(TIMED + " (1.00 s in durSec shots)");
+}, 20);
+`;
+
+test(
+  "a plan build shows the voice step's output while it runs, and still finds the timed plan",
+  { skip: process.platform === "win32" && "the stand-in for uv is a script" },
+  async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "plan-"));
+    const at = (name) => path.join(root, name);
+    fs.mkdirSync(at("demo"));
+    fs.writeFileSync(
+      at("demo/plan.json"),
+      JSON.stringify({ shots: [{ id: "1", say: "Hello." }] }),
+    );
+    fs.writeFileSync(at("uv"), UV, { mode: 0o755 });
+    fs.writeFileSync(at("timed.json"), "no plan"); // ends the build where it would render
+    const { PYTHONUNBUFFERED: _, ...env } = process.env;
+    const build = spawn(
+      process.execPath,
+      [path.join(ROOT, "scripts", "studio.mjs"), "build", "demo", "--no-qa"],
+      {
+        env: {
+          ...env,
+          PATH: `${root}${path.delimiter}${env.PATH}`,
+          STUDIO_PROJECTS_DIR: root,
+          REEL_BUILD_LOCK: "1",
+          OLLAMA_HOST: "127.0.0.1:9",
+          SEEN: at("seen"),
+          TIMED: at("timed.json"),
+        },
+      },
+    );
+    let out = "";
+    let err = "";
+    build.stderr.on("data", (d) => (err += d));
+    build.stdout.on("data", (d) => {
+      out += d;
+      if (out.includes("voice: line 1")) fs.writeFileSync(at("seen"), "");
+    });
+    const [code] = await once(build, "close");
+    assert.equal(code, 1, `3: the line came only at the end\n${out}${err}`);
+    assert.match(err, /"no plan" is not valid JSON/); // it read the file named in the last line
+    assert.equal(out.split("voice: line 1").length, 2, "shown once");
+  },
+);
 
 test("each render gets its own timestamped file and PlanFilm props", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plan-"));

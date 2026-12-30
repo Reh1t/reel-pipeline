@@ -208,6 +208,11 @@ def test_only_the_approved_plan_can_be_built(service: Service) -> None:
         begin(service, P)
     service.approve(P, service.get_plan(P).hash, "", "human", "http")
     service.check_buildable(P, {})
+    stage = service.root / P / ".stage-running"
+    stage.touch()
+    with pytest.raises(StudioError, match="a stage is rewriting the plan"):
+        service.check_buildable(P, {})
+    stage.unlink()
     (service.root / P / "approval.json").write_text(
         json.dumps({"approvedAt": "x", "hash": "0" * 16, "notes": "", "warnings": 0, "gaps": []}), "utf8"
     )
