@@ -42,6 +42,7 @@ from voice_engines import (
 
 DEFAULT_INPUT_JSON = BASE_DIR / "video.json"
 DEFAULT_RESOLVED_JSON = BASE_DIR / "public" / "build" / "video.resolved.json"
+KOKORO_VOICES = tuple(json.loads(Path(__file__).with_name("kokoro_voices.json").read_text("utf-8"))["prefixes"])
 VOICES_DIR = BASE_DIR / "voices"
 PREPARED_VOICES_DIR = VOICES_DIR / ".prepared"
 CACHE_JSON = AUDIO_DIR / ".cache.json"
@@ -334,7 +335,7 @@ def resolve_tts_backend(
     if script_tts in ("kokoro", "chatterbox", "qwen3"):
         return script_tts
     speaker_hint = str(root_data.get("voiceSpeaker", "")).strip().lower()
-    if speaker_hint.startswith(("af_", "am_", "bf_", "bm_")):
+    if speaker_hint.startswith(KOKORO_VOICES):
         return "kokoro"
     if any(isinstance(s, dict) and str(s.get("instruct", "")).strip() for s in raw_scenes):
         return "qwen3"
@@ -426,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
             raw_spk = str(scene.get("speaker") or default_speaker).strip()
             speaker = (
                 raw_spk
-                if raw_spk.lower().startswith(("af_", "am_", "bf_", "bm_", "ef_", "em_", "ff_", "hf_", "hm_", "if_", "im_", "jf_", "jm_", "pf_", "pm_", "zf_", "zm_"))
+                if raw_spk.lower().startswith(KOKORO_VOICES)
                 else DEFAULT_KOKORO_VOICE
             )
             instruct = ""

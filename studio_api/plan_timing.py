@@ -42,20 +42,23 @@ def voice_script(plan: Plan) -> dict[str, Any]:
 
 
 STOCK_VOICE = ["--tts", "kokoro", "--speaker", "af_kore"]
+KOKORO_VOICES = tuple(json.loads((ROOT / "pipeline/kokoro_voices.json").read_text("utf8"))["prefixes"])
 
 
 def with_stock_voice(voice_args: list[str]) -> list[str]:
     """voice.py's args with a stock voice unless they choose one: "auto" would clone voices/my_voice."""
     if any(a == "--tts" or a.startswith("--tts=") for a in voice_args):
         return voice_args
-    at = voice_args.index("--speaker") if "--speaker" in voice_args else -1
-    speaker = voice_args[at + 1] if 0 <= at < len(voice_args) - 1 else None
-    speaker = speaker or next((a.split("=", 1)[1] for a in voice_args if a.startswith("--speaker=")), None)
-    if speaker is None:
+    given = [a.split("=", 1)[1] for a in voice_args if a.startswith("--speaker=")]
+    if "--speaker" in voice_args:
+        given.append(next(iter(voice_args[voice_args.index("--speaker") + 1 :]), ""))
+    if not given:
         return [*STOCK_VOICE, *voice_args]
+    speaker = given[-1].strip()
+    if not speaker or speaker.startswith("-"):  # nothing, or the next flag
+        raise ValueError("--speaker needs a voice, for example --speaker af_heart")
     # a speaker alone must still name the engine: "auto" never runs, so a clone is never picked
-    kokoro = speaker.lower().startswith(("af_", "am_", "bf_", "bm_"))
-    return ["--tts", "kokoro" if kokoro else "qwen3", *voice_args]
+    return ["--tts", "kokoro" if speaker.lower().startswith(KOKORO_VOICES) else "qwen3", *voice_args]
 
 
 def apply_voice(plan: Plan, resolved: dict[str, Any]) -> Plan:

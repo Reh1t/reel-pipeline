@@ -1,0 +1,7 @@
+{
+  "_about": "How a Kokoro voice id starts: its language, then f or m (af_heart, ff_siwis). Any other speaker is a qwen3 one. Read by pipeline/voice.py and studio_api/plan_timing.py.",
+  "prefixes": [
+    "af_", "am_", "bf_", "bm_", "ef_", "em_", "ff_", "hf_", "hm_",
+    "if_", "im_", "jf_", "jm_", "pf_", "pm_", "zf_", "zm_"
+  ]
+}
