@@ -16,6 +16,8 @@ export type Camera = { x: number; y: number; w: number };
 export type Move = Camera & { at: number };
 
 export const DEFAULT_CAMERA: Camera = { x: 0, y: 0, w: 1000 };
+export const MOVE_SEC = 0.6; // how long a change of framing takes
+export const DRIFT = 0.04; // how far the camera pushes in over a shot, as a share of its width
 
 // keys a shot uses to state its changes; they are never carried to the next shot
 const LEDGER = new Set([
@@ -25,12 +27,13 @@ const LEDGER = new Set([
   "pieces",
   "cameraFrom",
   "moves",
+  "camera",
 ]);
 
 const MARKS = ["_new", "_from", "_at"] as const;
 
 type Layer = { block: string; params?: Record<string, unknown> };
-type Shot = { id: string; layers: Layer[] };
+type Shot = { id: string; layers: Layer[]; durSec?: number | null };
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -60,7 +63,8 @@ export function movesOf(v: unknown): Move[] {
 const pieceOf = (v: unknown): Piece | null =>
   isObj(v) &&
   typeof v.id === "string" &&
-  v.id.trim() &&
+  v.id.trim() === v.id && // " hole" could never be changed as "hole"
+  v.id !== "" &&
   typeof v.kind === "string"
     ? (v as Piece)
     : null;
@@ -87,6 +91,10 @@ export function resolveWorlds<P extends { shots: Shot[] }>(
       const p = layer.params ?? {};
       const note = (m: string) => problems.push(`shot ${shot.id}: ${m}`);
       if (Array.isArray(p.pieces)) pieces = listOf(p.pieces, note, "pieces");
+      if (p.remove !== undefined && !Array.isArray(p.remove))
+        note("remove must be a list of piece ids");
+      if (p.change !== undefined && !isObj(p.change))
+        note("change must be an object of piece id → new values");
       const removed = new Set(
         Array.isArray(p.remove) ? p.remove.map(String) : [],
       );
@@ -139,14 +147,29 @@ export function resolveWorlds<P extends { shots: Shot[] }>(
         ),
       };
       const before = camera;
-      const start = cameraOf(settings.camera) ?? camera ?? DEFAULT_CAMERA;
-      settings.camera = start;
+      // no camera given: the shot holds the framing the last one ended on
+      const start = cameraOf(p.camera) ?? camera ?? DEFAULT_CAMERA;
       const moves = movesOf(p.moves);
-      camera = cameraOf(moves.at(-1)) ?? start;
+      const drift = finite(settings.drift) ? settings.drift : DRIFT;
+      const sec = finite(shot.durSec) ? shot.durSec : null;
+      const last = cameraOf(moves.at(-1)) ?? start;
+      camera =
+        sec === null
+          ? { ...last, w: last.w * (1 - drift) }
+          : cameraAt(
+              before,
+              start,
+              moves,
+              sec,
+              sec,
+              num(settings, "moveSec", MOVE_SEC),
+              drift,
+            );
       return {
         ...layer,
         params: {
           ...settings,
+          camera: start,
           pieces: [...pieces],
           moves,
           ...(before ? { cameraFrom: before } : {}),
@@ -186,8 +209,9 @@ const lerpCam = (a: Camera, b: Camera, k: number): Camera => ({
 
 /**
  * The camera at `t` seconds into a shot: from `from` (the last shot's end) to `start` over `moveSec`, then to each
- * move from its `at` over `moveSec` (eased), pushing in slowly all along, `drift` of the width per framing, so a
- * held framing is never a still frame.
+ * move from its `at` over `moveSec` (eased; a move that starts before the last one ends starts from where it got),
+ * pushing in slowly all along, `drift` of its width over the shot, so a held framing is never a still frame. The
+ * width never jumps: resolveWorlds() hands the next shot this shot's last, drifted camera as its `from`.
  */
 export function cameraAt(
   from: Camera | null,
@@ -201,16 +225,24 @@ export function cameraAt(
   const keys: Move[] = [{ ...start, at: 0 }, ...moves];
   let i = 0;
   while (i + 1 < keys.length && keys[i + 1].at <= t) i++;
-  const prev = i === 0 ? (from ?? start) : keys[i - 1];
-  const k = moveSec > 0 ? easeInOut((t - keys[i].at) / moveSec) : 1;
-  const cam = lerpCam(prev, keys[i], i === 0 && !from ? 1 : k);
-  const end = i + 1 < keys.length ? keys[i + 1].at : shotSec;
-  const span = Math.max(end - keys[i].at, 1e-6);
-  const push = 1 - drift * Math.min(1, Math.max(0, (t - keys[i].at) / span));
+  let cam: Camera = from ?? start; // where the camera is as key j begins
+  for (let j = 0; j <= i; j++) {
+    const until = j < i ? keys[j + 1].at : t;
+    const k =
+      (j === 0 && !from) || moveSec <= 0
+        ? 1
+        : easeInOut((until - keys[j].at) / moveSec);
+    cam = lerpCam(cam, keys[j], k);
+  }
+  const push =
+    1 - drift * Math.min(1, Math.max(0, t / Math.max(shotSec, 1e-6)));
   return { ...cam, w: cam.w * push };
 }
 
-/** The piece at `t` seconds into the shot: each number in `_from` part way to its new value, from `_at` over `sec`. */
+/**
+ * The piece at `t` seconds into the shot: each number in `_from` part way to its new value, from `_at` over `sec`.
+ * Only numbers the piece already had tween; one it left to the kind's default snaps, so set it when adding.
+ */
 export function tweened(piece: Piece, t: number, sec: number): Piece {
   const from = isObj(piece._from) ? piece._from : {};
   const k = easeInOut((t - num(piece, "_at", 0)) / Math.max(sec, 1e-6));

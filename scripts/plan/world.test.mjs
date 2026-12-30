@@ -93,7 +93,7 @@ test("bad ledger entries are named, never thrown", () => {
   assert.deepEqual(worldOf(plan, 0).pieces, []);
 });
 
-test("the camera starts where the last world shot ended", () => {
+test("the camera starts where the last world shot ended, drift and all", () => {
   const a = { x: 0, y: 0, w: 1000 };
   const b = { x: 100, y: 200, w: 500 };
   const c = { x: -50, y: 300, w: 400 };
@@ -107,18 +107,24 @@ test("the camera starts where the last world shot ended", () => {
         ],
       }),
       shot("2", {}),
-      shot("3", { camera: c }),
+      { ...shot("3", { camera: c, drift: 0.1 }), durSec: 2 },
+      shot("4", {}),
     ],
   });
   assert.equal(worldOf(plan, 0).cameraFrom, undefined);
   assert.deepEqual(worldOf(plan, 0).moves, [{ at: 1, ...b }]);
-  assert.deepEqual(worldOf(plan, 1).cameraFrom, b);
+  const end1 = { ...b, w: 500 * 0.96 }; // no durSec: the last move, drifted
+  assert.deepEqual(worldOf(plan, 1).cameraFrom, end1);
   assert.deepEqual(
     worldOf(plan, 1).camera,
-    a,
-    "a shot without a camera keeps the last one set",
+    end1,
+    "no camera: hold the framing",
   );
-  assert.deepEqual(worldOf(plan, 2).cameraFrom, a);
+  assert.deepEqual(worldOf(plan, 2).camera, c);
+  // with durSec, the next shot starts exactly where this one's camera is at its last frame
+  const last = cameraAt(worldOf(plan, 2).cameraFrom, c, [], 2, 2, 0.6, 0.1);
+  assert.deepEqual(worldOf(plan, 3).cameraFrom, last);
+  assert.ok(Math.abs(last.w - 360) < 1e-9);
   assert.deepEqual(
     resolveWorlds({ shots: [shot("1", {})] }).plan.shots[0].layers[0].params
       .camera,
@@ -126,22 +132,49 @@ test("the camera starts where the last world shot ended", () => {
   );
 });
 
-test("cameraAt eases between framings and drifts in", () => {
+test("cameraAt eases between framings and never jumps", () => {
   const from = { x: 0, y: 0, w: 1000 };
   const start = { x: 100, y: 0, w: 500 };
   const moves = movesOf([{ at: 2, x: 200, y: 100, w: 400 }]);
   assert.deepEqual(cameraAt(from, start, moves, 0, 4, 0.5, 0), from);
   assert.deepEqual(cameraAt(from, start, moves, 0.5, 4, 0.5, 0), start);
   assert.deepEqual(cameraAt(null, start, moves, 0, 4, 0.5, 0), start);
-  const mid = cameraAt(from, start, moves, 2.25, 4, 0.5, 0);
-  assert.equal(mid.x, 150);
+  assert.equal(cameraAt(from, start, moves, 2.25, 4, 0.5, 0).x, 150);
   assert.deepEqual(cameraAt(from, start, moves, 3, 4, 0.5, 0), {
     x: 200,
     y: 100,
     w: 400,
   });
-  // drift: the width shrinks over each framing's span
-  assert.ok(cameraAt(from, start, moves, 1.9, 4, 0.5, 0.1).w < 500);
+  // with drift, the width is continuous across the move
+  const before = cameraAt(from, start, moves, 2 - 1e-6, 4, 0.5, 0.1).w;
+  const after = cameraAt(from, start, moves, 2, 4, 0.5, 0.1).w;
+  assert.ok(Math.abs(before - after) < 1e-3);
+  assert.ok(after < 500);
+  // a move that starts before the last one ends starts from where the camera got
+  const quick = movesOf([{ at: 0.25, x: 100, y: 0, w: 500 }]);
+  const atMove = cameraAt(
+    from,
+    { x: 0, y: 0, w: 0.001 },
+    quick,
+    0.25,
+    4,
+    0.5,
+    0,
+  );
+  assert.ok(atMove.w < 1000 && atMove.w > 1);
+});
+
+test("wrong-shaped ledger entries and padded ids are named", () => {
+  const { problems } = resolveWorlds({
+    shots: [
+      shot("1", {
+        remove: "man",
+        change: [],
+        add: [{ id: " hole", kind: "hole" }],
+      }),
+    ],
+  });
+  assert.equal(problems.length, 3);
 });
 
 test("tweened moves a changed number from its old value after _at", () => {
