@@ -49,6 +49,20 @@ test("each shot states only its changes; the world carries them forward", () => 
   assert.equal(worldOf(plan, 2).add, undefined, "ledger keys are consumed");
 });
 
+test("a piece added and changed in one shot moves within it", () => {
+  const { plan } = resolveWorlds({
+    shots: [
+      shot("1", {
+        add: [{ id: "hole", kind: "hole", depth: 0 }],
+        change: { hole: { depth: 250, at: 1 } },
+      }),
+    ],
+  });
+  const hole = worldOf(plan, 0).pieces[0];
+  assert.equal(hole._new, true);
+  assert.deepEqual([hole.depth, hole._from, hole._at], [250, { depth: 0 }, 1]);
+});
+
 test("other blocks pass through and a list of pieces starts afresh", () => {
   const { plan } = resolveWorlds({
     shots: [

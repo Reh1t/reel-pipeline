@@ -67,7 +67,8 @@ const pieceOf = (v: unknown): Piece | null =>
 
 /**
  * The plan with every world layer's params made whole: the scene settings carried from the shot before, `pieces`
- * the full list after this shot's `remove`, `change` and `add`. A piece added this shot gets `_new: true`; a changed
+ * the full list after this shot's `remove`, `add` and `change` (in that order, so a piece can be added and then
+ * changed in one shot: it moves within the shot). A piece added this shot gets `_new: true`; a changed
  * one gets `_from` (its previous numbers, so the render can tween them) and `_at` (the change's `at`, seconds).
  * `cameraFrom` is where the camera was when the world's last shot ended (its last move). `pieces` given as a list
  * starts the world afresh.
@@ -99,6 +100,13 @@ export function resolveWorlds<P extends { shots: Shot[] }>(
           for (const k of MARKS) delete rest[k];
           return rest;
         });
+      const added = listOf(Array.isArray(p.add) ? p.add : [], note, "add");
+      for (const piece of added) {
+        const i = pieces.findIndex((x) => x.id === piece.id);
+        const fresh = { ...piece, _new: true };
+        if (i < 0) pieces.push(fresh);
+        else pieces[i] = fresh;
+      }
       if (isObj(p.change))
         for (const [id, edit] of Object.entries(p.change)) {
           const i = pieces.findIndex((x) => x.id === id);
@@ -124,13 +132,6 @@ export function resolveWorlds<P extends { shots: Shot[] }>(
             _at: finite(at) ? at : 0,
           };
         }
-      const added = listOf(Array.isArray(p.add) ? p.add : [], note, "add");
-      for (const piece of added) {
-        const i = pieces.findIndex((x) => x.id === piece.id);
-        const fresh = { ...piece, _new: true };
-        if (i < 0) pieces.push(fresh);
-        else pieces[i] = fresh;
-      }
       settings = {
         ...settings,
         ...Object.fromEntries(
