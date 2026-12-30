@@ -42,6 +42,14 @@ def chain_model(fmt: str, short: bool = False) -> Any:
             n = r["schema"]["properties"]["beats"]["minItems"]
             one = lambda k: {"danger": f"{WORDS[k]} danger", "fix": f"{WORDS[k]} fix"}  # noqa: E731
             return {"beats": [one(k) if fmt == "build-chain" else {"event": WORDS[k]} for k in range(n)]}
+        if r["step"].startswith("card."):  # a new piece each line, framed, then the wide view
+            k, n = r["schema"]["properties"]["framings"]["minItems"], r["step"][len("card.b") :]
+            add = [{"id": f"piece-{n}", "thing": "sandbag", "icon": "package", "where": "ground"}]
+            marks = [
+                {"target": f"piece-{n}", "mark": "arrow", "label": ""},
+                {"target": "wide", "mark": "none"},
+            ]
+            return {"add": add, "remove": [], "framings": (marks * 2)[:k], "effect": "shake"}
         if r["step"].endswith(".pad"):
             return {"text": "The bags hold the water back tonight."}
         i, n = map(int, re.search(r"Line (\d+) of (\d+)", r["prompt"]).groups())  # type: ignore[union-attr]
@@ -66,11 +74,12 @@ def test_a_build_chain_is_written_by_small_calls_and_says_but_and_so(tmp_path: P
     assert first["step"] == "bible" and "build chain" in first["prompt"]
     done, steps = run(d, chain_model("build-chain"), limit=40)
     n = beat_count(60)
-    assert steps == ["bible", "beats", *[f"line.b{i + 1}" for i in range(n)]], steps
+    lines, cards = [f"line.b{i + 1}" for i in range(n)], [f"card.b{i + 1}" for i in range(n)]
+    assert steps == ["bible", "beats", *lines, *cards], steps
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
-    lines = [s["say"] for s in plan["shots"]]
-    assert len(lines) == n and sum(word_count(x) for x in lines) >= 0.8 * 3.2 * 60
-    assert sum(x.startswith("But") for x in lines) == n - 2  # the So/But cap (#507) does not apply
+    said = [s["say"] for s in plan["shots"]]  # each framing says its sentence of the line
+    assert len(said) == 2 * n and sum(word_count(x) for x in said) >= 0.8 * 3.2 * 60
+    assert sum(x.startswith("But") for x in said) == n - 2  # the So/But cap (#507) does not apply
     assert done["done"] and plan_problems(load_plan(plan)) == [], done
 
 
@@ -95,14 +104,14 @@ def test_a_short_line_is_asked_again_once_then_padded(tmp_path: Path) -> None:
     _, steps = run(d, chain_model("build-chain", short=True), limit=40)
     assert steps[:5] == ["bible", "beats", "line.b1", "line.b1", "line.b1.pad"], steps
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
-    assert plan["shots"][0]["say"].endswith("The bags hold the water back tonight.")
+    assert "The bags hold the water back tonight." in [s["say"] for s in plan["shots"]][:3]
 
 
 def test_a_twist_story_reveals_with_you_see_and_calls_back_line_one(tmp_path: Path) -> None:
     d = v2(tmp_path, format="twist", seconds=40)
     done, _ = run(d, chain_model("twist"), limit=40)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
-    assert [s["beat"] for s in plan["shots"]] == twist_kinds(beat_count(40))
+    assert [a.split(":")[0] for a in plan["story"]["arc"]] == twist_kinds(beat_count(40))
     assert done["done"] and done["problems"] == []
 
 
