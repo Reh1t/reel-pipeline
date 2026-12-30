@@ -221,6 +221,12 @@
       }
     },
     {
+      "id": "fx.sound",
+      "params": { "at": 0, "volume": 0.7 },
+      "needsAsset": true,
+      "assetNote": "a sound under public/, e.g. library/sfx/steel-clang.wav"
+    },
+    {
       "id": "fx.bubble",
       "params": {
         "kind": "speech",
