@@ -63,6 +63,20 @@ test("a piece added and changed in one shot moves within it", () => {
   assert.deepEqual([hole.depth, hole._from, hole._at], [250, { depth: 0 }, 1]);
 });
 
+test("timed keys belong to the shot that wrote them", () => {
+  const { plan } = resolveWorlds({
+    shots: [
+      shot("1", {
+        add: [{ id: "bob", kind: "person", poses: [{ at: 1, pose: "stand" }] }],
+      }),
+      shot("2", { change: { bob: { pose: "sit" } } }),
+    ],
+  });
+  assert.equal(worldOf(plan, 0).pieces[0].poses.length, 1);
+  assert.equal(worldOf(plan, 1).pieces[0].poses, undefined);
+  assert.equal(worldOf(plan, 1).pieces[0].pose, "sit");
+});
+
 test("other blocks pass through and a list of pieces starts afresh", () => {
   const { plan } = resolveWorlds({
     shots: [

@@ -1,6 +1,7 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { hash01 } from "../char2d/rig";
+import { warnOnce } from "../registry";
 import { INK } from "./draw";
 import { PIECES, type PieceProps } from "./pieces";
 import {
@@ -18,12 +19,6 @@ import {
 } from "./world";
 
 const FAR = 6000; // how far the sky and soil reach, in world units
-
-const warned = new Set<string>();
-const warnOnce = (m: string) => {
-  if (!warned.has(m)) console.warn(`world.cutaway: ${m}`);
-  warned.add(m);
-};
 
 /** A house standing on the ground line, `w` wide, its centre at x. */
 const House: React.FC<{ x: number; w: number; wall: string }> = ({
@@ -193,7 +188,7 @@ const Ground: React.FC<{ s: Record<string, unknown>; t: number }> = ({
 const PieceView: React.FC<PieceProps> = ({ p, t, frame }) => {
   const Draw = Object.hasOwn(PIECES, p.kind) ? PIECES[p.kind] : null;
   if (!Draw) {
-    warnOnce(`no piece kind "${p.kind}"`);
+    warnOnce(`world.cutaway: no piece kind "${p.kind}"`);
     return null;
   }
   const at = num(p, "at", 0);

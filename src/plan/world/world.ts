@@ -21,7 +21,8 @@ export const DRIFT = 0.04; // how far the camera pushes in over a shot, as a sha
 const LEDGER = new Set(
   "add change remove pieces cameraFrom moves camera".split(" "),
 );
-const MARKS = ["_new", "_from", "_at"] as const;
+// the render marks and the timed keys (a person's `poses`) of a shot; the next shot starts without them
+const MARKS = ["_new", "_from", "_at", "poses"] as const;
 
 type Layer = { block: string; params?: Record<string, unknown> };
 type Shot = {

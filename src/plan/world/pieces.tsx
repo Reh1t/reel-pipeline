@@ -1,13 +1,11 @@
 import React from "react";
-import { Figure } from "../char2d/Character";
+import { Figure, UNIT } from "../char2d/Character";
 import { charParams } from "../char2d/rig";
 import { sameIds } from "../registry";
 import shared from "../blocks.json";
 import { num, type Piece } from "./world";
 
 export type PieceProps = { p: Piece; t: number; frame: number };
-
-const UNIT = 200; // a standing figure's height in the rig's own units (Character.tsx)
 
 /** A person from the 2D rig standing at (x, y), `h` tall; pose, poses, facing, colours as char.stickman. */
 const Person: React.FC<PieceProps> = ({ p, t, frame }) => {
