@@ -78,21 +78,6 @@ test("other blocks pass through and a list of pieces starts afresh", () => {
   );
 });
 
-test("bad ledger entries are named, never thrown", () => {
-  const { plan, problems } = resolveWorlds({
-    shots: [
-      shot("1", {
-        add: [{ id: "", kind: "x" }, "nope"],
-        change: { ghost: { x: 1 } },
-        remove: ["gone"],
-      }),
-    ],
-  });
-  assert.equal(problems.length, 4);
-  assert.match(problems.join("\n"), /no piece "ghost"/);
-  assert.deepEqual(worldOf(plan, 0).pieces, []);
-});
-
 test("the camera starts where the last world shot ended, drift and all", () => {
   const a = { x: 0, y: 0, w: 1000 };
   const b = { x: 100, y: 200, w: 500 };
@@ -164,21 +149,25 @@ test("cameraAt eases between framings and never jumps", () => {
   assert.ok(atMove.w < 1000 && atMove.w > 1);
 });
 
-test("wrong-shaped ledger entries and padded ids are named", () => {
-  const { problems } = resolveWorlds({
+test("bad ledger entries are named, never thrown", () => {
+  const { plan, problems } = resolveWorlds({
     shots: [
       shot("1", {
-        remove: "man",
-        change: [],
-        add: [{ id: " hole", kind: "hole" }],
+        add: [{ id: "", kind: "x" }, "nope", { id: " hole", kind: "hole" }],
+        change: { ghost: { x: 1 } },
+        remove: ["gone"],
       }),
     ],
   });
-  assert.equal(problems.length, 3);
+  assert.equal(problems.length, 5);
+  assert.match(problems.join("\n"), /no piece "ghost"/);
+  assert.deepEqual(worldOf(plan, 0).pieces, []);
   const more = resolveWorlds({
     shots: [
       shot("1", {
         add: { id: "a", kind: "hole" },
+        remove: "man",
+        change: [],
         pieces: "x",
         camera: { x: 0, y: 0 },
         moves: [{ at: 1, x: 5, y: 0 }],
@@ -186,7 +175,7 @@ test("wrong-shaped ledger entries and padded ids are named", () => {
       }),
     ],
   });
-  assert.equal(more.problems.length, 5);
+  assert.equal(more.problems.length, 7);
   assert.equal(
     more.plan.shots[0].layers[0].params.drift,
     0.04,

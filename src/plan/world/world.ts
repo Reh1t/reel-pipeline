@@ -20,15 +20,9 @@ export const MOVE_SEC = 0.6; // how long a change of framing takes
 export const DRIFT = 0.04; // how far the camera pushes in over a shot, as a share of its width
 
 // keys a shot uses to state its changes; they are never carried to the next shot
-const LEDGER = new Set([
-  "add",
-  "change",
-  "remove",
-  "pieces",
-  "cameraFrom",
-  "moves",
-  "camera",
-]);
+const LEDGER = new Set(
+  "add change remove pieces cameraFrom moves camera".split(" "),
+);
 
 const MARKS = ["_new", "_from", "_at"] as const;
 
