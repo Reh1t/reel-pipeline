@@ -2987,8 +2987,11 @@ test("a new project refuses a reference video that isn't there, and says how to 
   assert.throws(() => make("no-such-video.mp4"), /no-such-video\.mp4/);
   assert.equal(fs.existsSync(projectDir(name)), false); // nothing half-made is left behind
   try {
-    assert.equal(make("https://example.com/v").slug, name);
-    assert.throws(() => make(""), /already exists.*another --name/s);
+    for (const link of ["https://example.com/v", "HTTPS://Example.com/v"]) {
+      assert.equal(make(link).reference, link); // a link in capitals is no file
+      assert.throws(() => make(""), /already exists.*another --name/s);
+      fs.rmSync(projectDir(name), { recursive: true, force: true });
+    }
   } finally {
     fs.rmSync(projectDir(name), { recursive: true, force: true });
   }
