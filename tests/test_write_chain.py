@@ -11,7 +11,7 @@ from test_write_brief import v2
 from studio_api.plan import load_plan, plan_problems
 from studio_api.plan_import import word_count
 from studio_api.write import next_step
-from studio_api.write_chain import beat_count, budget, chain_problems, twist_kinds
+from studio_api.write_chain import beat_count, budget, chain_problems, repeats, span, twist_kinds
 
 BIBLE = {
     "world": "a small house by a river, cut away to show the yard and the soil",
@@ -22,28 +22,32 @@ BIBLE = {
 }
 
 
+WORDS = ["apple", "bread", "chair", "dune", "eagle", "fence", "grape", "hill"]
+WORDS += ["igloo", "jelly", "kite", "lemon", "mango", "nest", "olive", "piano", "quilt", "robin"]
+
+
 def chain_model(fmt: str, short: bool = False) -> Any:
     def model(r: dict[str, Any]) -> Any:
         if r["step"] == "bible":
             return BIBLE
         if r["step"] == "beats":
             n = r["schema"]["properties"]["beats"]["minItems"]
-            beat = {"danger": "water", "fix": "sandbags"} if fmt == "build-chain" else {"event": "rivals"}
-            return {"beats": [beat] * n}
+            one = lambda k: {"danger": f"{WORDS[k]} danger", "fix": f"{WORDS[k]} fix"}  # noqa: E731
+            return {"beats": [one(k) if fmt == "build-chain" else {"event": WORDS[k]} for k in range(n)]}
         if r["step"].endswith(".pad"):
             return {"text": "The bags hold the water back tonight."}
         i, n = map(int, re.search(r"Line (\d+) of (\d+)", r["prompt"]).groups())  # type: ignore[union-attr]
-        about = int(re.search(r"About (\d+) words", r["prompt"]).group(1))  # type: ignore[union-attr]
-        fill = " ".join(["water"] * (1 if short else about - 7))
+        about = int(re.search(r"(\d+)-\d+ words", r["prompt"]).group(1)) + 2  # type: ignore[union-attr]
+        fill = " ".join([WORDS[i]] * (1 if short else about - 6))
         if fmt == "twist":
             kind = twist_kinds(n)[i - 1]
             start = {"reveal": "You see,", "callback": "And the kitchen"}.get(kind, f"Kitchen {kind}")
-            return {"text": f"{start} {fill} {fill[:30]}."}
+            return {"text": f"{start} {fill} {WORDS[i]} {WORDS[i]} {WORDS[i]}."}
         if i == 1:
             return {"text": f"The river is far, yet the kitchen floods. {fill}."}
         if i == n:
             return {"text": f"Congratulations, you built a flood barrier. {fill}."}
-        return {"text": f"But the water seeps under. So you lay {fill}."}
+        return {"text": f"But {WORDS[i]} rises. So you {fill} {WORDS[i]}."}
 
     return model
 
@@ -72,9 +76,10 @@ def test_every_line_call_holds_only_the_bible_the_line_before_and_its_beats(tmp_
         return model(r)
 
     run(d, spy, limit=40)
-    assert prompts and BIBLE["hook"] in prompts[0] and "But the water seeps under" in prompts[0]
+    assert prompts and BIBLE["hook"] in prompts[0] and "But chair rises" in prompts[0]
     assert "Congratulations" not in prompts[0]  # no other line: a tiny, fixed context
-    assert f"About {budget(60, beat_count(60))} words" in prompts[0]
+    lo, hi = span(budget(60, beat_count(60)))
+    assert f"{lo}-{hi} words" in prompts[0]
 
 
 def test_a_short_line_is_asked_again_once_then_padded(tmp_path: Path) -> None:
@@ -102,3 +107,8 @@ def test_the_chain_shapes_are_checked() -> None:
     assert chain_problems("twist", 4, 6, "It was the ice.", "x")  # the reveal beat needs "You see,"
     assert chain_problems("twist", 5, 6, "The end.", "The pizza table wins") != []
     assert chain_problems("twist", 5, 6, "So the pizza was the trick.", "The pizza table wins") == []
+
+
+def test_a_line_or_beat_that_repeats_an_earlier_one_is_found() -> None:
+    assert repeats("But rain floods the yard again.", ["Sand bags.", "Rain floods the yard."]) == 2
+    assert repeats("But wind tears the roof.", ["Rain floods the yard."]) == 0

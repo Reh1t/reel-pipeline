@@ -71,6 +71,18 @@ def budget(seconds: float, n: int) -> int:
     return max(6, round(PACE * seconds / n))
 
 
+def span(words: int) -> tuple[int, int]:
+    """The word range a line must land in: a model given "about N" writes about 1.4 N."""
+    return math.floor(words * 0.9), math.ceil(words * 1.3)
+
+
+def repeats(text: str, others: list[str]) -> int:
+    """The 1-based index of an earlier text this one mostly repeats (70% of its content words), else 0."""
+    mine = w._content(text)
+    same = (k + 1 for k, o in enumerate(others) if mine and len(mine & w._content(o)) >= 0.7 * len(mine))
+    return next(same, 0)
+
+
 def chain_problems(fmt: str, i: int, n: int, text: str, opening: str) -> list[str]:
     """The format's own shape for line i of n. A build chain's "But ... So ..." is its engine, so the
     one-So/But-opener cap (#507) is not applied here."""
@@ -130,11 +142,12 @@ def _line_prompt(fmt: str, bible: Bible, beats: list[Any], i: int, lines: list[s
     nxt = beats[i + 1].danger if fmt == "build-chain" and i + 1 < n else ""
     nxt = nxt or (beats[i + 1].event if fmt == "twist" and i + 1 < n else "(this is the last line)")
     before = lines[-1] if lines else "(none: this is line 1)"
+    lo, hi = span(words)
     return (
         f"Story bible:\n{bible.text()}\n\nThe line before: {before}\n"
-        f"Line {i + 1} of {n} tells: {this}\nThe next line will tell: {nxt}\n\n{shape} About {words} "
-        "words, spoken to the viewer as you, in the present tense; concrete things, no list, no title. "
-        "Numbers only from the facts."
+        f"Line {i + 1} of {n} tells: {this}\nThe next line will tell: {nxt}\n\n{shape} {lo}-{hi} words in "
+        "all, in short sentences of at most 8 words, spoken to the viewer as you, in the present tense; "
+        "concrete things, no list, no title. Numbers only from the facts."
     )
 
 
@@ -153,8 +166,9 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
             retry,
             f"Brief: {run.facts.strip()}{wants}\n\nThe video is {SHAPES[fmt]} Write its story bible, at most "
             f"{BIBLE_WORDS} words in all: world (the one place, what it looks like), characters, rules (what "
-            "can go wrong and why), hook (the paradox or stake the first line opens with), payoff (how it "
-            "ends).",
+            "can go wrong and why, true to the facts), hook (the paradox or stake the first line opens with: "
+            "what is lost if nothing is done, said in one surprising sentence), payoff (how it ends: what "
+            "stands at the end and what it saved).",
             w.schema_of(Bible),
         )
 
@@ -163,13 +177,19 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
         got = [model.model_validate(b) for b in data["beats"]]
         if len(got) != n:
             raise ValueError(f"give exactly {n} beats (got {len(got)})")
+        said = [getattr(b, "fix", "") or getattr(b, "event", "") for b in got]
+        same = [f"beat {k + 1} repeats beat {r}" for k, x in enumerate(said) if (r := repeats(x, said[:k]))]
+        if same:
+            raise ValueError("; ".join(same) + ": each beat must add something new")
         return got
 
     beats, retry = run.read("beats", check_beats)
     if retry is not None:
         ask = (
             "each beat a danger and the fix that answers it; beat 1's danger is the opening stake and the "
-            "last beat's fix finishes the build"
+            "last beat's fix finishes the build. Every danger is a different kind of threat, and every fix "
+            "adds one new, named thing to the place that stops that danger physically (no fix repeats "
+            "another); the next danger comes from what the last fix changed"
             if fmt == "build-chain"
             else "one event each, in this order: " + ", ".join(twist_kinds(n))
         )
@@ -189,13 +209,16 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
         tries = _tries(run, step)
 
         def check(data: Any, i: int = i, tries: int = tries) -> str:
-            text: str = w.Line.model_validate(data).text
+            text = " ".join(w.Line.model_validate(data).text.split())  # one line: no breaks inside
             wrong = chain_problems(fmt, i, n, text, lines[0] if lines else text)
             wrong += [f'never say "{p}"' for p in w.BANNED if w._norm(p) in w._norm(text)]
             wrong += [f'"{d}" is not in the brief or facts' for d in w._numbers(text) - run.known]
-            if (got := word_count(text)) > math.ceil(words * 1.5):
-                wrong.append(f"{got} words: at most {math.ceil(words * 1.5)}")
-            if got < math.floor(words * 0.8) and tries == 0:  # short: asked again once, then padded
+            lo, hi = span(words)
+            if (got := word_count(text)) > hi:
+                wrong.append(f"{got} words: at most {hi}")
+            if r := repeats(text, lines):
+                wrong.append(f"it repeats line {r}: tell this beat's new danger and fix")
+            if got < lo and tries == 0:  # short: asked again once, then padded
                 wrong.append(f"{got} words: write about {words}")
             if wrong and tries < w.TRIES - 1:
                 raise ValueError("; ".join(wrong))
@@ -206,7 +229,7 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
         if retry is not None:
             ask = _line_prompt(fmt, bible, beats, i, lines, words)
             return run.request(step, retry, ask, w.schema_of(w.Line))
-        if (short := math.floor(words * 0.8) - word_count(line)) > 0:
+        if (short := span(words)[0] - word_count(line)) > 0:
             pad, retry = run.read(f"{step}.pad", lambda d: w.Line.model_validate(d).text)
             if retry is not None and "error" not in retry:
                 return run.request(
