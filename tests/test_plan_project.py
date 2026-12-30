@@ -166,6 +166,23 @@ def test_edit_plan_writes_logs_and_voids_an_approval(service: Service) -> None:
     assert (last.command, last.payload["replaced"], last.payload["ops"]) == ("edit_storyboard", h, [SAY])
 
 
+def test_an_edit_that_changes_nothing_is_refused_and_keeps_the_approval(service: Service) -> None:
+    say = {"op": "set", "shot": "s1", "field": "say", "value": "Meet Arden One."}
+    service.edit_plan(P, [say], service.get_plan(P).hash, "agent", "mcp")
+    service.request_approval(P, "agent", "mcp")
+    h = service.get_plan(P).hash
+    service.approve(P, h, "", "human", "http")
+    before = (service.root / P / "plan.json").read_bytes()
+    there_and_back = [{**say, "value": "Hello."}, say]
+    for ops in ([], [say], there_and_back):
+        with pytest.raises(StudioError, match="changes nothing") as e:
+            service.edit_plan(P, ops, h, "agent", "mcp")
+        assert e.value.code == "INVALID"
+    assert service.store.state(P) == ProjectState.APPROVED
+    assert (service.root / P / "plan.json").read_bytes() == before
+    service.check_buildable(P, {})  # the approval still counts
+
+
 @pytest.mark.parametrize(
     ("ops", "seen", "code"),
     [([SAY], "0" * 16, "STALE"), ([{"op": "remove", "shot": "nope"}], None, "INVALID")],
