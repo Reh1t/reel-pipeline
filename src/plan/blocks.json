@@ -222,7 +222,10 @@
     },
     {
       "id": "world.cutaway",
-      "kinds": ["person"],
+      "about": "Every piece takes at (seconds: when it pops in) and tweenSec (how long a change takes); units are world units, y down, ground at 0.",
+      "kinds": {
+        "person": "x, y (feet), h (height), pose, poses [{at, pose}] (this shot only), facing, expression, color, fill"
+      },
       "params": {
         "add": [],
         "change": {},

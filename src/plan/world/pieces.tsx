@@ -5,6 +5,10 @@ import { sameIds } from "../registry";
 import shared from "../blocks.json";
 import { num, type Piece } from "./world";
 
+// from the id, which never moves: people blink and sway out of step, and a walk does not change it
+const seedOf = (id: string) =>
+  [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
+
 export type PieceProps = { p: Piece; t: number; frame: number };
 
 /** A person from the 2D rig standing at (x, y), `h` tall; pose, poses, facing, colours as char.stickman. */
@@ -20,7 +24,7 @@ const Person: React.FC<PieceProps> = ({ p, t, frame }) => {
         c={c}
         t={t}
         frame={frame}
-        seed={Math.round(num(p, "x", 0))} // people blink and sway out of step, as char.stickman
+        seed={seedOf(p.id)}
       />
     </g>
   );
@@ -31,6 +35,6 @@ export const PIECES: Readonly<Record<string, React.FC<PieceProps>>> = {
   person: Person,
 };
 sameIds(
-  shared.blocks.find((b) => b.id === "world.cutaway")?.kinds ?? [],
+  Object.keys(shared.blocks.find((b) => b.id === "world.cutaway")?.kinds ?? {}),
   Object.keys(PIECES),
 );
