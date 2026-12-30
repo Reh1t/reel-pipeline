@@ -75,6 +75,20 @@ test("timed keys belong to the shot that wrote them", () => {
   assert.equal(worldOf(plan, 0).pieces[0].poses.length, 1);
   assert.equal(worldOf(plan, 1).pieces[0].poses, undefined);
   assert.equal(worldOf(plan, 1).pieces[0].pose, "sit");
+  const given = resolveWorlds({
+    shots: [
+      shot("1", {
+        pieces: [
+          { id: "bob", kind: "person", poses: [{ at: 1, pose: "sit" }] },
+        ],
+      }),
+    ],
+  });
+  assert.equal(
+    worldOf(given.plan, 0).pieces[0].poses.length,
+    1,
+    "a list given this shot keeps its poses",
+  );
 });
 
 test("other blocks pass through and a list of pieces starts afresh", () => {

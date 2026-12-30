@@ -20,6 +20,7 @@ const Person: React.FC<PieceProps> = ({ p, t, frame }) => {
         c={c}
         t={t}
         frame={frame}
+        seed={Math.round(num(p, "x", 0))} // people blink and sway out of step, as char.stickman
       />
     </g>
   );

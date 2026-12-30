@@ -89,6 +89,12 @@ export function resolveWorlds<
       for (const key of ["pieces", "add", "moves"])
         if (p[key] !== undefined && !Array.isArray(p[key]))
           note(`${key} must be a list`);
+      // the last shot's marks and timed keys are not this shot's (a list given here keeps its own)
+      pieces = pieces.map((x) => {
+        const rest = { ...x };
+        for (const k of MARKS) delete rest[k];
+        return rest;
+      });
       if (Array.isArray(p.pieces)) pieces = listOf(p.pieces, note, "pieces");
       if (p.remove !== undefined && !Array.isArray(p.remove))
         note("remove must be a list of piece ids");
@@ -99,14 +105,7 @@ export function resolveWorlds<
       );
       for (const id of removed)
         if (!pieces.some((x) => x.id === id)) note(`remove: no piece "${id}"`);
-      pieces = pieces
-        .filter((x) => !removed.has(x.id))
-        // last shot's marks are not this shot's
-        .map((x) => {
-          const rest = { ...x };
-          for (const k of MARKS) delete rest[k];
-          return rest;
-        });
+      pieces = pieces.filter((x) => !removed.has(x.id));
       const added = listOf(Array.isArray(p.add) ? p.add : [], note, "add");
       for (const piece of added) {
         const i = pieces.findIndex((x) => x.id === piece.id);
