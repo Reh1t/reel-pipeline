@@ -6,6 +6,8 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import { createInterface } from "node:readline";
+import { VOICE_IMPORTS } from "./doctor.mjs";
 import { ROOT } from "./project.mjs";
 
 export const isPlanProject = (dir) =>
@@ -26,16 +28,30 @@ export async function timePlan(planFile) {
     ["run", "python", "-m", "studio_api.plan_timing", planFile],
     {
       cwd: ROOT,
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", "pipe"],
       env: { ...process.env, PYTHONUNBUFFERED: "1" }, // else Python holds its lines back until it ends
     },
   );
+  // Keep Python's diagnostics live. A traceback line can span several chunks.
+  child.stderr.pipe(process.stderr, { end: false });
+  let missing;
+  createInterface({ input: child.stderr }).on("line", (line) => {
+    const name = line.match(
+      /^ModuleNotFoundError: No module named '([^']+)'$/,
+    )?.[1];
+    if (name && VOICE_IMPORTS.split(", ").includes(name)) missing = name;
+  });
   let stdout = "";
   child.stdout.setEncoding("utf8").on("data", (text) => {
     stdout += text;
     process.stdout.write(text);
   });
   const [status] = await once(child, "close");
+  if (status && missing) {
+    console.error(
+      `Voice step: this checkout's .venv is missing ${missing}. Run npm run setup here and answer yes to the voice packages.`,
+    );
+  }
   return { status, timed: status === 0 ? timedPlanPath(stdout) : null };
 }
 
