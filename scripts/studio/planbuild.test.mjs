@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
@@ -80,6 +80,52 @@ test(
     assert.equal(code, 1, `3: the line came only at the end\n${out}${err}`);
     assert.match(err, /"no plan" is not valid JSON/); // it read the file named in the last line
     assert.equal(out.split("voice: line 1").length, 2, "shown once");
+  },
+);
+
+test(
+  "a failed voice step keeps its error and explains missing voice packages in this checkout",
+  { skip: process.platform === "win32" && "the stand-in for uv is a script" },
+  (t) => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "plan-"));
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+    fs.writeFileSync(
+      path.join(root, "uv"),
+      `#!/usr/bin/env node
+process.stderr.write("ModuleNotFoundError: No module ");
+setTimeout(() => {
+  console.error("named '" + process.env.MISSING + "'");
+  process.exitCode = 2;
+}, 10);
+`,
+      { mode: 0o755 },
+    );
+    for (const name of ["soundfile", "torch", "studio_api"]) {
+      const run = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          'import { timePlan } from "./scripts/studio/planbuild.mjs"; process.exitCode = (await timePlan("plan.json")).status;',
+        ],
+        {
+          cwd: ROOT,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            PATH: `${root}${path.delimiter}${process.env.PATH}`,
+            MISSING: name,
+          },
+        },
+      );
+      assert.equal(run.status, 2, run.stderr);
+      assert.ok(
+        run.stderr.includes(`ModuleNotFoundError: No module named '${name}'`),
+      );
+      if (name === "studio_api")
+        assert.doesNotMatch(run.stderr, /npm run setup/);
+      else assert.match(run.stderr, /\.venv.*npm run setup.*voice packages/);
+    }
   },
 );
 
