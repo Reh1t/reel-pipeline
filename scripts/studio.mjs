@@ -314,6 +314,8 @@ async function buildPlan(slug, dir) {
       stdio: "inherit",
     });
     if (r.status !== 0) finish(r.status ?? 1);
+    const mastered = masterPlan(out);
+    if (mastered !== 0) finish(mastered);
     console.log(`Built ${out}`);
     finish(args["no-qa"] ? 0 : planQa(dir, out));
   } catch (err) {
@@ -322,20 +324,46 @@ async function buildPlan(slug, dir) {
   }
 }
 
-/** measure.py and check.py on a plan build's video, into <project>/qa: check.py's exit code (0 when it passes). */
-function planQa(dir, video) {
+/** The media .venv's Python, or null (with the fix printed) when the .venv is missing. */
+function mediaPython() {
   const py = path.join(
     ROOT,
     ".venv",
     process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
   );
+  if (fs.existsSync(py)) return py;
+  console.error(
+    `No media Python at ${py}: run npm run setup in this checkout.`,
+  );
+  return null;
+}
+
+/** Runs a .venv Python script from the repo root: its exit code, 1 if the .venv is missing. */
+function runMedia(argv) {
+  const py = mediaPython();
+  if (!py) return 1;
+  return (
+    spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
+      .status ?? 1
+  );
+}
+
+/** Masters a plan render to the delivery loudness in place, as make.mjs does for a storyboard build. */
+function masterPlan(video) {
+  const status = runMedia([path.join("scripts", "master_audio.py"), video]);
+  if (status !== 0)
+    console.error(
+      "Mastering is out of spec (see the line above); the file was not accepted.",
+    );
+  return status;
+}
+
+/** measure.py and check.py on a plan build's video, into <project>/qa: check.py's exit code (0 when it passes). */
+function planQa(dir, video) {
   console.log("==> QA: measurements, checks");
   for (const argv of planQaSteps(video, path.join(dir, "qa"))) {
-    const status = spawnSync(py, argv, {
-      cwd: ROOT,
-      stdio: ["ignore", "inherit", "inherit"],
-    }).status;
-    if (status !== 0) return status ?? 1;
+    const status = runMedia(argv);
+    if (status !== 0) return status;
   }
   console.log(`QA report: ${path.join(dir, "qa", "report.md")}`);
   return 0;
