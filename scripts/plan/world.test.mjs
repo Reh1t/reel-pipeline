@@ -279,3 +279,17 @@ test("with a backdrop the camera stays inside the picture", () => {
   assert.ok(Math.abs(c.y - (-1120 + (600 * 16) / 9 / 2)) < 1e-9); // its top edge on the picture's top
   assert.equal(keepInside({ x: 0, y: 0, w: 3000 }, r, 9 / 16).w, 1400); // never wider than the picture
 });
+
+test("a new backdrop remembers the one before, so it can grow in over it", () => {
+  const { plan } = resolveWorlds({
+    shots: [
+      shot("1", { backdrop: "a.png" }),
+      shot("2", {}),
+      shot("3", { backdrop: "b.png" }),
+    ],
+  });
+  assert.equal(worldOf(plan, 0).backdropFrom, undefined); // the first picture has nothing before it
+  assert.equal(worldOf(plan, 1).backdropFrom, undefined); // the same picture: nothing grows
+  assert.equal(worldOf(plan, 2).backdropFrom, "a.png");
+  assert.equal(worldOf(plan, 2).backdrop, "b.png");
+});

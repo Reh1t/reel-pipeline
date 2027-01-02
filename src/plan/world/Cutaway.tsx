@@ -16,6 +16,7 @@ import {
   movesOf,
   num,
   type Piece,
+  type Rect,
   str,
   tweened,
 } from "./world";
@@ -212,6 +213,33 @@ const PieceView: React.FC<PieceProps> = ({ p, t, frame }) => {
   );
 };
 
+const BUILD_SEC = 0.9; // how long a changed picture takes to grow in
+
+/** The picture, growing in over the one before it (if any) in a circle from `at`: the step being built. */
+const BuildIn: React.FC<{
+  from: string;
+  src: string;
+  r: Rect;
+  at: { x: number; y: number };
+  t: number;
+}> = ({ from, src, r, at, t }) => {
+  const id = React.useId().replace(/:/g, "");
+  const k = easeInOut(Math.min(1, t / BUILD_SEC));
+  if (!from || k >= 1) return <Art src={src} r={r} />;
+  const far = Math.hypot(r.w, r.h);
+  return (
+    <>
+      <Art src={from} r={r} />
+      <clipPath id={`build-${id}`}>
+        <circle cx={at.x} cy={at.y} r={far * k} />
+      </clipPath>
+      <g clipPath={`url(#build-${id})`}>
+        <Art src={src} r={r} />
+      </g>
+    </>
+  );
+};
+
 /** world.cutaway: the shared set, its pieces (resolveWorlds made the list whole) and the camera framing them. */
 export const CutawayLayer: React.FC<{
   params: Record<string, unknown>;
@@ -247,7 +275,17 @@ export const CutawayLayer: React.FC<{
           transform={`translate(${width / 2 - cam.x * k},${height / 2 - cam.y * k}) scale(${k})`}
         >
           {backdrop ? (
-            <Art src={String(params.backdrop)} r={backdrop} />
+            <BuildIn
+              from={
+                typeof params.backdropFrom === "string"
+                  ? params.backdropFrom
+                  : ""
+              }
+              src={String(params.backdrop)}
+              r={backdrop}
+              at={{ x: cam.x, y: cam.y }}
+              t={t}
+            />
           ) : (
             <Ground s={params} t={t} />
           )}
