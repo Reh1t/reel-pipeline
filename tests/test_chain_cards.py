@@ -129,3 +129,22 @@ def test_sentences_do_not_split_after_titles_or_before_small_letters() -> None:
     assert sentences("Dr. Lee fixes it. Then rain comes.", 2) == ["Dr. Lee fixes it.", "Then rain comes."]
     assert sentences("Wait... what? The wall holds.", 3) == ["Wait... what?", "The wall holds."]
     assert sentences("雨が来る。壁が守る。", 2) == ["雨が来る。", "壁が守る。"]
+    assert sentences("It rains. then it floods.", 2) == ["It rains.", "then it floods."]
+    assert len(sentences("المطر يأتي. الجدار يحمي.", 2)) == 2
+    assert len(sentences("بارش آتی ہے۔ دیوار بچاتی ہے۔", 2)) == 2  # noqa: RUF001
+    assert len(sentences("Идёт дождь. Стена держит.", 2)) == 2
+
+
+def test_a_label_that_breaks_the_brief_every_try_is_not_drawn(tmp_path: Path) -> None:
+    base = chain_model("build-chain")
+
+    def model(r: dict[str, Any]) -> Any:
+        out = base(r)
+        if r["step"].startswith("card."):  # a number the brief never gave, on every try
+            out["framings"][0] |= {"mark": "label", "label": "99% wall"}
+        return out
+
+    d = v2(tmp_path, format="build-chain", seconds=60)
+    run(d, model, limit=80)
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert "99%" not in json.dumps(plan["shots"]) and "99%" in json.dumps(plan)  # left out, and noted

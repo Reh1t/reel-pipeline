@@ -88,7 +88,10 @@ class Card(w._Step):
 # A sentence ends at . ! ? before a capital or quote (not after Dr. Mr. Ms. St. Mrs.),
 # or at a CJK full stop, exclamation or question mark.
 SENTENCE_END = re.compile(
-    r'(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<=[.!?])\s+(?=[A-Z"\u201c])|(?<=[\u3002\uff01\uff1f])\s*'
+    # a full stop, ! or ? (Arabic and Urdu marks too) then a space ends a sentence, except after a title
+    # or "..."; CJK marks need no space
+    r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\.\.)(?<=[.!?\u061f\u06d4])\s+"
+    r"|(?<=[\u3002\uff01\uff1f])\s*"
 )
 
 
@@ -271,7 +274,7 @@ def card_shots(lines: list[str], cards: list[Card], kinds: list[str], pace: floa
         parts = sentences(line, len(card.framings))
         for n, (say, f) in enumerate(zip(parts, card.framings, strict=False)):
             into, camera = EFFECT[card.effect] if n == 0 else ("cut", "")
-            seen = ledger[f.target].thing if f.target in ledger else f"the whole place as {say.rstrip('.!?')}"
+            seen = ledger[f.target].thing if f.target in ledger else "the whole set"
             shots.append(
                 {
                     "id": str(len(shots) + 1),
