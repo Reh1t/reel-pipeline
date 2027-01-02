@@ -11,6 +11,7 @@ import { checkRenderable, screenLeaves } from "./compose.mjs";
 import { freshPreviews, previewKey } from "./preview.mjs";
 import { isPlanProject } from "./planbuild.mjs";
 import { compareToBrief, styleBrief } from "./style.mjs";
+import { STORYBOARD_ASPECTS } from "./formats.mjs";
 import {
   CATALOG,
   avoidHits,
@@ -248,7 +249,7 @@ export function renderReview(slug) {
       <div class="kv"><span>Hook (first 3 seconds)</span>${ed("story.hook", sb.story.hook)}</div>
       <div class="kv"><span>Arc</span><ol>${arc}</ol></div>
       <div class="kv"><span>Ending / call to action</span>${ed("story.cta", sb.story.cta)}</div>
-      <div class="kv"><span>Format · length</span><div class="row">${sel("story.format", sb.story.format, ["16:9", "9:16", "1:1"])}
+      <div class="kv"><span>Format · length</span><div class="row">${sel("story.format", sb.story.format, STORYBOARD_ASPECTS)}
         <span class="ed num" contenteditable="true" data-path="story.targetSec" data-type="number">${esc(sb.story.targetSec)}</span> s target
         · about <b>${check.estSec}s</b> of narration as written</div></div>
       <div class="kv"><span>Style notes</span>${ed("story.styleNotes", sb.story.styleNotes)}</div>

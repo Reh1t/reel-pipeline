@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { STORYBOARD_ASPECTS } from "./studio/formats.mjs";
 
 const THEMES = new Set([
   "midnight",
@@ -17,7 +18,7 @@ const THEMES = new Set([
   "emerald",
   "studio-light",
 ]);
-const ASPECTS = new Set(["9:16", "16:9"]);
+const ASPECTS = new Set(STORYBOARD_ASPECTS);
 const AESTHETICS = new Set([
   "default",
   "cloud-os",

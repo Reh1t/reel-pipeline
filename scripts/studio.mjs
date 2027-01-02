@@ -54,7 +54,7 @@ import { MODEL } from "./studio/config.mjs";
 import { unloadModels } from "./studio/ollama.mjs";
 import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
-import { loadFormat } from "./studio/formats.mjs";
+import { loadFormat, STORYBOARD_ASPECTS } from "./studio/formats.mjs";
 import { acquire } from "./studio/buildlock.mjs";
 import {
   isPlanProject,
@@ -79,7 +79,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                                          waits for your Approve, then builds  [--no-build] stop at review
                                 [--quick]   build a fast 270p check render (<slug>-270p.mp4); add --seconds 8 for a short one
                                 [--footage list.json] [--stores google-play,app-store]   (mobile apps: real footage + store badges)
-                                [--aspect 9:16|16:9|1:1] [--seconds N]   the video's format and length (narration within 60-115 % of N)
+                                [--aspect 9:16|16:9] [--seconds N]   the video's format and length (narration within 60-115 % of N)
                                 [--drafts 1-5]   write several storyboards, keep the one with the fewest problems
                                 [--footage-volume 0..1]   play the footage's own sound (games), ducked under the voice
   node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   attach the product's own recordings/screenshots
@@ -557,11 +557,16 @@ function storesArg(v) {
     : [];
 }
 
-/** "--aspect 9:16" -> a format the renderer knows, else "" (the writer or reference decides). */
-function aspectArg(v) {
+/** "--aspect 9:16" -> a format the renderer knows, else "" (the writer or reference decides). Plan videos may be square. */
+function aspectArg(v, { storyboard = false } = {}) {
   if (v === undefined) return "";
-  if (["9:16", "16:9", "1:1"].includes(v)) return v;
-  throw new Error(`--aspect must be 9:16, 16:9 or 1:1 (got ${v})`);
+  const ok = storyboard ? STORYBOARD_ASPECTS : [...STORYBOARD_ASPECTS, "1:1"];
+  if (ok.includes(v)) return v;
+  if (v === "1:1")
+    throw new Error(
+      `square (1:1) is only for plan videos (make, write); storyboard videos are ${STORYBOARD_ASPECTS.join(" or ")}`,
+    );
+  throw new Error(`--aspect must be ${ok.join(", ")} (got ${v})`);
 }
 
 /** "--seconds 20" -> a length between 6 and 180 s, else 0 (no limit). */
@@ -610,7 +615,7 @@ async function main() {
         voice: ["kokoro", "chatterbox"].includes(args.voice) ? args.voice : "",
         footage: args.footage === true ? "" : args.footage || "",
         stores: storesArg(args.stores),
-        format: aspectArg(args.aspect),
+        format: aspectArg(args.aspect, { storyboard: true }),
         seconds: secondsArg(args.seconds),
         footageVolume: volumeArg(args["footage-volume"]),
         storyFormat: storyFormatArg(args["story-format"]),

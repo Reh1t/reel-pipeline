@@ -90,7 +90,7 @@ launch films.
 | Format | Size | Made by |
 | --- | --- | --- |
 | 2D video (any topic) | 9:16, 16:9 or 1:1 (`--aspect`), 30 fps | the studio: one `make` command and a prompt, you approve, it builds |
-| Launch video | 16:9, 9:16 or 1:1 (`--aspect`), 30 fps | the studio: one `start` command, you approve, it builds |
+| Launch video | 16:9 or 9:16 (`--aspect`), 30 fps | the studio: one `start` command, you approve, it builds |
 | Directed film | set per film (16:9 or 9:16) | a coding agent with the motion-director skill |
 | 9:16 reel | 1080×1920, 30 fps | a hand-written `video.json` (the developer-reel scenes) |
 
@@ -107,7 +107,7 @@ These looks ship today:
 | 2D (`make`) | doodle, stickman or silhouette characters, diagrams, icons, bubbles and word-lit captions | `--style doodle\|stickman\|silhouette`; blocks in [`src/plan/blocks.json`](./src/plan/blocks.json) |
 | reel (9:16) | fast vertical developer reels, 1080x1920 | `hook`, `beats`, `split`, `stat`, `terminal`, `diff`, `repo`, `flow`, `timeline`, `chat`, `card-shine`, `audio-card`, `clip`, `cta` |
 
-The studio makes 16:9 videos by default and 9:16 or 1:1 with `--aspect`. A story format (`--story-format`, see
+The studio makes 16:9 videos by default and 9:16 with `--aspect` (square 1:1 is only for 2D `make` videos). A story format (`--story-format`, see
 [formats/](./formats/README.md)) fixes the story's shape: `launch` (free-form, the default), `moment` and `trailer`
 are tested; the other formats there are experimental. `--look metaphor` is the tuned path: the writer only picks metaphor scenes
 and follows that look's rules. Without `--look`, it picks from the whole scene catalog, `cloud-os` scenes
@@ -357,7 +357,7 @@ node scripts/studio.mjs make     "<prompt>" [--brief-file brief.md] [--style doo
                                  [--seconds N] [--format story|how-to|explainer|…] [--slug name] [--think]
 node scripts/studio.mjs write    <slug> --brief "…" [--beats "a|b|c"] [--brief-file brief.md] [--must-say "a|b"] [--sources "…"]
 node scripts/studio.mjs start    --product <url> [--info "…"] [--brand Name] [--idea "…"] [--reference <file|url>] [--name slug]
-                                 [--look metaphor|game] [--story-format launch|moment|trailer|…] [--aspect 16:9|9:16|1:1]
+                                 [--look metaphor|game] [--story-format launch|moment|trailer|…] [--aspect 16:9|9:16]
                                  [--seconds N] [--drafts 1-5] [--voice kokoro|chatterbox] [--quick] [--no-build]
                                  [--footage list.json] [--stores google-play,app-store] [--footage-volume 0..1]
 node scripts/studio.mjs footage  <slug> <list.json> [--stores …]   the product's own recordings and screenshots
@@ -682,7 +682,7 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [ ] Linux, macOS, AMD and no-GPU computers verified end to end (a full video on each)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
 - [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
-- [x] Studio-made 9:16 and 1:1 videos (`--aspect`), story formats (`--story-format`), real app footage
+- [x] Studio-made 9:16 videos and square 2D `make` videos (`--aspect`), story formats (`--story-format`), real app footage
 - [x] One command from brief to video, and fast 270p check renders (`--quick`)
 
 What comes next is tracked in [#558](https://github.com/Reh1t/reel-pipeline/issues/558): Urdu and Arabic videos, app

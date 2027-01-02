@@ -4406,3 +4406,46 @@ test("npm run validate checks the avatar in the branding files", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+import { STORYBOARD_ASPECTS } from "./formats.mjs";
+
+test("storyboard videos are 9:16 or 16:9: the CLI, review page and checker agree; 1:1 is refused at the start (#477)", async () => {
+  assert.deepEqual(STORYBOARD_ASPECTS, ["9:16", "16:9"]);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "aspects-"));
+  sizelessProject(root);
+  const page = await inProjects(
+    root,
+    `import { renderReview } from "./review.mjs"; console.log(renderReview("acme-notes"));`,
+  );
+  const select = page.match(/<select data-path="story.format">(.*?)<\/select>/);
+  assert.deepEqual(
+    [...select[1].matchAll(/value="([^"]+)"/g)].map((m) => m[1]),
+    STORYBOARD_ASPECTS,
+  );
+  const cli = spawnSync(
+    process.execPath,
+    [
+      path.join(ROOT, "scripts", "studio.mjs"),
+      "new",
+      "--info",
+      "facts",
+      "--aspect",
+      "1:1",
+    ],
+    { env: { ...process.env, STUDIO_PROJECTS_DIR: root }, encoding: "utf8" },
+  );
+  assert.equal(cli.status, 1);
+  assert.match(cli.stderr, /square \(1:1\) is only for plan videos/);
+  assert.deepEqual(fs.readdirSync(root), ["acme-notes"], "no project is made");
+  const video = path.join(root, "video.json");
+  writeJSON(video, { aspect: "1:1", scenes: [] });
+  const checker = spawnSync(
+    process.execPath,
+    [path.join(ROOT, "scripts", "validate-script.mjs"), video],
+    { encoding: "utf8" },
+  );
+  assert.match(
+    checker.stderr,
+    new RegExp(`Expected one of: ${STORYBOARD_ASPECTS.join(", ")}`),
+  );
+});
