@@ -306,28 +306,22 @@ def world_layers(
     world: str,
     fix: str = "",
 ) -> list[dict[str, Any]]:
-    """The set as one drawn picture that grows: a new fix edits it, a new danger pops in as a cut-out and
-    leaves with its line; the camera frames the target (a fix by `focus`: the art step finds its edit)."""
+    """The set as one drawn picture that grows: a new fix is built into it and stays; a new danger is drawn
+    into it for its shot only (the art step shows the built picture again after). The camera frames the target
+    by `focus`: the art step finds where each change landed."""
     params: dict[str, Any] = {} if shown else {"backdropPrompt": f"{world}, {ART_SET}"}
     new = [p for p in ledger.values() if p.id not in shown]
     if fix:  # the beat's own fix, once, at its line's first shot: it names the step the voice tells
         made = next((p.id for p in new if p.role == "fix"), f"step-{len(shown)}")
         params["edits"] = [{"id": made, "prompt": f"Show this next step done in the picture: {fix}"}]
-    if add := [
-        {"id": p.id, "kind": "image", "prompt": p.thing, "x": x, "y": y, "h": PIECE_H, "at": 0.2}
-        for p in new
-        if p.role == "danger"
-        for x, y in [_world(*spots[p.id])]
-    ]:
-        params["add"] = add
-    if gone := sorted(k for k in shown.keys() - ledger.keys() if shown[k] == "danger"):  # only cut-outs leave
-        params["remove"] = gone
+    if danger := next((p for p in new if p.role == "danger"), None):
+        params["threat"] = {
+            "id": danger.id,
+            "prompt": f"Show this going wrong in the picture: {danger.thing}",
+        }
     target = ledger.get(f.target)
-    if target and target.role == "fix":
+    if target:
         params["camera"] = {"focus": target.id, "x": 0, "y": 0, "w": round(WORLD_W / ZOOM)}
-    elif target:
-        x, y = _world(*spots[target.id])
-        params["camera"] = {"x": x, "y": y - PIECE_H // 2, "w": round(WORLD_W / ZOOM)}
     else:
         params["camera"] = {"x": 0, "y": 0, "w": WORLD_W}  # the renderer keeps it inside the picture
     layers = [_layer("world.cutaway", **params)]

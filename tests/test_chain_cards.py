@@ -108,7 +108,7 @@ def test_a_danger_passes_after_its_line_and_the_wide_view_fits_the_set() -> None
     assert z < 1 and all(0 < 0.5 + (px - x) * z < 1 for px in xs)  # every piece in the wide view
 
 
-def test_with_a_world_a_fix_edits_the_picture_and_a_danger_pops_in() -> None:
+def test_with_a_world_a_fix_edits_the_picture_and_a_danger_is_drawn_in() -> None:
     c = card(
         add=[
             {
@@ -131,10 +131,11 @@ def test_with_a_world_a_fix_edits_the_picture_and_a_danger_pops_in() -> None:
     assert first["edits"] == [
         {"id": "wall", "prompt": f"Show this next step done in the picture: {fixes[0]}"}
     ]
-    assert [(p["id"], p["kind"], p["prompt"]) for p in first["add"]] == [("rain", "image", "rain cloud")]
+    assert first["threat"] == {"id": "rain", "prompt": "Show this going wrong in the picture: rain cloud"}
+    assert "add" not in first  # no cut-out stickers: the danger is drawn into the picture
     assert first["camera"]["focus"] == "wall"  # the art step points it at what the edit changed
-    assert "focus" not in rain["camera"] and rain["camera"]["w"] < wide["camera"]["w"]
-    assert not {"add", "edits", "backdropPrompt"} & (wide.keys() | rain.keys())  # carried forward
+    assert rain["camera"]["focus"] == "rain" and rain["camera"]["w"] < wide["camera"]["w"]
+    assert not {"threat", "edits", "backdropPrompt"} & (wide.keys() | rain.keys())  # carried forward
 
 
 def test_a_spot_is_freed_when_its_piece_leaves() -> None:
