@@ -8,6 +8,7 @@ import test from "node:test";
 import {
   isPlanProject,
   planQaSteps,
+  wantsArt,
   planRender,
   timedPlanPath,
 } from "./planbuild.mjs";
@@ -171,4 +172,22 @@ test("a plan build measures its video and checks the numbers, as a storyboard bu
     "--report",
     path.join("qa", "report.md"),
   ]);
+});
+
+test("a plan asks for art when a world layer has a backdrop or image prompt", () => {
+  const world = (params) => ({
+    shots: [{ layers: [{ block: "world.cutaway", params }] }],
+  });
+  assert.equal(wantsArt(world({ backdropPrompt: "a backyard" })), true);
+  assert.equal(
+    wantsArt(world({ add: [{ kind: "image", prompt: "an arch" }] })),
+    true,
+  );
+  assert.equal(
+    wantsArt(
+      world({ backdrop: "build/art/x.png", backdropPrompt: "a backyard" }),
+    ),
+    false,
+  );
+  assert.equal(wantsArt(world({ add: [{ kind: "person" }] })), false);
 });
