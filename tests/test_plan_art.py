@@ -90,3 +90,24 @@ def test_light_dark_and_glowing_key_greens_all_go_and_magenta_works_the_same(art
     assert (
         art.alpha((255, 150, 200), magenta) == 255 and art.alpha((150, 50, 200), magenta) == 255
     )  # pink, purple
+
+
+def test_more_green_things_are_drawn_on_magenta(art: ModuleType) -> None:
+    for thing in ("an avocado", "a pickle", "an emerald", "a jade cup", "a crocodile", "a dinosaur"):
+        assert art.key_colour(thing) == "magenta", thing
+    for thing in ("a palm", "bamboo", "spinach", "kale", "a clover"):
+        assert art.key_colour(thing) == "magenta", thing
+
+
+def test_a_magenta_key_keeps_pale_pink_and_lilac(art: ModuleType) -> None:
+    magenta = (250, 0, 250)
+    for kept in [(255, 150, 220), (200, 160, 230)]:  # pale pink, lilac
+        assert art.alpha(kept, magenta) == 255, kept
+    for gone in [(250, 0, 250), (80, 10, 80), (255, 90, 255), (230, 20, 210)]:  # key, shadow, glow, drift
+        assert art.alpha(gone, magenta) == 0, gone
+
+
+def test_an_orange_sky_is_not_soil(art: ModuleType) -> None:
+    sunset = (240, 160, 90)
+    rows = [[sunset] * 8] * 4 + [[LAWN] * 8] * 2 + [[SOIL] * 8] * 4
+    assert art.ground_at(rows) == pytest.approx(0.6)

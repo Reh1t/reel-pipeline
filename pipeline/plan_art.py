@@ -29,7 +29,7 @@ STYLE = (
 LIGHT = "one warm light from the top left"  # backdrop only: on a prop it paints rays on the key
 KEYS = {"green": "a flat solid pure green (#00FF00)", "magenta": "a flat solid pure magenta (#FF00FF)"}
 GREENISH = re.compile(
-    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest|seedl|sprout|sapling|weed|vine|broccoli|cabbage|pea|snake|herb|ivy)\w*",
+    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest|seedl|sprout|sapling|weed|vine|broccoli|cabbage|pea|snake|herb|ivy|avocado|pickle|emerald|jade|crocodile|dinosaur|palm|bamboo|spinach|kale|clover)\w*",
     re.I,
 )
 SETTINGS = {
@@ -105,7 +105,8 @@ def _excess(p: Pixel, key: Pixel) -> int:
     r, g, b = p
     if key[1] >= max(key[0], key[2]):
         return g - max(r, b)
-    return min(r, b) - g if abs(r - b) < 40 else 0  # magenta is red = blue: pink and purple parts stay
+    x = min(r, b) - g  # magenta is red = blue: pink and purple parts, and pale ones (255,150,220), stay
+    return x if abs(r - b) < min(40, x / 2) else 0
 
 
 def alpha(p: Pixel, key: Pixel, gone: int = 40, kept: int = 15) -> int:
@@ -129,9 +130,12 @@ def _soily(p: Pixel) -> bool:
 
 
 def ground_at(rows: list[list[Pixel]], default: float = 0.45) -> float:
-    """Where the soil starts, as a fraction of the height: the first mostly-soil row below the top fifth."""
-    for y in range(len(rows) // 5, len(rows)):
-        if sum(map(_soily, rows[y])) > 0.6 * len(rows[y]):
+    """Where the soil starts, as a fraction of the height: the first mostly-soil row below the top fifth and
+    below the sky (an orange or tan sky from the top edge down looks like soil)."""
+    soil = [sum(map(_soily, r)) > 0.6 * len(r) for r in rows]
+    sky = next((y for y, s in enumerate(soil) if not s), len(rows))
+    for y in range(max(sky, len(rows) // 5), len(rows)):
+        if soil[y]:
             return round(y / len(rows), 4)
     print(f"[art] no soil found in the backdrop: the ground line is a guess ({default})", flush=True)
     return default
