@@ -25,6 +25,7 @@ from studio_api.models import Plan, to_json, write_text
 from studio_api.plan import _publish, load_plan, plan_problems
 
 PAUSE_SEC = 0.35  # breath after a spoken line
+VOICE_SPEED = 0.95  # Kokoro's default 1.08 spoke 4.5 words a second; Shorts speak about 3.1-3.4 with breaths
 TAIL_SEC = 0.8  # the plan's last shot, when it speaks, holds a little longer (a silent end card holds itself)
 VOICE_ROOM_SEC = 0.15  # a beat-snapped spoken shot keeps at least this after its voice
 STEP_BEATS = 0.5  # cuts land on the half-beat
@@ -38,7 +39,8 @@ PYTHON = ROOT / (".venv/Scripts/python.exe" if sys.platform == "win32" else ".ve
 
 def voice_script(plan: Plan) -> dict[str, Any]:
     """A video script for pipeline/voice.py: one scene per spoken shot. Pauses are added here, not there."""
-    return {"scenes": [{"say": s.say, "pauseAfterSec": 0} for s in plan.shots if s.say.strip()]}
+    scenes = [{"say": s.say, "pauseAfterSec": 0} for s in plan.shots if s.say.strip()]
+    return {"voiceSpeed": VOICE_SPEED, "scenes": scenes}
 
 
 STOCK_VOICE = ["--tts", "kokoro", "--speaker", "af_kore"]
