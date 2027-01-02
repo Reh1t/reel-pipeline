@@ -43,8 +43,11 @@ def _write_wav(path: Path, samples: np.ndarray, peak: float = 0.94, drive: float
         arr = arr * (peak / max_val)
     # written whole, then renamed: a killed run never leaves a half file that --missing would count as made
     part = path.with_name(f".{path.name}.{os.getpid()}.part")
-    sf.write(str(part), arr.astype(np.float32), SR, subtype="PCM_16", format="WAV")
-    os.replace(part, path)
+    try:
+        sf.write(str(part), arr.astype(np.float32), SR, subtype="PCM_16", format="WAV")
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)  # a failed write leaves no .part behind
 
 
 def _box_smooth(arr: np.ndarray, width: int) -> np.ndarray:

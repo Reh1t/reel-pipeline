@@ -281,13 +281,19 @@ def test_a_missing_code_made_sound_is_made_before_the_plan_is_handed_in(
 
 
 def test_a_sound_that_cannot_be_made_keeps_the_plan_out_of_review(
-    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, runs = sound_plan(service, tmp_path, monkeypatch)
-    monkeypatch.setattr("studio_api.assets.subprocess.run", lambda cmd, **_: runs.append(cmd))
+
+    def run(cmd: list[str], **_: Any) -> None:
+        runs.append(cmd)
+        raise OSError("no media .venv")
+
+    monkeypatch.setattr("studio_api.assets.subprocess.run", run)
     with pytest.raises(StudioError) as e:
         service.request_approval(P, "agent", "mcp")
     assert e.value.code == "CHECKS_FAILED" and SOUND in json.dumps(e.value.detail)
+    assert "no media .venv" in capsys.readouterr().err  # why it could not be made is said, not swallowed
     assert len(runs) == 1 and service.store.state(P) == ProjectState.DRAFTING
 
 

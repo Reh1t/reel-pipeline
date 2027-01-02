@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import contextlib
 import subprocess
+import sys
 
 from studio_api.models import Plan
 from studio_api.plan import PUBLIC
@@ -26,8 +26,9 @@ def make_missing_sounds(plan: Plan) -> list[str]:
     """
     if not missing_sounds(plan):
         return []
-    # e.g. no media .venv: the plan check still refuses the plan, naming the file
-    with contextlib.suppress(OSError, subprocess.SubprocessError):
-        cmd = [str(PYTHON), str(ROOT / "pipeline" / "sfx.py"), "--missing"]
+    cmd = [str(PYTHON), str(ROOT / "pipeline" / "sfx.py"), "--missing"]
+    try:
         subprocess.run(cmd, check=True, cwd=ROOT, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:  # e.g. no media .venv: the plan check names the file
+        print(f"pipeline/sfx.py --missing could not make the plan's sounds: {e}", file=sys.stderr)
     return missing_sounds(plan)
