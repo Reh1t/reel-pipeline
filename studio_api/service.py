@@ -175,6 +175,7 @@ class PlanView(BaseModel):
     state: ProjectState
     hash: str
     plan: dict[str, JsonValue]  # the file as written: what plan_hash covers
+    warnings: list[str]  # what the writer could not settle or wants a person to look at (openQuestions)
 
 
 class AuditLog(BaseModel):
@@ -371,7 +372,8 @@ class Service:
             raise StudioError("NOT_FOUND", 404, f"project {slug!r} is not a plan project")
         self._sync(slug)
         data, h = self._plan(slug)
-        return PlanView(slug=slug, state=self.store.state(slug), hash=h, plan=data)
+        notes = load_plan(data).open_questions
+        return PlanView(slug=slug, state=self.store.state(slug), hash=h, plan=data, warnings=notes)
 
     def check(self, slug: str, renderable: bool = True) -> CheckResult:
         """Everything that blocks approval (errors, blockers) and what only warns. renderable=False skips the
@@ -775,12 +777,20 @@ class Service:
             data, h = self._plan(slug)
             if h != seen_hash:
                 raise StudioError("STALE", 409, "the plan changed since the page was opened; reload it")
+            plan = load_plan(data)
+            if command == "approve_delegated" and plan.sensitive:
+                raise StudioError(
+                    "FORBIDDEN", 403, "a plan on a sensitive topic is approved by a person only"
+                )
             problems: list[JsonValue] = [*plan_problems(load_plan(data))]
             if problems:
                 raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
             now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
             by: Literal["human", "agent"] = "agent" if command == "approve_delegated" else "human"
-            approval = Approval(approved_at=now, hash=h, notes=notes, warnings=0, gaps=[], approved_by=by)
+            approval = Approval(
+                approved_at=now, hash=h, notes=notes, warnings=len(plan.open_questions), gaps=[],
+                approved_by=by,
+            )  # fmt: skip
             written.append(approval)
             return lambda: _write_json(self._folder(slug) / "approval.json", to_json(approval))
 

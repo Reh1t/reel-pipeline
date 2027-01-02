@@ -414,7 +414,8 @@ uv run python -m studio_api.tui          # approvals inbox in the terminal
   hash it was read at; an edit after review voids the approval.
 - **Delegation (away from the desk):** `uv run python -m studio_api.delegation grant --hours 8` lets agents approve
   for up to 24 hours (`approve_under_delegation`, or `python -m studio_api.delegation approve <slug>`). Every check
-  still runs, the log names the approval `approve_delegated` with the grant, and `revoke` ends it early.
+  still runs, the log names the approval `approve_delegated` with the grant, and `revoke` ends it early. A plan on a
+  sensitive topic (health, money, law, religion) always waits for you.
 - **Inbox:** the terminal lists every project (waiting for approval first), its policy verdicts and recent
   events. `a` opens the approve page; the inbox itself cannot approve.
 - **Approval:** on the approve page, which carries a per-run token and must post from its own origin (or under a

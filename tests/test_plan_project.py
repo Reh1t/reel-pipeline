@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
-from test_plan import plan  # pytest puts tests/ on sys.path
+from test_plan import plan, shot  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
 from studio_api.cli_build import begin, end
@@ -75,6 +75,39 @@ def test_an_agent_approves_only_under_a_live_delegation(service: Service) -> Non
     approval = service.approve(P, h, "", "agent", "mcp", "approve_delegated")
     assert approval.approved_by == "agent" and approval.hash == h
     assert service.store.events(P)[-1].payload["delegation"]
+
+
+SENSITIVE = ["sensitive: true (health): a person checks every quote", "writer check: line 2: too long"]
+
+
+def test_a_sensitive_plan_is_approved_by_a_person_even_under_a_delegation(service: Service) -> None:
+    write(service.root, plan(project=P, openQuestions=SENSITIVE))
+    service.request_approval(P, "agent", "mcp")
+    h = service.get_plan(P).hash
+    grant(service.root, 1)
+    with pytest.raises(StudioError, match="by a person only") as e:
+        service.approve(P, h, "", "agent", "mcp", "approve_delegated")
+    assert e.value.code == "FORBIDDEN" and service.store.state(P) == ProjectState.IN_REVIEW
+    assert not service.store.events(P)[-1].accepted  # the refusal is on the record
+    assert service.approve(P, h, "", "human", "http").warnings == 2
+
+
+def test_the_writers_notes_are_warnings_in_get_plan_and_the_inbox(service: Service) -> None:
+    assert service.get_plan(P).warnings == [] and "warnings" not in Inbox(service).describe(P)
+    write(service.root, plan(project=P, openQuestions=SENSITIVE))
+    assert service.get_plan(P).warnings == SENSITIVE
+    assert "\n".join(["warnings", *(f"  {note}" for note in SENSITIVE)]) in Inbox(service).describe(P)
+
+
+@pytest.mark.parametrize(
+    "asset", ["https://acme.example/a.jpg", "C:\\a.jpg", "/etc/hosts", "../package.json"]
+)
+def test_an_image_from_outside_public_cannot_be_handed_in(service: Service, asset: str) -> None:
+    image = {"layers": [{"block": "media.image", "asset": asset}]}
+    write(service.root, plan(project=P, shots=[{**shot("s1", 6.0), **image}]))
+    with pytest.raises(StudioError, match="fix 1 problem") as e:
+        service.request_approval(P, "agent", "mcp")
+    assert "is not a file under public/" in str(e.value.detail)
 
 
 def test_the_delegation_cli_approves_a_plan(service: Service, monkeypatch: pytest.MonkeyPatch) -> None:

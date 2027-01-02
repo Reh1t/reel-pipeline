@@ -85,6 +85,7 @@ class Inbox(App[None]):
             state = self.service.store.state(slug)
             policy = None if self.service.kind(slug) != "storyboard" else self.service.explain_policy(slug)
             log = self.service.get_events(slug)
+            notes = self.service.get_plan(slug).warnings if self.service.kind(slug) == "plan" else []
         except (Refused, ValueError) as exc:  # e.g. a storyboard that no longer parses: say so, stay open
             return f"{slug}: {studio_error(exc)}"
         except yaml.YAMLError as exc:  # policy.yaml mid-edit: every project shows it, the inbox stays open
@@ -92,6 +93,8 @@ class Inbox(App[None]):
         lines = [f"{slug}: {state.value}"]
         if state == ProjectState.IN_REVIEW:
             lines.append(f"waiting for your click: {approve_url(slug)}  (press a)")
+        if notes:
+            lines += ["", "warnings", *(f"  {note}" for note in notes)]
         if policy:
             lines += ["", f"policy v{policy.policy_version}"]
             lines += [

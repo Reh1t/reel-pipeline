@@ -147,6 +147,9 @@ class Shot(_File):
     words: list[Word] = []  # its word timings (set by studio_api.plan_timing)
 
 
+SENSITIVE_NOTE = "sensitive: true"  # how the writer's note on a health, money, law or religion topic starts
+
+
 class Plan(_File):
     """plan.json: the edit plan, the single source of truth for a video (dynamic studio plan, P0)."""
 
@@ -163,6 +166,10 @@ class Plan(_File):
     legacy_storyboard: dict[
         str, JsonValue
     ] = {}  # an imported storyboard's other top-level keys, kept as found
+
+    @property
+    def sensitive(self) -> bool:
+        return any(note.startswith(SENSITIVE_NOTE) for note in self.open_questions)
 
 
 class Sheet(_File):
