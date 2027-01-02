@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,7 +27,14 @@ STYLE = (
     "soft cel shading with one light from the top left, subtle texture, bright friendly colours"
 )
 KEYS = {"green": "a flat solid pure green (#00FF00)", "magenta": "a flat solid pure magenta (#FF00FF)"}
-GREENISH = re.compile(r"\b(green|grass|lawn|tree|bush|hedge|leaf|leaves|plant|moss|cactus|frog|lime)\b", re.I)
+GREENISH = re.compile(
+    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest)\w*",
+    re.I,
+)
+SETTINGS = {
+    "seed": 7,
+    "steps": 8,
+}  # part of the cache name, with the size and key: a change makes new pictures
 BACKDROP = (
     "vertical 9:16 cutaway cross-section: the ground surface in the upper part, "
     "the soil below it filling the lower half"
@@ -101,7 +109,7 @@ def alpha(p: Pixel, key: Pixel, near: float = 90.0, far: float = 150.0) -> int:
 
 def _soily(p: Pixel) -> bool:
     r, g, b = p
-    return r > g + 15 and g > b and r - b > 40 and r < 235
+    return r > g + 8 and g >= b and r - b > 25 and 45 < r < 250  # brown, dark loam to pale sand
 
 
 def ground_at(rows: list[list[Pixel]], default: float = 0.45) -> float:
@@ -109,11 +117,17 @@ def ground_at(rows: list[list[Pixel]], default: float = 0.45) -> float:
     for y in range(len(rows) // 5, len(rows)):
         if sum(map(_soily, rows[y])) > 0.6 * len(rows[y]):
             return round(y / len(rows), 4)
+    print(f"[art] no soil found in the backdrop: the ground line is a guess ({default})", flush=True)
     return default
 
 
+def _size(job: Job) -> dict[str, int]:
+    return {"width": 768, "height": 1344} if job.kind == "backdrop" else {"width": 768, "height": 768}
+
+
 def _name(job: Job) -> str:
-    return hashlib.sha1(f"{STYLE}|{job.kind}|{job.prompt}".encode()).hexdigest()[:16]
+    """The picture's recipe, hashed: the prompt as sent (style and key colour in it) and the settings."""
+    return hashlib.sha1(f"v1|{full_prompt(job)}|{_size(job)}|{SETTINGS}".encode()).hexdigest()[:16]
 
 
 def _cut_out(src: Path, dst: Path) -> float:
@@ -148,15 +162,16 @@ def draw(plan_path: Path) -> Path:
         with assets.ComfySession() as comfy:
             for i, job in enumerate(pending, 1):
                 name, back = _name(job), job.kind == "backdrop"
-                size = {"width": 768, "height": 1344} if back else {"width": 768, "height": 768}
                 spec = assets._normalize_image_spec(
-                    {"prompt": full_prompt(job), "seed": 7, "steps": 8, **size}, "9:16"
+                    {"prompt": full_prompt(job), **SETTINGS, **_size(job)}, "9:16"
                 )
                 saved = assets._collect_saved_files(
                     comfy.run_workflow(assets._flux_graph(spec, f"art_{name}")), "13"
                 )
+                if not saved:
+                    raise RuntimeError(f"ComfyUI saved no picture for {job.kind}: {job.prompt[:60]}")
                 raw = ART_DIR / f"{name}-raw.png"
-                saved[0].replace(raw)
+                shutil.move(str(saved[0]), str(raw))  # ComfyUI may sit on another drive
                 if back:
                     from PIL import Image
 

@@ -49,6 +49,7 @@ def test_the_art_a_plan_asks_for_is_found_once_per_prompt(art: ModuleType) -> No
 def test_a_green_thing_is_drawn_on_magenta(art: ModuleType) -> None:
     assert art.key_colour("a green oak tree") == "magenta"
     assert art.key_colour("a red water pump") == "green"
+    assert all(art.key_colour(p) == "magenta" for p in ("two trees", "potted plants", "bushes", "a fern"))
 
 
 def test_the_key_comes_from_the_border_and_enclosed_gaps_go_white_stays(art: ModuleType) -> None:
@@ -65,3 +66,6 @@ def test_the_ground_line_is_where_the_lawn_meets_the_soil(art: ModuleType) -> No
     rows = [[SKY] * 8] * 4 + [[LAWN] * 8] * 2 + [[SOIL] * 8] * 4
     assert art.ground_at(rows) == pytest.approx(0.6)
     assert art.ground_at([[SKY] * 8] * 10) == 0.45  # no soil found: the default
+    dark, sand = (70, 50, 40), (240, 215, 170)
+    assert art.ground_at([[SKY] * 8] * 5 + [[dark] * 8] * 5) == 0.5
+    assert art.ground_at([[SKY] * 8] * 5 + [[sand] * 8] * 5) == 0.5
