@@ -116,19 +116,21 @@ def test_with_a_world_a_fix_edits_the_picture_and_a_danger_pops_in() -> None:
                 "thing": "brick wall",
                 "icon": "brick-wall",
                 "where": "ground",
-                "look": "build a brick wall along the pit's left side",
             },
             {"id": "rain", "thing": "rain cloud", "icon": "waves", "where": "sky", "role": "danger"},
         ],
         framings=[{"target": "wall", "mark": "arrow"}, {"target": "rain"}, {"target": "wide"}],
     )
     lines = ["But rain comes. So you build a wall. It holds."]
-    shots = card_shots(lines, [c], ["fix"], 3.2, world="a backyard with a house")
+    fixes = ["build a brick wall"]
+    shots = card_shots(lines, [c], ["fix"], 3.2, world="a backyard with a house", fixes=fixes)
     first, rain, wide = (
         next(x for x in s["layers"] if x["block"] == "world.cutaway")["params"] for s in shots
     )
     assert first["backdropPrompt"].startswith("a backyard with a house")
-    assert first["edits"] == [{"id": "wall", "prompt": "build a brick wall along the pit's left side"}]
+    assert first["edits"] == [
+        {"id": "wall", "prompt": f"Show this next step done in the picture: {fixes[0]}"}
+    ]
     assert [(p["id"], p["kind"], p["prompt"]) for p in first["add"]] == [("rain", "image", "rain cloud")]
     assert first["camera"]["focus"] == "wall"  # the art step points it at what the edit changed
     assert "focus" not in rain["camera"] and rain["camera"]["w"] < wide["camera"]["w"]

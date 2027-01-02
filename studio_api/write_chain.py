@@ -96,7 +96,9 @@ def repeats(text: str, others: list[str]) -> int:
     return next(same, 0)
 
 
-def chain_problems(fmt: str, i: int, n: int, text: str, opening: str, english: bool = True) -> list[str]:
+def chain_problems(
+    fmt: str, i: int, n: int, text: str, opening: str, english: bool = True, fix: str = ""
+) -> list[str]:
     """The format's own shape for line i of n. A build chain's "But ... So ..." is its engine, so the
     one-So/But-opener cap (#507) is not applied here. The openers and the word match are English: another
     language's line is asked for the shape in the prompt, not checked word by word."""
@@ -109,6 +111,8 @@ def chain_problems(fmt: str, i: int, n: int, text: str, opening: str, english: b
             out.append('open with "But" and the new danger')
         if not re.search(r"(^|[.!?]\s+)So\b", text.strip()):
             out.append('then a sentence that starts with "So" and the fix')
+    if fmt == "build-chain" and fix and i < n - 1 and not w._content(fix) & w._content(text):
+        out.append(f'tell this beat\'s own fix, with its words: "{fix}"')  # not the next beat's, not the last
     if fmt == "build-chain" and i == n - 1 and words[:1] != ["congratulations"]:
         out.append('open with "Congratulations, you built" and name what was built')
     if fmt == "twist" and twist_kinds(n)[i] == "reveal" and " you see " not in w._norm(text):
@@ -277,7 +281,8 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
 
         def problems(text: str, i: int = i) -> list[str]:
             """Every line rule but its length floor: the line's and its padded form's."""
-            wrong = chain_problems(fmt, i, n, text, lines[0] if lines else text, english)
+            fix = beats[i].fix if fmt == "build-chain" else ""
+            wrong = chain_problems(fmt, i, n, text, lines[0] if lines else text, english, fix)
             wrong += [f'never say "{p}"' for p in w.BANNED if w._norm(p) in w._norm(text)]
             wrong += [f'"{d}" is not in the brief or facts' for d in w._numbers(text) - known]
             wrong += brief_problems(run.brief, text, lines, i == n - 1)
@@ -371,7 +376,8 @@ def chain_plan(
 ) -> dict[str, Any]:
     """plan.json: each line's framings as spoken shots of one world that grows."""
     kinds = twist_kinds(len(lines)) if fmt == "twist" else ["fix"] * len(lines)
-    shots = card_shots(lines, cards, kinds, PACE, world=bible.world)
+    fixes = [getattr(b, "fix", "") for b in beats]
+    shots = card_shots(lines, cards, kinds, PACE, world=bible.world, fixes=fixes)
     arc = [
         f"{k}: {getattr(b, 'fix', '') or getattr(b, 'event', '')}" for k, b in zip(kinds, beats, strict=True)
     ]

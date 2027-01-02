@@ -60,10 +60,10 @@ def chain_model(fmt: str, short: bool = False) -> Any:
             start = {"reveal": "You see,", "callback": "And the kitchen"}.get(kind, f"Kitchen {kind}")
             return {"text": f"{start} {fill} {WORDS[i]} {WORDS[i]} {WORDS[i]}."}
         if i == 1:
-            return {"text": f"The river is far, yet the kitchen floods. {fill}."}
+            return {"text": f"The river is far, yet the kitchen floods. {fill} {WORDS[0]}."}
         if i == n:
             return {"text": f"Congratulations, you built a flood barrier. {fill}."}
-        return {"text": f"But {WORDS[i]} rises. So you {fill} {WORDS[i]}."}
+        return {"text": f"But {WORDS[i]} rises. So you {fill} {WORDS[i - 1]}."}
 
     return model
 
@@ -121,6 +121,10 @@ def test_the_chain_shapes_are_checked() -> None:
         'then a sentence that starts with "So" and the fix',
     ]
     assert chain_problems("build-chain", 5, 6, "You built it.", "x")
+    fix = "Line the hole with stone walls"
+    assert chain_problems("build-chain", 2, 6, "But rain comes. So you cover it with dirt.", "x", fix=fix)
+    told = "But water seeps in. So you line it with stones."
+    assert chain_problems("build-chain", 2, 6, told, "x", fix=fix) == []
     assert chain_problems("twist", 4, 6, "It was the ice.", "x")  # the reveal beat needs "You see,"
     assert chain_problems("twist", 5, 6, "The end.", "The pizza table wins") != []
     assert chain_problems("twist", 5, 6, "So the pizza was the trick.", "The pizza table wins") == []

@@ -63,8 +63,6 @@ class Piece(w._Step):
     icon: str  # one of ICONS (the schema's enum)
     where: Where
     role: Literal["fix", "danger"] = "fix"  # a danger passes after its line; a fix stays
-    # a fix: how the picture changes, placed against what is drawn ("line the pit's walls with concrete")
-    look: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] = ""
 
     @field_validator("icon")
     @classmethod
@@ -136,9 +134,7 @@ def card_prompt(bible: str, ledger: dict[str, Piece], line: str, k: int, grow: b
         "damp is a dripping puddle, pests are a rat; never an idea like airflow or light), icon: the "
         "closest picture from the list, where: "
         f"{', '.join(get_args(Where))}, role: fix for what is built (it stays), danger for the threat "
-        "(it leaves after this line), look: for a fix, one sentence telling an illustrator how the picture "
-        "changes, saying exactly where against what is already drawn (\"line the pit's four walls with grey "
-        'concrete blocks"); for a danger, empty). remove: ids this line destroys or replaces. '
+        "(it leaves after this line)). remove: ids this line destroys or replaces. "
         f"framings: exactly {k}, one per sentence, each the piece that sentence is about (an id from the "
         f'world or from add, or "{WIDE}") with a mark ({", ".join(get_args(Mark))}) and a label of at most '
         f"3 words when the mark is label. effect: one of {', '.join(get_args(Effect))} (shake for a blow, "
@@ -282,13 +278,15 @@ def world_layers(
     f: Framing,
     shown: dict[str, str],
     world: str,
+    fix: str = "",
 ) -> list[dict[str, Any]]:
     """The set as one drawn picture that grows: a new fix edits it, a new danger pops in as a cut-out and
     leaves with its line; the camera frames the target (a fix by `focus`: the art step finds its edit)."""
     params: dict[str, Any] = {} if shown else {"backdropPrompt": f"{world}, {ART_SET}"}
     new = [p for p in ledger.values() if p.id not in shown]
-    if edits := [{"id": p.id, "prompt": p.look or f"add {p.thing}"} for p in new if p.role == "fix"]:
-        params["edits"] = edits
+    if fix:  # the beat's own fix, once, at its line's first shot: it names the step the voice tells
+        made = next((p.id for p in new if p.role == "fix"), f"step-{len(shown)}")
+        params["edits"] = [{"id": made, "prompt": f"Show this next step done in the picture: {fix}"}]
     if add := [
         {"id": p.id, "kind": "image", "prompt": p.thing, "x": x, "y": y, "h": PIECE_H, "at": 0.2}
         for p in new
@@ -324,7 +322,12 @@ EFFECT = {
 
 
 def card_shots(
-    lines: list[str], cards: list[Card], kinds: list[str], pace: float, world: str = ""
+    lines: list[str],
+    cards: list[Card],
+    kinds: list[str],
+    pace: float,
+    world: str = "",
+    fixes: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """One spoken shot per framing, each saying its sentence of the line, in one world that grows.
 
@@ -335,6 +338,7 @@ def card_shots(
     shots: list[dict[str, Any]] = []
     shown: dict[str, str] = {}  # what the picture has so far: id -> role
     for i, (line, card) in enumerate(zip(lines, cards, strict=True)):
+        fix = fixes[i] if fixes and i < len(fixes) else ""
         new = {p.id for p in card.add}
         ledger = apply(card, settle(ledger))
         place(ledger, spots)
@@ -350,7 +354,7 @@ def card_shots(
                     "proves": f"{f.target}: {f.label}" if f.label else f.target,
                     "transitionIn": into,
                     "camera": camera or ("push" if len(shots) % 2 else "float"),
-                    "layers": world_layers(ledger, spots, f, shown, world)
+                    "layers": world_layers(ledger, spots, f, shown, world, fix if n == 0 else "")
                     if world
                     else framing_layers(ledger, spots, f, new if n == 0 else set()),
                 }
