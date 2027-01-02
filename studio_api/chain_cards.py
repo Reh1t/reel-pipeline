@@ -85,9 +85,16 @@ class Card(w._Step):
     effect: Effect = "none"
 
 
+# A sentence ends at . ! ? before a capital or quote (not after Dr. Mr. Ms. St. Mrs.),
+# or at a CJK full stop, exclamation or question mark.
+SENTENCE_END = re.compile(
+    r'(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<=[.!?])\s+(?=[A-Z"\u201c])|(?<=[\u3002\uff01\uff1f])\s*'
+)
+
+
 def sentences(line: str, k: int) -> list[str]:
     """The line in k parts at sentence ends; extra sentences join the last part."""
-    parts = [p for p in re.split(r"(?<=[.!?])\s+", line.strip()) if p]
+    parts = [p for p in SENTENCE_END.split(line.strip()) if p]
     return [*parts[: k - 1], " ".join(parts[k - 1 :])] if len(parts) > k else parts
 
 
@@ -108,14 +115,18 @@ def ledger_problems(card: Card, ledger: dict[str, Piece]) -> list[str]:
 def repair(card: Card, ledger: dict[str, Piece]) -> Card:
     """The card as the world can take it: pieces it has are not added again, labels are cut to 3 words, and
     (on the last try) a frame of a missing piece becomes the wide view, a remove of one is dropped."""
-    add = [p for p in card.add if p.id not in ledger]
-    have = set(ledger) | {p.id for p in add}
     remove = [r for r in card.remove if r in ledger]
+    add = [p for p in card.add if p.id not in ledger or p.id in remove]  # remove + add of one id: replaced
+    have = set(ledger) | {p.id for p in add}
     framings = [
         f.model_copy(update={"target": f.target if f.target in have - set(remove) else WIDE})
         for f in card.framings
     ]
     framings = [f.model_copy(update={"label": " ".join(f.label.split()[:3])}) for f in framings]
+    framings = [  # an empty label would draw an empty bubble: point at the piece instead
+        f.model_copy(update={"mark": "arrow"}) if f.mark == "label" and not f.label.strip() else f
+        for f in framings
+    ]
     return card.model_copy(update={"add": add, "remove": remove, "framings": framings})
 
 
@@ -166,7 +177,10 @@ def settle(ledger: dict[str, Piece]) -> dict[str, Piece]:
 
 
 def place(ledger: dict[str, Piece], spots: dict[str, tuple[float, float]]) -> None:
-    """Give each new piece a free spot in its band (left: left of centre first); it keeps it for the video."""
+    """Give each new piece a free spot in its band (left: left of centre first); it keeps it while it stays.
+    A piece that left gives its spot up, so a piece of the same id that comes back is placed again."""
+    for gone in [k for k in spots if k not in ledger]:
+        del spots[gone]
     for p in ledger.values():
         if p.id not in spots:
             live = {spots[q] for q in ledger if q in spots}
@@ -257,13 +271,14 @@ def card_shots(lines: list[str], cards: list[Card], kinds: list[str], pace: floa
         parts = sentences(line, len(card.framings))
         for n, (say, f) in enumerate(zip(parts, card.framings, strict=False)):
             into, camera = EFFECT[card.effect] if n == 0 else ("cut", "")
+            seen = ledger[f.target].thing if f.target in ledger else f"the whole place as {say.rstrip('.!?')}"
             shots.append(
                 {
                     "id": str(len(shots) + 1),
                     "durSec": round(max(1.0, word_count(say) / pace), 2),
                     "say": say,
                     "beat": kinds[i],
-                    "proves": f"{f.target}: {f.label}" if f.label else f.target,
+                    "proves": f"{seen}: {f.label}" if f.label else seen,
                     "transitionIn": into,
                     "camera": camera or ("push" if len(shots) % 2 else "float"),
                     "layers": framing_layers(ledger, spots, f, new if n == 0 else set()),

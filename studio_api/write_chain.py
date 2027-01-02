@@ -351,6 +351,14 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
                 raise ValueError(f"give exactly {k} framings, one per sentence")
             new = [p for p in card.add if p.id not in ledger]
             bad = ledger_problems(card, ledger) + ["add the new thing this line builds"] * (grow and not new)
+            for (
+                f
+            ) in card.framings:  # a label is on screen: the brief's never-say and number rules hold for it
+                bad += [f'label "{f.label}": {p}' for p in brief_problems(run.brief, f.label, [], False)]
+                bad += [
+                    f'label "{f.label}": "{d}" is not in the brief or facts'
+                    for d in w._numbers(f.label) - known
+                ]
             if bad and tries < w.TRIES - 1:
                 raise ValueError("; ".join(bad))
             notes.extend(f"card {i + 1}: {p} (left out)" for p in bad)

@@ -104,3 +104,28 @@ def test_a_danger_passes_after_its_line_and_the_wide_view_fits_the_set() -> None
     assert all(b - a >= 0.14 for a, b in pairwise(xs))  # no two pieces overlap
     x, _, z = camera(card().framings[0], many, spots)
     assert z < 1 and all(0 < 0.5 + (px - x) * z < 1 for px in xs)  # every piece in the wide view
+
+
+def test_a_spot_is_freed_when_its_piece_leaves() -> None:
+    rain = Piece(id="rain", thing="rain", icon="cloud-rain", where="ground", role="danger")
+    spots: dict[str, tuple[float, float]] = {}
+    place({"wall": WALL, "rain": rain}, spots)
+    place(settle({"wall": WALL, "rain": rain}), spots)
+    assert "rain" not in spots and "wall" in spots
+
+
+def test_removing_and_adding_one_id_replaces_the_piece() -> None:
+    steel = {"id": "wall", "thing": "steel wall", "icon": "brick-wall", "where": "ground"}
+    fixed = repair(card(add=[steel], remove=["wall"], framings=[{"target": "wall"}]), {"wall": WALL})
+    assert apply(fixed, {"wall": WALL})["wall"].thing == "steel wall"
+
+
+def test_an_empty_label_points_with_an_arrow_instead() -> None:
+    fixed = repair(card(framings=[{"target": "wall", "mark": "label", "label": " "}]), {"wall": WALL})
+    assert fixed.framings[0].mark == "arrow"
+
+
+def test_sentences_do_not_split_after_titles_or_before_small_letters() -> None:
+    assert sentences("Dr. Lee fixes it. Then rain comes.", 2) == ["Dr. Lee fixes it.", "Then rain comes."]
+    assert sentences("Wait... what? The wall holds.", 3) == ["Wait... what?", "The wall holds."]
+    assert sentences("雨が来る。壁が守る。", 2) == ["雨が来る。", "壁が守る。"]
