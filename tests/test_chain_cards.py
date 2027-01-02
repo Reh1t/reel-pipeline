@@ -200,3 +200,13 @@ def test_a_replaced_piece_can_be_framed() -> None:
     )
     assert ledger_problems(c, {"wall": WALL}) == []
     assert repair(c, {"wall": WALL}).framings[0].target == "wall"
+
+
+def test_the_fix_is_drawn_on_the_sentence_that_tells_it() -> None:
+    from studio_api.chain_cards import _fix_part
+
+    payoff = ["Congratulations, you built a reinforced door.", "It holds."]
+    assert _fix_part(payoff, "reinforce the door", danger=False) == 0  # no danger: the first may tell it
+    line = ["But the lip blocks drainage.", "Water pools by the wood.", "So you cut slots. Water drains."]
+    assert _fix_part(line, "cut slots so water drains", danger=True) == 2
+    assert _fix_part(["But it floods.", "Water.", "Water."], "water", danger=True) == 2  # a tie: the later

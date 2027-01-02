@@ -337,15 +337,15 @@ def world_layers(
     return layers
 
 
-def _fix_part(parts: list[str], fix: str) -> int:
-    """Which of a line's sentences tells its fix: the one sharing most words with it, after the opening one
-    (the danger) when there are more."""
+def _fix_part(parts: list[str], fix: str, danger: bool) -> int:
+    """Which of a line's sentences tells its fix: the one sharing most words with it (the later on a tie: a
+    fix follows its danger), after the opening one when that one tells a danger."""
 
     def words(s: str) -> set[str]:
         return {x for x in re.findall(r"[a-z']+", s.lower()) if len(x) > 3}
 
-    pool = range(1, len(parts)) if len(parts) > 1 else range(1)
-    return max(pool, key=lambda n: (len(words(parts[n]) & words(fix)), -n))
+    pool = range(1, len(parts)) if danger and len(parts) > 1 else range(len(parts))
+    return max(pool, key=lambda n: (len(words(parts[n]) & words(fix)), n))
 
 
 EFFECT = {
@@ -379,7 +379,8 @@ def card_shots(
         ledger = apply(card, settle(ledger))
         place(ledger, spots)
         parts = sentences(line, len(card.framings))
-        fix_at = _fix_part(parts, fix) if world and fix else -1
+        danger = any(p.role == "danger" for p in card.add)
+        fix_at = _fix_part(parts, fix, danger) if world and fix else -1
         for n, (say, f) in enumerate(zip(parts, card.framings, strict=False)):
             into, camera = EFFECT[card.effect] if n == 0 else ("cut", "")
             seen = ledger[f.target].thing if f.target in ledger else "the whole set"
