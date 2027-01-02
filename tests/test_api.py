@@ -1,6 +1,11 @@
 import json
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -72,8 +77,40 @@ def test_errors_are_problem_json(api: tuple[TestClient, Service]) -> None:
 
 
 def test_python_and_node_use_the_same_api_port() -> None:
-    config = (ROOT / "scripts" / "studio" / "config.mjs").read_text("utf8")
-    assert f"export const API_PORT = {API_PORT};" in config
+    """STUDIO_API_PORT moves the API for both; unset, both use 4318."""
+    py = "from studio_api.service import approve_url; print(approve_url('x'))"
+    js = 'import { approveUrl } from "./scripts/studio/config.mjs"; console.log(approveUrl("x"))'
+    for port in ("", "4400"):
+        env = {**os.environ, "STUDIO_API_PORT": port}
+        got = [
+            subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+            for cmd in ([sys.executable, "-c", py], ["node", "--input-type=module", "-e", js])
+        ]
+        assert got == [f"http://127.0.0.1:{port or API_PORT}/approve/x"] * 2
+
+
+def test_on_another_port_a_click_on_the_approve_page_is_still_a_persons(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import studio_api.app
+    import studio_api.service
+
+    shutil.copytree(FIXTURE, tmp_path / P)
+    monkeypatch.setenv("STUDIO_PROJECTS_DIR", str(tmp_path))
+    for mod in (studio_api.app, studio_api.service):
+        monkeypatch.setattr(mod, "API_PORT", 4400)
+    monkeypatch.setattr(studio_api.app.secrets, "token_hex", lambda _: TOKEN)
+    served: dict[str, Any] = {}
+    serve = SimpleNamespace(run=lambda app, **kw: served.update(app=app, **kw))
+    monkeypatch.setitem(sys.modules, "uvicorn", serve)
+    studio_api.app.main()
+    base = "http://127.0.0.1:4400"
+    client = TestClient(served["app"], base_url=base)
+    assert served["port"] == 4400
+    assert client.post(f"/api/projects/{P}/request-approval").json()["approve_url"] == f"{base}/approve/{P}"
+    body = {"hash": current_hash(Service(tmp_path)), "notes": "ok"}
+    r = client.post(f"/api/projects/{P}/approve", json=body, headers={**PAGE, "Origin": base})
+    assert r.status_code == 200 and r.json()["approvedBy"] == "human", r.text
 
 
 def test_reads_refuse_a_foreign_host(api: tuple[TestClient, Service]) -> None:
