@@ -291,6 +291,7 @@ async function build(slug) {
 async function buildPlan(slug, dir) {
   auditLog(["check", slug]); // the log's last approve must name this plan.json, as for a storyboard
   lockOrExit(); // plan_timing writes public/build/; it sees REEL_BUILD_LOCK and does not lock again
+  if (!mediaPython()) process.exit(1); // mastering and QA need it: say so before the long render
   await unloadModels(); // the writer's GPU memory goes to the voice
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
@@ -383,12 +384,15 @@ function masterPlan(video) {
 /** measure.py and check.py on a plan build's video, into <project>/qa: check.py's exit code (0 when it passes). */
 function planQa(dir, video) {
   console.log("==> QA: measurements, checks");
-  for (const argv of planQaSteps(video, path.join(dir, "qa"))) {
-    const status = runMedia(argv);
-    if (status !== 0) return status;
+  const [measure, check] = planQaSteps(video, path.join(dir, "qa"));
+  const measured = runMedia(measure);
+  if (measured !== 0) {
+    console.error("QA: measuring failed; no checks were run"); // check.py would judge an old metrics.json
+    return measured;
   }
+  const status = runMedia(check);
   console.log(`QA report: ${path.join(dir, "qa", "report.md")}`);
-  return 0;
+  return status;
 }
 
 /** <slug>.mp4, or <slug>-270p.mp4 for a --quick check, so a quick render never replaces a full one. */
