@@ -142,3 +142,13 @@ test("diagram defaults: brand greys only, and wrong types in a plan fall back to
     assert.deepEqual(p, b.params, b.id);
   }
 });
+
+test("every diagram block lists the text it draws, so the plan's glyph check (studio_api/typefaces.py) reads it", () => {
+  for (const { id, params, draws } of diagrams) {
+    const texts = Object.keys(params).filter(
+      (k) =>
+        !["ink", "accent", "winner", "value", "values", "x", "y"].includes(k),
+    );
+    assert.deepEqual(Object.keys(draws).sort(), texts.sort(), id);
+  }
+});

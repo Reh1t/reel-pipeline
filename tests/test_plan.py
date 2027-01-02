@@ -215,8 +215,30 @@ def test_text_no_vendored_font_can_draw_is_a_problem() -> None:
     for text, chars in cases["refused"].items():
         expected = [f"s1: no vendored font can draw {' '.join(chars)}"]
         assert problems(text, "caption.karaoke") == expected, text
-        assert problems("", "diagram.compare", left={"title": text}) == expected, text
+        assert problems("", "diagram.compare", leftTitle=text) == expected, text
     assert problems("Ship it 🚀", "bg.solid") == []  # spoken, never drawn
+
+
+def test_only_the_text_a_diagram_draws_is_checked_for_missing_characters() -> None:
+    def refused(block: str, **params: Any) -> bool:
+        layer = {"block": f"diagram.{block}", "params": params}
+        return bool(plan_problems(load_plan(plan(shots=[shot("s1", sec=6, layers=[layer])]))))
+
+    five = ["a", "b", "c", "d", "e"]
+    for block in ("flow", "process"):
+        assert not refused(block, steps=[*five, "🚀"])  # the sixth step is never drawn
+        assert refused(block, steps=[*five[:4], "🚀", "f"])
+        assert refused(block, steps=["🚀", *five])
+        assert refused(block, steps=["", 2, *five[:4], "🚀"])  # blank and wrong entries don't count
+    assert not refused("compare", leftItems=["a", "b", "c", "🚀"], winner="🚀", note="🚀")
+    assert refused("compare", rightItems=["a", "b", "🚀"])
+    assert refused("gauge", value=60, unit="🚀") and refused("callout", label="🚀")
+    assert not refused("callout", label=["🚀"]) and not refused("flow", steps="🚀")  # wrong type: not drawn
+    # a chart draws a label with its number: a row without one is skipped, and six rows are the most
+    assert not refused("chart", values=[1, "2", 3], labels=["a", "🚀", "c", "🚀"])
+    assert not refused("chart", values=[1, 2, 3, 4, 5, 6, 7], labels=[*five, "f", "🚀"])
+    assert refused("chart", values=[None, 1, 2, 3, 4, 5, 6], labels=["", *five, "🚀"])
+    assert refused("chart", values=[1], unit="🚀")
 
 
 def test_a_quote_of_a_person_or_text_names_its_source() -> None:

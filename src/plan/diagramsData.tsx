@@ -27,6 +27,7 @@ const text = (v: unknown) => (typeof v === "string" ? v : ""); // as written, ne
 export const Compare: React.FC<DiagramProps> = ({
   p,
   raw,
+  draws,
   durationInFrames,
 }) => {
   const { width, height, fps } = useVideoConfig();
@@ -34,12 +35,12 @@ export const Compare: React.FC<DiagramProps> = ({
   const cols = [
     {
       title: text(raw.leftTitle),
-      items: strings(raw.leftItems, [], 3),
+      items: strings(raw.leftItems, [], draws.leftItems),
       side: "left",
     },
     {
       title: text(raw.rightTitle),
-      items: strings(raw.rightItems, [], 3),
+      items: strings(raw.rightItems, [], draws.rightItems),
       side: "right",
     },
   ];
@@ -232,11 +233,16 @@ export const Callout: React.FC<DiagramProps> = ({ p, raw }) => {
 };
 
 /** Up to 6 horizontal bars growing in turn, one row each: label, bar, value at its end; the largest bar in ink. */
-export const Chart: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
+export const Chart: React.FC<DiagramProps> = ({
+  p,
+  raw,
+  draws,
+  durationInFrames,
+}) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const rows = chartRows(raw.values, raw.labels, 6);
+  const rows = chartRows(raw.values, raw.labels, draws.labels);
   const values = rows.map((r) => Math.max(0, r.value));
   const n = values.length;
   const starts = staggerStarts(n, durationInFrames, fps);

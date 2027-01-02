@@ -236,12 +236,20 @@ const Quote: React.FC<BlockProps> = ({ params }) => (
   <QuoteBox p={paramsOf<QuoteParams>("type.quote", params)} />
 );
 
+/** How many entries of each text param a diagram draws; the plan's glyph check reads the same (studio_api/typefaces.py). */
+const drawsOf = (id: string) =>
+  (shared.blocks.find((b) => b.id === id)?.draws ?? {}) as Record<
+    string,
+    number
+  >;
+
 const diagram =
   (id: string, Diagram: React.FC<DiagramProps>): React.FC<BlockProps> =>
   ({ params, durationInFrames }) => (
     <Diagram
       p={paramsOf<DiagramProps["p"]>(id, params)}
       raw={params}
+      draws={drawsOf(id)}
       durationInFrames={durationInFrames}
     />
   );

@@ -6,8 +6,10 @@ import re
 import unicodedata
 from pathlib import Path
 
+from pydantic import JsonValue
+
+from studio_api.blocks import DRAWS
 from studio_api.models import Layer, Shot
-from studio_api.policy import strings
 
 MANIFEST = Path(__file__).parents[1] / "src" / "fontManifest.ts"  # what the renderer loads (src/fonts.ts)
 # Every face's unicode-range. A text gets Inter and the font of each script in it (scriptFonts in karaoke.ts),
@@ -30,7 +32,20 @@ def _drawn_text(layer: Layer, say: str) -> str:
     """What a block that refuses a missing character writes: the voice line, or a diagram's labels."""
     if layer.block == "caption.karaoke":
         return say
-    return "\n".join(strings(layer.params)) if layer.block.startswith("diagram.") else ""
+    drawn: list[JsonValue] = []
+    for name, most in DRAWS.get(layer.block, {}).items():
+        value = layer.params.get(name)
+        if most == 1:
+            drawn.append(value)
+        elif not isinstance(value, list):
+            continue  # the wrong type: not drawn
+        elif name == "labels":  # a chart's label is drawn with its number (chartRows in diagramMath.ts)
+            numbers = layer.params.get("values")
+            rows = zip(numbers if isinstance(numbers, list) else [], value, strict=False)
+            drawn += [x for n, x in rows if isinstance(n, int | float) and not isinstance(n, bool)][:most]
+        else:  # strings() in diagramMath.ts: blank and wrong entries don't count
+            drawn += [x for x in value if isinstance(x, str) and x.strip()][:most]
+    return "\n".join(x for x in drawn if isinstance(x, str))
 
 
 def _covered(code: int) -> bool:

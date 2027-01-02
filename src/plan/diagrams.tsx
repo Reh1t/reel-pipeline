@@ -21,6 +21,8 @@ import { isRtl, noFallback, scriptFonts, uncoveredChars } from "./karaoke";
 export type DiagramProps = {
   p: Record<string, unknown> & { ink: string; accent: string };
   raw: Record<string, unknown>; // the layer's params as written: data blocks never show a default number for a bad one
+  /** From blocks.json: how many entries of each list param are drawn. */
+  draws: Record<string, number>;
   durationInFrames: number;
 };
 
@@ -182,10 +184,14 @@ export const arrow = (
 };
 
 /** Steps in boxes joined by arrows: down the frame in 9:16 and 1:1 (and in 16:9 past 3 steps, which would not fit across), else across. */
-export const Flow: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
+export const Flow: React.FC<DiagramProps> = ({
+  p,
+  draws,
+  durationInFrames,
+}) => {
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const steps = strings(p.steps, ["Idea", "Plan", "Video"], 5);
+  const steps = strings(p.steps, ["Idea", "Plan", "Video"], draws.steps);
   const n = steps.length;
   const starts = staggerStarts(n, durationInFrames, fps);
   const down = height >= width * 0.9 || n > 3;
@@ -262,13 +268,17 @@ export const Flow: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
 };
 
 /** Numbered steps down the frame, each circle drawing on, the line to the next growing after it. */
-export const Process: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
+export const Process: React.FC<DiagramProps> = ({
+  p,
+  draws,
+  durationInFrames,
+}) => {
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
   const steps = strings(
     p.steps,
     ["Write the idea", "Approve the plan", "Render"],
-    5,
+    draws.steps,
   );
   const n = steps.length;
   const starts = staggerStarts(n, durationInFrames, fps);

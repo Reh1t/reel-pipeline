@@ -26,3 +26,6 @@ BLOCKS: frozenset[str] = frozenset({f"legacy.{s['id']}" for s in _SCENES} | {"le
 SCENE_MIN_SEC = 3.0  # as scripts/studio/copy.mjs: a scene's shortest render when the catalog gives none
 MIN_SEC: dict[str, float] = {s["id"]: s["minSec"] for s in _SCENES if "minSec" in s}
 SCENES: dict[str, dict[str, object]] = {s["id"]: s for s in _SCENES}  # what each legacy block shows
+# The text params a diagram draws (`draws` in blocks.json): 1 for a text, a list's most entries.
+# blocks.tsx gives the renderer the same.
+DRAWS: dict[str, dict[str, int]] = {b["id"]: b["draws"] for b in _NEW if "draws" in b}
