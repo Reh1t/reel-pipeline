@@ -29,7 +29,7 @@ STYLE = (
 LIGHT = "one warm light from the top left"  # backdrop only: on a prop it paints rays on the key
 KEYS = {"green": "a flat solid pure green (#00FF00)", "magenta": "a flat solid pure magenta (#FF00FF)"}
 GREENISH = re.compile(
-    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest|seedl|sprout|sapling|weed|vine|broccoli|cabbage|pea|snake|herb|ivy)\w*",
+    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest|seedl|sprout|sapling|weed|vine|broccoli|cabbage|pea|snake|herb|ivy|avocado|pickles?\b|emerald|jade\b|crocodile|dinosaur|palms?\b|bamboo|spinach|kale\b|clover)\w*",
     re.I,
 )
 SETTINGS = {
@@ -105,7 +105,8 @@ def _excess(p: Pixel, key: Pixel) -> int:
     r, g, b = p
     if key[1] >= max(key[0], key[2]):
         return g - max(r, b)
-    return min(r, b) - g if abs(r - b) < 40 else 0  # magenta is red = blue: pink and purple parts stay
+    x = min(r, b) - g  # magenta is red = blue: pink and purple parts, and pale ones (255,150,220), stay
+    return x if abs(r - b) < (40 if g < 100 else min(40, x / 2)) else 0  # pale: a tilt is a colour
 
 
 def alpha(p: Pixel, key: Pixel, gone: int = 40, kept: int = 15) -> int:
@@ -129,11 +130,14 @@ def _soily(p: Pixel) -> bool:
 
 
 def ground_at(rows: list[list[Pixel]], default: float = 0.45) -> float:
-    """Where the soil starts, as a fraction of the height: the first mostly-soil row below the top fifth."""
-    for y in range(len(rows) // 5, len(rows)):
-        if sum(map(_soily, rows[y])) > 0.6 * len(rows[y]):
+    """Where the soil starts, as a fraction of the height: the first mostly-soil row below the top fifth and
+    below the sky (an orange or tan sky from the top edge down looks like soil)."""
+    soil = [sum(map(_soily, r)) > 0.6 * len(r) for r in rows]
+    sky = next((y for y, s in enumerate(soil) if not s), len(rows))
+    for y in range(max(sky, len(rows) // 5), len(rows)):
+        if soil[y]:
             return round(y / len(rows), 4)
-    print(f"[art] no soil found in the backdrop: the ground line is a guess ({default})", flush=True)
+    print(f"[art] no soil found below the sky: the ground line is a guess ({default})", flush=True)
     return default
 
 
@@ -142,8 +146,9 @@ def _size(job: Job) -> dict[str, int]:
 
 
 def _name(job: Job) -> str:
-    """The picture's recipe, hashed: the prompt as sent (style and key colour in it) and the settings."""
-    return hashlib.sha1(f"v2|{full_prompt(job)}|{_size(job)}|{SETTINGS}".encode()).hexdigest()[:16]
+    """The picture's recipe, hashed: the prompt as sent (style and key colour in it) and the settings. The
+    version changes with the cut-out and ground-line rules, so old cached art is made again."""
+    return hashlib.sha1(f"v3|{full_prompt(job)}|{_size(job)}|{SETTINGS}".encode()).hexdigest()[:16]
 
 
 def _cut_out(src: Path, dst: Path) -> float:
