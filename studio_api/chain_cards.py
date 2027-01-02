@@ -304,33 +304,48 @@ def world_layers(
     f: Framing,
     shown: dict[str, str],
     world: str,
-    fix: str = "",
+    fix: tuple[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """The set as one drawn picture that grows: a new fix is built into it and stays; a new danger is drawn
     into it for its shot only (the art step shows the built picture again after). The camera frames the target
     by `focus`: the art step finds where each change landed."""
     params: dict[str, Any] = {} if shown else {"backdropPrompt": f"{world}, {ART_SET}"}
     new = [p for p in ledger.values() if p.id not in shown]
-    if fix:  # the beat's own fix, once, at its line's first shot: it names the step the voice tells
-        made = next((p.id for p in new if p.role == "fix"), f"step-{len(shown)}")
-        params["edits"] = [{"id": made, "prompt": f"Show this next step done in the picture: {fix}"}]
-    if danger := next((p for p in new if p.role == "danger"), None):
+    if fix:  # (id, the sentence the voice says on this shot): the picture shows what is said, as it is said
+        params["edits"] = [{"id": fix[0], "prompt": f"Show this next step done in the picture: {fix[1]}"}]
+    elif danger := next((p for p in new if p.role == "danger"), None):
         params["threat"] = {
             "id": danger.id,
             "prompt": f"Show this going wrong in the picture: {danger.thing}",
         }
+    look = fix[0] if fix else params.get("threat", {}).get("id")
+    if (
+        look and look != f.target
+    ):  # the camera looks at what this shot changes; the mark was for another target
+        f = Framing(target=look)
     target = ledger.get(f.target)
-    if target:
-        params["camera"] = {"focus": target.id, "x": 0, "y": 0, "w": round(WORLD_W / ZOOM)}
+    if target or look:
+        params["camera"] = {"focus": f.target, "x": 0, "y": 0, "w": round(WORLD_W / ZOOM)}
     else:
         params["camera"] = {"x": 0, "y": 0, "w": WORLD_W}  # the renderer keeps it inside the picture
     layers = [_layer("world.cutaway", **params)]
-    if target:  # the camera centres its target
+    if target or look:  # the camera centres its target
         layers += _marks(
             f, 0.5, 0.5 - PIECE_H / 2 / (params["camera"]["w"] * 16 / 9), PIECE_H / 2 / params["camera"]["w"]
         )
     layers.append(_layer("caption.karaoke", wordsPerLine=1, lines=1, position="bottom"))
     return layers
+
+
+def _fix_part(parts: list[str], fix: str) -> int:
+    """Which of a line's sentences tells its fix: the one sharing most words with it, after the opening one
+    (the danger) when there are more."""
+
+    def words(s: str) -> set[str]:
+        return {x for x in re.findall(r"[a-z']+", s.lower()) if len(x) > 3}
+
+    pool = range(1, len(parts)) if len(parts) > 1 else range(1)
+    return max(pool, key=lambda n: (len(words(parts[n]) & words(fix)), -n))
 
 
 EFFECT = {
@@ -359,10 +374,12 @@ def card_shots(
     shown: dict[str, str] = {}  # what the picture has so far: id -> role
     for i, (line, card) in enumerate(zip(lines, cards, strict=True)):
         fix = fixes[i] if fixes and i < len(fixes) else ""
+        fix_id = next((p.id for p in card.add if p.role == "fix"), f"step-{i}")
         new = {p.id for p in card.add}
         ledger = apply(card, settle(ledger))
         place(ledger, spots)
         parts = sentences(line, len(card.framings))
+        fix_at = _fix_part(parts, fix) if world and fix else -1
         for n, (say, f) in enumerate(zip(parts, card.framings, strict=False)):
             into, camera = EFFECT[card.effect] if n == 0 else ("cut", "")
             seen = ledger[f.target].thing if f.target in ledger else "the whole set"
@@ -375,7 +392,9 @@ def card_shots(
                     "proves": f"{seen}: {f.label}" if f.label else seen,
                     "transitionIn": into,
                     "camera": camera or ("push" if len(shots) % 2 else "float"),
-                    "layers": world_layers(ledger, spots, f, shown, world, fix if n == 0 else "")
+                    "layers": world_layers(
+                        ledger, spots, f, shown, world, (fix_id, say) if n == fix_at else None
+                    )
                     if world
                     else framing_layers(ledger, spots, f, new if n == 0 else set()),
                 }

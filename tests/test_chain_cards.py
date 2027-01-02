@@ -128,14 +128,15 @@ def test_with_a_world_a_fix_edits_the_picture_and_a_danger_is_drawn_in() -> None
         next(x for x in s["layers"] if x["block"] == "world.cutaway")["params"] for s in shots
     )
     assert first["backdropPrompt"].startswith("a backyard with a house")
-    assert first["edits"] == [
-        {"id": "wall", "prompt": f"Show this next step done in the picture: {fixes[0]}"}
-    ]
+    # "But rain comes." shows the rain; "So you build a wall." shows the wall being built, as it is said
     assert first["threat"] == {"id": "rain", "prompt": "Show this going wrong in the picture: rain cloud"}
-    assert "add" not in first  # no cut-out stickers: the danger is drawn into the picture
-    assert first["camera"]["focus"] == "wall"  # the art step points it at what the edit changed
-    assert rain["camera"]["focus"] == "rain" and rain["camera"]["w"] < wide["camera"]["w"]
-    assert not {"threat", "edits", "backdropPrompt"} & (wide.keys() | rain.keys())  # carried forward
+    assert "edits" not in first and "add" not in first  # no cut-out stickers: the danger is drawn in
+    assert rain["edits"] == [
+        {"id": "wall", "prompt": "Show this next step done in the picture: So you build a wall."}
+    ]
+    assert first["camera"]["focus"] == "rain"  # the art step points each camera at what its shot changed
+    assert rain["camera"]["focus"] == "wall" and rain["camera"]["w"] < wide["camera"]["w"]
+    assert not {"threat", "edits", "backdropPrompt"} & wide.keys()  # carried forward
 
 
 def test_a_spot_is_freed_when_its_piece_leaves() -> None:
