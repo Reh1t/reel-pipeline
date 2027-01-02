@@ -398,7 +398,7 @@ npx remotion still Reel out/stills/check.png --frame=60 # one frame for a quick 
 commands three ways:
 
 ```bash
-uv run python -m studio_api.app          # HTTP on 127.0.0.1:4318, approve pages at /approve/<slug>
+uv run python -m studio_api.app          # HTTP on 127.0.0.1:4318 (STUDIO_API_PORT moves it), approve pages at /approve/<slug>
 uv run python -m studio_api.mcp_server   # MCP over stdio; .mcp.json starts it for Claude Code
 uv run python -m studio_api.tui          # approvals inbox in the terminal
 ```
@@ -520,7 +520,7 @@ scripts/studio.mjs                 the studio CLI (doctor, start, review, script
 scripts/studio/                    research, draft (storyboard), copy edit, compose (on-screen text), preview, review page
 scripts/studio/scene-catalog.json  what each scene can show and prove (the writer picks from this)
 scripts/studio/gallery.mjs         npm run gallery: a picture of each scene, for .github/media/scenes/
-scripts/studio/config.mjs          shared studio defaults: writer model (STUDIO_MODEL overrides), review port
+scripts/studio/config.mjs          shared studio defaults: writer model (STUDIO_MODEL overrides), review port (STUDIO_API_PORT)
 studio_api/                        typed core: models, state machine + hash-chained audit log, policy,
                                    build jobs, tracing, HTTP API (app.py) and MCP server (mcp_server.py)
 policy.yaml                        the guardrails the studio API enforces (rules as data, versioned)

@@ -75,7 +75,7 @@ def _stage_running(folder: Path) -> bool:
     return marker.exists() and time.time() - marker.stat().st_mtime < STAGE_TIMEOUT
 
 
-API_PORT = 4318  # keep equal to API_PORT in scripts/studio/config.mjs
+API_PORT = int(os.environ.get("STUDIO_API_PORT") or 4318)  # the same rule as scripts/studio/config.mjs
 
 
 class StudioError(Refused):

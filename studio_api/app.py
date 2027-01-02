@@ -297,7 +297,8 @@ def main() -> None:
     projects = projects_dir()
     pages = "review: /review/<slug>/, approve: /approve/<slug>"
     print(f"Studio API on http://127.0.0.1:{API_PORT} ({pages}); projects: {projects}")
-    uvicorn.run(create_app(Service(projects), secrets.token_hex(16)), host="127.0.0.1", port=API_PORT)
+    app = create_app(Service(projects), secrets.token_hex(16), API_PORT)  # the page's person check: this port
+    uvicorn.run(app, host="127.0.0.1", port=API_PORT)
 
 
 if __name__ == "__main__":
