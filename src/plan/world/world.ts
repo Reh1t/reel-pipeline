@@ -19,7 +19,7 @@ export const DRIFT = 0.04; // how far the camera pushes in over a shot, as a sha
 
 // keys a shot uses to state its changes; they are never carried to the next shot
 const LEDGER = new Set(
-  "add change remove pieces cameraFrom moves camera".split(" "),
+  "add change remove pieces cameraFrom backdropFrom moves camera".split(" "),
 );
 // the render marks and the timed keys (a person's `poses`) of a shot; the next shot starts without them
 const MARKS = ["_new", "_from", "_at", "poses"] as const;
@@ -138,6 +138,7 @@ export function resolveWorlds<
             _at: finite(at) ? at : 0,
           };
         }
+      const lastBackdrop = settings.backdrop;
       settings = {
         ...settings,
         ...Object.fromEntries(
@@ -188,6 +189,12 @@ export function resolveWorlds<
           pieces: [...pieces],
           moves,
           ...(before ? { cameraFrom: before } : {}),
+          // a new picture grows in over the one before (Cutaway reveals it from where the camera looks)
+          ...(typeof lastBackdrop === "string" &&
+          lastBackdrop &&
+          settings.backdrop !== lastBackdrop
+            ? { backdropFrom: lastBackdrop }
+            : {}),
         },
       };
     }),
