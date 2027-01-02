@@ -19,10 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party files and tools keep their own licences: the video clips in public/library/clips/ (LTX-Video licence,
-see public/library/README.md), the fonts in public/fonts/ (see CREDITS.md), the AI models setup downloads, and
-Remotion, the video engine (source-available: free for individuals and companies of up to 3 people,
-https://www.remotion.dev/docs/license).
