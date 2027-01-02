@@ -5,6 +5,7 @@ A small local model loses a story over a long context, so no call sees the whole
     beats       one call: about one beat per BEAT_SEC (a build chain's beat is a danger and the fix for it)
     line.bN     one call per beat: the bible, the line before, this beat, the next one and a word budget
     line.bN.pad a line still short after its retry gets one more sentence
+    card.bN     one call per line: the bible, the world's pieces so far and the line -> its framings (#590)
 Code checks each answer, keeps the order and assembles plan.json.
 """
 
@@ -23,6 +24,18 @@ if TYPE_CHECKING:
     from studio_api.write import _Run
 
 from studio_api import write as w
+from studio_api.chain_cards import (
+    Card,
+    Piece,
+    apply,
+    card_prompt,
+    card_schema,
+    card_shots,
+    ledger_problems,
+    repair,
+    sentences,
+    settle,
+)
 
 CHAIN_FORMATS = ("build-chain", "twist")
 PACE = 3.2  # spoken words a second in the reference Shorts (3.1-3.4)
@@ -317,29 +330,50 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
                 )
             line = f"{line} {pad}" if pad else line
         lines.append(line)
-    plan = chain_plan(run, bible, fmt, beats, lines, seconds)
+    ledger: dict[str, Piece] = {}
+    cards: list[Card] = []
+    for i, line in enumerate(lines):  # one shot card per line, given only the world so far (#590)
+        step, k = f"card.b{i + 1}", min(3, len(sentences(line, 99)))
+        ledger = settle(ledger)  # the last line's danger has passed
+        tries = _tries(run, step)
+        grow = fmt == "build-chain" and i < len(lines) - 1  # each fix adds to the world
+
+        def check_card(
+            data: Any,
+            i: int = i,
+            k: int = k,
+            tries: int = tries,
+            ledger: dict[str, Piece] = ledger,
+            grow: bool = grow,
+        ) -> Card:
+            card = Card.model_validate(data)
+            if len(card.framings) != k:
+                raise ValueError(f"give exactly {k} framings, one per sentence")
+            new = [p for p in card.add if p.id not in ledger]
+            bad = ledger_problems(card, ledger) + ["add the new thing this line builds"] * (grow and not new)
+            if bad and tries < w.TRIES - 1:
+                raise ValueError("; ".join(bad))
+            notes.extend(f"card {i + 1}: {p} (left out)" for p in bad)
+            return repair(card, ledger)
+
+        card, retry = run.read(step, check_card)
+        if retry is not None:
+            ask = card_prompt(bible.text(), ledger, line, k, grow)
+            return run.request(step, retry, ask, card_schema(k, grow))
+        cards.append(card)
+        ledger = apply(card, ledger)
+    plan = chain_plan(run, bible, fmt, beats, lines, cards, seconds)
     return w._publish_plan(run.dir, plan, (plan_problems(load_plan(plan)), notes))
 
 
 def chain_plan(
-    run: _Run, bible: Bible, fmt: str, beats: list[Any], lines: list[str], seconds: float
+    run: _Run, bible: Bible, fmt: str, beats: list[Any], lines: list[str], cards: list[Card], seconds: float
 ) -> dict[str, Any]:
-    """plan.json with one spoken shot per line (the shot cards give each line its framings, #583)."""
+    """plan.json: each line's framings as spoken shots of one world that grows."""
     kinds = twist_kinds(len(lines)) if fmt == "twist" else ["fix"] * len(lines)
-    shots = [
-        {
-            "id": str(i + 1),
-            "durSec": round(word_count(line) / PACE, 2),
-            "say": line,
-            "beat": kinds[i],
-            "proves": getattr(b, "fix", "") or getattr(b, "event", ""),
-            "camera": "push" if i % 2 else "pull",
-            "layers": [
-                {"block": "bg.solid", "params": {"color": "#FFFFFF"}},
-                {"block": "caption.karaoke", "params": {"wordsPerLine": 1, "lines": 1, "position": "middle"}},
-            ],
-        }
-        for i, (b, line) in enumerate(zip(beats, lines, strict=True))
+    shots = card_shots(lines, cards, kinds, PACE)
+    arc = [
+        f"{k}: {getattr(b, 'fix', '') or getattr(b, 'event', '')}" for k, b in zip(kinds, beats, strict=True)
     ]
     return {
         "schemaVersion": 1,
@@ -358,7 +392,7 @@ def chain_plan(
             "corePromise": bible.payoff,
             "message": bible.payoff,
             "hook": bible.hook,
-            "arc": [f"{k}: {s['proves']}" for k, s in zip(kinds, shots, strict=True)],
+            "arc": arc,
             "cta": run.brief.cta,
             "format": run.brief.aspect,
             "targetSec": seconds,
