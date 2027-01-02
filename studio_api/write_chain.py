@@ -124,7 +124,9 @@ def brief_problems(brief: Any, text: str, script: list[str], last: bool) -> list
 def _brief_asks(brief: Any, script: list[str], last: bool, known: set[str]) -> str:
     """What the line prompt passes on from the brief: numbers it may use, words to avoid, and, on the last
     line, the must-say words not said yet and the call to action."""
-    out = [f"Numbers you may use: {', '.join(sorted(known))}." if known else "Use no numbers."]
+    shown = sorted(known, key=lambda d: (len(d), d))[:12]  # a tiny context: the list is capped
+    more = " (or another number from the facts)" if len(known) > len(shown) else ""
+    out = [f"Numbers you may use: {', '.join(shown)}{more}." if known else "Use no numbers."]
     if brief.must_not_say:
         out.append(f"Never say: {'; '.join(brief.must_not_say)}.")
     if last:
@@ -200,6 +202,7 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
     """The next request of a chain format, or the published plan."""
     seconds = float(run.brief.seconds or 60)
     n = beat_count(seconds)
+    english = run.brief.language == "en"  # the word checks (openers, repeats) are English-only
     bible, retry = run.read("bible", Bible.model_validate)
     if retry is not None:
         return run.request(
@@ -222,7 +225,7 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
         same = [
             f"beat {k + 1} repeats beat {r}"
             for k, x in enumerate(said)
-            if not echoes(fmt, k, n) and (r := repeats(x, said[:k]))
+            if english and not echoes(fmt, k, n) and (r := repeats(x, said[:k]))
         ]
         if same:
             raise ValueError("; ".join(same) + ": each beat must add something new")
@@ -247,7 +250,10 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
         )
 
     words = budget(seconds, n)
-    english = run.brief.language == "en"
+    b = run.brief
+    known = run.known | w._numbers(
+        " ".join([*b.must_say, b.cta or ""])
+    )  # the brief's own words may hold numbers
     lines: list[str] = []
     notes: list[str] = []
     if not english:
@@ -260,11 +266,11 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
             """Every line rule but its length floor: the line's and its padded form's."""
             wrong = chain_problems(fmt, i, n, text, lines[0] if lines else text, english)
             wrong += [f'never say "{p}"' for p in w.BANNED if w._norm(p) in w._norm(text)]
-            wrong += [f'"{d}" is not in the brief or facts' for d in w._numbers(text) - run.known]
+            wrong += [f'"{d}" is not in the brief or facts' for d in w._numbers(text) - known]
             wrong += brief_problems(run.brief, text, lines, i == n - 1)
             if (got := word_count(text)) > span(words)[1]:
                 wrong.append(f"{got} words: at most {span(words)[1]}")
-            if not echoes(fmt, i, n) and (r := repeats(text, lines)):
+            if english and not echoes(fmt, i, n) and (r := repeats(text, lines)):
                 new = "danger and fix" if fmt == "build-chain" else "event"
                 wrong.append(f"it repeats line {r}: tell this beat's new {new}")
             return wrong
@@ -283,10 +289,11 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
 
         line, retry = run.read(step, check)
         if retry is not None:
-            asks = _brief_asks(run.brief, lines, i == n - 1, run.known)
+            asks = _brief_asks(run.brief, lines, i == n - 1, known)
             ask = _line_prompt(fmt, bible, beats, i, lines, words, asks)
             return run.request(step, retry, ask, w.schema_of(w.Line))
-        if (short := span(words)[0] - word_count(line)) > 0:
+        ends_on_cta = i == n - 1 and bool(run.brief.cta)  # a pad would come after the call to action
+        if (short := span(words)[0] - word_count(line)) > 0 and not ends_on_cta:
             pad_tries = _tries(run, f"{step}.pad")
 
             def check_pad(d: Any, line: str = line, pad_tries: int = pad_tries) -> str:
@@ -305,7 +312,7 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
                     retry,
                     f"Story bible:\n{bible.text()}\n\nLine {i + 1}: {line}\n\nWrite ONE more sentence of "
                     f"about {max(5, short)} words that follows this line and adds a concrete detail. "
-                    f"Only the new sentence. {_brief_asks(run.brief, lines, False, run.known)}",
+                    f"Only the new sentence. {_brief_asks(run.brief, lines, False, known)}",
                     w.schema_of(w.Line),
                 )
             line = f"{line} {pad}" if pad else line

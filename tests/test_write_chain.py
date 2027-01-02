@@ -191,3 +191,20 @@ def test_a_line_is_told_which_numbers_it_may_use(tmp_path: Path) -> None:
     model, prompts = chain_model("build-chain"), []
     run(d, lambda r: (prompts.append(r["prompt"]) if r["step"] == "line.b2" else None) or model(r), limit=40)
     assert prompts and "Numbers you may use: 30." in prompts[0]
+
+
+def test_numbers_in_the_call_to_action_are_allowed_and_nothing_is_padded_after_it(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="build-chain", seconds=24, cta="Get 20% off today")
+    model = chain_model("build-chain", short=True)
+    n = beat_count(24)
+
+    def spy(r: dict[str, Any]) -> Any:
+        if r["step"] == f"line.b{n}":
+            return {"text": "Congratulations, you built a dry home. Get 20% off today"}
+        return model(r)
+
+    _, steps = run(d, spy, limit=60)
+    assert f"line.b{n}.pad" not in steps, steps
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert plan["shots"][-1]["say"].endswith("Get 20% off today")
+    assert not [q for q in notes(d) if "20" in q and "not in the brief" in q]
