@@ -3,8 +3,8 @@
  * by field by a gitignored branding.local.json (your own name and handle) when that file exists.
  */
 import base from "../branding.json";
+import type { BrandingConfig } from "./types";
 
-type Branding = { name: string; title: string; handle: string };
 type WebpackContext = { keys(): string[]; (id: string): unknown };
 
 // require.context is resolved by Remotion's webpack at bundle time; a missing file just yields no keys.
@@ -15,7 +15,7 @@ const local = (
 ).context("..", false, /^\.\/branding\.local\.json$/);
 
 const override = local.keys().length
-  ? (local(local.keys()[0]) as Partial<Branding>)
+  ? (local(local.keys()[0]) as Partial<BrandingConfig>)
   : {};
 
-export const BRANDING: Branding = { ...base, ...override };
+export const BRANDING: BrandingConfig = { ...base, ...override };

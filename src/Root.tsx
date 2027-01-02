@@ -19,11 +19,7 @@ export const RemotionRoot: React.FC = () => {
         height={REEL_HEIGHT}
         calculateMetadata={calculateReelMetadata}
         defaultProps={{
-          branding: {
-            name: BRANDING.name,
-            title: BRANDING.title,
-            handle: BRANDING.handle,
-          },
+          branding: BRANDING,
           script: {
             theme: "midnight",
             captionStyle: "pill",

@@ -136,11 +136,7 @@ export async function stillRenderer(branding, log) {
     // The same length the real render will have, so a scene that is too short fails here, not in the build.
     const seconds = Math.round(sceneSeconds(scene, {}).seconds * 10) / 10;
     const inputProps = {
-      branding: {
-        name: branding.name,
-        title: branding.title,
-        handle: branding.handle,
-      },
+      branding,
       script: {
         ...script,
         scenes: [previewScene(scene, seconds)],

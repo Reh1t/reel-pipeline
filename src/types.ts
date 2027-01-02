@@ -2,6 +2,8 @@ export type BrandingConfig = {
   name: string;
   title: string;
   handle: string;
+  /** A picture under public/, shown in the header instead of the name's first letter. git ignores public/brands/. */
+  avatar?: string; // "brands/me.jpg"
 };
 
 export type AspectRatioPreset = "9:16" | "16:9";

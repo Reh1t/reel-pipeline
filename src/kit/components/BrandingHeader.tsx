@@ -1,4 +1,5 @@
 import React from "react";
+import { Img } from "remotion";
 import { INTER_FONT } from "../../fonts";
 import {
   CONTENT_WIDTH,
@@ -9,6 +10,7 @@ import {
   SAFE_SIDE,
 } from "../../theme";
 import type { BrandingConfig, HeaderStyle } from "../../types";
+import { resolvePublicOrUrl } from "./MediaBackdrop";
 
 export const BrandingHeader: React.FC<{
   readonly branding: BrandingConfig;
@@ -83,9 +85,17 @@ export const BrandingHeader: React.FC<{
               fontSize: 22,
               fontWeight: 800,
               flexShrink: 0,
+              overflow: "hidden",
             }}
           >
-            {initial}
+            {branding.avatar ? (
+              <Img
+                src={resolvePublicOrUrl(branding.avatar)}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            ) : (
+              initial
+            )}
           </div>
           <div
             style={{

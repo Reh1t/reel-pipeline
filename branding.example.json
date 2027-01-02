@@ -1,5 +1,6 @@
 {
   "name": "Your Name",
   "title": "Software Engineer",
-  "handle": "@yourhandle"
+  "handle": "@yourhandle",
+  "avatar": "library/objects/robot-head-dark.png"
 }
