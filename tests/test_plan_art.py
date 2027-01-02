@@ -90,3 +90,28 @@ def test_light_dark_and_glowing_key_greens_all_go_and_magenta_works_the_same(art
     assert (
         art.alpha((255, 150, 200), magenta) == 255 and art.alpha((150, 50, 200), magenta) == 255
     )  # pink, purple
+
+
+def test_the_camera_finds_where_an_edit_landed(art: ModuleType) -> None:
+    before = [[SOIL] * 40 for _ in range(70)]
+    after = [list(r) for r in before]
+    for y in range(40, 50):  # a grey wall drawn low on the right
+        for x in range(25, 35):
+            after[y][x] = GREY
+    fx, fy = art.changed_at(before, after)
+    assert abs(fx - 30 / 40) < 0.05 and abs(fy - 45 / 70) < 0.05
+    assert art.changed_at(before, before) is None
+    x, y = art.world_point((0.75, 0.6), {"backdropW": 1400, "backdropAr": 0.5, "groundAt": 0.4})
+    assert (x, y) == (350, 560)  # 1400 wide, 2800 tall, ground at 40%
+
+
+def test_focus_cameras_take_the_point_and_unknown_ones_the_centre(art: ModuleType) -> None:
+    cam = {"focus": "wall", "x": 0, "y": 0, "w": 700}
+    params = {
+        "camera": dict(cam),
+        "moves": [{"at": 1, **cam}, {"at": 2, "focus": "gone", "x": 0, "y": 0, "w": 500}],
+    }
+    plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": params}]}]}
+    art.aim(plan, {"wall": (350, 560)})
+    assert params["camera"] == {"x": 350, "y": 560, "w": 700}
+    assert params["moves"] == [{"at": 1, "x": 350, "y": 560, "w": 700}, {"at": 2, "x": 0, "y": 0, "w": 500}]

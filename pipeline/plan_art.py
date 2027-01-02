@@ -26,6 +26,7 @@ STYLE = (
     "clean 2D vector cartoon illustration, educational explainer style, bold dark outlines, "
     "soft cel shading, subtle texture, bright friendly colours"
 )
+KEEP = "keep the exact same drawing style, framing, colours and everything else unchanged"
 LIGHT = "one warm light from the top left"  # backdrop only: on a prop it paints rays on the key
 KEYS = {"green": "a flat solid pure green (#00FF00)", "magenta": "a flat solid pure magenta (#FF00FF)"}
 GREENISH = re.compile(
@@ -137,6 +138,45 @@ def ground_at(rows: list[list[Pixel]], default: float = 0.45) -> float:
     return default
 
 
+def changed_at(before: list[list[Pixel]], after: list[list[Pixel]]) -> tuple[float, float] | None:
+    """Where an edit changed the picture most (fractions of width and height), or None if nothing changed."""
+    h, w = len(before), len(before[0])
+    cw, ch = max(1, w // 24), max(1, h // 42)
+    cells: list[tuple[float, float, float]] = []
+    for y0 in range(0, h - ch + 1, ch):
+        for x0 in range(0, w - cw + 1, cw):
+            d = sum(
+                abs(a - b)
+                for y in range(y0, y0 + ch)
+                for x in range(x0, x0 + cw)
+                for a, b in zip(before[y][x], after[y][x], strict=True)
+            ) / (3 * cw * ch)
+            cells.append(((x0 + cw / 2) / w, (y0 + ch / 2) / h, d))
+    top = max(d for *_, d in cells)
+    if top < 25:
+        return None
+    hot = [(x, y, d) for x, y, d in cells if d >= max(25, top / 2)]  # the edit, not the redraw's noise
+    total = sum(d for *_, d in hot)
+    return sum(x * d for x, _, d in hot) / total, sum(y * d for _, y, d in hot) / total
+
+
+def world_point(at: tuple[float, float], meta: dict[str, Any]) -> tuple[int, int]:
+    """A point of the backdrop (fractions) in world units, as world.cutaway places the picture."""
+    w = meta.get("backdropW", 1400)
+    h = w / meta.get("backdropAr", meta.get("ar", 768 / 1344))
+    return round((at[0] - 0.5) * w), round((at[1] - meta.get("groundAt", 0.45)) * h)
+
+
+def aim(plan: dict[str, Any], focus: dict[str, tuple[int, int]]) -> None:
+    """Cameras and moves that frame a fix by focus take the point its edit changed; unknown: the centre."""
+    for shot in plan.get("shots", []):
+        for layer in shot.get("layers", []):
+            p = layer.get("params") or {}
+            for cam in [p.get("camera") or {}, *p.get("moves", [])]:
+                if "focus" in cam:
+                    cam["x"], cam["y"] = focus.get(cam.pop("focus"), (cam.get("x", 0), cam.get("y", 0)))
+
+
 def _size(job: Job) -> dict[str, int]:
     return {"width": 768, "height": 1344} if job.kind == "backdrop" else {"width": 768, "height": 768}
 
@@ -170,7 +210,7 @@ def _cut_out(src: Path, dst: Path) -> float:
 def draw(plan_path: Path) -> Path:
     plan = json.loads(plan_path.read_text("utf8"))
     todo = jobs(plan)
-    if not todo:
+    if not todo and not _edits(plan):
         return plan_path
     import assets  # the ComfyUI session: only when there is something to draw
 
@@ -212,9 +252,138 @@ def draw(plan_path: Path) -> Path:
                 t.setdefault("groundAt", meta["groundAt"])  # a ground line set by hand is kept
             else:
                 t.update(src=meta["src"], ar=meta["ar"])
+    base = next((p for p, _ in _worlds(plan) if p.get("backdrop")), None)
+    if base and (edits := _edits(plan)):
+        aim(plan, _edit_chain(edits, base))
     out = plan_path.with_name("plan.art.json")
     out.write_text(json.dumps(plan, indent=2), "utf8")
     return out
+
+
+def _worlds(plan: dict[str, Any]) -> list[tuple[dict[str, Any], None]]:
+    return [
+        (layer.get("params") or {}, None)
+        for shot in plan.get("shots", [])
+        for layer in shot.get("layers", [])
+        if layer.get("block") == "world.cutaway"
+    ]
+
+
+def _edits(plan: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, str]]]:
+    """Each edit of the growing picture, in story order, with the world params it belongs to."""
+    return [(p, e) for p, _ in _worlds(plan) for e in p.get("edits", [])]
+
+
+def _edit_graph(assets: Any, spec: dict[str, Any], image: str, prefix: str) -> dict[str, Any]:
+    """FLUX.2 klein editing: the text conditioned on the previous picture (ReferenceLatent)."""
+    g: dict[str, Any] = assets._flux_graph(spec, prefix)
+    g["20"] = {"class_type": "LoadImage", "inputs": {"image": image}}
+    g["21"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["20", 0], "vae": ["3", 0]}}
+    g["22"] = {"class_type": "ReferenceLatent", "inputs": {"conditioning": ["4", 0], "latent": ["21", 0]}}
+    g["6"]["inputs"]["positive"] = ["22", 0]
+    return g
+
+
+def judge(before: Path, after: Path, edit: str, model: str = "qwen3.5:9b") -> bool:
+    """A local vision model's yes or no: did the edit land as described? Yes when no model answers."""
+    import base64
+    import io
+    import urllib.request
+
+    from PIL import Image
+
+    def jpeg(p: Path) -> str:
+        im = Image.open(p).convert("RGB")
+        im.thumbnail((448, 784))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=85)
+        return base64.b64encode(buf.getvalue()).decode()
+
+    ask = (
+        f'Image 1 is before, image 2 is after an edit meant to: "{edit}". Did the change happen in the '
+        "described place, as described? Reply JSON only: "
+        '{"changed": "<what changed, where>", "matches": true|false}'
+    )
+    body = {
+        "model": model,
+        "stream": False,
+        "think": False,
+        "format": "json",
+        "options": {"temperature": 0},
+        "messages": [{"role": "user", "content": ask, "images": [jpeg(before), jpeg(after)]}],
+    }
+    try:
+        req = urllib.request.Request(
+            "http://127.0.0.1:11434/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(req, timeout=300) as r:
+            return bool(json.loads(json.loads(r.read())["message"]["content"]).get("matches", True))
+    except (OSError, ValueError, KeyError, AttributeError) as e:
+        print(f"[art] no vision judge ({e}): the edit is kept unchecked", flush=True)
+        return True
+
+
+def _rows(path: Path) -> list[list[Pixel]]:
+    from PIL import Image
+
+    im = Image.open(path).convert("RGB").resize((96, 168))
+    px = list(im.getdata())
+    return [px[y * 96 : (y + 1) * 96] for y in range(168)]
+
+
+def _edit_chain(
+    edits: list[tuple[dict[str, Any], dict[str, str]]], base: dict[str, Any]
+) -> dict[str, tuple[int, int]]:
+    """Applies each edit to the picture before it (judged, up to 3 seeds); each edit's world params show the
+    result from then on. Returns where each fix landed, in world units."""
+    import contextlib
+
+    import assets
+
+    cur = ROOT / "public" / base["backdrop"]
+    focus: dict[str, tuple[int, int]] = {}
+    with contextlib.ExitStack() as stack:
+        comfy = None
+        for n, (params, e) in enumerate(edits, 1):
+            name = hashlib.sha1(f"edit-v1|{cur.name}|{e['prompt']}|{SETTINGS}".encode()).hexdigest()[:16]
+            made = ART_DIR / f"{name}.json"
+            if not made.exists():
+                comfy = comfy or stack.enter_context(assets.ComfySession())
+                shutil.copy(cur, assets.COMFY_INPUT_DIR / f"art_{name}_in.png")
+                tries: list[Path] = []
+                good = None
+                for k in range(3):
+                    spec = assets._normalize_image_spec(
+                        {
+                            "prompt": f"{e['prompt']}. {KEEP}",
+                            **_size(Job("backdrop", e["prompt"])),
+                            **SETTINGS,
+                            "seed": 7 + k,
+                        },
+                        "9:16",
+                    )
+                    graph = _edit_graph(assets, spec, f"art_{name}_in.png", f"art_{name}_{k}")
+                    saved = assets._collect_saved_files(comfy.run_workflow(graph), "13")
+                    if not saved:
+                        raise RuntimeError(f"ComfyUI saved no picture for the edit: {e['prompt'][:60]}")
+                    tries.append(ART_DIR / f"{name}-{k}.png")
+                    shutil.move(str(saved[0]), str(tries[-1]))
+                    if judge(cur, tries[-1], e["prompt"]):
+                        good = tries[-1]
+                        break
+                    print(f"[art] edit {n}: try {k + 1} missed; drawing again", flush=True)
+                pick = good or tries[0]  # three misses: the first try
+                at = changed_at(_rows(cur), _rows(pick))
+                made.write_text(
+                    json.dumps({"src": pick.relative_to(ROOT / "public").as_posix(), "at": at}), "utf8"
+                )
+                print(f"[art] edit {n}/{len(edits)}: {e['prompt'][:60]}", flush=True)
+            meta = json.loads(made.read_text("utf8"))
+            params.update(backdrop=meta["src"], backdropAr=base["backdropAr"], groundAt=base["groundAt"])
+            if meta["at"]:
+                focus[e["id"]] = world_point(tuple(meta["at"]), base)
+            cur = ROOT / "public" / meta["src"]
+    return focus
 
 
 if __name__ == "__main__":
