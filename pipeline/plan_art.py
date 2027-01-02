@@ -177,8 +177,11 @@ def aim(plan: dict[str, Any], focus: dict[str, tuple[int, int]]) -> None:
                     cam["x"], cam["y"] = focus.get(cam.pop("focus"), (cam.get("x", 0), cam.get("y", 0)))
 
 
+BACK_SIZE = {"width": 768, "height": 1344}
+
+
 def _size(job: Job) -> dict[str, int]:
-    return {"width": 768, "height": 1344} if job.kind == "backdrop" else {"width": 768, "height": 768}
+    return BACK_SIZE if job.kind == "backdrop" else {"width": 768, "height": 768}
 
 
 def _name(job: Job) -> str:
@@ -253,8 +256,8 @@ def draw(plan_path: Path) -> Path:
             else:
                 t.update(src=meta["src"], ar=meta["ar"])
     base = next((p for p, _ in _worlds(plan) if p.get("backdrop")), None)
-    if base and (edits := _edits(plan)):
-        aim(plan, _edit_chain(edits, base))
+    if base and _edits(plan):
+        aim(plan, _edit_chain([p for p, _ in _worlds(plan)], base))
     out = plan_path.with_name("plan.art.json")
     out.write_text(json.dumps(plan, indent=2), "utf8")
     return out
@@ -269,9 +272,27 @@ def _worlds(plan: dict[str, Any]) -> list[tuple[dict[str, Any], None]]:
     ]
 
 
-def _edits(plan: dict[str, Any]) -> list[tuple[dict[str, Any], dict[str, str]]]:
-    """Each edit of the growing picture, in story order, with the world params it belongs to."""
-    return [(p, e) for p, _ in _worlds(plan) for e in p.get("edits", [])]
+def _edits(plan: dict[str, Any]) -> list[tuple[dict[str, Any], str, dict[str, str]]]:
+    """Each change of the picture, in story order: (its world params, "threat" or "fix", the change). A fix
+    builds on the picture and stays; a threat is drawn over the picture for its shot only."""
+    out: list[tuple[dict[str, Any], str, dict[str, str]]] = []
+    for p, _ in _worlds(plan):
+        if isinstance(p.get("threat"), dict):
+            out.append((p, "threat", p["threat"]))
+        out += [(p, "fix", e) for e in p.get("edits") or []]
+    return out
+
+
+def keep_unchanged(before: Path, after: Path, out: Path) -> None:
+    """The edit's picture with the picture before it kept wherever the edit did not mean to change anything:
+    a redraw shifts colours a little everywhere, and over nine steps that drift shows."""
+    from PIL import Image, ImageChops, ImageFilter
+
+    a = Image.open(before).convert("RGB")
+    b = Image.open(after).convert("RGB").resize(a.size)
+    mask = ImageChops.difference(a, b).convert("L").filter(ImageFilter.GaussianBlur(6))
+    mask = mask.point(lambda v: 255 if v > 28 else 0).filter(ImageFilter.MaxFilter(21))
+    Image.composite(b, a, mask.filter(ImageFilter.GaussianBlur(12))).save(out)
 
 
 def _edit_graph(assets: Any, spec: dict[str, Any], image: str, prefix: str) -> dict[str, Any]:
@@ -323,8 +344,8 @@ def draw_prompt(step: str, done: list[str], place: str = "") -> str:
     where = place or "the story's place"
     return (
         f"You direct an illustrator who edits ONE cartoon picture of: {where}.\n"
-        f"Already drawn: {so_far}.\nThe next build step: {step}\n"
-        "Write ONE instruction for the visible change this step makes: name the object, its material, "
+        f"Already drawn: {so_far}.\nThe next moment of the story: {step}\n"
+        "Write ONE instruction for the visible change this moment makes: name the object, its material, "
         "colour and size, and exactly where it goes against what is already drawn. It must add something "
         "new or carve a visible shape (a dug hole is a dark opening with clean edges), never just recolour. "
         "Only things an eye can see; no water or people unless the step is about them. "
@@ -367,64 +388,80 @@ def _rows(path: Path) -> list[list[Pixel]]:
     return [px[y * 96 : (y + 1) * 96] for y in range(168)]
 
 
-def _edit_chain(
-    edits: list[tuple[dict[str, Any], dict[str, str]]], base: dict[str, Any]
-) -> dict[str, tuple[int, int]]:
-    """Applies each edit to the picture before it (judged, up to 3 seeds); each edit's world params show the
-    result from then on. Returns where each fix landed, in world units."""
+def _one_edit(
+    comfy: Any, cur: Path, e: dict[str, str], done: list[str], place: str, n: int
+) -> dict[str, Any]:
+    """One change drawn on the picture `cur` (judged, up to 3 seeds), cached by the picture and the change."""
+    import assets
+
+    name = hashlib.sha1(f"edit-v3|{cur.name}|{e['prompt']}|{SETTINGS}".encode()).hexdigest()[:16]
+    made = ART_DIR / f"{name}.json"
+    if not made.exists():
+        shutil.copy(cur, assets.COMFY_INPUT_DIR / f"art_{name}_in.png")
+        draw = drawing(e["prompt"], done, place)
+        tries: list[Path] = []
+        good = None
+        for k in range(3):
+            spec = assets._normalize_image_spec(
+                {"prompt": f"{draw}. {KEEP}", **BACK_SIZE, **SETTINGS, "seed": 7 + k}, "9:16"
+            )
+            graph = _edit_graph(assets, spec, f"art_{name}_in.png", f"art_{name}_{k}")
+            saved = assets._collect_saved_files(comfy().run_workflow(graph), "13")
+            if not saved:
+                raise RuntimeError(f"ComfyUI saved no picture for the change: {e['prompt'][:60]}")
+            tries.append(ART_DIR / f"{name}-{k}.png")
+            shutil.move(str(saved[0]), str(tries[-1]))
+            if changed_at(_rows(cur), _rows(tries[-1])) and judge(cur, tries[-1], draw):  # no change: a miss
+                good = tries[-1]
+                break
+            print(f"[art] change {n}: try {k + 1} missed; drawing again", flush=True)
+        kept = ART_DIR / f"{name}.png"
+        keep_unchanged(cur, good or tries[0], kept)  # three misses: the first try
+        at = changed_at(_rows(cur), _rows(kept))
+        src = kept.relative_to(ROOT / "public").as_posix()
+        made.write_text(json.dumps({"src": src, "at": at, "draw": draw}), "utf8")
+        print(f"[art] change {n}: {e['prompt'][:70]}", flush=True)
+    meta: dict[str, Any] = json.loads(made.read_text("utf8"))
+    return meta
+
+
+def _edit_chain(worlds: list[dict[str, Any]], base: dict[str, Any]) -> dict[str, tuple[int, int]]:
+    """Draws the story's changes in order on one picture: a fix builds on it and stays; a threat is drawn over
+    it for its shot, and the next shot shows the built picture again. Returns where each change landed."""
     import contextlib
 
     import assets
 
     cur = ROOT / "public" / base["backdrop"]
+    place = str(base.get("backdropPrompt", ""))
     focus: dict[str, tuple[int, int]] = {}
     done: list[str] = []  # what the picture has, as drawn so far
+    shows = {"backdropAr": base["backdropAr"], "groundAt": base["groundAt"]}
     with contextlib.ExitStack() as stack:
-        comfy = None
-        for n, (params, e) in enumerate(edits, 1):
-            name = hashlib.sha1(f"edit-v2|{cur.name}|{e['prompt']}|{SETTINGS}".encode()).hexdigest()[:16]
-            made = ART_DIR / f"{name}.json"
-            if not made.exists():
-                comfy = comfy or stack.enter_context(assets.ComfySession())
-                shutil.copy(cur, assets.COMFY_INPUT_DIR / f"art_{name}_in.png")
-                draw = drawing(e["prompt"], done, str(base.get("backdropPrompt", "")))
-                tries: list[Path] = []
-                good = None
-                for k in range(3):
-                    spec = assets._normalize_image_spec(
-                        {
-                            "prompt": f"{draw}. {KEEP}",
-                            **_size(Job("backdrop", e["prompt"])),
-                            **SETTINGS,
-                            "seed": 7 + k,
-                        },
-                        "9:16",
-                    )
-                    graph = _edit_graph(assets, spec, f"art_{name}_in.png", f"art_{name}_{k}")
-                    saved = assets._collect_saved_files(comfy.run_workflow(graph), "13")
-                    if not saved:
-                        raise RuntimeError(f"ComfyUI saved no picture for the edit: {e['prompt'][:60]}")
-                    tries.append(ART_DIR / f"{name}-{k}.png")
-                    shutil.move(str(saved[0]), str(tries[-1]))
-                    if changed_at(_rows(cur), _rows(tries[-1])) and judge(
-                        cur, tries[-1], draw
-                    ):  # no change: a miss
-                        good = tries[-1]
-                        break
-                    print(f"[art] edit {n}: try {k + 1} missed; drawing again", flush=True)
-                pick = good or tries[0]  # three misses: the first try
-                at = changed_at(_rows(cur), _rows(pick))
-                made.write_text(
-                    json.dumps({"src": pick.relative_to(ROOT / "public").as_posix(), "at": at, "draw": draw}),
-                    "utf8",
-                )
-                print(f"[art] edit {n}/{len(edits)}: {e['prompt'][:60]}", flush=True)
-            meta = json.loads(made.read_text("utf8"))
-            done.append(meta.get("draw", e["prompt"]))
-            params.update(backdrop=meta["src"], backdropAr=base["backdropAr"], groundAt=base["groundAt"])
-            if meta["at"]:
-                focus[e["id"]] = world_point(tuple(meta["at"]), base)
-            cur = ROOT / "public" / meta["src"]
+        session: list[Any] = []
+
+        def comfy() -> Any:  # ComfyUI starts only when a change is not cached
+            session or session.append(stack.enter_context(assets.ComfySession()))
+            return session[0]
+
+        n, threat_up = 0, False
+        for params in worlds:
+            changes = ([("threat", params["threat"])] if isinstance(params.get("threat"), dict) else []) + [
+                ("fix", e) for e in params.get("edits") or []
+            ]
+            if not changes and threat_up:  # the threat has passed: back to the built picture
+                params.update(backdrop=cur.relative_to(ROOT / "public").as_posix(), **shows)
+            threat_up = False
+            for kind, e in changes:
+                n += 1
+                meta = _one_edit(comfy, cur, e, done, place, n)
+                params.update(backdrop=meta["src"], **shows)
+                if meta["at"]:
+                    focus[e["id"]] = world_point(tuple(meta["at"]), base)
+                if kind == "fix":
+                    done.append(meta.get("draw", e["prompt"]))
+                    cur = ROOT / "public" / meta["src"]
+                threat_up = kind == "threat"
     return focus
 
 

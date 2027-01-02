@@ -124,3 +124,13 @@ def test_a_build_step_is_asked_for_as_a_change_to_what_is_drawn(art: ModuleType)
     )
     on_shore = art.draw_prompt("Raise the sea wall", [], "a fishing village on a stormy shore")
     assert "nothing built yet" in on_shore and "soil" not in on_shore  # the story's place, not a set of ours
+
+
+def test_a_threat_is_drawn_for_its_shot_and_a_fix_stays(art: ModuleType) -> None:
+    worlds = [
+        {"backdropPrompt": "a beach house"},
+        {"threat": {"id": "storm", "prompt": "waves hit the stilts"}},
+        {"edits": [{"id": "wall", "prompt": "a sea wall"}]},
+    ]
+    plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": p}]} for p in worlds]}
+    assert [(k, e["id"]) for _, k, e in art._edits(plan)] == [("threat", "storm"), ("fix", "wall")]
