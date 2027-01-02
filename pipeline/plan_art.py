@@ -283,6 +283,15 @@ def _edits(plan: dict[str, Any]) -> list[tuple[dict[str, Any], str, dict[str, st
     return out
 
 
+def changed_share(before: Path, after: Path) -> float:
+    """How much of the picture an edit visibly changed (0 to 1)."""
+    from PIL import Image, ImageChops
+
+    a = Image.open(before).convert("RGB")
+    d = ImageChops.difference(a, Image.open(after).convert("RGB").resize(a.size)).convert("L")
+    return d.point(lambda v: 255 if v > 28 else 0).histogram()[255] / (a.width * a.height)
+
+
 def keep_unchanged(before: Path, after: Path, out: Path) -> None:
     """The edit's picture with the picture before it kept wherever the edit did not mean to change anything:
     a redraw shifts colours a little everywhere, and over nine steps that drift shows."""
@@ -419,7 +428,9 @@ def _one_edit(
                 break
             print(f"[art] change {n}: try {k + 1} missed; drawing again", flush=True)
         kept = ART_DIR / f"{name}.png"
-        keep_unchanged(cur, good or tries[0], kept)  # three misses: the first try
+        keep_unchanged(
+            cur, good or max(tries, key=lambda x: changed_share(cur, x)), kept
+        )  # misses: the boldest
         at = changed_at(_rows(cur), _rows(kept))
         src = kept.relative_to(ROOT / "public").as_posix()
         # shortcut: a missed change is kept (and marked) so reruns stay cheap; delete its .json to redraw it

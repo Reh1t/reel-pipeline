@@ -140,3 +140,13 @@ def test_the_judge_reads_a_false_written_as_text(art: ModuleType, monkeypatch: p
     replies = iter([{"changed": "a wall"}, {"matches": "false"}])
     monkeypatch.setattr(art, "_ask", lambda *a, **k: next(replies))
     assert art.judge(Path("a.png"), Path("b.png"), "a wall") is False
+
+
+def test_the_changed_share_counts_only_what_visibly_changed(art: ModuleType, tmp_path: Path) -> None:
+    image = pytest.importorskip("PIL.Image")  # the media venv has Pillow; the studio_api env may not
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    image.new("RGB", (10, 10), (100, 100, 100)).save(a)
+    im = image.new("RGB", (10, 10), (105, 100, 100))  # a redraw's faint shift everywhere
+    im.paste((200, 50, 50), (0, 0, 5, 10))  # and a real change on the left half
+    im.save(b)
+    assert art.changed_share(a, b) == 0.5
