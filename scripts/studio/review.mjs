@@ -46,8 +46,13 @@ const ed = (p, v, cls = "") =>
 const edList = (p, arr) =>
   `<span class="ed chips" contenteditable="true" data-path="${p}" data-type="list">${esc((arr || []).join(", "))}</span>`;
 
-function sel(p, value, options) {
-  return `<select data-path="${p}">${options
+function sel(p, value, options, { refused = false } = {}) {
+  // a value saved before it was refused (an old 1:1 storyboard) shows as itself, so picking a real one saves
+  const old =
+    refused && value && !options.includes(value)
+      ? `<option selected disabled>${esc(value)} (not allowed)</option>`
+      : "";
+  return `<select data-path="${p}">${old}${options
     .map(
       (o) =>
         `<option value="${esc(o)}"${o === value ? " selected" : ""}>${esc(o)}</option>`,
@@ -249,7 +254,14 @@ export function renderReview(slug) {
       <div class="kv"><span>Hook (first 3 seconds)</span>${ed("story.hook", sb.story.hook)}</div>
       <div class="kv"><span>Arc</span><ol>${arc}</ol></div>
       <div class="kv"><span>Ending / call to action</span>${ed("story.cta", sb.story.cta)}</div>
-      <div class="kv"><span>Format · length</span><div class="row">${sel("story.format", sb.story.format, STORYBOARD_ASPECTS)}
+      <div class="kv"><span>Format · length</span><div class="row">${sel(
+        "story.format",
+        sb.story.format,
+        STORYBOARD_ASPECTS,
+        {
+          refused: true,
+        },
+      )}
         <span class="ed num" contenteditable="true" data-path="story.targetSec" data-type="number">${esc(sb.story.targetSec)}</span> s target
         · about <b>${check.estSec}s</b> of narration as written</div></div>
       <div class="kv"><span>Style notes</span>${ed("story.styleNotes", sb.story.styleNotes)}</div>

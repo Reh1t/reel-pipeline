@@ -4411,8 +4411,22 @@ import { STORYBOARD_ASPECTS } from "./formats.mjs";
 
 test("storyboard videos are 9:16 or 16:9: the CLI, review page and checker agree; 1:1 is refused at the start (#477)", async () => {
   assert.deepEqual(STORYBOARD_ASPECTS, ["9:16", "16:9"]);
+  const { styleBrief } = await import("./style.mjs");
+  const square = styleBrief({ duration_sec: 20, format: "square 1:1" });
+  assert.equal(square.format, "9:16", "a square reference is closest to 9:16");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "aspects-"));
-  sizelessProject(root);
+  const sbFile = path.join(sizelessProject(root), "storyboard.json");
+  const old = readJSON(sbFile);
+  writeJSON(sbFile, { ...old, story: { ...old.story, format: "1:1" } });
+  assert.match(
+    await inProjects(
+      root,
+      `import { renderReview } from "./review.mjs"; console.log(renderReview("acme-notes"));`,
+    ),
+    /<option selected disabled>1:1 \(not allowed\)<\/option>/,
+    "an old square storyboard shows its format, not 9:16",
+  );
+  writeJSON(sbFile, old);
   const page = await inProjects(
     root,
     `import { renderReview } from "./review.mjs"; console.log(renderReview("acme-notes"));`,
