@@ -271,11 +271,9 @@ test("a backdrop image covers the set with its ground line on world y = 0", () =
 
 test("with a backdrop the camera stays inside the picture", () => {
   const r = backdropRect({ backdropW: 1400, backdropAr: 0.5, groundAt: 0.4 }); // 1400 x 2800, top at -1120
-  assert.deepEqual(keepInside({ x: 500, y: 0, w: 1400 }, r, 9 / 16), {
-    x: 0,
-    y: 0,
-    w: 1400,
-  });
+  const wide = keepInside({ x: 500, y: 0, w: 1400 }, r, 9 / 16);
+  assert.deepEqual([wide.x, wide.w], [0, 1400]); // centred: the view is as wide as the picture
+  assert.ok(Math.abs(wide.y - (-1120 + (1400 * 16) / 9 / 2)) < 1e-9); // moved down: its top was above it
   const c = keepInside({ x: 900, y: -1500, w: 600 }, r, 9 / 16);
   assert.deepEqual([c.x, c.w], [400, 600]);
   assert.ok(Math.abs(c.y - (-1120 + (600 * 16) / 9 / 2)) < 1e-9); // its top edge on the picture's top
