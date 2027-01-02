@@ -31,6 +31,7 @@ from pydantic import (
 )
 
 from studio_api.blocks import SCENES
+from studio_api.models import SENSITIVE_NOTE
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
 from studio_api.plan_import import ASPECTS, WORDS_PER_SEC, word_count
 from studio_api.plan_import import words as split_words
@@ -1261,7 +1262,7 @@ def _assemble(
             s["durBeats"] = round(s["durBeats"] * mid[b] / sum(mid) * sum(own) / own[b], 3)
     beats = sum(s["durBeats"] for s in shots)
     bpm = round(beats * 60 / target, 2)  # timing is code: the sequences' beats fill the target exactly
-    open_questions = [f"sensitive: true ({', '.join(run.sensitive)}): a person checks every quote"] * bool(
+    open_questions = [f"{SENSITIVE_NOTE} ({', '.join(run.sensitive)}): a person checks every quote"] * bool(
         run.sensitive
     ) + run.notes
     plan = {

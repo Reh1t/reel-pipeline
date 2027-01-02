@@ -121,8 +121,8 @@ def create_server(service: Service) -> FastMCP:
     def approve_under_delegation(slug: str, storyboard_hash: str) -> Approval:
         """Approve the storyboard with this hash (a plan: its hash from get_plan), only while a person's
         delegation is active (granted with `python -m studio_api.delegation grant --hours N`). Refused
-        (FORBIDDEN) without one: then ask the person with request_approval. Logged as approve_delegated by
-        the agent."""
+        (FORBIDDEN) without one, and for a plan on a sensitive topic: then ask the person with
+        request_approval. Logged as approve_delegated by the agent."""
         return call(service.approve, slug, storyboard_hash, "delegated", "agent", "mcp", "approve_delegated")
 
     @mcp.tool

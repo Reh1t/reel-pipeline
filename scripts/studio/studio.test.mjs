@@ -4368,3 +4368,41 @@ test("a video built without word timings says so", () => {
   const scenes = [timedScene("Meet Acme."), { say: "Hi.", seconds: 2 }];
   assert.throws(() => captionCues({ scenes }), /scene 2 has no word timings/);
 });
+
+test("npm run validate checks the avatar in the branding files", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "branding-"));
+  const me = { name: "Jo", title: "Maker", handle: "@jo" };
+  const write = (file, data) =>
+    fs.writeFileSync(path.join(dir, file), JSON.stringify(data));
+  const check = () =>
+    spawnSync(
+      process.execPath,
+      [path.join(ROOT, "scripts", "validate-script.mjs")],
+      { cwd: dir, encoding: "utf8" },
+    );
+  try {
+    fs.mkdirSync(path.join(dir, "public", "brands"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "public", "brands", "me.jpg"), "");
+    write("branding.json", me);
+    write("branding.local.json", { avatar: "brands/me.jpg" }); // your own file holds only what it changes
+    assert.equal(check().status, 0, check().stderr);
+    for (const [avatar, problem] of [
+      ["brands/you.jpg", /avatar.*public\/brands\/you\.jpg does not exist/],
+      ["https://example.com/me.jpg", /avatar.*picture under public/],
+      ["../me.jpg", /avatar.*picture under public/],
+      ["brands/me.txt", /avatar.*picture under public/],
+      [7, /avatar.*picture under public/],
+    ])
+      for (const [file, data] of [
+        ["branding.json", { ...me, avatar }],
+        ["branding.local.json", { avatar }],
+      ]) {
+        write("branding.json", me);
+        write("branding.local.json", {});
+        write(file, data);
+        assert.match(check().stderr, problem, `${file} ${avatar}`);
+      }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

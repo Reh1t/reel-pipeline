@@ -1125,7 +1125,8 @@ function validateScriptFile(filePath) {
   return errors;
 }
 
-function validateBrandingFile(filePath) {
+/** branding.local.json holds only the fields it changes, so there a missing one is fine. */
+function validateBrandingFile(filePath, partial) {
   let data;
   try {
     data = JSON.parse(fs.readFileSync(filePath, "utf8"));
@@ -1136,10 +1137,21 @@ function validateBrandingFile(filePath) {
   }
   const errors = [];
   for (const key of ["name", "title", "handle"]) {
+    if (partial && data?.[key] === undefined) continue;
     if (typeof data?.[key] !== "string" || data[key].trim().length === 0) {
       errors.push(`Missing or empty '${key}' string.`);
     }
   }
+  const avatar = data?.avatar;
+  if (
+    avatar !== undefined &&
+    !/^(?!\w+:|.*\.\.).+\.(png|jpe?g|webp)$/i.test(String(avatar))
+  )
+    errors.push(
+      "'avatar' must be a picture under public/ (png, jpg or webp), for example \"brands/me.jpg\".",
+    );
+  else if (missingPublic(avatar))
+    errors.push(`'avatar' public/${avatar} does not exist.`);
   return errors;
 }
 
@@ -1182,10 +1194,17 @@ if (cliArgs.length > 0) {
     }
   }
 
-  for (const brandingFile of ["branding.json", "branding.example.json"]) {
+  for (const brandingFile of [
+    "branding.json",
+    "branding.example.json",
+    "branding.local.json",
+  ]) {
     const abs = path.join(repoRoot, brandingFile);
     if (!fs.existsSync(abs)) continue;
-    const errors = validateBrandingFile(abs);
+    const errors = validateBrandingFile(
+      abs,
+      brandingFile === "branding.local.json",
+    );
     if (errors.length > 0) {
       console.error(`FAIL ${brandingFile}:\n  - ${errors.join("\n  - ")}`);
       hasFailures = true;
