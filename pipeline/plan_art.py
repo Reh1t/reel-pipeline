@@ -339,6 +339,7 @@ def _ask(content: str, images: tuple[Path, ...] = (), model: str = "qwen3.5:9b")
     if images:
         msg["images"] = [jpeg(i) for i in images]
     body = {"model": model, "stream": False, "think": False, "format": "json", "options": {"temperature": 0}}
+    body["keep_alive"] = 0  # 8 GB cards: the model leaves the GPU to FLUX when it has answered
     req = urllib.request.Request(
         "http://127.0.0.1:11434/api/chat",
         json.dumps({**body, "messages": [msg]}).encode(),
@@ -414,6 +415,7 @@ def _one_edit(
     made = ART_DIR / f"{name}.json"
     if not made.exists():
         shutil.copy(cur, assets.COMFY_INPUT_DIR / f"art_{name}_in.png")
+        comfy().free_vram()  # FLUX and the local model take turns on the GPU; sharing 8 GB thrashes
         draw = drawing(e["prompt"], done, place)
         tries: list[Path] = []
         good = None
@@ -427,6 +429,7 @@ def _one_edit(
                 raise RuntimeError(f"ComfyUI saved no picture for the change: {e['prompt'][:60]}")
             tries.append(ART_DIR / f"{name}-{k}.png")
             shutil.move(str(saved[0]), str(tries[-1]))
+            comfy().free_vram()
             if changed_at(_rows(cur), _rows(tries[-1])) and judge(cur, tries[-1], draw):  # no change: a miss
                 good = tries[-1]
                 break
