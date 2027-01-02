@@ -86,13 +86,14 @@ class Card(w._Step):
 
 
 # A sentence ends at . ! ? (Arabic and Urdu marks too) and a space, whatever comes next, except after a
-# title (Dr. Mr. Ms. St. Mrs.), a dotted abbreviation (U.S. p.m. e.g.) or "..."; CJK marks need no space
-# (a closing bracket after one stays with its sentence); the danda and … end one too.
+# title (Dr. Mr. Ms. St. Mrs.), a dotted abbreviation (U.S. p.m. e.g.) or "..." (and "…"); CJK marks need no
+# space (a closing quote or bracket after one stays with its sentence); the danda ends one too.
 # shortcut: a full stop inside closing quotes ('"Go." Then') does not split; use a splitter if it matters
+_CLOSE = "\u300d\u300f\uff09\u201d\u2019\u3011\u300b\u3009"  # closing CJK brackets, curly quotes
 SENTENCE_END = re.compile(
     r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\.[A-Za-z]\.)(?<!\.\.)"
-    r"(?<=[.!?\u061f\u06d4\u0964\u2026])\s+"
-    r"|(?<=[\u3002\uff01\uff1f])(?![\u300d\u300f\uff09])\s*|(?<=[\u3002\uff01\uff1f][\u300d\u300f\uff09])\s*"
+    r"(?<=[.!?\u061f\u06d4\u0964])\s+"
+    rf"|(?<=[\u3002\uff01\uff1f])(?![{_CLOSE}])\s*|(?<=[\u3002\uff01\uff1f][{_CLOSE}])\s*"
 )
 
 
@@ -276,6 +277,8 @@ def card_shots(lines: list[str], cards: list[Card], kinds: list[str], pace: floa
     for i, (line, card) in enumerate(zip(lines, cards, strict=True)):
         new = {p.id for p in card.add}
         ledger = apply(card, settle(ledger))
+        for gone in card.remove:  # a replaced piece is placed again: its `where` may have changed
+            spots.pop(gone, None)
         place(ledger, spots)
         parts = sentences(line, len(card.framings))
         for n, (say, f) in enumerate(zip(parts, card.framings, strict=False)):
@@ -287,7 +290,7 @@ def card_shots(lines: list[str], cards: list[Card], kinds: list[str], pace: floa
                     "durSec": round(max(1.0, word_count(say) / pace), 2),
                     "say": say,
                     "beat": kinds[i],
-                    "proves": f"{seen}: {f.label}" if f.label else seen,
+                    "proves": f"{seen}: {f.label}" if f.label and f.mark == "label" else seen,
                     "transitionIn": into,
                     "camera": camera or ("push" if len(shots) % 2 else "float"),
                     "layers": framing_layers(ledger, spots, f, new if n == 0 else set()),

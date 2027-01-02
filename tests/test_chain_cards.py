@@ -142,6 +142,26 @@ def test_sentences_do_not_split_after_titles_or_before_small_letters() -> None:
     assert len(sentences("المطر يأتي. الجدار يحمي.", 2)) == 2
     assert len(sentences("بارش آتی ہے۔ دیوار بچاتی ہے۔", 2)) == 2  # noqa: RUF001
     assert len(sentences("Идёт дождь. Стена держит.", 2)) == 2
+    assert sentences("“行こう。”と彼は言った。", 2) == ["“行こう。”", "と彼は言った。"]
+    assert sentences("【注意。】次へ。", 2) == ["【注意。】", "次へ。"]
+    assert sentences("Wait… what? The wall holds.", 3) == ["Wait… what?", "The wall holds."]  # as "..."
+
+
+def test_a_label_is_proved_only_by_a_label_mark() -> None:
+    labelled = card(framings=[{"target": "wall", "mark": "label", "label": "brick"}])
+    arrow = card(framings=[{"target": "wall", "mark": "arrow", "label": "unchecked words"}])
+    shots = card_shots(["A wall.", "It holds."], [card(add=[WALL.model_dump()]), labelled], ["fix"] * 2, 3)
+    assert shots[1]["proves"] == "brick wall: brick"
+    shots = card_shots(["A wall.", "It holds."], [card(add=[WALL.model_dump()]), arrow], ["fix"] * 2, 3)
+    assert shots[1]["proves"] == "brick wall"
+
+
+def test_a_replaced_piece_moves_to_its_new_band() -> None:
+    dug = {"id": "wall", "thing": "buried wall", "icon": "brick-wall", "where": "under"}
+    cards = [card(add=[WALL.model_dump()]), card(remove=["wall"], add=[dug])]
+    shots = card_shots(["A wall.", "It sinks."], cards, ["fix"] * 2, 3)
+    icon = lambda s: next(x for x in s["layers"] if x["block"] == "prop.icon")  # noqa: E731
+    assert icon(shots[1])["params"]["y"] > icon(shots[0])["params"]["y"]  # under is lower on screen
 
 
 def test_a_label_that_breaks_the_brief_every_try_is_not_drawn(tmp_path: Path) -> None:
