@@ -92,7 +92,7 @@ def test_a_chain_plan_frames_one_world_and_renders(tmp_path: Path) -> None:
     assert (len(plan["shots"]) + moves) / seconds * 10 >= 4  # a new framing about every 2 s: a cut or a move
     worlds = [x["params"] for s in plan["shots"] for x in s["layers"] if x["block"] == "world.cutaway"]
     assert len(worlds) == len(plan["shots"]) and worlds[0]["backdropPrompt"]  # one drawn world throughout
-    assert sum(len(p.get("add", [])) for p in worlds) > len(worlds[0].get("add", []))  # the world grew
+    assert sum(len(p.get("edits", [])) for p in worlds) > len(worlds[0].get("edits", []))  # the picture grew
 
 
 def test_a_danger_passes_after_its_line_and_the_wide_view_fits_the_set() -> None:
@@ -108,16 +108,28 @@ def test_a_danger_passes_after_its_line_and_the_wide_view_fits_the_set() -> None
     assert z < 1 and all(0 < 0.5 + (px - x) * z < 1 for px in xs)  # every piece in the wide view
 
 
-def test_with_a_world_each_shot_is_one_drawn_world_the_camera_frames() -> None:
+def test_with_a_world_a_fix_edits_the_picture_and_a_danger_pops_in() -> None:
     c = card(
-        add=[{"id": "wall", "thing": "brick wall", "icon": "brick-wall", "where": "ground"}],
-        framings=[{"target": "wall", "mark": "arrow"}, {"target": "wide"}],
+        add=[
+            {
+                "id": "wall",
+                "thing": "brick wall",
+                "icon": "brick-wall",
+                "where": "ground",
+                "look": "build a brick wall along the pit's left side",
+            },
+            {"id": "rain", "thing": "rain cloud", "icon": "waves", "where": "sky", "role": "danger"},
+        ],
+        framings=[{"target": "wall", "mark": "arrow"}, {"target": "rain"}, {"target": "wide"}],
     )
-    lines = ["But rain comes. So you build a wall."]
+    lines = ["But rain comes. So you build a wall. It holds."]
     shots = card_shots(lines, [c], ["fix"], 3.2, world="a backyard with a house")
-    first, wide = (next(x for x in s["layers"] if x["block"] == "world.cutaway")["params"] for s in shots)
+    first, rain, wide = (
+        next(x for x in s["layers"] if x["block"] == "world.cutaway")["params"] for s in shots
+    )
     assert first["backdropPrompt"].startswith("a backyard with a house")
-    assert [(p["id"], p["kind"], p["prompt"]) for p in first["add"]] == [("wall", "image", "brick wall")]
-    assert first["camera"]["w"] < wide["camera"]["w"]  # close on the wall, then the whole set
-    assert "add" not in wide and "backdropPrompt" not in wide  # the world carries them forward
-    assert any(x["block"] == "fx.doodle" for x in shots[0]["layers"])
+    assert first["edits"] == [{"id": "wall", "prompt": "build a brick wall along the pit's left side"}]
+    assert [(p["id"], p["kind"], p["prompt"]) for p in first["add"]] == [("rain", "image", "rain cloud")]
+    assert first["camera"]["focus"] == "wall"  # the art step points it at what the edit changed
+    assert "focus" not in rain["camera"] and rain["camera"]["w"] < wide["camera"]["w"]
+    assert not {"add", "edits", "backdropPrompt"} & (wide.keys() | rain.keys())  # carried forward

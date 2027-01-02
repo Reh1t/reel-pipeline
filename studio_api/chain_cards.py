@@ -63,6 +63,8 @@ class Piece(w._Step):
     icon: str  # one of ICONS (the schema's enum)
     where: Where
     role: Literal["fix", "danger"] = "fix"  # a danger passes after its line; a fix stays
+    # a fix: how the picture changes, placed against what is drawn ("line the pit's walls with concrete")
+    look: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] = ""
 
     @field_validator("icon")
     @classmethod
@@ -134,7 +136,9 @@ def card_prompt(bible: str, ledger: dict[str, Piece], line: str, k: int, grow: b
         "damp is a dripping puddle, pests are a rat; never an idea like airflow or light), icon: the "
         "closest picture from the list, where: "
         f"{', '.join(get_args(Where))}, role: fix for what is built (it stays), danger for the threat "
-        "(it leaves after this line)). remove: ids this line destroys or replaces. "
+        "(it leaves after this line), look: for a fix, one sentence telling an illustrator how the picture "
+        "changes, saying exactly where against what is already drawn (\"line the pit's four walls with grey "
+        'concrete blocks"); for a danger, empty). remove: ids this line destroys or replaces. '
         f"framings: exactly {k}, one per sentence, each the piece that sentence is about (an id from the "
         f'world or from add, or "{WIDE}") with a mark ({", ".join(get_args(Mark))}) and a label of at most '
         f"3 words when the mark is label. effect: one of {', '.join(get_args(Effect))} (shake for a blow, "
@@ -265,7 +269,10 @@ def _second_framing(
     at = round(shot["durSec"] / 2, 2)
     if cam["w"] < WORLD_W or not ledger:
         return {"at": at, **cam, "w": round(cam["w"] * 0.7)}
-    x, y = _world(*spots[list(ledger)[-1]])
+    newest = list(ledger.values())[-1]
+    if newest.role == "fix":
+        return {"at": at, "focus": newest.id, "x": 0, "y": 0, "w": round(WORLD_W / ZOOM)}
+    x, y = _world(*spots[newest.id])
     return {"at": at, "x": x, "y": y - PIECE_H // 2, "w": round(WORLD_W / ZOOM)}
 
 
@@ -273,29 +280,37 @@ def world_layers(
     ledger: dict[str, Piece],
     spots: dict[str, tuple[float, float]],
     f: Framing,
-    shown: set[str],
+    shown: dict[str, str],
     world: str,
 ) -> list[dict[str, Any]]:
-    """The set as one drawn world.cutaway: new pieces added, gone ones removed, the camera on the target."""
+    """The set as one drawn picture that grows: a new fix edits it, a new danger pops in as a cut-out and
+    leaves with its line; the camera frames the target (a fix by `focus`: the art step finds its edit)."""
     params: dict[str, Any] = {} if shown else {"backdropPrompt": f"{world}, {ART_SET}"}
+    new = [p for p in ledger.values() if p.id not in shown]
+    if edits := [{"id": p.id, "prompt": p.look or f"add {p.thing}"} for p in new if p.role == "fix"]:
+        params["edits"] = edits
     if add := [
         {"id": p.id, "kind": "image", "prompt": p.thing, "x": x, "y": y, "h": PIECE_H, "at": 0.2}
-        for p in ledger.values()
-        if p.id not in shown
+        for p in new
+        if p.role == "danger"
         for x, y in [_world(*spots[p.id])]
     ]:
         params["add"] = add
-    if gone := sorted(shown - ledger.keys()):
+    if gone := sorted(k for k in shown.keys() - ledger.keys() if shown[k] == "danger"):  # only cut-outs leave
         params["remove"] = gone
-    tx, ty, z = camera(f, ledger, spots)
-    cx, cy = _world(tx, ty)
-    cam = {"x": cx, "y": cy - PIECE_H // 2, "w": round(WORLD_W / ZOOM) if z == ZOOM else WORLD_W}
-    params["camera"] = cam
+    target = ledger.get(f.target)
+    if target and target.role == "fix":
+        params["camera"] = {"focus": target.id, "x": 0, "y": 0, "w": round(WORLD_W / ZOOM)}
+    elif target:
+        x, y = _world(*spots[target.id])
+        params["camera"] = {"x": x, "y": y - PIECE_H // 2, "w": round(WORLD_W / ZOOM)}
+    else:
+        params["camera"] = {"x": 0, "y": 0, "w": WORLD_W}  # the renderer keeps it inside the picture
     layers = [_layer("world.cutaway", **params)]
-    if f.target in spots:  # on screen: 9:16, so the view is w * 16 / 9 tall
-        px, py = _world(*spots[f.target])
-        sx, sy = 0.5 + (px - cam["x"]) / cam["w"], 0.5 + (py - PIECE_H / 2 - cam["y"]) / (cam["w"] * 16 / 9)
-        layers += _marks(f, round(sx, 3), round(sy, 3), PIECE_H / 2 / cam["w"])
+    if target:  # the camera centres its target
+        layers += _marks(
+            f, 0.5, 0.5 - PIECE_H / 2 / (params["camera"]["w"] * 16 / 9), PIECE_H / 2 / params["camera"]["w"]
+        )
     layers.append(_layer("caption.karaoke", wordsPerLine=1, lines=1, position="bottom"))
     return layers
 
@@ -318,7 +333,7 @@ def card_shots(
     ledger: dict[str, Piece] = {}
     spots: dict[str, tuple[float, float]] = {}
     shots: list[dict[str, Any]] = []
-    shown: set[str] = set()
+    shown: dict[str, str] = {}  # what the picture has so far: id -> role
     for i, (line, card) in enumerate(zip(lines, cards, strict=True)):
         new = {p.id for p in card.add}
         ledger = apply(card, settle(ledger))
@@ -342,5 +357,5 @@ def card_shots(
             )
             if world and shots[-1]["durSec"] > MOVE_AFTER:
                 shots[-1]["layers"][0]["params"]["moves"] = [_second_framing(shots[-1], ledger, spots)]
-            shown = set(ledger) if world else shown
+            shown = {k: p.role for k, p in ledger.items()} if world else shown
     return shots
