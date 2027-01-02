@@ -246,7 +246,10 @@ def _marks(f: Framing, x: float, y: float, r: float) -> list[dict[str, Any]]:
 
 
 WORLD_W, PIECE_H = 1400, 230  # the backdrop's width and a piece's height, in world units
-ART_SET = "one wide side view of the whole place, room for each step to be built, nothing built yet, no people, no text"
+ART_SET = (
+    "one wide side view of the whole place, room for each step to be built, nothing built yet, "
+    "no people, no text"
+)
 
 
 def _world(x: float, y: float) -> tuple[float, float]:
