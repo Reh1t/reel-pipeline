@@ -356,7 +356,8 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
             )  # a label is on screen: the brief's never-say and number rules hold for it
             for j, f in enumerate(card.framings):
                 if f.mark != "label":
-                    continue  # only a label mark draws its text
+                    continue  # only a label mark draws its text, and only its first 3 words
+                f = f.model_copy(update={"label": " ".join(f.label.split()[:3])})
                 why = [f'label "{f.label}": {p}' for p in brief_problems(run.brief, f.label, [], False)]
                 why += [
                     f'label "{f.label}": "{d}" is not in the brief or facts'

@@ -131,6 +131,13 @@ def test_sentences_do_not_split_after_titles_or_before_small_letters() -> None:
     assert sentences("雨が来る。壁が守る。", 2) == ["雨が来る。", "壁が守る。"]
     assert sentences("It rains. then it floods.", 2) == ["It rains.", "then it floods."]
     assert sentences("Use U.S. steel. Good.", 3) == ["Use U.S. steel.", "Good."]
+    assert sentences("Plan B. Then plan C.", 2) == ["Plan B.", "Then plan C."]
+    assert sentences("「行こう。」と彼は言った。次へ進む。", 3) == [
+        "「行こう。」",
+        "と彼は言った。",
+        "次へ進む。",
+    ]
+    assert len(sentences("बारिश आती है। दीवार बचाती है।", 2)) == 2
     assert sentences("Meet at 5 p.m. tomorrow. Then dig.", 3) == ["Meet at 5 p.m. tomorrow.", "Then dig."]
     assert len(sentences("المطر يأتي. الجدار يحمي.", 2)) == 2
     assert len(sentences("بارش آتی ہے۔ دیوار بچاتی ہے۔", 2)) == 2  # noqa: RUF001

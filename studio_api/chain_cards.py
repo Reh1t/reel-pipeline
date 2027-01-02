@@ -86,12 +86,13 @@ class Card(w._Step):
 
 
 # A sentence ends at . ! ? (Arabic and Urdu marks too) and a space, whatever comes next, except after a
-# title (Dr. Mr. Ms. St. Mrs.), a one-letter abbreviation (U.S. p.m. e.g.) or "..."; CJK marks need no space.
+# title (Dr. Mr. Ms. St. Mrs.), a dotted abbreviation (U.S. p.m. e.g.) or "..."; CJK marks need no space
+# (a closing bracket after one stays with its sentence); the danda and … end one too.
 # shortcut: a full stop inside closing quotes ('"Go." Then') does not split; use a splitter if it matters
 SENTENCE_END = re.compile(
-    r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\b[A-Za-z]\.)(?<!\.\.)"
-    r"(?<=[.!?\u061f\u06d4])\s+"
-    r"|(?<=[\u3002\uff01\uff1f])\s*"
+    r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\.[A-Za-z]\.)(?<!\.\.)"
+    r"(?<=[.!?\u061f\u06d4\u0964\u2026])\s+"
+    r"|(?<=[\u3002\uff01\uff1f])(?![\u300d\u300f\uff09])\s*|(?<=[\u3002\uff01\uff1f][\u300d\u300f\uff09])\s*"
 )
 
 
