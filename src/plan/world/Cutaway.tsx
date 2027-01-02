@@ -276,7 +276,11 @@ export const CutawayLayer: React.FC<{
         >
           {backdrop ? (
             <BuildIn
-              from={typeof params.backdropFrom === "string" ? params.backdropFrom : ""}
+              from={
+                typeof params.backdropFrom === "string"
+                  ? params.backdropFrom
+                  : ""
+              }
               src={String(params.backdrop)}
               r={backdrop}
               at={{ x: cam.x, y: cam.y }}
