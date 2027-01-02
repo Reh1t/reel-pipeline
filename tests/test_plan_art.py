@@ -1,6 +1,7 @@
 """pipeline/plan_art.py: what a plan asks to be drawn, the key colour, the cut-out and the ground line."""
 
 import importlib
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -90,3 +91,50 @@ def test_light_dark_and_glowing_key_greens_all_go_and_magenta_works_the_same(art
     assert (
         art.alpha((255, 150, 200), magenta) == 255 and art.alpha((150, 50, 200), magenta) == 255
     )  # pink, purple
+
+
+def test_draw_uses_the_cache_and_redraws_a_lost_picture(
+    art: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    runs: list[str] = []
+
+    class Comfy:  # ComfyUI stand-in: each run "saves" one picture
+        def __enter__(self) -> "Comfy":
+            return self
+
+        def __exit__(self, *_: object) -> None:
+            return None
+
+        def run_workflow(self, graph: str) -> str:
+            runs.append(graph)
+            return graph
+
+        def free_vram(self) -> None:
+            return None
+
+    def saved(_: str, __: str) -> list[Path]:
+        (tmp_path / "out.png").write_bytes(b"raw")
+        return [tmp_path / "out.png"]
+
+    fake = ModuleType("assets")
+    fake.ComfySession = Comfy  # type: ignore[attr-defined]
+    fake._normalize_image_spec = lambda spec, _ar: spec  # type: ignore[attr-defined]
+    fake._flux_graph = lambda _spec, prefix: prefix  # type: ignore[attr-defined]
+    fake._collect_saved_files = saved  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "assets", fake)
+    monkeypatch.setattr(art, "ROOT", tmp_path)
+    monkeypatch.setattr(art, "ART_DIR", tmp_path / "public" / "build" / "art")
+    monkeypatch.setattr(art, "_cut_out", lambda _src, dst: (dst.write_bytes(b"cut"), 1.5)[1])
+    piece = {"id": "pump", "kind": "image", "prompt": "a red water pump"}
+    plan = tmp_path / "plan.json"
+    layer = {"block": "world.cutaway", "params": {"add": [piece]}}
+    plan.write_text(json.dumps({"shots": [{"layers": [layer]}]}))
+
+    out = json.loads(art.draw(plan).read_text("utf8"))  # a miss: drawn once
+    got = out["shots"][0]["layers"][0]["params"]["add"][0]
+    assert len(runs) == 1 and got["ar"] == 1.5 and (tmp_path / "public" / got["src"]).exists()
+    art.draw(plan)  # a hit: ComfyUI is not asked again
+    assert len(runs) == 1
+    (tmp_path / "public" / got["src"]).unlink()  # the .json stays, its picture is gone
+    art.draw(plan)
+    assert len(runs) == 2 and (tmp_path / "public" / got["src"]).exists()

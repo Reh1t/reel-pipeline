@@ -167,6 +167,12 @@ def _cut_out(src: Path, dst: Path) -> float:
     return round(out.width / max(1, out.height), 4)
 
 
+def _cached(job: Job) -> bool:
+    """Its .json and the picture it names are both there: a lost picture is drawn again."""
+    meta = ART_DIR / f"{_name(job)}.json"
+    return meta.exists() and (ROOT / "public" / json.loads(meta.read_text("utf8"))["src"]).exists()
+
+
 def draw(plan_path: Path) -> Path:
     plan = json.loads(plan_path.read_text("utf8"))
     todo = jobs(plan)
@@ -175,7 +181,7 @@ def draw(plan_path: Path) -> Path:
     import assets  # the ComfyUI session: only when there is something to draw
 
     ART_DIR.mkdir(parents=True, exist_ok=True)
-    pending = [j for j in todo if not (ART_DIR / f"{_name(j)}.json").exists()]
+    pending = [j for j in todo if not _cached(j)]
     if pending:
         with assets.ComfySession() as comfy:
             for i, job in enumerate(pending, 1):

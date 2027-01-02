@@ -191,3 +191,34 @@ test("a plan asks for art when a world layer has a backdrop or image prompt", ()
   );
   assert.equal(wantsArt(world({ add: [{ kind: "person" }] })), false);
 });
+
+test("the art step's plan is the path plan_art prints last, not an assumed name", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "art-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const stub = path.join(root, "art.mjs");
+  fs.writeFileSync(
+    stub,
+    `import fs from "node:fs";
+const out = process.argv[2].replace("plan.json", "custom.art.json");
+fs.writeFileSync(out, "{}");
+console.log("[art] 1/1 prop: a pump");
+console.log(out);
+`,
+  );
+  const plan = path.join(root, "plan.json");
+  const run = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { drawArt } from "./scripts/studio/planbuild.mjs"; console.log("GOT " + (await drawArt(process.execPath, ${JSON.stringify(plan)}, ${JSON.stringify(stub)})));`,
+    ],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /\[art\] 1\/1 prop/); // progress is shown
+  assert.equal(
+    run.stdout.trim().split("\n").pop(),
+    `GOT ${path.join(root, "custom.art.json")}`,
+  );
+});

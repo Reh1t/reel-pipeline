@@ -55,6 +55,29 @@ export async function timePlan(planFile) {
   return { status, timed: status === 0 ? timedPlanPath(stdout) : null };
 }
 
+/** Draws the plan's world art (pipeline/plan_art.py), its progress shown as it comes: the plan it wrote, read
+ * from its last line, or null. */
+export async function drawArt(
+  py,
+  planFile,
+  script = path.join("pipeline", "plan_art.py"),
+) {
+  const child = spawn(py, [script, planFile], {
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "inherit"],
+    env: { ...process.env, PYTHONUNBUFFERED: "1" },
+  });
+  let stdout = "";
+  child.stdout.setEncoding("utf8").on("data", (text) => {
+    stdout += text;
+    process.stdout.write(text);
+  });
+  const [status] = await once(child, "close");
+  const last = stdout.trim().split("\n").pop()?.trim();
+  const out = last && path.resolve(ROOT, last);
+  return status === 0 && out && fs.existsSync(out) ? out : null;
+}
+
 /** renders/<slug>-<time>.mp4 (never overwritten; -270p for a quarter-size --quick check), its props file
  * and the Remotion CLI arguments. */
 export function planRender(
