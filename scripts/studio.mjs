@@ -348,12 +348,34 @@ function runMedia(argv) {
   );
 }
 
-/** Masters a plan render to the delivery loudness in place, as make.mjs does for a storyboard build. */
+/** Masters a plan render to the delivery loudness in place, as make.mjs does; a silent render is left as it is. */
 function masterPlan(video) {
+  if (!mediaPython()) return 1;
+  const probe = spawnSync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "a",
+      "-show_entries",
+      "stream=index",
+      "-of",
+      "csv=p=0",
+      video,
+    ],
+    { encoding: "utf8" },
+  );
+  if (probe.status === 0 && !probe.stdout.trim()) {
+    console.log(
+      "Mastering: the render has no audio, so there is nothing to master.",
+    );
+    return 0;
+  }
   const status = runMedia([path.join("scripts", "master_audio.py"), video]);
   if (status !== 0)
     console.error(
-      "Mastering is out of spec (see the line above); the file was not accepted.",
+      "Mastering failed (see the lines above); the file was not accepted.",
     );
   return status;
 }
