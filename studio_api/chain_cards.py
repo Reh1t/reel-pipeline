@@ -85,12 +85,12 @@ class Card(w._Step):
     effect: Effect = "none"
 
 
-# A sentence ends at . ! ? before a capital or quote (not after Dr. Mr. Ms. St. Mrs.),
-# or at a CJK full stop, exclamation or question mark.
+# A sentence ends at . ! ? (Arabic and Urdu marks too) and a space, whatever comes next, except after a
+# title (Dr. Mr. Ms. St. Mrs.), a one-letter abbreviation (U.S. p.m. e.g.) or "..."; CJK marks need no space.
+# shortcut: a full stop inside closing quotes ('"Go." Then') does not split; use a splitter if it matters
 SENTENCE_END = re.compile(
-    # a full stop, ! or ? (Arabic and Urdu marks too) then a space ends a sentence, except after a title
-    # or "..."; CJK marks need no space
-    r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\.\.)(?<=[.!?\u061f\u06d4])\s+"
+    r"(?<!\bDr\.)(?<!\bMr\.)(?<!\bMs\.)(?<!\bSt\.)(?<!\bMrs\.)(?<!\b[A-Za-z]\.)(?<!\.\.)"
+    r"(?<=[.!?\u061f\u06d4])\s+"
     r"|(?<=[\u3002\uff01\uff1f])\s*"
 )
 
@@ -110,7 +110,10 @@ def ledger_problems(card: Card, ledger: dict[str, Piece]) -> list[str]:
         f'frame "{f.target}": no such piece; use one listed, one you add, or "{WIDE}"'
         for f in card.framings
         if f.target != WIDE
-        and ((f.target not in ledger and f.target not in added) or f.target in card.remove)
+        and (
+            (f.target not in ledger and f.target not in added)
+            or (f.target in card.remove and f.target not in added)
+        )
     ]
     return out
 
@@ -122,7 +125,9 @@ def repair(card: Card, ledger: dict[str, Piece]) -> Card:
     add = [p for p in card.add if p.id not in ledger or p.id in remove]  # remove + add of one id: replaced
     have = set(ledger) | {p.id for p in add}
     framings = [
-        f.model_copy(update={"target": f.target if f.target in have - set(remove) else WIDE})
+        f.model_copy(
+            update={"target": f.target if f.target in (have - set(remove)) | {p.id for p in add} else WIDE}
+        )
         for f in card.framings
     ]
     framings = [f.model_copy(update={"label": " ".join(f.label.split()[:3])}) for f in framings]

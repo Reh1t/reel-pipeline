@@ -130,6 +130,8 @@ def test_sentences_do_not_split_after_titles_or_before_small_letters() -> None:
     assert sentences("Wait... what? The wall holds.", 3) == ["Wait... what?", "The wall holds."]
     assert sentences("雨が来る。壁が守る。", 2) == ["雨が来る。", "壁が守る。"]
     assert sentences("It rains. then it floods.", 2) == ["It rains.", "then it floods."]
+    assert sentences("Use U.S. steel. Good.", 3) == ["Use U.S. steel.", "Good."]
+    assert sentences("Meet at 5 p.m. tomorrow. Then dig.", 3) == ["Meet at 5 p.m. tomorrow.", "Then dig."]
     assert len(sentences("المطر يأتي. الجدار يحمي.", 2)) == 2
     assert len(sentences("بارش آتی ہے۔ دیوار بچاتی ہے۔", 2)) == 2  # noqa: RUF001
     assert len(sentences("Идёт дождь. Стена держит.", 2)) == 2
@@ -148,3 +150,13 @@ def test_a_label_that_breaks_the_brief_every_try_is_not_drawn(tmp_path: Path) ->
     run(d, model, limit=80)
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
     assert "99%" not in json.dumps(plan["shots"]) and "99%" in json.dumps(plan)  # left out, and noted
+
+
+def test_a_replaced_piece_can_be_framed() -> None:
+    c = card(
+        remove=["wall"],
+        add=[{"id": "wall", "thing": "steel wall", "icon": "brick-wall", "where": "ground"}],
+        framings=[{"target": "wall"}],
+    )
+    assert ledger_problems(c, {"wall": WALL}) == []
+    assert repair(c, {"wall": WALL}).framings[0].target == "wall"
