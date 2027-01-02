@@ -47,6 +47,10 @@ ROOT = Path(__file__).parents[1]
 CHECK = ROOT / "scripts" / "studio" / "check.mjs"
 STUDIO = ROOT / "scripts" / "studio.mjs"
 REVIEW_PAGE = ROOT / "scripts" / "studio" / "review-page.mjs"
+STORYBOARD_ASPECTS = (
+    "9:16",
+    "16:9",
+)  # as STORYBOARD_ASPECTS in scripts/studio/formats.mjs; square is plan-only
 Stage = Literal["compose", "previews", "revise", "revise-catalog"]
 SHEET_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 STAGE_TIMEOUT = 3600  # seconds; a stage marker older than this was left by a crash
@@ -596,8 +600,12 @@ class Service:
         info, idea = (" " + v if v.startswith("--") else v for v in (info, idea))
         if name and not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name):
             raise StudioError("INVALID", 400, "name must be lowercase letters, digits and dashes")
-        if aspect not in (None, "16:9", "9:16", "1:1"):
-            raise StudioError("INVALID", 400, "aspect must be 16:9, 9:16 or 1:1")
+        if aspect == "1:1":
+            raise StudioError(
+                "INVALID", 400, "square (1:1) is only for plan videos; storyboard videos are 9:16 or 16:9"
+            )
+        if aspect is not None and aspect not in STORYBOARD_ASPECTS:
+            raise StudioError("INVALID", 400, "aspect must be 9:16 or 16:9")
         if seconds is not None and not 6 <= seconds <= 180:
             raise StudioError("INVALID", 400, "seconds must be from 6 to 180")
         args = ["new", "--product", product_url, "--info", info, "--idea", idea]

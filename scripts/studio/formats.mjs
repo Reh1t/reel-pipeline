@@ -13,6 +13,9 @@ const DIR = path.resolve(
   "formats",
 );
 
+/** A storyboard video's formats (src/theme.ts has a canvas for each). Square (1:1) is only for plan videos. */
+export const STORYBOARD_ASPECTS = ["9:16", "16:9"];
+
 const NEEDS = ["moment", "screen", "fact", "quote", "metric", "none"];
 const PICKS = ["first", "in-order", "strongest"];
 const LANDS = ["during", "on-peak", "before"];

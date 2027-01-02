@@ -51,11 +51,10 @@ export function styleBrief(ref) {
     sentences(ref.speech?.transcript)[0] || ref.speech?.hook_first_3s || "";
   const rhythm = (ref.shots || []).map((s) => lightDark(s.luma));
   return {
-    format: /9:16|vertical/i.test(ref.format || "")
+    // a storyboard is 9:16 or 16:9 (STORYBOARD_ASPECTS): a square reference (a phone post) gets 9:16
+    format: /9:16|vertical|1:1|square/i.test(ref.format || "")
       ? "9:16"
-      : /1:1|square/i.test(ref.format || "")
-        ? "1:1"
-        : "16:9",
+      : "16:9",
     targetSec: Math.round(dur),
     scenes: {
       target: sceneTarget,
