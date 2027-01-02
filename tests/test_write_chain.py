@@ -6,12 +6,20 @@ from pathlib import Path
 from typing import Any
 
 from test_write import run
-from test_write_brief import v2
+from test_write_brief import notes, v2
 
 from studio_api.plan import load_plan, plan_problems
 from studio_api.plan_import import word_count
 from studio_api.write import next_step
-from studio_api.write_chain import beat_count, budget, chain_problems, repeats, span, twist_kinds
+from studio_api.write_chain import (
+    beat_count,
+    brief_problems,
+    budget,
+    chain_problems,
+    repeats,
+    span,
+    twist_kinds,
+)
 
 BIBLE = {
     "world": "a small house by a river, cut away to show the yard and the soil",
@@ -112,3 +120,91 @@ def test_the_chain_shapes_are_checked() -> None:
 def test_a_line_or_beat_that_repeats_an_earlier_one_is_found() -> None:
     assert repeats("But rain floods the yard again.", ["Sand bags.", "Rain floods the yard."]) == 2
     assert repeats("But wind tears the roof.", ["Rain floods the yard."]) == 0
+
+
+def test_a_twist_callback_may_echo_the_opening_beat_and_line(tmp_path: Path) -> None:
+    model = chain_model("twist")
+
+    def echo(r: dict[str, Any]) -> Any:
+        got = model(r)
+        if r["step"] == "beats":
+            got["beats"][-1] = dict(got["beats"][0])  # the callback tells the hook again
+        elif r["step"] == f"line.b{beat_count(40)}":
+            got = {"text": "Kitchen hook apple apple apple apple apple bread bread bread bread again."}
+        return got
+
+    d = v2(tmp_path, format="twist", seconds=40)
+    done, steps = run(d, echo, limit=40)
+    assert steps.count("beats") == 1 and done["done"], steps
+    assert not [q for q in notes(d) if "repeats" in q]
+
+
+def test_the_brief_rules_reach_every_line_and_the_last_line_carries_the_call_to_action(
+    tmp_path: Path,
+) -> None:
+    rules = {"must_say": ["Acme Vault"], "must_not_say": ["free"], "cta": "Visit acme.com"}
+    d = v2(tmp_path, format="build-chain", seconds=24, **rules)
+    model, prompts = chain_model("build-chain"), {}
+
+    def spy(r: dict[str, Any]) -> Any:
+        prompts[r["step"]] = r["prompt"]
+        return model(r)
+
+    run(d, spy, limit=40)
+    n = beat_count(24)
+    assert "Never say: free." in prompts["line.b2"] and "Visit acme.com" not in prompts["line.b2"]
+    assert "This line must say: Acme Vault." in prompts[f"line.b{n}"]
+    assert '"Visit acme.com"' in prompts[f"line.b{n}"]
+    assert any("call to action" in q for q in notes(d)) and any("Acme Vault" in q for q in notes(d))
+
+
+def test_brief_problems_find_a_banned_word_and_a_missing_must_say_or_cta() -> None:
+    class B:
+        must_say, must_not_say, cta = ["Acme Vault"], ["free"], "Visit acme.com"
+
+    assert brief_problems(B, "It is free today.", [], last=False) == ['never say "free"']
+    assert brief_problems(B, "Congratulations. Visit acme.com", ["Acme Vault holds."], last=True) == []
+    got = brief_problems(B, "Congratulations.", [], last=True)
+    assert 'the script must say "Acme Vault"' in got and any("call to action" in p for p in got)
+
+
+def test_another_languages_line_is_not_held_to_english_openers() -> None:
+    assert chain_problems("build-chain", 2, 6, "لیکن پانی بڑھتا ہے", "", english=False) == []
+    assert chain_problems("twist", 5, 6, "سو، یہ چال تھی", "ایک میز", english=False) == []
+
+
+def test_a_pad_that_breaks_a_rule_is_asked_again_then_dropped(tmp_path: Path) -> None:
+    model = chain_model("build-chain", short=True)
+
+    def bad_pad(r: dict[str, Any]) -> Any:
+        return {"text": "Then 40 bags hold it."} if r["step"].endswith(".pad") else model(r)
+
+    d = v2(tmp_path, format="build-chain", seconds=24)
+    _, steps = run(d, bad_pad, limit=60)
+    assert steps.count("line.b1.pad") == 3, steps
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert "40" not in plan["shots"][0]["say"]
+
+
+def test_a_line_is_told_which_numbers_it_may_use(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="build-chain", seconds=24, brief="Keep a home dry for 30 days of rain.")
+    model, prompts = chain_model("build-chain"), []
+    run(d, lambda r: (prompts.append(r["prompt"]) if r["step"] == "line.b2" else None) or model(r), limit=40)
+    assert prompts and "Numbers you may use: 30." in prompts[0]
+
+
+def test_numbers_in_the_call_to_action_are_allowed_and_nothing_is_padded_after_it(tmp_path: Path) -> None:
+    d = v2(tmp_path, format="build-chain", seconds=24, cta="Get 20% off today")
+    model = chain_model("build-chain", short=True)
+    n = beat_count(24)
+
+    def spy(r: dict[str, Any]) -> Any:
+        if r["step"] == f"line.b{n}":
+            return {"text": "Congratulations, you built a dry home. Get 20% off today"}
+        return model(r)
+
+    _, steps = run(d, spy, limit=60)
+    assert f"line.b{n}.pad" not in steps, steps
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert plan["shots"][-1]["say"].endswith("Get 20% off today")
+    assert not [q for q in notes(d) if "20" in q and "not in the brief" in q]
