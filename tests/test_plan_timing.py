@@ -47,6 +47,7 @@ def test_voice_script_holds_only_the_spoken_shots_with_no_pause() -> None:
         {"say": "Two days.", "pauseAfterSec": 0},
         {"say": "One charge.", "pauseAfterSec": 0},
     ]
+    assert script["voiceSpeed"] == 0.95  # about 3.3 words a second with the breaths, as the reference Shorts
 
 
 def test_a_build_names_a_stock_voice_unless_the_command_line_chooses_one() -> None:
