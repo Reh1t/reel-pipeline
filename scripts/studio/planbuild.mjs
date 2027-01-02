@@ -103,9 +103,13 @@ export const wantsArt = (plan) =>
     (s.layers ?? []).some((l) => {
       const p = l.block === "world.cutaway" ? (l.params ?? {}) : null;
       if (!p) return false;
-      const pieces = [...(p.add ?? []), ...(p.pieces ?? [])];
+      const list = (v) =>
+        Array.isArray(v) ? v.filter((q) => q && typeof q === "object") : [];
+      const pieces = [...list(p.add), ...list(p.pieces)];
       return (
         (Boolean(p.backdropPrompt?.trim?.()) && !p.backdrop) ||
+        list(p.edits).length > 0 || // the picture grows by edits, even on a backdrop already drawn
+        Boolean(p.threat && typeof p.threat === "object") ||
         pieces.some((q) => q.kind === "image" && q.prompt?.trim?.() && !q.src)
       );
     }),

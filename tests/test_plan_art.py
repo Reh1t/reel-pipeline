@@ -90,3 +90,85 @@ def test_light_dark_and_glowing_key_greens_all_go_and_magenta_works_the_same(art
     assert (
         art.alpha((255, 150, 200), magenta) == 255 and art.alpha((150, 50, 200), magenta) == 255
     )  # pink, purple
+
+
+def test_the_camera_finds_where_an_edit_landed(art: ModuleType) -> None:
+    before = [[SOIL] * 40 for _ in range(70)]
+    after = [list(r) for r in before]
+    for y in range(40, 50):  # a grey wall drawn low on the right
+        for x in range(25, 35):
+            after[y][x] = GREY
+    fx, fy = art.changed_at(before, after)
+    assert abs(fx - 30 / 40) < 0.05 and abs(fy - 45 / 70) < 0.05
+    assert art.changed_at(before, before) is None
+    x, y = art.world_point((0.75, 0.6), {"backdropW": 1400, "backdropAr": 0.5, "groundAt": 0.4})
+    assert (x, y) == (350, 560)  # 1400 wide, 2800 tall, ground at 40%
+
+
+def test_focus_cameras_take_the_point_and_unknown_ones_the_centre(art: ModuleType) -> None:
+    cam = {"focus": "wall", "x": 0, "y": 0, "w": 700}
+    params = {
+        "camera": dict(cam),
+        "moves": [{"at": 1, **cam}, {"at": 2, "focus": "gone", "x": 0, "y": 0, "w": 500}],
+    }
+    plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": params}]}]}
+    art.aim(plan, {"wall": (350, 560)})
+    assert params["camera"] == {"x": 350, "y": 560, "w": 700}
+    assert params["moves"] == [{"at": 1, "x": 350, "y": 560, "w": 700}, {"at": 2, "x": 0, "y": 0, "w": 500}]
+
+
+def test_a_build_step_is_asked_for_as_a_change_to_what_is_drawn(art: ModuleType) -> None:
+    ask = art.draw_prompt("Dig deeper to reach cool earth", ["a square pit in the soil"], "a backyard")
+    assert (
+        "Dig deeper to reach cool earth" in ask and "a square pit in the soil" in ask and "a backyard" in ask
+    )
+    on_shore = art.draw_prompt("Raise the sea wall", [], "a fishing village on a stormy shore")
+    assert "nothing built yet" in on_shore and "soil" not in on_shore  # the story's place, not a set of ours
+
+
+def test_a_threat_is_drawn_for_its_shot_and_a_fix_stays(art: ModuleType) -> None:
+    worlds = [
+        {"backdropPrompt": "a beach house"},
+        {"threat": {"id": "storm", "prompt": "waves hit the stilts"}},
+        {"edits": [{"id": "wall", "prompt": "a sea wall"}]},
+    ]
+    plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": p}]} for p in worlds]}
+    assert [(k, e["id"]) for _, k, e in art._edits(plan)] == [("threat", "storm"), ("fix", "wall")]
+
+
+def test_the_judge_reads_a_false_written_as_text(art: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    replies = iter([{"changed": "a wall"}, {"matches": "false"}])
+    monkeypatch.setattr(art, "_ask", lambda *a, **k: next(replies))
+    assert art.judge(Path("a.png"), Path("b.png"), "a wall") is False
+
+
+def test_the_changed_share_counts_only_what_visibly_changed(art: ModuleType, tmp_path: Path) -> None:
+    image = pytest.importorskip("PIL.Image")  # the media venv has Pillow; the studio_api env may not
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    image.new("RGB", (10, 10), (100, 100, 100)).save(a)
+    im = image.new("RGB", (10, 10), (105, 100, 100))  # a redraw's faint shift everywhere
+    im.paste((200, 50, 50), (0, 0, 5, 10))  # and a real change on the left half
+    im.save(b)
+    assert art.changed_share(a, b) == 0.5
+
+
+def test_the_judge_takes_only_a_real_yes(art: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    for said, ok in [(True, True), ("yes", True), (None, False), ("maybe", False), (False, False)]:
+        replies = iter([{"changed": "a wall"}, {"matches": said}])
+        monkeypatch.setattr(art, "_ask", lambda *a, r=replies, **k: next(r))
+        assert art.judge(Path("a.png"), Path("b.png"), "a wall") is ok
+
+
+def test_changes_without_an_id_or_prompt_are_skipped(art: ModuleType) -> None:
+    world = {
+        "edits": [{"id": "wall", "prompt": "a wall"}, {"prompt": "no id"}, "text"],
+        "threat": {"id": "x"},
+    }
+    plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": world}]}]}
+    assert [e["id"] for _, _, e in art._edits(plan)] == ["wall"]
+
+
+def test_an_unknown_focus_takes_the_centre(art: ModuleType) -> None:
+    p = {"camera": {"focus": "nope", "x": 300, "y": 90, "w": 600}, "moves": ["focus", {"focus": "wall"}]}
+    art.aim({"shots": [{"layers": [{"params": p}]}]}, {"wall": (10, 20)})
+    assert (p["camera"]["x"], p["camera"]["y"]) == (0, 0) and p["moves"][1] == {"x": 10, "y": 20}
