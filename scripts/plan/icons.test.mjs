@@ -79,3 +79,19 @@ test("a name nothing matches falls back to the lightbulb, never a crash", () => 
   for (const bad of ["zzqx-nothing", "", null, 7, { a: 1 }])
     assert.deepEqual(resolveIcon(bad), { own: "lightbulb" });
 });
+
+test("every icon a chain shot card may pick is drawn (studio_api/chain_cards.py)", () => {
+  const py = readFileSync(
+    new URL("../../studio_api/chain_cards.py", import.meta.url),
+    "utf8",
+  );
+  const block = py.slice(py.indexOf("_NAMES = ("), py.indexOf("ICONS ="));
+  const names = [...block.matchAll(/"([^"]*)"/g)]
+    .flatMap((m) => m[1].split(" "))
+    .filter(Boolean);
+  assert.ok(names.length > 50, names.join());
+  const blank = names.filter(
+    (n) => n !== "lightbulb" && resolveIcon(n).own === "lightbulb",
+  );
+  assert.deepEqual(blank, []);
+});

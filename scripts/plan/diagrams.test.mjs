@@ -75,9 +75,14 @@ test("parts appear in order over the first 60% of the shot, at most 0.7 s apart"
 });
 
 test("chart rows: a bad value drops its own row only, labels stay on their bars, numbers keep their decimals", () => {
-  const rows = chartRows([10, "20", 30, null, 0.25], ["a", "b", 2024, "d"], 6);
+  const rows = chartRows(
+    [10, "20", 30, null, 0.25, "lots", " "],
+    ["a", "b", 2024, "d"],
+    6,
+  );
   assert.deepEqual(rows, [
     { value: 10, label: "a" },
+    { value: 20, label: "b" }, // a number in quotes counts, as in the gauge
     { value: 30, label: "2024" },
     { value: 0.25, label: "" },
   ]);
@@ -91,17 +96,40 @@ test("chart rows: a bad value drops its own row only, labels stay on their bars,
 
 test("the callout label sits on the roomier side, below the point when it is near the top", () => {
   const a = diagramArea(1080, 1920);
-  const right = calloutLabel(0.2, 0.5, a, 1080, 1920);
+  const right = calloutLabel(0.2, 0.5, a, 1080, 1920, 1);
   assert.ok(right.x > 0.2 * 1080 && right.y < 0.5 * 1920);
-  const left = calloutLabel(0.8, 0.5, a, 1080, 1920);
+  const left = calloutLabel(0.8, 0.5, a, 1080, 1920, 1);
   assert.ok(left.x < 0.8 * 1080);
-  assert.ok(calloutLabel(0.5, 0.18, a, 1080, 1920).y > 0.18 * 1920);
+  assert.ok(calloutLabel(0.5, 0.18, a, 1080, 1920, 1).y > 0.18 * 1920);
   for (const x of [0, 0.5, 1]) {
-    const c = calloutLabel(x, 0.5, a, 1080, 1920).x;
+    const c = calloutLabel(x, 0.5, a, 1080, 1920, 1).x;
     assert.ok(
       c - 0.22 * 1080 >= a.left - 1e-9 && c + 0.22 * 1080 <= a.right + 1e-9,
       "label box in the safe area",
     );
+  }
+});
+
+test("the callout's whole label stays in the drawing area and off its point, at any height and up to 3 lines", () => {
+  for (const [w, h] of [
+    [1080, 1920],
+    [1920, 1080],
+    [1080, 1080],
+    [1080, 1350],
+  ]) {
+    const a = diagramArea(w, h);
+    for (const lines of [1, 2, 3])
+      for (let y = 0; y <= 1.001; y += 0.01) {
+        const c = calloutLabel(0.5, y, a, w, h, lines);
+        // As the callout draws it: 0.3 of a line past the end of the leader line, then lines 1.1 apart.
+        const away = c.y < y * h ? -1 : 1;
+        const near = c.y + away * a.label * 0.3;
+        const far = near + away * a.label * 1.1 * lines;
+        const at = `${w}x${h}, ${lines} lines, y ${y.toFixed(2)}`;
+        assert.ok(Math.min(near, far) >= a.top - 1e-6, `${at}: too high`);
+        assert.ok(Math.max(near, far) <= a.bottom + 1e-6, `${at}: too low`);
+        assert.ok((near - y * h) * away > 0, `${at}: over its point`);
+      }
   }
 });
 

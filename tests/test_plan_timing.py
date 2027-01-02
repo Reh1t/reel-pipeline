@@ -47,6 +47,7 @@ def test_voice_script_holds_only_the_spoken_shots_with_no_pause() -> None:
         {"say": "Two days.", "pauseAfterSec": 0},
         {"say": "One charge.", "pauseAfterSec": 0},
     ]
+    assert script["voiceSpeed"] == 0.95  # about 3.3 words a second with the breaths, as the reference Shorts
 
 
 def test_a_build_names_a_stock_voice_unless_the_command_line_chooses_one() -> None:
@@ -59,6 +60,16 @@ def test_a_build_names_a_stock_voice_unless_the_command_line_chooses_one() -> No
     # a speaker alone still names its engine, so "auto" (which may clone voices/my_voice) never runs
     assert with_stock_voice(["--speaker", "Aiden"]) == ["--tts", "qwen3", "--speaker", "Aiden"]
     assert with_stock_voice(["--speaker=af_heart"]) == ["--tts", "kokoro", "--speaker=af_heart"]
+    for voice in ("ff_siwis", "em_alex", "zf_xiaobei", "BM_George"):  # every Kokoro language, any capitals
+        assert with_stock_voice(["--speaker", voice]) == ["--tts", "kokoro", "--speaker", voice]
+
+
+@pytest.mark.parametrize(
+    "args", [["--speaker"], ["--speaker", ""], ["--speaker="], ["--speaker", "--takes", "2"]]
+)
+def test_a_speaker_flag_without_a_voice_is_an_error(args: list[str]) -> None:
+    with pytest.raises(ValueError, match="--speaker needs a voice"):  # not a second --speaker flag
+        with_stock_voice(args)
 
 
 def test_spoken_shots_take_the_voice_length_and_silent_shots_keep_theirs() -> None:

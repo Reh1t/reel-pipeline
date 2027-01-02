@@ -440,7 +440,7 @@ export const Figure: React.FC<{
 };
 
 /** Unit height of a standing figure; `scale: 1` makes it 40% of the canvas height. */
-const UNIT = 200;
+export const UNIT = 200;
 
 /** A character layer: params from the plan, placed by x/y (fractions of the canvas, y = where the feet stand). */
 export const CharacterLayer: React.FC<{

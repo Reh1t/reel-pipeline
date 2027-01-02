@@ -91,6 +91,7 @@ export const QuoteBox: React.FC<{ p: QuoteParams }> = ({ p }) => {
         </div>
         {p.source.trim() ? (
           <div
+            dir={isRtl(p.source) ? "rtl" : "ltr"} // its own: an English name keeps its dash in front under an Urdu quote
             style={{
               marginTop: fontSize * 0.45,
               lineHeight: leading(p.source),

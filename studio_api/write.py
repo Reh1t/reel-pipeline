@@ -25,6 +25,7 @@ from pydantic import (
     Field,
     JsonValue,
     StringConstraints,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -56,7 +57,9 @@ class _Step(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-Format = Literal["explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to"]  # P-6
+Format = Literal[
+    "explainer", "story", "launch", "app-promo", "reminder", "how-made", "how-to", "build-chain", "twist"
+]  # P-6; the last two: write_chain
 LANGUAGES = {"en": "English", "ur": "Urdu", "ar": "Arabic"}  # English first; the others are extras
 
 
@@ -480,6 +483,11 @@ def _unwrap(v: Any, numbered: bool = False) -> Any:
     return re.sub(r"^\d+[.)]\s+", "", v) if numbered else v
 
 
+def _long_ok(info: ValidationInfo) -> bool:
+    """Whether words too long for the screen may pass (the last try): the plan's checks flag them."""
+    return bool((info.context or {}).get("long_ok"))
+
+
 class Words(_Step):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]  # on screen
 
@@ -489,8 +497,8 @@ class Words(_Step):
         return _unwrap(v)
 
     @model_validator(mode="after")
-    def _six_words(self) -> Words:
-        if word_count(self.text) > 6:
+    def _six_words(self, info: ValidationInfo) -> Words:
+        if word_count(self.text) > 6 and not _long_ok(info):
             raise ValueError(f"at most 6 words on screen (got {word_count(self.text)})")
         return self
 
@@ -536,8 +544,8 @@ class Steps(_Step):
         return [_unwrap(s, numbered=True) for s in v] if isinstance(v, list) else v
 
     @model_validator(mode="after")
-    def _short(self) -> Steps:
-        if long := [s for s in self.steps if word_count(s) > 4]:
+    def _short(self, info: ValidationInfo) -> Steps:
+        if (long := [s for s in self.steps if word_count(s) > 4]) and not _long_ok(info):
             raise ValueError(f"at most 4 words a step: {long}")
         return self
 
@@ -795,7 +803,9 @@ def next_step(folder: Path) -> dict[str, Any]:
                 f"Brief: {run.brief.brief}\n\nWhich kind of short video is this? explainer (why or how "
                 "something works), story (what happened to someone), launch (a new product), app-promo "
                 "(what an app lets you do), reminder (a value or practice, often faith or health), "
-                "how-made (how a thing was made), how-to (steps the viewer follows to do something). "
+                "how-made (how a thing was made), how-to (steps the viewer follows to do something), "
+                "build-chain (one thing built step by step, each fix answering a new danger), "
+                "twist (a story with a paradox, rivals and a twist). "
                 "sure: false if the brief could be two kinds.",
                 schema_of(Guess),
             )
@@ -812,6 +822,10 @@ def next_step(folder: Path) -> dict[str, Any]:
         ]
     )
 
+    from studio_api.write_chain import CHAIN_FORMATS, chain_step  # it imports this module
+
+    if fmt in CHAIN_FORMATS:  # many small calls, each with a tiny context (#582)
+        return chain_step(run, fmt, wants)
     grammar = beats_for(fmt, seconds or FORMAT_SEC) if b.format is not None and fmt else []
     if b.beats:  # the person's beats drive the outline: in their order, none invented
         grammar = given_beats(b.beats, grammar, seconds or FORMAT_SEC)
@@ -981,7 +995,7 @@ def next_step(folder: Path) -> dict[str, Any]:
     last_try = len(list(run.dir.glob("slots.bad-*.json"))) >= TRIES - 1
     callbacks = {i for i, b in enumerate(outline.beats) if b.callback}  # may show the opening's picture
 
-    def check_slots(data: Any) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
+    def check_slots(data: Any, long_ok: bool = last_try) -> tuple[dict[str, Any], dict[str, dict[str, str]]]:
         """Each slot's words, steps or scene, and its picks for the open params."""
         out: dict[str, Any] = {}
         picks: dict[str, dict[str, str]] = {}
@@ -994,9 +1008,9 @@ def next_step(folder: Path) -> dict[str, Any]:
                 raise ValueError(f"{k}: pick {', '.join(bad)} from the list given")
             kind = _kind(s.block)
             if kind == "text":
-                out[k] = Words.model_validate(given).text
+                out[k] = Words.model_validate(given, context={"long_ok": long_ok}).text
             elif kind == "steps":
-                out[k] = Steps.model_validate(given).steps
+                out[k] = Steps.model_validate(given, context={"long_ok": long_ok}).steps
             else:
                 out[k] = _not_the_layout(k, s.block, Slot.model_validate(given).shows, last_try)
         if last_try:  # the model had its tries to pick new pictures: the repeats take unused picks
@@ -1050,7 +1064,7 @@ def next_step(folder: Path) -> dict[str, Any]:
             "fix",
             lambda d: (
                 script.lines if beat_lines else check_script({"lines": d["lines"]}).lines,
-                check_slots(d["shots"]),
+                check_slots(d["shots"], long_ok=False),  # a rewording that is too long is asked again
             ),
         )
         if retry is not None and "error" not in retry:
@@ -1289,6 +1303,14 @@ def _assemble(
             problems.append(f"shot {s['id']}: it shows the same words as another shot; show new words")
         if kind == "text":
             shown.add(key)
+        if kind == "text" and (count := word_count(str(answer))) > 6:
+            problems.append(f"shot {s['id']}: {count} words on screen, at most 6")
+        if kind == "steps":
+            problems += [
+                f'shot {s["id"]}: the step "{step}" has {count} words, at most 4'
+                for step in answer
+                if (count := word_count(step)) > 4
+            ]
         if kind == "shows" and _copies_layout(block, str(answer)):
             problems.append(
                 f"shot {s['id']}: it copies its layout description; say what it shows of the line"

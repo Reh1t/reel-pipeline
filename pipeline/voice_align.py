@@ -46,7 +46,11 @@ def _int_to_asr_words(n: int) -> str:
 
 
 def _word_to_asr_chars(raw_word: str) -> str:
-    """Normalize a raw word (including digits/symbols like $0, 14, 100%) to A-Z/' tokens."""
+    """Normalize a raw word (including digits/symbols like $0, 14, 100%) to A-Z/' tokens.
+
+    The aligner looks for single letters and no gaps between words, so "CLI" and "C L I" are the same to it: an acronym
+    needs no list that says whether the voice spells it (API) or reads it as a word (NASA).
+    """
     expanded = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", raw_word.upper())  # "1,000" is one number
     expanded = expanded.replace("%", " PERCENT ")
     expanded = expanded.replace("$", " DOLLAR ")

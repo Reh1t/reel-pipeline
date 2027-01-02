@@ -424,7 +424,8 @@ class Service:
         self, slug: str, ops: list[dict[str, JsonValue]], seen_hash: str, actor: Actor, surface: Surface
     ) -> EditResult:
         """Apply plan_ops to plan.json, all or nothing; refused (STALE) if it changed since `seen_hash`.
-        Logged like a storyboard edit: after review it voids the approval."""
+        Logged like a storyboard edit: after review it voids the approval, so an edit that changes nothing is
+        refused (INVALID)."""
         if self.kind(slug) != "plan":
             raise StudioError("NOT_FOUND", 404, f"project {slug!r} is not a plan project")
         self._sync(slug)
@@ -432,13 +433,17 @@ class Service:
         done: dict[str, str] = {}
 
         def effect() -> object:
+            plan = self._plan(slug)[0]
             try:
-                new = apply_ops(self._plan(slug)[0], ops, seen_hash)
+                new = apply_ops(plan, ops, seen_hash)
+                same = apply_ops(plan, [], seen_hash)  # as an edit saves it: only its form may differ
             except PlanConflict as e:
                 raise StudioError("STALE", 409, str(e)) from e
             except PlanOpError as e:
                 raise StudioError("INVALID", 400, str(e)) from e
             done["hash"] = plan_hash(new)
+            if done["hash"] == plan_hash(same):
+                raise StudioError("INVALID", 400, "the edit changes nothing")
             return lambda: _write_json(self._folder(slug) / "plan.json", new)
 
         command = "edit_draft" if self.store.state(slug) == ProjectState.DRAFTING else "edit_storyboard"
@@ -830,11 +835,11 @@ class Service:
             e for e in self.store._read(slug) if e.command in ("approve", "approve_delegated") and e.accepted
         ]
         logged = approves[-1].payload.get("hash") if approves else None
+        what = "storyboard" if sb is not None else "plan"
         if not approval.exists() or load(Approval, approval).hash != current or logged != current:
-            what = "storyboard" if sb is not None else "plan"
             raise StudioError("NOT_APPROVED", 409, f"approve the current {what} first", approve_url(slug))
         if _stage_running(folder):
-            raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
+            raise StudioError("STALE", 409, f"a stage is rewriting the {what}; build when it finishes")
         if sb is not None:  # shortcut: the policy judges storyboards only (as at a plan's request_approval)
             self._enforce(slug, sb, payload)  # the policy may have changed since the approval
 

@@ -376,7 +376,7 @@ import {
   screenLeaves,
 } from "./compose.mjs";
 import { createProject, projectDir, writeJSON } from "./project.mjs";
-import { nodeSupported } from "./doctor.mjs";
+import { nodeSupported, pythonSupported } from "./doctor.mjs";
 
 function tempProject(fn) {
   const slug = `_test-${process.pid}`;
@@ -2987,8 +2987,11 @@ test("a new project refuses a reference video that isn't there, and says how to 
   assert.throws(() => make("no-such-video.mp4"), /no-such-video\.mp4/);
   assert.equal(fs.existsSync(projectDir(name)), false); // nothing half-made is left behind
   try {
-    assert.equal(make("https://example.com/v").slug, name);
-    assert.throws(() => make(""), /already exists.*another --name/s);
+    for (const link of ["https://example.com/v", "HTTPS://Example.com/v"]) {
+      assert.equal(make(link).reference, link); // a link in capitals is no file
+      assert.throws(() => make(""), /already exists.*another --name/s);
+      fs.rmSync(projectDir(name), { recursive: true, force: true });
+    }
   } finally {
     fs.rmSync(projectDir(name), { recursive: true, force: true });
   }
@@ -3020,6 +3023,13 @@ test("doctor accepts the Node versions package.json asks for", () => {
     assert.equal(nodeSupported(v), true, v);
   for (const v of ["20.19.0", "22.17.9", "23.11.0"])
     assert.equal(nodeSupported(v), false, v);
+});
+
+test("doctor accepts Python 3.11 only, as the README asks", () => {
+  for (const v of ["3.11.0", "3.11.15", "3.11.0rc1"])
+    assert.equal(pythonSupported(v), true, v);
+  for (const v of ["3.10.14", "3.12.1", "3.1.1", "3.110.0", "2.7.18", ""])
+    assert.equal(pythonSupported(v), false, v);
 });
 
 test("the script checker takes exactly the voices pipeline/voice.py has", async () => {

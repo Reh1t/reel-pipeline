@@ -72,3 +72,11 @@ def test_unchanged_lines_are_not_made_again(build: Build, capsys: pytest.Capture
     capsys.readouterr()
     build(lines)
     assert "All 2 scenes matched" in capsys.readouterr().out
+
+
+def test_a_kokoro_voice_of_any_language_picks_kokoro(build: Build) -> None:
+    voice = sys.modules["voice"]
+    directed = [{"instruct": "calm"}]  # without a Kokoro voice this picks qwen3
+    assert voice.resolve_tts_backend("auto", {}, directed) == "qwen3"
+    for speaker in ("af_heart", "ff_siwis", "zm_yunxi"):
+        assert voice.resolve_tts_backend("auto", {"voiceSpeaker": speaker}, directed) == "kokoro"

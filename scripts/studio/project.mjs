@@ -93,7 +93,7 @@ export function createProject({
   // reference.py runs in ROOT, so a relative path starts there.
   if (
     reference &&
-    !/^https?:\/\//.test(reference) &&
+    !/^https?:\/\//i.test(reference) &&
     !fs.existsSync(path.resolve(ROOT, reference))
   )
     throw new Error(

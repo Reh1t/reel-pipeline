@@ -21,7 +21,8 @@ export const DRIFT = 0.04; // how far the camera pushes in over a shot, as a sha
 const LEDGER = new Set(
   "add change remove pieces cameraFrom moves camera".split(" "),
 );
-const MARKS = ["_new", "_from", "_at"] as const;
+// the render marks and the timed keys (a person's `poses`) of a shot; the next shot starts without them
+const MARKS = ["_new", "_from", "_at", "poses"] as const;
 
 type Layer = { block: string; params?: Record<string, unknown> };
 type Shot = {
@@ -88,6 +89,12 @@ export function resolveWorlds<
       for (const key of ["pieces", "add", "moves"])
         if (p[key] !== undefined && !Array.isArray(p[key]))
           note(`${key} must be a list`);
+      // the last shot's marks and timed keys are not this shot's (a list given here keeps its own)
+      pieces = pieces.map((x) => {
+        const rest = { ...x };
+        for (const k of MARKS) delete rest[k];
+        return rest;
+      });
       if (Array.isArray(p.pieces)) pieces = listOf(p.pieces, note, "pieces");
       if (p.remove !== undefined && !Array.isArray(p.remove))
         note("remove must be a list of piece ids");
@@ -98,14 +105,7 @@ export function resolveWorlds<
       );
       for (const id of removed)
         if (!pieces.some((x) => x.id === id)) note(`remove: no piece "${id}"`);
-      pieces = pieces
-        .filter((x) => !removed.has(x.id))
-        // last shot's marks are not this shot's
-        .map((x) => {
-          const rest = { ...x };
-          for (const k of MARKS) delete rest[k];
-          return rest;
-        });
+      pieces = pieces.filter((x) => !removed.has(x.id));
       const added = listOf(Array.isArray(p.add) ? p.add : [], note, "add");
       for (const piece of added) {
         const i = pieces.findIndex((x) => x.id === piece.id);
@@ -271,3 +271,45 @@ export function tweened(piece: Piece, t: number, sec: number): Piece {
 /** A number param of a piece, or its default. */
 export const num = (piece: Record<string, unknown>, key: string, d: number) =>
   finite(piece[key]) ? (piece[key] as number) : d;
+
+/** A string param of a piece, or its default ("" counts as unset). */
+export const str = (piece: Record<string, unknown>, key: string, d: string) =>
+  typeof piece[key] === "string" && piece[key] ? (piece[key] as string) : d;
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+/** A size that must be above 0: the default otherwise. */
+const positive = (s: Record<string, unknown>, key: string, d: number) => {
+  const v = num(s, key, d);
+  return v > 0 ? v : d;
+};
+
+/**
+ * Where a backdrop image sits in world units: `backdropW` wide, its `groundAt` row (a fraction of its height) on
+ * y = 0. It does not reach past its edges: a camera wider than it, or panned past it, shows the page behind.
+ */
+export function backdropRect(s: Record<string, unknown>): Rect {
+  const w = positive(s, "backdropW", 1400);
+  const h = w / positive(s, "backdropAr", 768 / 1344);
+  return { x: -w / 2, y: -num(s, "groundAt", 0.45) * h, w, h };
+}
+
+/** An image piece's box: `h` tall, `ar` (width / height) wide, standing on (x, y). */
+export function imageRect(p: Record<string, unknown>): Rect {
+  const h = positive(p, "h", 100);
+  const w = h * positive(p, "ar", 1);
+  return { x: num(p, "x", 0) - w / 2, y: num(p, "y", 0) - h, w, h };
+}
+
+/** A camera moved and narrowed so its view (width / height = aspect) stays inside the rect: no edge shows. */
+export function keepInside(cam: Camera, r: Rect, aspect: number): Camera {
+  const w = Math.min(cam.w, r.w, r.h * aspect);
+  const vh = w / aspect;
+  const clamp = (v: number, lo: number, hi: number) =>
+    Math.min(Math.max(v, lo), hi);
+  return {
+    x: clamp(cam.x, r.x + w / 2, r.x + r.w - w / 2),
+    y: clamp(cam.y, r.y + vh / 2, r.y + r.h - vh / 2),
+    w,
+  };
+}

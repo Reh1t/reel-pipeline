@@ -58,8 +58,10 @@ import { loadFormat } from "./studio/formats.mjs";
 import { acquire } from "./studio/buildlock.mjs";
 import {
   isPlanProject,
+  planQaSteps,
   planRender,
-  timedPlanPath,
+  wantsArt,
+  timePlan,
 } from "./studio/planbuild.mjs";
 import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 
@@ -92,7 +94,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
   node scripts/studio.mjs compose  <slug> [--scene N]    (re)make on-screen content
   node scripts/studio.mjs preview  <slug> [--scene N]    (re)render the stills
   node scripts/studio.mjs write    <slug> --brief "..." [--aspect] [--seconds N] [--seed s] [--model m] [--style doodle|silhouette|stickman|flat] [--no-think]   (write/REPORT.md: each step's input, thinking, answer)
-        [--format explainer|story|launch|app-promo|reminder|how-made|how-to] [--language en|ur|ar] [--audience "..."]
+        [--format explainer|story|launch|app-promo|reminder|how-made|how-to|build-chain|twist] [--language en|ur|ar] [--audience "..."]
         [--must-say "a|b"] [--must-not-say "a|b"] [--cta "..."] [--sources "url|file|..."] [--beats "start|middle|end"] [--brief-file brief.md]
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
@@ -291,7 +293,6 @@ async function buildPlan(slug, dir) {
   auditLog(["check", slug]); // the log's last approve must name this plan.json, as for a storyboard
   lockOrExit(); // plan_timing writes public/build/; it sees REEL_BUILD_LOCK and does not lock again
   await unloadModels(); // the writer's GPU memory goes to the voice
-  if (!args["no-qa"]) console.log("Note: plan builds run no QA yet.");
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
     if (!process.env.STUDIO_BUILD_RUN)
@@ -299,19 +300,19 @@ async function buildPlan(slug, dir) {
     process.exit(code);
   };
   try {
-    const planFile = path.join(dir, "plan.json");
+    let planFile = path.join(dir, "plan.json");
     let plan = readJSON(planFile);
+    if (wantsArt(plan)) {
+      planFile = drawArt(planFile); // local FLUX draws the world's backdrop and cut-outs first
+      if (!planFile) finish(1);
+      plan = readJSON(planFile);
+    }
     if (plan.shots.some((s) => s.say?.trim())) {
-      const t = spawnSync(
-        "uv",
-        ["run", "python", "-m", "studio_api.plan_timing", planFile],
-        { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-      );
-      process.stdout.write(t.stdout ?? "");
-      const timed = t.status === 0 && timedPlanPath(t.stdout);
-      if (!timed) finish(t.status || 1);
+      const { status, timed } = await timePlan(planFile);
+      if (!timed) finish(status || 1);
       plan = readJSON(timed);
     }
+    if (!mediaPython()) finish(1); // mastering and QA need it: say so before the long render
     const { out, args: render } = planRender(dir, slug, plan, new Date(), {
       quick: Boolean(args.quick),
     });
@@ -319,12 +320,98 @@ async function buildPlan(slug, dir) {
       cwd: ROOT,
       stdio: "inherit",
     });
-    if (r.status === 0) console.log(`Built ${out}`);
-    finish(r.status ?? 1);
+    if (r.status !== 0) finish(r.status ?? 1);
+    const mastered = masterPlan(out);
+    if (mastered !== 0) finish(mastered);
+    console.log(`Built ${out}`);
+    finish(args["no-qa"] ? 0 : planQa(dir, out));
   } catch (err) {
     console.error(`build: ${err.message}`);
     finish(1);
   }
+}
+
+/** The media .venv's Python, or null (with the fix printed) when the .venv is missing. */
+function mediaPython() {
+  const py = path.join(
+    ROOT,
+    ".venv",
+    process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+  );
+  if (fs.existsSync(py)) return py;
+  console.error(
+    `No media Python at ${py}: run npm run setup in this checkout.`,
+  );
+  return null;
+}
+
+/** Runs a .venv Python script from the repo root: its exit code, 1 if the .venv is missing. */
+function runMedia(argv) {
+  const py = mediaPython();
+  if (!py) return 1;
+  return (
+    spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
+      .status ?? 1
+  );
+}
+
+/** pipeline/plan_art.py on the plan: the plan with its art filled in (its last output line), or null. */
+function drawArt(planFile) {
+  const py = mediaPython();
+  if (!py) return null;
+  // its progress streams while it draws (minutes a picture); it writes plan.art.json beside the plan
+  const r = spawnSync(py, [path.join("pipeline", "plan_art.py"), planFile], {
+    cwd: ROOT,
+    stdio: "inherit",
+  });
+  const out = path.join(path.dirname(planFile), "plan.art.json");
+  return r.status === 0 && fs.existsSync(out) ? out : null;
+}
+
+/** Masters a plan render to the delivery loudness in place, as make.mjs does; a silent render is left as it is. */
+function masterPlan(video) {
+  if (!mediaPython()) return 1;
+  const probe = spawnSync(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-select_streams",
+      "a",
+      "-show_entries",
+      "stream=index",
+      "-of",
+      "csv=p=0",
+      video,
+    ],
+    { encoding: "utf8" },
+  );
+  if (probe.status === 0 && !probe.stdout.trim()) {
+    console.log(
+      "Mastering: the render has no audio, so there is nothing to master.",
+    );
+    return 0;
+  }
+  const status = runMedia([path.join("scripts", "master_audio.py"), video]);
+  if (status !== 0)
+    console.error(
+      "Mastering failed (see the lines above); the file was not accepted.",
+    );
+  return status;
+}
+
+/** measure.py and check.py on a plan build's video, into <project>/qa: check.py's exit code (0 when it passes). */
+function planQa(dir, video) {
+  console.log("==> QA: measurements, checks");
+  const [measure, check] = planQaSteps(video, path.join(dir, "qa"));
+  const measured = runMedia(measure);
+  if (measured !== 0) {
+    console.error("QA: measuring failed; no checks were run"); // check.py would judge an old metrics.json
+    return measured;
+  }
+  const status = runMedia(check);
+  console.log(`QA report: ${path.join(dir, "qa", "report.md")}`);
+  return status;
 }
 
 /** <slug>.mp4, or <slug>-270p.mp4 for a --quick check, so a quick render never replaces a full one. */

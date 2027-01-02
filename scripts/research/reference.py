@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -25,6 +26,12 @@ from breakdown import analyze  # noqa: E402
 WHISPER_PY = ROOT / ".venv-whisper" / "Scripts" / "python.exe"
 if not WHISPER_PY.exists():
     WHISPER_PY = ROOT / ".venv-whisper" / "bin" / "python"
+
+
+def as_link(source: str) -> str | None:
+    """A URL with its "https://" and site name in small letters (yt-dlp knows YouTube or TikTok only so); None for a file."""
+    m = re.match(r"https?://[^/?#]*", source, re.IGNORECASE)
+    return m[0].lower() + source[m.end():] if m else None
 
 
 def download(url: str, out: Path) -> tuple[Path, dict]:
@@ -119,9 +126,9 @@ def main() -> None:
     ap.add_argument("out", type=Path)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    if a.source.startswith(("http://", "https://")):
-        print(f"[reference] downloading {a.source}", file=sys.stderr)
-        video, info = download(a.source, a.out)
+    if url := as_link(a.source):
+        print(f"[reference] downloading {url}", file=sys.stderr)
+        video, info = download(url, a.out)
     else:
         video, info = Path(a.source).resolve(), {}
         if not video.exists():

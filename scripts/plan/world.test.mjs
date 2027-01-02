@@ -3,7 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cameraAt,
+  backdropRect,
   DEFAULT_CAMERA,
+  imageRect,
+  keepInside,
   movesOf,
   resolveWorlds,
   tweened,
@@ -61,6 +64,34 @@ test("a piece added and changed in one shot moves within it", () => {
   const hole = worldOf(plan, 0).pieces[0];
   assert.equal(hole._new, true);
   assert.deepEqual([hole.depth, hole._from, hole._at], [250, { depth: 0 }, 1]);
+});
+
+test("timed keys belong to the shot that wrote them", () => {
+  const { plan } = resolveWorlds({
+    shots: [
+      shot("1", {
+        add: [{ id: "bob", kind: "person", poses: [{ at: 1, pose: "stand" }] }],
+      }),
+      shot("2", { change: { bob: { pose: "sit" } } }),
+    ],
+  });
+  assert.equal(worldOf(plan, 0).pieces[0].poses.length, 1);
+  assert.equal(worldOf(plan, 1).pieces[0].poses, undefined);
+  assert.equal(worldOf(plan, 1).pieces[0].pose, "sit");
+  const given = resolveWorlds({
+    shots: [
+      shot("1", {
+        pieces: [
+          { id: "bob", kind: "person", poses: [{ at: 1, pose: "sit" }] },
+        ],
+      }),
+    ],
+  });
+  assert.equal(
+    worldOf(given.plan, 0).pieces[0].poses.length,
+    1,
+    "a list given this shot keeps its poses",
+  );
 });
 
 test("other blocks pass through and a list of pieces starts afresh", () => {
@@ -221,4 +252,30 @@ test("tweened moves a changed number from its old value after _at", () => {
   assert.equal(tweened(p, 0.5, 1).depth, 100);
   assert.equal(tweened(p, 1.5, 1).depth, 200);
   assert.equal(tweened(p, 3, 1).depth, 300);
+});
+
+test("a backdrop image covers the set with its ground line on world y = 0", () => {
+  const r = backdropRect({ backdropW: 1400, backdropAr: 0.5, groundAt: 0.4 });
+  assert.deepEqual(r, { x: -700, y: -1120, w: 1400, h: 2800 });
+  assert.equal(backdropRect({}).w, 1400); // defaults: a 9:16-ish image, ground at 45%
+  assert.equal(imageRect({ x: 10, y: 0, h: 100, ar: 2 }).w, 200);
+  assert.equal(backdropRect({ backdropAr: 0 }).h, 1400 / (768 / 1344)); // a size of 0 or less: the default
+  assert.equal(imageRect({ h: -5, ar: 0 }).w, 100);
+  assert.deepEqual(imageRect({ x: 10, y: 0, h: 100, ar: 2 }), {
+    x: -90,
+    y: -100,
+    w: 200,
+    h: 100,
+  });
+});
+
+test("with a backdrop the camera stays inside the picture", () => {
+  const r = backdropRect({ backdropW: 1400, backdropAr: 0.5, groundAt: 0.4 }); // 1400 x 2800, top at -1120
+  const wide = keepInside({ x: 500, y: 0, w: 1400 }, r, 9 / 16);
+  assert.deepEqual([wide.x, wide.w], [0, 1400]); // centred: the view is as wide as the picture
+  assert.ok(Math.abs(wide.y - (-1120 + (1400 * 16) / 9 / 2)) < 1e-9); // moved down: its top was above it
+  const c = keepInside({ x: 900, y: -1500, w: 600 }, r, 9 / 16);
+  assert.deepEqual([c.x, c.w], [400, 600]);
+  assert.ok(Math.abs(c.y - (-1120 + (600 * 16) / 9 / 2)) < 1e-9); // its top edge on the picture's top
+  assert.equal(keepInside({ x: 0, y: 0, w: 3000 }, r, 9 / 16).w, 1400); // never wider than the picture
 });

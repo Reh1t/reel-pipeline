@@ -174,7 +174,7 @@ def run_case(
         trace = root / f"{case.slug}.trace.jsonl"  # per case: a kept run holds several
         start, failed = time.monotonic(), ""
         if fake:
-            for _ in range(40):  # as STEPS_MAX in scripts/studio/write.mjs
+            for _ in range(130):  # as STEPS_MAX in scripts/studio/write.mjs
                 req = next_step(project / "write")
                 if "step" not in req:
                     failed = req.get("error", "")

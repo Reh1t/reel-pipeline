@@ -431,6 +431,54 @@ def test_words_repeated_in_a_beat_go_on_flagged_on_the_last_try(tmp_path: Path) 
     assert "same picture" not in fixes[0]  # the last try gave the repeats unused picks
 
 
+@pytest.mark.parametrize(
+    ("field", "long", "flag"),
+    [
+        ("text", "Your brain copies every yawn it sees", "7 words on screen, at most 6"),
+        ("steps", ["See someone near you yawn", "Copy it"], 'step "See someone near you yawn" has 5 words'),
+    ],
+)
+@pytest.mark.parametrize("reworded", [True, False])
+def test_words_too_long_for_the_screen_go_on_flagged_on_the_last_try(
+    tmp_path: Path, field: str, long: Any, flag: str, reworded: bool
+) -> None:
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "style": "doodle"}), "utf8")
+    fixes: list[str] = []
+
+    def shots(schema: Any, too_long: bool) -> dict[str, Any]:
+        """Every shot its own words and picture, but the first with `field` too long when asked."""
+        out: dict[str, Any] = {}
+        for n, (k, v) in enumerate(schema["properties"].items()):
+            props = v["properties"]
+            if too_long and field in props:
+                out[k], too_long = {field: long}, False
+            else:
+                out[k] = {"text": f"Yawn {chr(97 + n)}"} if "text" in props else {"steps": ["Look", "Think"]}
+            out[k] |= {f: p["enum"][n % len(p["enum"])] for f, p in props.items() if "enum" in p}
+        assert not too_long  # the video has such a shot
+        return out
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] == "slots":
+            return shots(req["schema"], too_long=True)
+        if req["step"] == "fix":
+            fixes.append(req["prompt"])
+            return {
+                "lines": SCRIPT["lines"],
+                "shots": shots(shots_schema(req), too_long=len(fixes) == 1 or not reworded),
+            }
+        return answer(req)
+
+    done, steps = run(d, model)
+    assert steps.count("slots") == 3 and done.get("done"), (steps, done)  # asked twice more, then written
+    assert flag in fixes[0] and len(fixes) == (2 if reworded else 3)  # a fix as long is asked again
+    assert [p for p in done["problems"] if flag in p] == ([] if reworded else done["problems"][:1])
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    on_screen = [y["params"].get(field) for s in plan["shots"] for y in s["layers"] if "params" in y]
+    assert (long in on_screen) != reworded  # code never cuts it
+
+
 def test_open_layer_params_are_picked_from_the_kit_per_shot(tmp_path: Path, monkeypatch: Any) -> None:
     import studio_api.sequences as seqs
     import studio_api.write as w

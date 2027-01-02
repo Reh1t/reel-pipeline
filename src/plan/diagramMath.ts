@@ -12,6 +12,12 @@ export function strings(
   return (ok.length ? ok : fallback).slice(0, max);
 }
 
+/** A number as a plan may write it: 75 or "75". Anything else is no finite number. */
+export const numberOf = (v: unknown) =>
+  typeof v === "number" || (typeof v === "string" && v.trim())
+    ? Number(v)
+    : NaN;
+
 /**
  * A chart's rows: each finite number of `values` with the label at the same index (a string or a number), at most
  * `max`. Bad entries drop their own row only, so labels stay on their bars and no number is made up.
@@ -20,13 +26,13 @@ export function chartRows(values: unknown, labels: unknown, max: number) {
   const ls = Array.isArray(labels) ? labels : [];
   return (Array.isArray(values) ? values : [])
     .map((v, i) => ({
-      value: v as number,
+      value: numberOf(v),
       label:
         typeof ls[i] === "string" || Number.isFinite(ls[i])
           ? String(ls[i])
           : "",
     }))
-    .filter((r) => typeof r.value === "number" && Number.isFinite(r.value))
+    .filter((r) => Number.isFinite(r.value))
     .slice(0, max);
 }
 
@@ -71,21 +77,31 @@ export function staggerStarts(
   );
 }
 
-/** The callout's label centre: on the side of the point with more room, above it unless it is near the top. */
+/**
+ * Where the callout's leader line ends, the centre of its label of `lines` lines: on the side of the point with more
+ * room, above it unless the label only fits, or fits better, below. The label's height counts, so all of it stays in the
+ * area: near an edge, the line gets shorter.
+ */
 export function calloutLabel(
   x: number,
   y: number,
   area: ReturnType<typeof diagramArea>,
   width: number,
   height: number,
+  lines: number,
 ) {
   const px = x * width;
   const py = y * height;
   const dx = width * 0.22 * (px > width / 2 ? -1 : 1);
-  const dy = height * 0.11 * (py - height * 0.12 < area.top ? 1 : -1);
+  const rise = height * 0.11;
+  const text = area.label * (0.3 + 1.1 * lines); // the gap after the line, then Label's line height
+  const above =
+    py - rise - text >= area.top || py - area.top > area.bottom - py;
   return {
     x: clampTo(px + dx, area.left + width * 0.22, area.right - width * 0.22), // half the label's 44% width
-    y: clampTo(py + dy, area.top, area.bottom),
+    y: above
+      ? clampTo(py - rise, area.top + text, area.bottom)
+      : clampTo(py + rise, area.top, area.bottom - text),
   };
 }
 

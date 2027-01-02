@@ -7,6 +7,7 @@ import {
   decimalsOf,
   clampTo,
   diagramArea,
+  numberOf,
   staggerStarts,
   strings,
 } from "./diagramMath";
@@ -104,10 +105,8 @@ export const Gauge: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const given = raw.value; // "75" is fine; missing or "lots" draws nothing, never a default number
-  const real =
-    typeof given === "string" && given.trim() ? Number(given) : given;
-  const value = clampTo(Number(real), 0, 100); // the arc; the number prints as given
+  const real = numberOf(raw.value); // missing or "lots" draws nothing, never a default number
+  const value = clampTo(real, 0, 100); // the arc; the number prints as given
   const r = Math.min((A.right - A.left) / 2, (A.bottom - A.top) * 0.55) * 0.85;
   const cx = (A.left + A.right) / 2;
   const cy = (A.top + A.bottom) / 2 + r * 0.25;
@@ -126,7 +125,7 @@ export const Gauge: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
   const [x1, y1] = pt(1);
   const [xv, yv] = pt((value / 100) * t);
   const w = A.label * 0.35;
-  if (typeof real !== "number" || !Number.isFinite(real)) return null;
+  if (!Number.isFinite(real)) return null;
   return (
     <Stage
       svg={
@@ -184,7 +183,11 @@ export const Callout: React.FC<DiagramProps> = ({ p, raw }) => {
   const A = diagramArea(width, height);
   const x = clampTo(Number(p.x), 0, 1);
   const y = clampTo(Number(p.y), 0, 1);
-  const L = calloutLabel(x, y, A, width, height);
+  const label = text(raw.label);
+  const maxWidth = width * 0.44;
+  // shortcut: a label that wraps counts as all 3 lines; count its real lines if 2-line labels look too far off
+  const lines = textWidth(label, A.label, 700) <= maxWidth ? 1 : 3;
+  const L = calloutLabel(x, y, A, width, height, lines);
   const px = x * width;
   const py = y * height;
   const above = L.y < py;
@@ -219,10 +222,10 @@ export const Callout: React.FC<DiagramProps> = ({ p, raw }) => {
         at={FADE + DRAW}
         size={A.label}
         color={p.ink}
-        maxWidth={width * 0.44}
+        maxWidth={maxWidth}
         maxLines={3}
       >
-        {text(raw.label)}
+        {label}
       </Label>
     </Stage>
   );
