@@ -275,3 +275,19 @@ export const num = (piece: Record<string, unknown>, key: string, d: number) =>
 /** A string param of a piece, or its default ("" counts as unset). */
 export const str = (piece: Record<string, unknown>, key: string, d: string) =>
   typeof piece[key] === "string" && piece[key] ? (piece[key] as string) : d;
+
+export type Rect = { x: number; y: number; w: number; h: number };
+
+/** Where a backdrop image sits in world units: `backdropW` wide, its `groundAt` row (a fraction of its height) on y = 0. */
+export function backdropRect(s: Record<string, unknown>): Rect {
+  const w = num(s, "backdropW", 1400);
+  const h = w / num(s, "backdropAr", 768 / 1344);
+  return { x: -w / 2, y: -num(s, "groundAt", 0.45) * h, w, h };
+}
+
+/** An image piece's box: `h` tall, `ar` (width / height) wide, standing on (x, y). */
+export function imageRect(p: Record<string, unknown>): Rect {
+  const h = num(p, "h", 100);
+  const w = h * num(p, "ar", 1);
+  return { x: num(p, "x", 0) - w / 2, y: num(p, "y", 0) - h, w, h };
+}

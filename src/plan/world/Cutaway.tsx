@@ -3,8 +3,9 @@ import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { hash01 } from "../char2d/rig";
 import { warnOnce } from "../registry";
 import { INK } from "./draw";
-import { PIECES, type PieceProps } from "./pieces";
+import { Art, PIECES, type PieceProps } from "./pieces";
 import {
+  backdropRect,
   cameraAt,
   cameraOf,
   DEFAULT_CAMERA,
@@ -239,7 +240,11 @@ export const CutawayLayer: React.FC<{
         <g
           transform={`translate(${width / 2 - cam.x * k},${height / 2 - cam.y * k}) scale(${k})`}
         >
-          <Ground s={params} t={t} />
+          {typeof params.backdrop === "string" && params.backdrop ? (
+            <Art src={params.backdrop} r={backdropRect(params)} />
+          ) : (
+            <Ground s={params} t={t} />
+          )}
           {pieces.map((p) => (
             <PieceView key={p.id} p={p} t={t} frame={frame} />
           ))}

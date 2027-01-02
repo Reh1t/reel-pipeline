@@ -1,9 +1,10 @@
 import React from "react";
+import { continueRender, delayRender, staticFile } from "remotion";
 import { Figure, UNIT } from "../char2d/Character";
 import { charParams } from "../char2d/rig";
 import { sameIds } from "../registry";
 import shared from "../blocks.json";
-import { num, type Piece } from "./world";
+import { imageRect, num, type Piece, type Rect, str } from "./world";
 
 // from the id, which never moves: people blink and sway out of step, and a walk does not change it
 const seedOf = (id: string) =>
@@ -30,9 +31,47 @@ const Person: React.FC<PieceProps> = ({ p, t, frame }) => {
   );
 };
 
+/** An image from public/ in the world's SVG; the frame waits until it has loaded, so none renders blank. */
+export const Art: React.FC<{ src: string; r: Rect; flip?: boolean }> = ({
+  src,
+  r,
+  flip,
+}) => {
+  const href = staticFile(src);
+  const [handle] = React.useState(() => delayRender(`world art ${src}`));
+  React.useEffect(() => {
+    const img = new Image();
+    img.onload = () => continueRender(handle);
+    img.onerror = () => {
+      console.warn(`world.cutaway: cannot load ${src}`);
+      continueRender(handle);
+    };
+    img.src = href;
+  }, [handle, href, src]);
+  return (
+    <image
+      href={href}
+      x={r.x}
+      y={r.y}
+      width={r.w}
+      height={r.h}
+      preserveAspectRatio="xMidYMax meet"
+      transform={flip ? `translate(${2 * r.x + r.w},0) scale(-1,1)` : undefined}
+    />
+  );
+};
+
+/** A cut-out picture standing on (x, y): src under public/, h tall, ar (width / height) wide. */
+const ImagePiece: React.FC<PieceProps> = ({ p }) => {
+  const src = str(p, "src", "");
+  if (!src) return null;
+  return <Art src={src} r={imageRect(p)} flip={p.facing === "left"} />;
+};
+
 /** Every piece kind a world can hold, by name. */
 export const PIECES: Readonly<Record<string, React.FC<PieceProps>>> = {
   person: Person,
+  image: ImagePiece,
 };
 sameIds(
   Object.keys(shared.blocks.find((b) => b.id === "world.cutaway")?.kinds ?? {}),

@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cameraAt,
+  backdropRect,
   DEFAULT_CAMERA,
+  imageRect,
   movesOf,
   resolveWorlds,
   tweened,
@@ -249,4 +251,17 @@ test("tweened moves a changed number from its old value after _at", () => {
   assert.equal(tweened(p, 0.5, 1).depth, 100);
   assert.equal(tweened(p, 1.5, 1).depth, 200);
   assert.equal(tweened(p, 3, 1).depth, 300);
+});
+
+test("a backdrop image covers the set with its ground line on world y = 0", () => {
+  const r = backdropRect({ backdropW: 1400, backdropAr: 0.5, groundAt: 0.4 });
+  assert.deepEqual(r, { x: -700, y: -1120, w: 1400, h: 2800 });
+  assert.equal(backdropRect({}).w, 1400); // defaults: a 9:16-ish image, ground at 45%
+  assert.equal(imageRect({ x: 10, y: 0, h: 100, ar: 2 }).w, 200);
+  assert.deepEqual(imageRect({ x: 10, y: 0, h: 100, ar: 2 }), {
+    x: -90,
+    y: -100,
+    w: 200,
+    h: 100,
+  });
 });
