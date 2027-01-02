@@ -5,7 +5,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { isPlanProject, planRender, timedPlanPath } from "./planbuild.mjs";
+import {
+  isPlanProject,
+  planQaSteps,
+  planRender,
+  timedPlanPath,
+} from "./planbuild.mjs";
 import { ROOT } from "./project.mjs";
 
 test("a folder with plan.json and no storyboard.json is a plan project", () => {
@@ -149,4 +154,21 @@ test("a --quick plan render is quarter size and named -270p", () => {
   const r = planRender(dir, "demo", {}, new Date(0), { quick: true });
   assert.match(r.out, /demo-1970-01-01T00-00-00-000Z-270p\.mp4$/);
   assert.equal(r.args.at(-1), "--scale=0.25");
+});
+
+test("a plan build measures its video and checks the numbers, as a storyboard build does", () => {
+  const [measure, check] = planQaSteps("renders/v.mp4", "qa");
+  assert.deepEqual(measure, [
+    path.join("scripts", "qa", "measure.py"),
+    "renders/v.mp4",
+    "qa",
+  ]);
+  assert.deepEqual(check, [
+    path.join("scripts", "qa", "check.py"),
+    path.join("qa", "metrics.json"),
+    "--json",
+    path.join("qa", "checks.json"),
+    "--report",
+    path.join("qa", "report.md"),
+  ]);
 });
