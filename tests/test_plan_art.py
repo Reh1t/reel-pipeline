@@ -69,3 +69,19 @@ def test_the_ground_line_is_where_the_lawn_meets_the_soil(art: ModuleType) -> No
     dark, sand = (70, 50, 40), (240, 215, 170)
     assert art.ground_at([[SKY] * 8] * 5 + [[dark] * 8] * 5) == 0.5
     assert art.ground_at([[SKY] * 8] * 5 + [[sand] * 8] * 5) == 0.5
+
+
+def test_light_dark_and_glowing_key_greens_all_go_and_magenta_works_the_same(art: ModuleType) -> None:
+    for bg in [
+        (170, 240, 150),
+        (20, 90, 20),
+        (120, 255, 60),
+        (210, 255, 190),
+    ]:  # a glow, a shadow, a gradient
+        assert art.alpha(bg, GREEN) == 0, bg
+    for kept in [WHITE, GREY, (200, 60, 40), (30, 30, 30), (230, 200, 150)]:  # white, grey, red, ink, sand
+        assert art.alpha(kept, GREEN) == 255, kept
+    magenta = (250, 0, 250)
+    assert (
+        art.alpha((255, 150, 255), magenta) == 0 and art.alpha((60, 160, 60), magenta) == 255
+    )  # a green tree

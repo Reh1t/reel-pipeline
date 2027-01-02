@@ -24,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ART_DIR = ROOT / "public" / "build" / "art"
 STYLE = (
     "clean 2D vector cartoon illustration, educational explainer style, bold dark outlines, "
-    "soft cel shading with one light from the top left, subtle texture, bright friendly colours"
+    "soft cel shading, subtle texture, bright friendly colours"
 )
+LIGHT = "one warm light from the top left"  # backdrop only: on a prop it paints rays on the key
 KEYS = {"green": "a flat solid pure green (#00FF00)", "magenta": "a flat solid pure magenta (#FF00FF)"}
 GREENISH = re.compile(
     r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest)\w*",
@@ -83,9 +84,10 @@ def key_colour(prompt: str) -> str:
 
 def full_prompt(job: Job) -> str:
     if job.kind == "backdrop":
-        return f"{STYLE}. {job.prompt}. {BACKDROP}"
+        return f"{STYLE}, {LIGHT}. {job.prompt}. {BACKDROP}"
     key = KEYS[key_colour(job.prompt)]
-    return f"{STYLE}. {job.prompt}, isolated on {key} background, nothing else, no shadow"
+    flat = "one flat even colour, no gradient, no glow, nothing else, no shadow"
+    return f"{STYLE}. {job.prompt}, isolated on {key} background: {flat}"
 
 
 Pixel = tuple[int, int, int]
@@ -97,14 +99,25 @@ def border_colour(img: list[list[Pixel]]) -> Pixel:
     return tuple(sorted(c[i] for c in edge)[len(edge) // 2] for i in range(3))  # type: ignore[return-value]
 
 
-def alpha(p: Pixel, key: Pixel, near: float = 90.0, far: float = 150.0) -> int:
-    """0 on the key colour (and its darker shadow of the same hue), 255 away from it, a soft edge between."""
-    kmax = max(key) or 1
-    scale = max(p) / kmax if max(p) else 0.0  # compare hues: a shadow is the key colour, darker
-    d = sum((a - b * scale) ** 2 for a, b in zip(p, key, strict=True)) ** 0.5
-    if scale < 0.35:  # too dark to be the background
-        d = far
-    return 0 if d <= near else 255 if d >= far else round(255 * (d - near) / (far - near))
+def _excess(p: Pixel, key: Pixel) -> int:
+    """How far the key's own channels beat the rest: green over red and blue, or red and blue over green."""
+    r, g, b = p
+    return g - max(r, b) if key[1] >= max(key[0], key[2]) else min(r, b) - g
+
+
+def alpha(p: Pixel, key: Pixel, gone: int = 40, kept: int = 15) -> int:
+    """0 where the key colour clearly dominates (light, dark or glowing alike), 255 where not."""
+    x = _excess(p, key)
+    return 0 if x >= gone else 255 if x <= kept else round(255 * (gone - x) / (gone - kept))
+
+
+def despill(p: Pixel, key: Pixel) -> Pixel:
+    """An edge pixel without the key's tint: its key channels held to the others."""
+    r, g, b = p
+    if key[1] >= max(key[0], key[2]):
+        return (r, min(g, max(r, b)), b)
+    spill = max(0, min(r, b) - g)  # magenta: red and blue lose what they share over green
+    return (r - spill, g, b - spill)
 
 
 def _soily(p: Pixel) -> bool:
@@ -127,7 +140,7 @@ def _size(job: Job) -> dict[str, int]:
 
 def _name(job: Job) -> str:
     """The picture's recipe, hashed: the prompt as sent (style and key colour in it) and the settings."""
-    return hashlib.sha1(f"v1|{full_prompt(job)}|{_size(job)}|{SETTINGS}".encode()).hexdigest()[:16]
+    return hashlib.sha1(f"v2|{full_prompt(job)}|{_size(job)}|{SETTINGS}".encode()).hexdigest()[:16]
 
 
 def _cut_out(src: Path, dst: Path) -> float:
@@ -139,9 +152,11 @@ def _cut_out(src: Path, dst: Path) -> float:
     px = list(im.getdata())
     img = [px[y * w : (y + 1) * w] for y in range(h)]
     key = border_colour(img)
+    alphas = [alpha(p, key) for p in px]
     a = Image.new("L", (w, h))
-    a.putdata([alpha(p, key) for p in px])
-    out = im.convert("RGBA")
+    a.putdata(alphas)
+    out = Image.new("RGB", (w, h))
+    out.putdata([p if v == 255 else despill(p, key) for p, v in zip(px, alphas, strict=True)])
     out.putalpha(a)
     box = a.point(lambda v: 255 if v > 24 else 0).getbbox() or (0, 0, w, h)
     out = out.crop(box)
