@@ -85,3 +85,8 @@ def test_light_dark_and_glowing_key_greens_all_go_and_magenta_works_the_same(art
     assert (
         art.alpha((255, 150, 255), magenta) == 0 and art.alpha((60, 160, 60), magenta) == 255
     )  # a green tree
+    assert art.despill((120, 250, 100), GREEN) == (120, 120, 100)
+    assert art.despill((200, 90, 180), magenta) == (110, 90, 90)
+    assert (
+        art.alpha((255, 150, 200), magenta) == 255 and art.alpha((150, 50, 200), magenta) == 255
+    )  # pink, purple

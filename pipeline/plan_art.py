@@ -29,7 +29,7 @@ STYLE = (
 LIGHT = "one warm light from the top left"  # backdrop only: on a prop it paints rays on the key
 KEYS = {"green": "a flat solid pure green (#00FF00)", "magenta": "a flat solid pure magenta (#FF00FF)"}
 GREENISH = re.compile(
-    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest)\w*",
+    r"\b(green|grass|lawn|tree|bush|hedge|lea[fv]|plant|moss|cact|frog|lime|fern|lettuce|cucumber|turtle|olive|forest|seedl|sprout|sapling|weed|vine|broccoli|cabbage|pea|snake|herb|ivy)\w*",
     re.I,
 )
 SETTINGS = {
@@ -67,9 +67,10 @@ def jobs(plan: dict[str, Any]) -> list[Job]:
                 and not p.get("backdrop")
             ):
                 want("backdrop", p["backdropPrompt"].strip(), p)
-            for piece in [*p.get("add", []), *p.get("pieces", [])]:
+            for piece in [*(p.get("add") or []), *(p.get("pieces") or [])]:
                 if (
-                    piece.get("kind") == "image"
+                    isinstance(piece, dict)
+                    and piece.get("kind") == "image"
                     and str(piece.get("prompt", "")).strip()
                     and not piece.get("src")
                 ):
@@ -102,7 +103,9 @@ def border_colour(img: list[list[Pixel]]) -> Pixel:
 def _excess(p: Pixel, key: Pixel) -> int:
     """How far the key's own channels beat the rest: green over red and blue, or red and blue over green."""
     r, g, b = p
-    return g - max(r, b) if key[1] >= max(key[0], key[2]) else min(r, b) - g
+    if key[1] >= max(key[0], key[2]):
+        return g - max(r, b)
+    return min(r, b) - g if abs(r - b) < 40 else 0  # magenta is red = blue: pink and purple parts stay
 
 
 def alpha(p: Pixel, key: Pixel, gone: int = 40, kept: int = 15) -> int:
@@ -205,7 +208,8 @@ def draw(plan_path: Path) -> Path:
         meta = json.loads((ART_DIR / f"{_name(job)}.json").read_text("utf8"))
         for t in job.targets:
             if job.kind == "backdrop":
-                t.update(backdrop=meta["src"], backdropAr=meta["ar"], groundAt=meta["groundAt"])
+                t.update(backdrop=meta["src"], backdropAr=meta["ar"])
+                t.setdefault("groundAt", meta["groundAt"])  # a ground line set by hand is kept
             else:
                 t.update(src=meta["src"], ar=meta["ar"])
     out = plan_path.with_name("plan.art.json")

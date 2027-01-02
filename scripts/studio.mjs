@@ -359,14 +359,13 @@ function runMedia(argv) {
 function drawArt(planFile) {
   const py = mediaPython();
   if (!py) return null;
+  // its progress streams while it draws (minutes a picture); it writes plan.art.json beside the plan
   const r = spawnSync(py, [path.join("pipeline", "plan_art.py"), planFile], {
     cwd: ROOT,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: "inherit",
   });
-  process.stdout.write(r.stdout ?? "");
-  const last = (r.stdout ?? "").trim().split(/\r?\n/).pop();
-  return r.status === 0 && last && fs.existsSync(last) ? last : null;
+  const out = path.join(path.dirname(planFile), "plan.art.json");
+  return r.status === 0 && fs.existsSync(out) ? out : null;
 }
 
 /** Masters a plan render to the delivery loudness in place, as make.mjs does; a silent render is left as it is. */
