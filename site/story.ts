@@ -23,14 +23,19 @@ export const OBJECTS: Record<string, string> = {
   shield: "Shield",
   box: "Cardboard box",
   folder: "Folder",
+  "folder-open": "Open folder",
   hourglass: "Hourglass",
   "data-cube": "Data cube",
+  "external-drive": "External drive",
+  "branch-tree": "Branching tree",
 };
 export const SKIES: Record<string, string> = {
   "painted-sky-hills": "Painted hills",
   "sky-clouds": "Blue sky",
   "sky-clouds-golden": "Golden clouds",
   "sunset-hills": "Sunset",
+  "painted-sky-fields": "Painted fields",
+  "coastal-road": "Coastal road",
 };
 
 export const TEXT_FIELDS = {
