@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import numpy as np
 from scipy import signal as scipy_signal
@@ -40,7 +41,10 @@ def _write_wav(path: Path, samples: np.ndarray, peak: float = 0.94, drive: float
     max_val = float(np.max(np.abs(arr))) if arr.size > 0 else 0.0
     if max_val > 0.0:
         arr = arr * (peak / max_val)
-    sf.write(str(path), arr.astype(np.float32), SR, subtype="PCM_16")
+    # written whole, then renamed: a killed run never leaves a half file that --missing would count as made
+    part = path.with_name(f".{path.name}.{os.getpid()}.part")
+    sf.write(str(part), arr.astype(np.float32), SR, subtype="PCM_16", format="WAV")
+    os.replace(part, path)
 
 
 def _box_smooth(arr: np.ndarray, width: int) -> np.ndarray:

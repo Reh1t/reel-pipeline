@@ -271,7 +271,8 @@ def test_a_missing_code_made_sound_is_made_before_the_plan_is_handed_in(
 
     def run(cmd: list[str], **_: Any) -> None:
         runs.append(cmd)
-        (public / SOUND).write_bytes(b"RIFF")
+        with service.store.lock(P).acquire(timeout=0):  # sfx.py may run for minutes: not under the 30 s lock
+            (public / SOUND).write_bytes(b"RIFF")
 
     monkeypatch.setattr("studio_api.assets.subprocess.run", run)
     service.request_approval(P, "agent", "mcp")
@@ -288,3 +289,13 @@ def test_a_sound_that_cannot_be_made_keeps_the_plan_out_of_review(
         service.request_approval(P, "agent", "mcp")
     assert e.value.code == "CHECKS_FAILED" and SOUND in json.dumps(e.value.detail)
     assert len(runs) == 1 and service.store.state(P) == ProjectState.DRAFTING
+
+
+def test_a_plan_whose_sounds_are_all_there_runs_nothing(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    public, runs = sound_plan(service, tmp_path, monkeypatch)
+    (public / SOUND).write_bytes(b"RIFF")
+    monkeypatch.setattr("studio_api.assets.subprocess.run", lambda cmd, **_: runs.append(cmd))
+    service.request_approval(P, "agent", "mcp")
+    assert runs == [] and service.store.state(P) == ProjectState.IN_REVIEW

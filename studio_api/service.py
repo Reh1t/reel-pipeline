@@ -692,12 +692,12 @@ class Service:
             return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
         if self.kind(slug) == "plan":
             self._sync(slug)
+            # code-made library sounds are made here, not left for the person to find on the page; before the
+            # project lock, which times out after 30 s while sfx.py may run for minutes
+            make_missing_sounds(load_plan(self._plan(slug)[0]))
 
             def renderable() -> None:
-                plan = load_plan(self._plan(slug)[0])
-                # code-made library sounds are made here, not left for the person to find on the page
-                make_missing_sounds(plan)
-                problems: list[JsonValue] = [*plan_problems(plan)]
+                problems: list[JsonValue] = [*plan_problems(load_plan(self._plan(slug)[0]))]
                 if problems:
                     raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
 
