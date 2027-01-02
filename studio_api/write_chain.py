@@ -356,10 +356,27 @@ def chain_step(run: _Run, fmt: str, wants: str) -> dict[str, Any]:
                 raise ValueError(f"give exactly {k} framings, one per sentence")
             new = [p for p in card.add if p.id not in ledger]
             bad = ledger_problems(card, ledger) + ["add the new thing this line builds"] * (grow and not new)
+            broken: set[int] = (
+                set()
+            )  # a label is on screen: the brief's never-say and number rules hold for it
+            for j, f in enumerate(card.framings):
+                if f.mark != "label":
+                    continue  # only a label mark draws its text, and only its first 3 words
+                f = f.model_copy(update={"label": " ".join(f.label.split()[:3])})
+                why = [f'label "{f.label}": {p}' for p in brief_problems(run.brief, f.label, [], False)]
+                why += [
+                    f'label "{f.label}": "{d}" is not in the brief or facts'
+                    for d in w._numbers(f.label) - known
+                ]
+                bad += why
+                broken |= {j} if why else set()
             if bad and tries < w.TRIES - 1:
                 raise ValueError("; ".join(bad))
             notes.extend(f"card {i + 1}: {p} (left out)" for p in bad)
-            return repair(card, ledger)
+            framings = [
+                f.model_copy(update={"label": ""}) if j in broken else f for j, f in enumerate(card.framings)
+            ]
+            return repair(card.model_copy(update={"framings": framings}), ledger)
 
         card, retry = run.read(step, check_card)
         if retry is not None:

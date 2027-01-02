@@ -60,9 +60,9 @@ def chain_model(fmt: str, short: bool = False) -> Any:
             start = {"reveal": "You see,", "callback": "And the kitchen"}.get(kind, f"Kitchen {kind}")
             return {"text": f"{start} {fill} {WORDS[i]} {WORDS[i]} {WORDS[i]}."}
         if i == 1:
-            return {"text": f"The river is far, yet the kitchen floods. {fill} {WORDS[0]}."}
+            return {"text": f"The river is far, yet the kitchen floods. {fill.capitalize()} {WORDS[0]}."}
         if i == n:
-            return {"text": f"Congratulations, you built a flood barrier. {fill}."}
+            return {"text": f"Congratulations, you built a flood barrier. {fill.capitalize()}."}
         return {"text": f"But {WORDS[i]} rises. So you {fill} {WORDS[i - 1]}."}
 
     return model

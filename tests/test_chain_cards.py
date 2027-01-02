@@ -135,3 +135,66 @@ def test_with_a_world_a_fix_edits_the_picture_and_a_danger_pops_in() -> None:
     assert first["camera"]["focus"] == "wall"  # the art step points it at what the edit changed
     assert "focus" not in rain["camera"] and rain["camera"]["w"] < wide["camera"]["w"]
     assert not {"add", "edits", "backdropPrompt"} & (wide.keys() | rain.keys())  # carried forward
+
+
+def test_a_spot_is_freed_when_its_piece_leaves() -> None:
+    rain = Piece(id="rain", thing="rain", icon="cloud-rain", where="ground", role="danger")
+    spots: dict[str, tuple[float, float]] = {}
+    place({"wall": WALL, "rain": rain}, spots)
+    place(settle({"wall": WALL, "rain": rain}), spots)
+    assert "rain" not in spots and "wall" in spots
+
+
+def test_removing_and_adding_one_id_replaces_the_piece() -> None:
+    steel = {"id": "wall", "thing": "steel wall", "icon": "brick-wall", "where": "ground"}
+    fixed = repair(card(add=[steel], remove=["wall"], framings=[{"target": "wall"}]), {"wall": WALL})
+    assert apply(fixed, {"wall": WALL})["wall"].thing == "steel wall"
+
+
+def test_an_empty_label_points_with_an_arrow_instead() -> None:
+    fixed = repair(card(framings=[{"target": "wall", "mark": "label", "label": " "}]), {"wall": WALL})
+    assert fixed.framings[0].mark == "arrow"
+
+
+def test_sentences_do_not_split_after_titles_or_before_small_letters() -> None:
+    assert sentences("Dr. Lee fixes it. Then rain comes.", 2) == ["Dr. Lee fixes it.", "Then rain comes."]
+    assert sentences("Wait... what? The wall holds.", 3) == ["Wait... what?", "The wall holds."]
+    assert sentences("雨が来る。壁が守る。", 2) == ["雨が来る。", "壁が守る。"]
+    assert sentences("It rains. then it floods.", 2) == ["It rains.", "then it floods."]
+    assert sentences("Use U.S. steel. Good.", 3) == ["Use U.S. steel.", "Good."]
+    assert sentences("Plan B. Then plan C.", 2) == ["Plan B.", "Then plan C."]
+    assert sentences("「行こう。」と彼は言った。次へ進む。", 3) == [
+        "「行こう。」",
+        "と彼は言った。",
+        "次へ進む。",
+    ]
+    assert len(sentences("बारिश आती है। दीवार बचाती है।", 2)) == 2
+    assert sentences("Meet at 5 p.m. tomorrow. Then dig.", 3) == ["Meet at 5 p.m. tomorrow.", "Then dig."]
+    assert len(sentences("المطر يأتي. الجدار يحمي.", 2)) == 2
+    assert len(sentences("بارش آتی ہے۔ دیوار بچاتی ہے۔", 2)) == 2  # noqa: RUF001
+    assert len(sentences("Идёт дождь. Стена держит.", 2)) == 2
+
+
+def test_a_label_that_breaks_the_brief_every_try_is_not_drawn(tmp_path: Path) -> None:
+    base = chain_model("build-chain")
+
+    def model(r: dict[str, Any]) -> Any:
+        out = base(r)
+        if r["step"].startswith("card."):  # a number the brief never gave, on every try
+            out["framings"][0] |= {"mark": "label", "label": "99% wall"}
+        return out
+
+    d = v2(tmp_path, format="build-chain", seconds=60)
+    run(d, model, limit=80)
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert "99%" not in json.dumps(plan["shots"]) and "99%" in json.dumps(plan)  # left out, and noted
+
+
+def test_a_replaced_piece_can_be_framed() -> None:
+    c = card(
+        remove=["wall"],
+        add=[{"id": "wall", "thing": "steel wall", "icon": "brick-wall", "where": "ground"}],
+        framings=[{"target": "wall"}],
+    )
+    assert ledger_problems(c, {"wall": WALL}) == []
+    assert repair(c, {"wall": WALL}).framings[0].target == "wall"
