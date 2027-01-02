@@ -6,6 +6,7 @@ import {
   backdropRect,
   DEFAULT_CAMERA,
   imageRect,
+  keepInside,
   movesOf,
   resolveWorlds,
   tweened,
@@ -266,4 +267,17 @@ test("a backdrop image covers the set with its ground line on world y = 0", () =
     w: 200,
     h: 100,
   });
+});
+
+test("with a backdrop the camera stays inside the picture", () => {
+  const r = backdropRect({ backdropW: 1400, backdropAr: 0.5, groundAt: 0.4 }); // 1400 x 2800, top at -1120
+  assert.deepEqual(keepInside({ x: 500, y: 0, w: 1400 }, r, 9 / 16), {
+    x: 0,
+    y: 0,
+    w: 1400,
+  });
+  const c = keepInside({ x: 900, y: -1500, w: 600 }, r, 9 / 16);
+  assert.deepEqual([c.x, c.w], [400, 600]);
+  assert.ok(Math.abs(c.y - (-1120 + (600 * 16) / 9 / 2)) < 1e-9); // its top edge on the picture's top
+  assert.equal(keepInside({ x: 0, y: 0, w: 3000 }, r, 9 / 16).w, 1400); // never wider than the picture
 });

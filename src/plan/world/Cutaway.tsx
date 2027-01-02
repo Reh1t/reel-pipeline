@@ -7,6 +7,7 @@ import { Art, PIECES, type PieceProps } from "./pieces";
 import {
   backdropRect,
   cameraAt,
+  keepInside,
   cameraOf,
   DEFAULT_CAMERA,
   DRIFT,
@@ -219,7 +220,11 @@ export const CutawayLayer: React.FC<{
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
-  const cam = cameraAt(
+  const backdrop =
+    typeof params.backdrop === "string" && params.backdrop
+      ? backdropRect(params)
+      : null;
+  const moved = cameraAt(
     cameraOf(params.cameraFrom),
     cameraOf(params.camera) ?? DEFAULT_CAMERA,
     movesOf(params.moves),
@@ -228,6 +233,7 @@ export const CutawayLayer: React.FC<{
     num(params, "moveSec", MOVE_SEC),
     num(params, "drift", DRIFT),
   );
+  const cam = backdrop ? keepInside(moved, backdrop, width / height) : moved;
   const k = width / cam.w;
   const pieces = (Array.isArray(params.pieces) ? params.pieces : []) as Piece[];
   return (
@@ -240,8 +246,8 @@ export const CutawayLayer: React.FC<{
         <g
           transform={`translate(${width / 2 - cam.x * k},${height / 2 - cam.y * k}) scale(${k})`}
         >
-          {typeof params.backdrop === "string" && params.backdrop ? (
-            <Art src={params.backdrop} r={backdropRect(params)} />
+          {backdrop ? (
+            <Art src={String(params.backdrop)} r={backdrop} />
           ) : (
             <Ground s={params} t={t} />
           )}

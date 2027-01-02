@@ -300,3 +300,16 @@ export function imageRect(p: Record<string, unknown>): Rect {
   const w = h * positive(p, "ar", 1);
   return { x: num(p, "x", 0) - w / 2, y: num(p, "y", 0) - h, w, h };
 }
+
+/** A camera moved and narrowed so its view (width / height = aspect) stays inside the rect: no edge shows. */
+export function keepInside(cam: Camera, r: Rect, aspect: number): Camera {
+  const w = Math.min(cam.w, r.w, r.h * aspect);
+  const vh = w / aspect;
+  const clamp = (v: number, lo: number, hi: number) =>
+    Math.min(Math.max(v, lo), hi);
+  return {
+    x: clamp(cam.x, r.x + w / 2, r.x + r.w - w / 2),
+    y: clamp(cam.y, r.y + vh / 2, r.y + r.h - vh / 2),
+    w,
+  };
+}
