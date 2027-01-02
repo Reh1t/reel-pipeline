@@ -37,9 +37,9 @@ SETTINGS = {
     "seed": 7,
     "steps": 8,
 }  # part of the cache name, with the size and key: a change makes new pictures
-BACKDROP = (
-    "vertical 9:16 cutaway cross-section: the ground surface in the upper part, "
-    "the soil below it filling the lower half"
+BACKDROP = (  # the story's own place decides the set: underground, a shore, a roof, a room
+    "vertical 9:16, one wide side view of the whole place, with clear empty room where things will be "
+    "built or happen; nothing built yet"
 )
 
 
@@ -284,8 +284,8 @@ def _edit_graph(assets: Any, spec: dict[str, Any], image: str, prefix: str) -> d
     return g
 
 
-def judge(before: Path, after: Path, edit: str, model: str = "qwen3.5:9b") -> bool:
-    """A local vision model's yes or no: did the edit land as described? Yes when no model answers."""
+def _ask(content: str, images: tuple[Path, ...] = (), model: str = "qwen3.5:9b") -> dict[str, Any] | None:
+    """One JSON answer from a local Ollama model (pictures shrunk to 448 wide), or None when none answers."""
     import base64
     import io
     import urllib.request
@@ -299,28 +299,62 @@ def judge(before: Path, after: Path, edit: str, model: str = "qwen3.5:9b") -> bo
         im.save(buf, "JPEG", quality=85)
         return base64.b64encode(buf.getvalue()).decode()
 
-    ask = (
-        f'Image 1 is before, image 2 is after an edit meant to: "{edit}". Did the change happen in the '
-        "described place, as described? Reply JSON only: "
-        '{"changed": "<what changed, where>", "matches": true|false}'
+    msg: dict[str, Any] = {"role": "user", "content": content}
+    if images:
+        msg["images"] = [jpeg(i) for i in images]
+    body = {"model": model, "stream": False, "think": False, "format": "json", "options": {"temperature": 0}}
+    req = urllib.request.Request(
+        "http://127.0.0.1:11434/api/chat",
+        json.dumps({**body, "messages": [msg]}).encode(),
+        {"Content-Type": "application/json"},
     )
-    body = {
-        "model": model,
-        "stream": False,
-        "think": False,
-        "format": "json",
-        "options": {"temperature": 0},
-        "messages": [{"role": "user", "content": ask, "images": [jpeg(before), jpeg(after)]}],
-    }
     try:
-        req = urllib.request.Request(
-            "http://127.0.0.1:11434/api/chat", json.dumps(body).encode(), {"Content-Type": "application/json"}
-        )
         with urllib.request.urlopen(req, timeout=300) as r:
-            return bool(json.loads(json.loads(r.read())["message"]["content"]).get("matches", True))
-    except (OSError, ValueError, KeyError, AttributeError) as e:
-        print(f"[art] no vision judge ({e}): the edit is kept unchecked", flush=True)
+            got = json.loads(json.loads(r.read())["message"]["content"])
+        return got if isinstance(got, dict) else None
+    except (OSError, ValueError, KeyError) as e:
+        print(f"[art] no local model answered ({e})", flush=True)
+        return None
+
+
+def draw_prompt(step: str, done: list[str], place: str = "") -> str:
+    """What the writer model is asked: the story's build step as one drawable change to the picture so far."""
+    so_far = "; ".join(done) or "only the empty place, nothing built yet"
+    where = place or "the story's place"
+    return (
+        f"You direct an illustrator who edits ONE cartoon picture of: {where}.\n"
+        f"Already drawn: {so_far}.\nThe next build step: {step}\n"
+        "Write ONE instruction for the visible change this step makes: name the object, its material, colour "
+        "and size, and exactly where it goes against what is already drawn. Only things an eye can see; no "
+        'water or people unless the step is about them. Reply JSON only: {"draw": "<the instruction>"}'
+    )
+
+
+def drawing(step: str, done: list[str], place: str = "") -> str:
+    """The step as a drawing instruction, from the local model; the step itself when none answers."""
+    got = _ask(draw_prompt(step, done, place))
+    draw = str((got or {}).get("draw", "")).strip()
+    return draw or step
+
+
+def judge(before: Path, after: Path, edit: str) -> bool:
+    """Did the edit land as described? The vision model first says what changed without being told the
+    intent (told, it agrees too easily), then a text call compares the two. Yes when no model answers."""
+    seen = _ask(
+        "Image 1 is before, image 2 is after one edit. Describe only what visibly changed and where; say "
+        'NOTHING if nothing changed. Reply JSON only: {"changed": "<what changed, where>"}',
+        (before, after),
+    )
+    if seen is None:
         return True
+    told = _ask(
+        f'The intended change: "{edit}".\nWhat an observer saw change: "{seen.get("changed", "")}".\n'
+        "Is the intended object there, roughly where intended? Reply JSON only: "
+        '{"matches": true|false}'
+    )
+    ok = bool((told or {}).get("matches", True))
+    print(f'[art] judge: saw "{str(seen.get("changed", ""))[:90]}" -> {"ok" if ok else "miss"}', flush=True)
+    return ok
 
 
 def _rows(path: Path) -> list[list[Pixel]]:
@@ -342,20 +376,22 @@ def _edit_chain(
 
     cur = ROOT / "public" / base["backdrop"]
     focus: dict[str, tuple[int, int]] = {}
+    done: list[str] = []  # what the picture has, as drawn so far
     with contextlib.ExitStack() as stack:
         comfy = None
         for n, (params, e) in enumerate(edits, 1):
-            name = hashlib.sha1(f"edit-v1|{cur.name}|{e['prompt']}|{SETTINGS}".encode()).hexdigest()[:16]
+            name = hashlib.sha1(f"edit-v2|{cur.name}|{e['prompt']}|{SETTINGS}".encode()).hexdigest()[:16]
             made = ART_DIR / f"{name}.json"
             if not made.exists():
                 comfy = comfy or stack.enter_context(assets.ComfySession())
                 shutil.copy(cur, assets.COMFY_INPUT_DIR / f"art_{name}_in.png")
+                draw = drawing(e["prompt"], done, str(base.get("backdropPrompt", "")))
                 tries: list[Path] = []
                 good = None
                 for k in range(3):
                     spec = assets._normalize_image_spec(
                         {
-                            "prompt": f"{e['prompt']}. {KEEP}",
+                            "prompt": f"{draw}. {KEEP}",
                             **_size(Job("backdrop", e["prompt"])),
                             **SETTINGS,
                             "seed": 7 + k,
@@ -368,17 +404,19 @@ def _edit_chain(
                         raise RuntimeError(f"ComfyUI saved no picture for the edit: {e['prompt'][:60]}")
                     tries.append(ART_DIR / f"{name}-{k}.png")
                     shutil.move(str(saved[0]), str(tries[-1]))
-                    if judge(cur, tries[-1], e["prompt"]):
+                    if judge(cur, tries[-1], draw):
                         good = tries[-1]
                         break
                     print(f"[art] edit {n}: try {k + 1} missed; drawing again", flush=True)
                 pick = good or tries[0]  # three misses: the first try
                 at = changed_at(_rows(cur), _rows(pick))
                 made.write_text(
-                    json.dumps({"src": pick.relative_to(ROOT / "public").as_posix(), "at": at}), "utf8"
+                    json.dumps({"src": pick.relative_to(ROOT / "public").as_posix(), "at": at, "draw": draw}),
+                    "utf8",
                 )
                 print(f"[art] edit {n}/{len(edits)}: {e['prompt'][:60]}", flush=True)
             meta = json.loads(made.read_text("utf8"))
+            done.append(meta.get("draw", e["prompt"]))
             params.update(backdrop=meta["src"], backdropAr=base["backdropAr"], groundAt=base["groundAt"])
             if meta["at"]:
                 focus[e["id"]] = world_point(tuple(meta["at"]), base)

@@ -115,3 +115,12 @@ def test_focus_cameras_take_the_point_and_unknown_ones_the_centre(art: ModuleTyp
     art.aim(plan, {"wall": (350, 560)})
     assert params["camera"] == {"x": 350, "y": 560, "w": 700}
     assert params["moves"] == [{"at": 1, "x": 350, "y": 560, "w": 700}, {"at": 2, "x": 0, "y": 0, "w": 500}]
+
+
+def test_a_build_step_is_asked_for_as_a_change_to_what_is_drawn(art: ModuleType) -> None:
+    ask = art.draw_prompt("Dig deeper to reach cool earth", ["a square pit in the soil"], "a backyard")
+    assert (
+        "Dig deeper to reach cool earth" in ask and "a square pit in the soil" in ask and "a backyard" in ask
+    )
+    on_shore = art.draw_prompt("Raise the sea wall", [], "a fishing village on a stormy shore")
+    assert "nothing built yet" in on_shore and "soil" not in on_shore  # the story's place, not a set of ours
