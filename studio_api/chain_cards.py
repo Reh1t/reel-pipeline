@@ -129,7 +129,10 @@ def card_prompt(bible: str, ledger: dict[str, Piece], line: str, k: int, grow: b
         f"Story bible:\n{bible}\n\nThe world's pieces now:\n{world}\n\nThe voice says: {line}\n\n"
         "Plan the shots for this line in ONE world that grows. add: the new things this line builds or "
         f"brings ({'1-2: the fix it builds, and the danger when it is a thing' if grow else '0-2'}; id "
-        "lowercase-with-dashes, thing: its plain name, icon: the closest picture from the list, where: "
+        "lowercase-with-dashes, thing: a concrete object an illustrator could draw on its own, in 2-5 "
+        "plain words (a danger that is not an object is drawn as what carries it: heat is a blazing sun, "
+        "damp is a dripping puddle, pests are a rat; never an idea like airflow or light), icon: the "
+        "closest picture from the list, where: "
         f"{', '.join(get_args(Where))}, role: fix for what is built (it stays), danger for the threat "
         "(it leaves after this line)). remove: ids this line destroys or replaces. "
         f"framings: exactly {k}, one per sentence, each the piece that sentence is about (an id from the "
@@ -213,14 +216,20 @@ def framing_layers(
             layers.append(
                 _layer("prop.icon", name=p.icon, x=x, y=y, size=SIZE * z, at=0.2 if p.id in new else 0)
             )
-    if f.target in spots and f.mark == "label":
-        x, y = at(*spots[f.target])
-        r = SIZE * z
+    if f.target in spots:
+        layers += _marks(f, *at(*spots[f.target]), SIZE * z)
+    layers.append(_layer("caption.karaoke", wordsPerLine=1, lines=1, position="bottom"))
+    return layers
+
+
+def _marks(f: Framing, x: float, y: float, r: float) -> list[dict[str, Any]]:
+    """The framing's mark on its target, centred at (x, y) on screen, r its half size."""
+    layers: list[dict[str, Any]] = []
+    if f.mark == "label":
         bubble = {"x": x, "y": y - r * 1.4, "w": 0.5, "h": 0.08, "tailX": x, "tailY": y - r * 0.7}
         layers.append(_layer("fx.bubble", kind="speech", text=f.label, at=0.3, **bubble))
-    elif f.target in spots and f.mark != "none":
-        x, y = at(*spots[f.target])
-        r, line = SIZE * z, f.mark == "underline"
+    elif f.mark != "none":
+        line = f.mark == "underline"
         x -= r * 0.9 if f.mark == "arrow" else 0
         layers.append(
             _layer(
@@ -233,6 +242,60 @@ def framing_layers(
                 at=0.3,
             )
         )
+    return layers
+
+
+WORLD_W, PIECE_H = 1400, 230  # the backdrop's width and a piece's height, in world units
+ART_SET = "seen as a cutaway: the ground surface across the upper half, open soil below, no people, no text"
+
+
+def _world(x: float, y: float) -> tuple[float, float]:
+    """A spot (fractions of the set) in world units: x from the centre, y down from the ground line."""
+    return round((x - 0.5) * WORLD_W), round((y - BANDS["ground"]) * WORLD_W)
+
+
+MOVE_AFTER = 3.0  # a shot longer than this gets a second framing halfway, so the picture changes every ~2 s
+
+
+def _second_framing(
+    shot: dict[str, Any], ledger: dict[str, Piece], spots: dict[str, tuple[float, float]]
+) -> dict[str, Any]:
+    """Halfway through a long shot: a close-up punches in; the wide view pushes in on the newest piece."""
+    cam = shot["layers"][0]["params"]["camera"]
+    at = round(shot["durSec"] / 2, 2)
+    if cam["w"] < WORLD_W or not ledger:
+        return {"at": at, **cam, "w": round(cam["w"] * 0.7)}
+    x, y = _world(*spots[list(ledger)[-1]])
+    return {"at": at, "x": x, "y": y - PIECE_H // 2, "w": round(WORLD_W / ZOOM)}
+
+
+def world_layers(
+    ledger: dict[str, Piece],
+    spots: dict[str, tuple[float, float]],
+    f: Framing,
+    shown: set[str],
+    world: str,
+) -> list[dict[str, Any]]:
+    """The set as one drawn world.cutaway: new pieces added, gone ones removed, the camera on the target."""
+    params: dict[str, Any] = {} if shown else {"backdropPrompt": f"{world}, {ART_SET}"}
+    if add := [
+        {"id": p.id, "kind": "image", "prompt": p.thing, "x": x, "y": y, "h": PIECE_H, "at": 0.2}
+        for p in ledger.values()
+        if p.id not in shown
+        for x, y in [_world(*spots[p.id])]
+    ]:
+        params["add"] = add
+    if gone := sorted(shown - ledger.keys()):
+        params["remove"] = gone
+    tx, ty, z = camera(f, ledger, spots)
+    cx, cy = _world(tx, ty)
+    cam = {"x": cx, "y": cy - PIECE_H // 2, "w": round(WORLD_W / ZOOM) if z == ZOOM else WORLD_W}
+    params["camera"] = cam
+    layers = [_layer("world.cutaway", **params)]
+    if f.target in spots:  # on screen: 9:16, so the view is w * 16 / 9 tall
+        px, py = _world(*spots[f.target])
+        sx, sy = 0.5 + (px - cam["x"]) / cam["w"], 0.5 + (py - PIECE_H / 2 - cam["y"]) / (cam["w"] * 16 / 9)
+        layers += _marks(f, round(sx, 3), round(sy, 3), PIECE_H / 2 / cam["w"])
     layers.append(_layer("caption.karaoke", wordsPerLine=1, lines=1, position="bottom"))
     return layers
 
@@ -245,11 +308,17 @@ EFFECT = {
 }
 
 
-def card_shots(lines: list[str], cards: list[Card], kinds: list[str], pace: float) -> list[dict[str, Any]]:
-    """One spoken shot per framing, each saying its sentence of the line, in one world that grows."""
+def card_shots(
+    lines: list[str], cards: list[Card], kinds: list[str], pace: float, world: str = ""
+) -> list[dict[str, Any]]:
+    """One spoken shot per framing, each saying its sentence of the line, in one world that grows.
+
+    With `world` (the bible's set) the shots draw one generated world.cutaway; without, flat icons.
+    """
     ledger: dict[str, Piece] = {}
     spots: dict[str, tuple[float, float]] = {}
     shots: list[dict[str, Any]] = []
+    shown: set[str] = set()
     for i, (line, card) in enumerate(zip(lines, cards, strict=True)):
         new = {p.id for p in card.add}
         ledger = apply(card, settle(ledger))
@@ -266,7 +335,12 @@ def card_shots(lines: list[str], cards: list[Card], kinds: list[str], pace: floa
                     "proves": f"{f.target}: {f.label}" if f.label else f.target,
                     "transitionIn": into,
                     "camera": camera or ("push" if len(shots) % 2 else "float"),
-                    "layers": framing_layers(ledger, spots, f, new if n == 0 else set()),
+                    "layers": world_layers(ledger, spots, f, shown, world)
+                    if world
+                    else framing_layers(ledger, spots, f, new if n == 0 else set()),
                 }
             )
+            if world and shots[-1]["durSec"] > MOVE_AFTER:
+                shots[-1]["layers"][0]["params"]["moves"] = [_second_framing(shots[-1], ledger, spots)]
+            shown = set(ledger) if world else shown
     return shots

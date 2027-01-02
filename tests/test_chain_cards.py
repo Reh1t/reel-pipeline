@@ -88,9 +88,11 @@ def test_a_chain_plan_frames_one_world_and_renders(tmp_path: Path) -> None:
     plan = json.loads((d.parent / "plan.json").read_text("utf8"))
     assert plan_problems(load_plan(plan)) == [] and done["problems"] == [], done["problems"]
     seconds = sum(s["durSec"] for s in plan["shots"])
-    assert len(plan["shots"]) / seconds * 10 >= 4  # a new framing about every 2 s
-    icons = [len([x for x in s["layers"] if x["block"] == "prop.icon"]) for s in plan["shots"]]
-    assert icons[-1] > icons[0]  # the world grew
+    moves = sum(len(x["params"].get("moves", [])) for s in plan["shots"] for x in s["layers"])
+    assert (len(plan["shots"]) + moves) / seconds * 10 >= 4  # a new framing about every 2 s: a cut or a move
+    worlds = [x["params"] for s in plan["shots"] for x in s["layers"] if x["block"] == "world.cutaway"]
+    assert len(worlds) == len(plan["shots"]) and worlds[0]["backdropPrompt"]  # one drawn world throughout
+    assert sum(len(p.get("add", [])) for p in worlds) > len(worlds[0].get("add", []))  # the world grew
 
 
 def test_a_danger_passes_after_its_line_and_the_wide_view_fits_the_set() -> None:
@@ -104,3 +106,18 @@ def test_a_danger_passes_after_its_line_and_the_wide_view_fits_the_set() -> None
     assert all(b - a >= 0.14 for a, b in pairwise(xs))  # no two pieces overlap
     x, _, z = camera(card().framings[0], many, spots)
     assert z < 1 and all(0 < 0.5 + (px - x) * z < 1 for px in xs)  # every piece in the wide view
+
+
+def test_with_a_world_each_shot_is_one_drawn_world_the_camera_frames() -> None:
+    c = card(
+        add=[{"id": "wall", "thing": "brick wall", "icon": "brick-wall", "where": "ground"}],
+        framings=[{"target": "wall", "mark": "arrow"}, {"target": "wide"}],
+    )
+    lines = ["But rain comes. So you build a wall."]
+    shots = card_shots(lines, [c], ["fix"], 3.2, world="a backyard with a house")
+    first, wide = (next(x for x in s["layers"] if x["block"] == "world.cutaway")["params"] for s in shots)
+    assert first["backdropPrompt"].startswith("a backyard with a house")
+    assert [(p["id"], p["kind"], p["prompt"]) for p in first["add"]] == [("wall", "image", "brick wall")]
+    assert first["camera"]["w"] < wide["camera"]["w"]  # close on the wall, then the whole set
+    assert "add" not in wide and "backdropPrompt" not in wide  # the world carries them forward
+    assert any(x["block"] == "fx.doodle" for x in shots[0]["layers"])

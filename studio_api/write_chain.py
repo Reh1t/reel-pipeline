@@ -39,7 +39,7 @@ from studio_api.chain_cards import (
 
 CHAIN_FORMATS = ("build-chain", "twist")
 PACE = 3.2  # spoken words a second in the reference Shorts (3.1-3.4)
-BEAT_SEC = 4.0  # one beat about every 4 s
+BEAT_SEC = 6.5  # one beat about every 6.5 s: fewer, clearer steps a local model keeps straight
 BIBLE_WORDS = 150
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
@@ -371,7 +371,7 @@ def chain_plan(
 ) -> dict[str, Any]:
     """plan.json: each line's framings as spoken shots of one world that grows."""
     kinds = twist_kinds(len(lines)) if fmt == "twist" else ["fix"] * len(lines)
-    shots = card_shots(lines, cards, kinds, PACE)
+    shots = card_shots(lines, cards, kinds, PACE, world=bible.world)
     arc = [
         f"{k}: {getattr(b, 'fix', '') or getattr(b, 'event', '')}" for k, b in zip(kinds, beats, strict=True)
     ]
