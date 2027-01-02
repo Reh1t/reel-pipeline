@@ -190,4 +190,16 @@ test("a plan asks for art when a world layer has a backdrop or image prompt", ()
     false,
   );
   assert.equal(wantsArt(world({ add: [{ kind: "person" }] })), false);
+  // a picture that grows by edits or a threat needs the art step even when its backdrop is drawn
+  assert.equal(
+    wantsArt(
+      world({ backdrop: "a.png", edits: [{ id: "w", prompt: "a wall" }] }),
+    ),
+    true,
+  );
+  assert.equal(
+    wantsArt(world({ backdrop: "a.png", threat: { id: "r", prompt: "rain" } })),
+    true,
+  );
+  assert.equal(wantsArt(world({ add: [null], edits: [] })), false); // odd entries do not throw
 });

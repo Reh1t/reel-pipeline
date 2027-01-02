@@ -168,13 +168,14 @@ def world_point(at: tuple[float, float], meta: dict[str, Any]) -> tuple[int, int
 
 
 def aim(plan: dict[str, Any], focus: dict[str, tuple[int, int]]) -> None:
-    """Cameras and moves that frame a fix by focus take the point its edit changed; unknown: the centre."""
+    """Cameras and moves that frame a change by focus take the point it changed; unknown: the centre.
+    shortcut: a change in two far-apart places aims at their middle; split such edits if it shows."""
     for shot in plan.get("shots", []):
         for layer in shot.get("layers", []):
             p = layer.get("params") or {}
             for cam in [p.get("camera") or {}, *(p.get("moves") or [])]:
-                if "focus" in cam:
-                    cam["x"], cam["y"] = focus.get(cam.pop("focus"), (cam.get("x", 0), cam.get("y", 0)))
+                if isinstance(cam, dict) and "focus" in cam:
+                    cam["x"], cam["y"] = focus.get(cam.pop("focus"), (0, 0))
 
 
 BACK_SIZE = {"width": 768, "height": 1344}
@@ -277,10 +278,15 @@ def _edits(plan: dict[str, Any]) -> list[tuple[dict[str, Any], str, dict[str, st
     builds on the picture and stays; a threat is drawn over the picture for its shot only."""
     out: list[tuple[dict[str, Any], str, dict[str, str]]] = []
     for p, _ in _worlds(plan):
-        if isinstance(p.get("threat"), dict):
+        if _change(p.get("threat")):
             out.append((p, "threat", p["threat"]))
-        out += [(p, "fix", e) for e in p.get("edits") or []]
+        out += [(p, "fix", e) for e in p.get("edits") or [] if _change(e)]
     return out
+
+
+def _change(e: Any) -> bool:
+    """A change the art step can draw: a dict with a string id and prompt (others are skipped)."""
+    return isinstance(e, dict) and all(isinstance(e.get(k), str) and e[k].strip() for k in ("id", "prompt"))
 
 
 def changed_share(before: Path, after: Path) -> float:
@@ -384,10 +390,8 @@ def judge(before: Path, after: Path, edit: str) -> bool:
         "Is the intended object there, roughly where intended? Reply JSON only: "
         '{"matches": true|false}'
     )
-    m = (told or {}).get("matches", True)
-    ok = (
-        m if isinstance(m, bool) else str(m).strip().lower() not in ("false", "no", "0")
-    )  # a model may say "false"
+    m = True if told is None else told.get("matches")  # no model answer: yes; a hedge (null, "maybe"): no
+    ok = m is True or str(m).strip().lower() in ("true", "yes")
     print(f'[art] judge: saw "{str(seen.get("changed", ""))[:90]}" -> {"ok" if ok else "miss"}', flush=True)
     return ok
 
@@ -428,10 +432,12 @@ def _one_edit(
                 break
             print(f"[art] change {n}: try {k + 1} missed; drawing again", flush=True)
         kept = ART_DIR / f"{name}.png"
-        keep_unchanged(
-            cur, good or max(tries, key=lambda x: changed_share(cur, x)), kept
-        )  # misses: the boldest
+        pick = good or max(tries, key=lambda x: changed_share(cur, x))
+        keep_unchanged(cur, pick, kept)
         at = changed_at(_rows(cur), _rows(kept))
+        if at is None:  # an edit too thin for the mask: the try as drawn
+            shutil.copy(pick, kept)
+            at = changed_at(_rows(cur), _rows(kept))
         src = kept.relative_to(ROOT / "public").as_posix()
         # shortcut: a missed change is kept (and marked) so reruns stay cheap; delete its .json to redraw it
         made.write_text(json.dumps({"src": src, "at": at, "draw": draw, "missed": good is None}), "utf8")
@@ -461,10 +467,11 @@ def _edit_chain(worlds: list[dict[str, Any]], base: dict[str, Any]) -> dict[str,
 
         n, threat_up = 0, False
         for params in worlds:
-            changes = ([("threat", params["threat"])] if isinstance(params.get("threat"), dict) else []) + [
-                ("fix", e) for e in params.get("edits") or []
+            changes = ([("threat", params["threat"])] if _change(params.get("threat")) else []) + [
+                ("fix", e) for e in params.get("edits") or [] if _change(e)
             ]
-            if not changes and threat_up:  # the threat has passed: back to the built picture
+            if not changes and (threat_up or "backdrop" in params):  # a threat passed, or a stated picture
+                # (e.g. a repeated backdropPrompt drawn afresh): the shot shows what is built so far
                 params.update(backdrop=cur.relative_to(ROOT / "public").as_posix(), **shows)
             threat_up = False
             for kind, e in changes:

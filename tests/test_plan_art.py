@@ -150,3 +150,25 @@ def test_the_changed_share_counts_only_what_visibly_changed(art: ModuleType, tmp
     im.paste((200, 50, 50), (0, 0, 5, 10))  # and a real change on the left half
     im.save(b)
     assert art.changed_share(a, b) == 0.5
+
+
+def test_the_judge_takes_only_a_real_yes(art: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    for said, ok in [(True, True), ("yes", True), (None, False), ("maybe", False), (False, False)]:
+        replies = iter([{"changed": "a wall"}, {"matches": said}])
+        monkeypatch.setattr(art, "_ask", lambda *a, r=replies, **k: next(r))
+        assert art.judge(Path("a.png"), Path("b.png"), "a wall") is ok
+
+
+def test_changes_without_an_id_or_prompt_are_skipped(art: ModuleType) -> None:
+    world = {
+        "edits": [{"id": "wall", "prompt": "a wall"}, {"prompt": "no id"}, "text"],
+        "threat": {"id": "x"},
+    }
+    plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": world}]}]}
+    assert [e["id"] for _, _, e in art._edits(plan)] == ["wall"]
+
+
+def test_an_unknown_focus_takes_the_centre(art: ModuleType) -> None:
+    p = {"camera": {"focus": "nope", "x": 300, "y": 90, "w": 600}, "moves": ["focus", {"focus": "wall"}]}
+    art.aim({"shots": [{"layers": [{"params": p}]}]}, {"wall": (10, 20)})
+    assert (p["camera"]["x"], p["camera"]["y"]) == (0, 0) and p["moves"][1] == {"x": 10, "y": 20}
