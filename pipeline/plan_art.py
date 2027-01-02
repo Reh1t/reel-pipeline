@@ -324,9 +324,11 @@ def draw_prompt(step: str, done: list[str], place: str = "") -> str:
     return (
         f"You direct an illustrator who edits ONE cartoon picture of: {where}.\n"
         f"Already drawn: {so_far}.\nThe next build step: {step}\n"
-        "Write ONE instruction for the visible change this step makes: name the object, its material, colour "
-        "and size, and exactly where it goes against what is already drawn. Only things an eye can see; no "
-        'water or people unless the step is about them. Reply JSON only: {"draw": "<the instruction>"}'
+        "Write ONE instruction for the visible change this step makes: name the object, its material, "
+        "colour and size, and exactly where it goes against what is already drawn. It must add something "
+        "new or carve a visible shape (a dug hole is a dark opening with clean edges), never just recolour. "
+        "Only things an eye can see; no water or people unless the step is about them. "
+        'Reply JSON only: {"draw": "<the instruction>"}'
     )
 
 
@@ -404,7 +406,9 @@ def _edit_chain(
                         raise RuntimeError(f"ComfyUI saved no picture for the edit: {e['prompt'][:60]}")
                     tries.append(ART_DIR / f"{name}-{k}.png")
                     shutil.move(str(saved[0]), str(tries[-1]))
-                    if judge(cur, tries[-1], draw):
+                    if changed_at(_rows(cur), _rows(tries[-1])) and judge(
+                        cur, tries[-1], draw
+                    ):  # no change: a miss
                         good = tries[-1]
                         break
                     print(f"[art] edit {n}: try {k + 1} missed; drawing again", flush=True)
