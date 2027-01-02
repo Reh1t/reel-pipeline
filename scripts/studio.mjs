@@ -60,6 +60,7 @@ import {
   isPlanProject,
   planQaSteps,
   planRender,
+  wantsArt,
   timePlan,
 } from "./studio/planbuild.mjs";
 import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
@@ -299,8 +300,13 @@ async function buildPlan(slug, dir) {
     process.exit(code);
   };
   try {
-    const planFile = path.join(dir, "plan.json");
+    let planFile = path.join(dir, "plan.json");
     let plan = readJSON(planFile);
+    if (wantsArt(plan)) {
+      planFile = drawArt(planFile); // local FLUX draws the world's backdrop and cut-outs first
+      if (!planFile) finish(1);
+      plan = readJSON(planFile);
+    }
     if (plan.shots.some((s) => s.say?.trim())) {
       const { status, timed } = await timePlan(planFile);
       if (!timed) finish(status || 1);
@@ -347,6 +353,20 @@ function runMedia(argv) {
     spawnSync(py, argv, { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] })
       .status ?? 1
   );
+}
+
+/** pipeline/plan_art.py on the plan: the plan with its art filled in (its last output line), or null. */
+function drawArt(planFile) {
+  const py = mediaPython();
+  if (!py) return null;
+  const r = spawnSync(py, [path.join("pipeline", "plan_art.py"), planFile], {
+    cwd: ROOT,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  process.stdout.write(r.stdout ?? "");
+  const last = (r.stdout ?? "").trim().split(/\r?\n/).pop();
+  return r.status === 0 && last && fs.existsSync(last) ? last : null;
 }
 
 /** Masters a plan render to the delivery loudness in place, as make.mjs does; a silent render is left as it is. */

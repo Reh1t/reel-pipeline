@@ -1,0 +1,67 @@
+"""pipeline/plan_art.py: what a plan asks to be drawn, the key colour, the cut-out and the ground line."""
+
+import importlib
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+PIPELINE = Path(__file__).parents[1] / "pipeline"
+GREEN, WHITE, GREY, SKY, LAWN, SOIL = (
+    (0, 250, 0),
+    (255, 255, 255),
+    (128, 128, 128),
+    (120, 180, 240),
+    (90, 170, 60),
+    (150, 95, 55),
+)
+
+
+@pytest.fixture
+def art(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    monkeypatch.syspath_prepend(str(PIPELINE))
+    monkeypatch.delitem(sys.modules, "plan_art", raising=False)
+    return importlib.import_module("plan_art")
+
+
+def test_the_art_a_plan_asks_for_is_found_once_per_prompt(art: ModuleType) -> None:
+    piece = {"id": "arch", "kind": "image", "prompt": "a concrete arch", "h": 200}
+    plan = {
+        "shots": [
+            {
+                "layers": [
+                    {"block": "world.cutaway", "params": {"backdropPrompt": "a backyard", "add": [piece]}}
+                ]
+            },
+            {"layers": [{"block": "world.cutaway", "params": {"pieces": [dict(piece)]}}]},
+            {"layers": [{"block": "bg.solid", "params": {"prompt": "not art"}}]},
+        ]
+    }
+    jobs = art.jobs(plan)
+    assert sorted((j.kind, j.prompt) for j in jobs) == [
+        ("backdrop", "a backyard"),
+        ("prop", "a concrete arch"),
+    ]
+    assert len(next(j for j in jobs if j.kind == "prop").targets) == 2  # both places get the same picture
+
+
+def test_a_green_thing_is_drawn_on_magenta(art: ModuleType) -> None:
+    assert art.key_colour("a green oak tree") == "magenta"
+    assert art.key_colour("a red water pump") == "green"
+
+
+def test_the_key_comes_from_the_border_and_enclosed_gaps_go_white_stays(art: ModuleType) -> None:
+    row = [GREEN, GREY, GREEN, WHITE, GREEN]  # a grey arch with a green gap, then a white fridge
+    img = [list(row) for _ in range(3)]
+    img[0] = [GREEN] * 5
+    key = art.border_colour(img)
+    assert key == GREEN
+    alpha = [[art.alpha(p, key) for p in r] for r in img]
+    assert alpha[1] == [0, 255, 0, 255, 0]
+
+
+def test_the_ground_line_is_where_the_lawn_meets_the_soil(art: ModuleType) -> None:
+    rows = [[SKY] * 8] * 4 + [[LAWN] * 8] * 2 + [[SOIL] * 8] * 4
+    assert art.ground_at(rows) == pytest.approx(0.6)
+    assert art.ground_at([[SKY] * 8] * 10) == 0.45  # no soil found: the default

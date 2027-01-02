@@ -96,3 +96,17 @@ export const planQaSteps = (video, qaDir) => [
     path.join(qaDir, "report.md"),
   ],
 ];
+
+/** Whether a plan has world art left to draw (pipeline/plan_art.py): a backdrop or image-piece prompt without its picture. */
+export const wantsArt = (plan) =>
+  (plan.shots ?? []).some((s) =>
+    (s.layers ?? []).some((l) => {
+      const p = l.block === "world.cutaway" ? (l.params ?? {}) : null;
+      if (!p) return false;
+      const pieces = [...(p.add ?? []), ...(p.pieces ?? [])];
+      return (
+        (Boolean(p.backdropPrompt?.trim?.()) && !p.backdrop) ||
+        pieces.some((q) => q.kind === "image" && q.prompt?.trim?.() && !q.src)
+      );
+    }),
+  );
