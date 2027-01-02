@@ -83,3 +83,16 @@ export function planRender(
     ],
   };
 }
+
+/** QA for a plan build: measure.py on the video, then check.py on its numbers. No storyboard, so no --script/--stems. */
+export const planQaSteps = (video, qaDir) => [
+  [path.join("scripts", "qa", "measure.py"), video, qaDir],
+  [
+    path.join("scripts", "qa", "check.py"),
+    path.join(qaDir, "metrics.json"),
+    "--json",
+    path.join(qaDir, "checks.json"),
+    "--report",
+    path.join(qaDir, "report.md"),
+  ],
+];

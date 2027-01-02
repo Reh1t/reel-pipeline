@@ -56,7 +56,12 @@ import { makeVideoScript } from "./studio/videoscript.mjs";
 import { storyboardHash } from "./studio/storyboard.mjs";
 import { loadFormat } from "./studio/formats.mjs";
 import { acquire } from "./studio/buildlock.mjs";
-import { isPlanProject, planRender, timePlan } from "./studio/planbuild.mjs";
+import {
+  isPlanProject,
+  planQaSteps,
+  planRender,
+  timePlan,
+} from "./studio/planbuild.mjs";
 import { builtCopy, SHARED_RESOLVED, staleBuild } from "./studio/builtcopy.mjs";
 
 const USAGE = `studio: make a launch video locally. Story first, visuals only after you approve.
@@ -287,7 +292,6 @@ async function buildPlan(slug, dir) {
   auditLog(["check", slug]); // the log's last approve must name this plan.json, as for a storyboard
   lockOrExit(); // plan_timing writes public/build/; it sees REEL_BUILD_LOCK and does not lock again
   await unloadModels(); // the writer's GPU memory goes to the voice
-  if (!args["no-qa"]) console.log("Note: plan builds run no QA yet.");
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
     if (!process.env.STUDIO_BUILD_RUN)
@@ -309,12 +313,32 @@ async function buildPlan(slug, dir) {
       cwd: ROOT,
       stdio: "inherit",
     });
-    if (r.status === 0) console.log(`Built ${out}`);
-    finish(r.status ?? 1);
+    if (r.status !== 0) finish(r.status ?? 1);
+    console.log(`Built ${out}`);
+    finish(args["no-qa"] ? 0 : planQa(dir, out));
   } catch (err) {
     console.error(`build: ${err.message}`);
     finish(1);
   }
+}
+
+/** measure.py and check.py on a plan build's video, into <project>/qa: check.py's exit code (0 when it passes). */
+function planQa(dir, video) {
+  const py = path.join(
+    ROOT,
+    ".venv",
+    process.platform === "win32" ? "Scripts/python.exe" : "bin/python",
+  );
+  console.log("==> QA: measurements, checks");
+  for (const argv of planQaSteps(video, path.join(dir, "qa"))) {
+    const status = spawnSync(py, argv, {
+      cwd: ROOT,
+      stdio: ["ignore", "inherit", "inherit"],
+    }).status;
+    if (status !== 0) return status ?? 1;
+  }
+  console.log(`QA report: ${path.join(dir, "qa", "report.md")}`);
+  return 0;
 }
 
 /** <slug>.mp4, or <slug>-270p.mp4 for a --quick check, so a quick render never replaces a full one. */
