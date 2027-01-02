@@ -37,17 +37,26 @@ export const Art: React.FC<{ src: string; r: Rect; flip?: boolean }> = ({
   r,
   flip,
 }) => {
-  const href = staticFile(src);
-  const [handle] = React.useState(() => delayRender(`world art ${src}`));
+  // a path under public/ (a leading "/" or "public/" is forgiven) or a full http(s) URL
+  const href = /^https?:\/\//.test(src)
+    ? src
+    : staticFile(src.replace(/^\/+/, "").replace(/^public\//, ""));
   React.useEffect(() => {
+    const handle = delayRender(`world art ${href}`); // one wait per picture, so a changed src waits too
+    let done = false;
+    const release = () => {
+      if (!done) continueRender(handle);
+      done = true;
+    };
     const img = new Image();
-    img.onload = () => continueRender(handle);
+    img.onload = release;
     img.onerror = () => {
       console.warn(`world.cutaway: cannot load ${src}`);
-      continueRender(handle);
+      release();
     };
     img.src = href;
-  }, [handle, href, src]);
+    return release;
+  }, [href, src]);
   return (
     <image
       href={href}

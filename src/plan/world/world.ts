@@ -278,16 +278,25 @@ export const str = (piece: Record<string, unknown>, key: string, d: string) =>
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
-/** Where a backdrop image sits in world units: `backdropW` wide, its `groundAt` row (a fraction of its height) on y = 0. */
+/** A size that must be above 0: the default otherwise. */
+const positive = (s: Record<string, unknown>, key: string, d: number) => {
+  const v = num(s, key, d);
+  return v > 0 ? v : d;
+};
+
+/**
+ * Where a backdrop image sits in world units: `backdropW` wide, its `groundAt` row (a fraction of its height) on
+ * y = 0. It does not reach past its edges: a camera wider than it, or panned past it, shows the page behind.
+ */
 export function backdropRect(s: Record<string, unknown>): Rect {
-  const w = num(s, "backdropW", 1400);
-  const h = w / num(s, "backdropAr", 768 / 1344);
+  const w = positive(s, "backdropW", 1400);
+  const h = w / positive(s, "backdropAr", 768 / 1344);
   return { x: -w / 2, y: -num(s, "groundAt", 0.45) * h, w, h };
 }
 
 /** An image piece's box: `h` tall, `ar` (width / height) wide, standing on (x, y). */
 export function imageRect(p: Record<string, unknown>): Rect {
-  const h = num(p, "h", 100);
-  const w = h * num(p, "ar", 1);
+  const h = positive(p, "h", 100);
+  const w = h * positive(p, "ar", 1);
   return { x: num(p, "x", 0) - w / 2, y: num(p, "y", 0) - h, w, h };
 }

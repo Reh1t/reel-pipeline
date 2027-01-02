@@ -258,6 +258,8 @@ test("a backdrop image covers the set with its ground line on world y = 0", () =
   assert.deepEqual(r, { x: -700, y: -1120, w: 1400, h: 2800 });
   assert.equal(backdropRect({}).w, 1400); // defaults: a 9:16-ish image, ground at 45%
   assert.equal(imageRect({ x: 10, y: 0, h: 100, ar: 2 }).w, 200);
+  assert.equal(backdropRect({ backdropAr: 0 }).h, 1400 / (768 / 1344)); // a size of 0 or less: the default
+  assert.equal(imageRect({ h: -5, ar: 0 }).w, 100);
   assert.deepEqual(imageRect({ x: 10, y: 0, h: 100, ar: 2 }), {
     x: -90,
     y: -100,
