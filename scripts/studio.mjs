@@ -291,7 +291,6 @@ async function build(slug) {
 async function buildPlan(slug, dir) {
   auditLog(["check", slug]); // the log's last approve must name this plan.json, as for a storyboard
   lockOrExit(); // plan_timing writes public/build/; it sees REEL_BUILD_LOCK and does not lock again
-  if (!mediaPython()) process.exit(1); // mastering and QA need it: say so before the long render
   await unloadModels(); // the writer's GPU memory goes to the voice
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
@@ -307,6 +306,7 @@ async function buildPlan(slug, dir) {
       if (!timed) finish(status || 1);
       plan = readJSON(timed);
     }
+    if (!mediaPython()) finish(1); // mastering and QA need it: say so before the long render
     const { out, args: render } = planRender(dir, slug, plan, new Date(), {
       quick: Boolean(args.quick),
     });
