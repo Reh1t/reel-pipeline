@@ -134,3 +134,9 @@ def test_a_threat_is_drawn_for_its_shot_and_a_fix_stays(art: ModuleType) -> None
     ]
     plan = {"shots": [{"layers": [{"block": "world.cutaway", "params": p}]} for p in worlds]}
     assert [(k, e["id"]) for _, k, e in art._edits(plan)] == [("threat", "storm"), ("fix", "wall")]
+
+
+def test_the_judge_reads_a_false_written_as_text(art: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
+    replies = iter([{"changed": "a wall"}, {"matches": "false"}])
+    monkeypatch.setattr(art, "_ask", lambda *a, **k: next(replies))
+    assert art.judge(Path("a.png"), Path("b.png"), "a wall") is False

@@ -172,7 +172,7 @@ def aim(plan: dict[str, Any], focus: dict[str, tuple[int, int]]) -> None:
     for shot in plan.get("shots", []):
         for layer in shot.get("layers", []):
             p = layer.get("params") or {}
-            for cam in [p.get("camera") or {}, *p.get("moves", [])]:
+            for cam in [p.get("camera") or {}, *(p.get("moves") or [])]:
                 if "focus" in cam:
                     cam["x"], cam["y"] = focus.get(cam.pop("focus"), (cam.get("x", 0), cam.get("y", 0)))
 
@@ -375,7 +375,10 @@ def judge(before: Path, after: Path, edit: str) -> bool:
         "Is the intended object there, roughly where intended? Reply JSON only: "
         '{"matches": true|false}'
     )
-    ok = bool((told or {}).get("matches", True))
+    m = (told or {}).get("matches", True)
+    ok = (
+        m if isinstance(m, bool) else str(m).strip().lower() not in ("false", "no", "0")
+    )  # a model may say "false"
     print(f'[art] judge: saw "{str(seen.get("changed", ""))[:90]}" -> {"ok" if ok else "miss"}', flush=True)
     return ok
 
@@ -419,7 +422,8 @@ def _one_edit(
         keep_unchanged(cur, good or tries[0], kept)  # three misses: the first try
         at = changed_at(_rows(cur), _rows(kept))
         src = kept.relative_to(ROOT / "public").as_posix()
-        made.write_text(json.dumps({"src": src, "at": at, "draw": draw}), "utf8")
+        # shortcut: a missed change is kept (and marked) so reruns stay cheap; delete its .json to redraw it
+        made.write_text(json.dumps({"src": src, "at": at, "draw": draw, "missed": good is None}), "utf8")
         print(f"[art] change {n}: {e['prompt'][:70]}", flush=True)
     meta: dict[str, Any] = json.loads(made.read_text("utf8"))
     return meta
@@ -436,7 +440,7 @@ def _edit_chain(worlds: list[dict[str, Any]], base: dict[str, Any]) -> dict[str,
     place = str(base.get("backdropPrompt", ""))
     focus: dict[str, tuple[int, int]] = {}
     done: list[str] = []  # what the picture has, as drawn so far
-    shows = {"backdropAr": base["backdropAr"], "groundAt": base["groundAt"]}
+    shows = {"backdropAr": base.get("backdropAr", 768 / 1344), "groundAt": base.get("groundAt", 0.45)}
     with contextlib.ExitStack() as stack:
         session: list[Any] = []
 
