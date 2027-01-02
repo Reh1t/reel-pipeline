@@ -11,6 +11,8 @@ terminal command and a prompt, local and $0.
 
 ### Added
 
+- **Missing code-made sounds are made before review:** handing a plan in runs `pipeline/sfx.py --missing` when it
+  names `library/sfx/` files this checkout lacks, so a person never opens an approve page they cannot approve (#584).
 - **`fx.sound` plan block:** a sound under public/ played `at` seconds into its shot; four new code-made sounds
   (blast-rumble, concrete-crack, steel-clang, earth-thud) in `public/library/sfx/` (#580).
 - **`studio make "<prompt>"`:** the local writer writes a plan, the terminal prints every shot, a person approves on

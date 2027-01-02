@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import numpy as np
 from scipy import signal as scipy_signal
@@ -40,7 +41,13 @@ def _write_wav(path: Path, samples: np.ndarray, peak: float = 0.94, drive: float
     max_val = float(np.max(np.abs(arr))) if arr.size > 0 else 0.0
     if max_val > 0.0:
         arr = arr * (peak / max_val)
-    sf.write(str(path), arr.astype(np.float32), SR, subtype="PCM_16")
+    # written whole, then renamed: a killed run never leaves a half file that --missing would count as made
+    part = path.with_name(f".{path.name}.{os.getpid()}.part")
+    try:
+        sf.write(str(part), arr.astype(np.float32), SR, subtype="PCM_16", format="WAV")
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)  # a failed write leaves no .part behind
 
 
 def _box_smooth(arr: np.ndarray, width: int) -> np.ndarray:
@@ -642,8 +649,15 @@ if __name__ == "__main__":
     import sys
 
     # Regenerating overwrites the published library (the noise-based sounds come out different), so ask for it.
+    if sys.argv[1:] == ["--missing"]:  # only the files that are not there yet: the published ones stay as they are
+        made = [*ensure_sfx_pack(force=False), *ensure_music_pack(force=False)]
+        print(f"Made {len(made)} missing file(s): {', '.join(p.name for p in made) or 'none'}")
+        sys.exit(0)
     if sys.argv[1:] != ["--write"]:
-        sys.exit("usage: python pipeline/sfx.py --write   (rebuilds every SFX and music bed in public/library/)")
+        sys.exit(
+            "usage: python pipeline/sfx.py --write | --missing   (rebuild every SFX and music bed in public/library/,"
+            " or make only the missing ones)"
+        )
     created = ensure_sfx_pack(force=True)
     music = ensure_music_pack(force=True)
     print(f"Generated {len(created)} SFX files in {SFX_DIR} and {len(music)} music bed(s) in {MUSIC_DIR}")

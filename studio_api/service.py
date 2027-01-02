@@ -20,6 +20,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from studio_api.assets import make_missing_sounds
 from studio_api.delegation import active_grant
 from studio_api.jobs import Command, Jobs
 from studio_api.models import (
@@ -693,6 +694,10 @@ class Service:
             return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
         if self.kind(slug) == "plan":
             self._sync(slug)
+            # code-made library sounds are made here, not left for the person to find on the page; before the
+            # project lock, which times out after 30 s while sfx.py may run for minutes
+            if self.store.state(slug) == ProjectState.DRAFTING:  # the one state it can be handed in from
+                make_missing_sounds(load_plan(self._plan(slug)[0]))
 
             def renderable() -> None:
                 problems: list[JsonValue] = [*plan_problems(load_plan(self._plan(slug)[0]))]

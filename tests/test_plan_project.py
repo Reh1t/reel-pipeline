@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,11 +13,13 @@ from fastmcp.exceptions import ToolError
 from test_plan import plan, shot  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
+from studio_api.assets import missing_sounds
 from studio_api.cli_build import begin, end
 from studio_api.delegation import grant
 from studio_api.delegation import main as delegation_main
 from studio_api.mcp_server import create_server
 from studio_api.models import Approval, ProjectState, load
+from studio_api.plan import load_plan
 from studio_api.plan_ops import plan_hash
 from studio_api.service import Service, StudioError
 from studio_api.store import IllegalTransition
@@ -278,3 +281,76 @@ def test_an_approved_plan_build_is_logged(service: Service) -> None:
     assert service.store.state(P) == ProjectState.BUILDING
     end(service, P, run_id, 0)
     assert service.store.state(P) == ProjectState.BUILT
+
+
+SOUND = "library/sfx/steel-clang.wav"
+
+
+def sound_plan(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[Path, list[list[str]]]:
+    """A plan naming a code-made library sound that this public/ lacks; sfx.py runs are recorded, not run."""
+    public = tmp_path / "public"
+    (public / "library" / "sfx").mkdir(parents=True)
+    monkeypatch.setattr("studio_api.plan.PUBLIC", public)
+    monkeypatch.setattr("studio_api.assets.PUBLIC", public)
+    layers = [{"block": "fx.sound", "asset": SOUND}, {"block": "legacy.end-card"}]
+    write(service.root, plan(project=P, shots=[shot("s1", layers=layers), shot("s2"), shot("s3")]))
+    runs: list[list[str]] = []
+    return public, runs
+
+
+def test_a_missing_code_made_sound_is_made_before_the_plan_is_handed_in(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    public, runs = sound_plan(service, tmp_path, monkeypatch)
+
+    def run(cmd: list[str], **kw: Any) -> None:
+        runs.append(cmd)
+        assert kw["stdout"] == subprocess.DEVNULL  # its prints would break the MCP server's JSON-RPC
+        with service.store.lock(P).acquire(timeout=0):  # sfx.py may run for minutes: not under the 30 s lock
+            (public / SOUND).write_bytes(b"RIFF")
+
+    monkeypatch.setattr("studio_api.assets.subprocess.run", run)
+    service.request_approval(P, "agent", "mcp")
+    assert len(runs) == 1 and runs[0][-1] == "--missing"
+    assert service.store.state(P) == ProjectState.IN_REVIEW
+    (public / SOUND).unlink()
+    with pytest.raises(IllegalTransition):  # already in review: refused at once, no sfx.py run first
+        service.request_approval(P, "agent", "mcp")
+    assert len(runs) == 1
+
+
+def test_a_sound_that_cannot_be_made_keeps_the_plan_out_of_review(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, runs = sound_plan(service, tmp_path, monkeypatch)
+
+    def run(cmd: list[str], **_: Any) -> None:
+        runs.append(cmd)
+        raise OSError("no media .venv")
+
+    monkeypatch.setattr("studio_api.assets.subprocess.run", run)
+    with pytest.raises(StudioError) as e:
+        service.request_approval(P, "agent", "mcp")
+    assert e.value.code == "CHECKS_FAILED" and SOUND in json.dumps(e.value.detail)
+    assert "no media .venv" in capsys.readouterr().err  # why it could not be made is said, not swallowed
+    assert len(runs) == 1 and service.store.state(P) == ProjectState.DRAFTING
+
+
+def test_a_plan_whose_sounds_are_all_there_runs_nothing(
+    service: Service, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    public, runs = sound_plan(service, tmp_path, monkeypatch)
+    (public / SOUND).write_bytes(b"RIFF")
+    monkeypatch.setattr("studio_api.assets.subprocess.run", lambda cmd, **_: runs.append(cmd))
+    service.request_approval(P, "agent", "mcp")
+    assert runs == [] and service.store.state(P) == ProjectState.IN_REVIEW
+
+
+def test_a_sound_written_the_windows_way_is_seen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("studio_api.assets.PUBLIC", tmp_path)
+    layers = [{"block": "fx.sound", "asset": a} for a in ("library\\sfx\\pop.wav", "./library/sfx/key.wav")]
+    shots = [shot("s1", layers=layers), shot("s2"), shot("s3")]
+    missing = missing_sounds(load_plan(plan(project=P, shots=shots)))
+    assert missing == ["library/sfx/key.wav", "library/sfx/pop.wav"]
