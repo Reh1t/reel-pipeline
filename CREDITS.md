@@ -1,6 +1,10 @@
 # Credits & Open-Source Attribution
 
-`reel-pipeline` is MIT-licensed and builds on these open-source projects:
+`reel-pipeline` is MIT-licensed (see [LICENSE](./LICENSE)).
+
+Third-party files and tools keep their own licences: the video clips in public/library/clips/ (LTX-Video licence, see public/library/README.md), the fonts in public/fonts/ (listed below), the AI models setup downloads, and Remotion, the video engine (source-available: free for individuals and companies of up to 3 people, https://www.remotion.dev/docs/license).
+
+It builds on these open-source projects:
 
 ---
 
